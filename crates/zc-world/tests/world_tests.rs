@@ -434,8 +434,8 @@ fn nibble_light_packing_does_not_corrupt_neighbors_and_uniform_collapses() {
     for y in 0..SECTION_SIZE {
         for z in 0..SECTION_SIZE {
             for x in 0..SECTION_SIZE {
-                let sky = ((x * 3 + y * 5 + z * 7) & 15) as u8;
-                let blk = ((x * 11 + y * 13 + z * 17) & 15) as u8;
+                let sky = u8::try_from((x * 3 + y * 5 + z * 7) & 15).unwrap();
+                let blk = u8::try_from((x * 11 + y * 13 + z * 17) & 15).unwrap();
                 sec.set_sky_light(x, y, z, sky).unwrap();
                 sec.set_block_light(x, y, z, blk).unwrap();
             }
@@ -447,8 +447,8 @@ fn nibble_light_packing_does_not_corrupt_neighbors_and_uniform_collapses() {
     for y in 0..SECTION_SIZE {
         for z in 0..SECTION_SIZE {
             for x in 0..SECTION_SIZE {
-                let expected_sky = ((x * 3 + y * 5 + z * 7) & 15) as u8;
-                let expected_blk = ((x * 11 + y * 13 + z * 17) & 15) as u8;
+                let expected_sky = u8::try_from((x * 3 + y * 5 + z * 7) & 15).unwrap();
+                let expected_blk = u8::try_from((x * 11 + y * 13 + z * 17) & 15).unwrap();
                 assert_eq!(sec.get_sky_light(x, y, z), expected_sky);
                 assert_eq!(sec.get_block_light(x, y, z), expected_blk);
             }
@@ -697,23 +697,528 @@ fn property_full_section_pattern_and_index_bijection() {
     // Fill a whole section with a deterministic non-air pattern and verify every cell.
     let reg = Registry::builtin();
     let mut sec = ChunkSection::new();
-    let count = reg.len() as u16;
+    let count = u16::try_from(reg.len()).unwrap();
     for y in 0..SECTION_SIZE {
         for z in 0..SECTION_SIZE {
             for x in 0..SECTION_SIZE {
-                let raw = 1 + ((x * 7 + y * 13 + z * 19) as u16 % (count - 1));
+                let raw = 1 + (u16::try_from(x * 7 + y * 13 + z * 19).unwrap() % (count - 1));
                 sec.set_block(x, y, z, BlockStateId::new(raw));
             }
         }
     }
-    assert_eq!(sec.non_air_count(), SECTION_VOLUME as u16);
+    assert_eq!(sec.non_air_count(), u16::try_from(SECTION_VOLUME).unwrap());
 
     for y in 0..SECTION_SIZE {
         for z in 0..SECTION_SIZE {
             for x in 0..SECTION_SIZE {
-                let raw = 1 + ((x * 7 + y * 13 + z * 19) as u16 % (count - 1));
+                let raw = 1 + (u16::try_from(x * 7 + y * 13 + z * 19).unwrap() % (count - 1));
                 assert_eq!(sec.get_block(x, y, z), BlockStateId::new(raw));
             }
         }
     }
+}
+#[test]
+fn chunk_section_and_column_partial_eq_are_logical() {
+    let mut a = ChunkSection::new();
+    let mut b = ChunkSection::new();
+    assert_eq!(a, b);
+
+    // Allocate sky light in `b`, then return the cell to 0 -> still logically equal to collapsed `a`.
+    b.set_sky_light(3, 4, 5, 11).unwrap();
+    assert_ne!(a, b);
+    b.set_sky_light(3, 4, 5, 0).unwrap();
+    assert!(b.has_sky_light_storage());
+    assert!(!a.has_sky_light_storage());
+    assert_eq!(a, b);
+    assert_eq!(b, a);
+
+    // Uniform-15 collapsed vs allocated all-15.
+    a.fill_sky_light(15).unwrap();
+    for y in 0..SECTION_SIZE {
+        for z in 0..SECTION_SIZE {
+            for x in 0..SECTION_SIZE {
+                b.set_sky_light(x, y, z, 15).unwrap();
+            }
+        }
+    }
+    assert!(!a.has_sky_light_storage());
+    assert!(b.has_sky_light_storage());
+    assert_eq!(a, b);
+    assert_eq!(b, a);
+
+    // Two allocated sections with identical block-light arrays but different dead uniform fields.
+    let mut c = ChunkSection::new();
+    let mut d = ChunkSection::new();
+    c.fill_block_light(0).unwrap();
+    c.set_block_light(0, 0, 0, 9).unwrap();
+
+    d.fill_block_light(15).unwrap();
+    for y in 0..SECTION_SIZE {
+        for z in 0..SECTION_SIZE {
+            for x in 0..SECTION_SIZE {
+                let val = if (x, y, z) == (0, 0, 0) { 9 } else { 0 };
+                d.set_block_light(x, y, z, val).unwrap();
+            }
+        }
+    }
+    assert_eq!(c.block_light_uniform(), 0);
+    assert_eq!(d.block_light_uniform(), 15);
+    assert_eq!(c, d);
+
+    // Transitive ChunkColumn equality.
+    let mut col1 = ChunkColumn::new();
+    let mut col2 = ChunkColumn::new();
+    col2.set_sky_light(1, 0, 1, 7).unwrap();
+    col2.set_sky_light(1, 0, 1, 0).unwrap();
+    assert_eq!(col1, col2);
+    col1.set_sky_light(1, 0, 1, 1).unwrap();
+    assert_ne!(col1, col2);
+}
+
+#[test]
+fn extreme_i32_coordinates_do_not_overflow() {
+    // BlockPos::section_pos and local_coords must never overflow even at i32::MAX / i32::MIN.
+    let max_pos = BlockPos::new(i32::MAX, i32::MAX, i32::MAX);
+    assert_eq!(max_pos.local_coords(), (15, 15, 15));
+    assert_eq!(max_pos.section_pos().y, i32::MAX.div_euclid(16) + 4);
+
+    let min_pos = BlockPos::new(i32::MIN, i32::MIN, i32::MIN);
+    assert_eq!(min_pos.local_coords(), (0, 0, 0));
+    assert_eq!(min_pos.section_pos().y, i32::MIN.div_euclid(16) + 4);
+
+    // checked_offset detects overflow in every direction.
+    assert_eq!(max_pos.checked_offset(Direction::East), None);
+    assert_eq!(max_pos.checked_offset(Direction::Up), None);
+    assert_eq!(max_pos.checked_offset(Direction::South), None);
+    assert_eq!(min_pos.checked_offset(Direction::West), None);
+    assert_eq!(min_pos.checked_offset(Direction::Down), None);
+    assert_eq!(min_pos.checked_offset(Direction::North), None);
+    assert!(BlockPos::new(0, MAX_Y, 0)
+        .checked_offset(Direction::Up)
+        .is_some());
+
+    // Chunks at extreme ChunkPos bounds must not panic on border edits or snapshots.
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    let extreme_cp = ChunkPos::new(i32::MAX, i32::MIN);
+    world.insert_chunk(extreme_cp, ChunkColumn::new());
+    // Manually edit via section_mut + snapshot/fill at extreme chunk pos (block coords would overflow i32*16).
+    world
+        .fill_section_sky_light(extreme_cp.section_pos(4), 12)
+        .unwrap();
+    let snap = world
+        .build_section_snapshot(extreme_cp.section_pos(4))
+        .unwrap();
+    assert_eq!(snap.get_sky_light(0, 0, 0), 12);
+    assert_eq!(snap.get_sky_light(16, 0, 0), UNLOADED_SKY_LIGHT);
+    assert_eq!(snap.get_sky_light(0, 0, -1), UNLOADED_SKY_LIGHT);
+    let _ = reg;
+}
+
+#[test]
+fn light_setter_error_precedence_and_noop_dirty() {
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    load_3x3_chunks(&mut world, ChunkPos::new(0, 0));
+
+    // Invalid light level on an unloaded chunk returns LightLevelOutOfRange (before ChunkUnloaded).
+    assert_eq!(
+        world.set_sky_light(BlockPos::new(1000, 0, 1000), 16),
+        Err(WorldError::LightLevelOutOfRange { level: 16 })
+    );
+    assert_eq!(
+        world.set_block_light(BlockPos::new(1000, 0, 1000), 20),
+        Err(WorldError::LightLevelOutOfRange { level: 20 })
+    );
+    // Out-of-height takes precedence over invalid light level and unloaded chunk.
+    assert_eq!(
+        world.set_sky_light(BlockPos::new(1000, MAX_Y + 1, 1000), 99),
+        Err(WorldError::OutOfHeightBounds { y: MAX_Y + 1 })
+    );
+    assert_eq!(world.dirty_section_count(), 0);
+
+    // No-op writes (same value) must not dirty any section.
+    assert_eq!(
+        world
+            .set_block(BlockPos::new(0, 0, 0), BlockStateId::AIR, &reg)
+            .unwrap(),
+        BlockStateId::AIR
+    );
+    assert_eq!(world.set_sky_light(BlockPos::new(0, 0, 0), 0).unwrap(), 0);
+    assert_eq!(world.set_block_light(BlockPos::new(0, 0, 0), 0).unwrap(), 0);
+    assert_eq!(world.dirty_section_count(), 0);
+
+    // Corner light edit at (0, 0, 0) dirties all 8 surrounding sections.
+    assert_eq!(world.set_sky_light(BlockPos::new(0, 0, 0), 10).unwrap(), 0);
+    assert_eq!(world.consume_dirty().len(), 8);
+
+    assert_eq!(
+        world
+            .set_block_light(BlockPos::new(15, 15, 15), 14)
+            .unwrap(),
+        0
+    );
+    assert_eq!(world.consume_dirty().len(), 8);
+}
+
+#[test]
+fn fill_section_light_dirty_propagation_and_noop() {
+    let mut world = World::new();
+    load_3x3_chunks(&mut world, ChunkPos::new(0, 0));
+
+    // Error paths leave state and dirty set unchanged.
+    assert_eq!(
+        world.fill_section_sky_light(SectionPos::new(0, -1, 0), 15),
+        Err(WorldError::SectionYOutOfBounds { section_y: -1 })
+    );
+    assert_eq!(
+        world.fill_section_sky_light(SectionPos::new(0, 16, 0), 15),
+        Err(WorldError::SectionYOutOfBounds { section_y: 16 })
+    );
+    assert_eq!(
+        world.fill_section_sky_light(SectionPos::new(99, 4, 99), 16),
+        Err(WorldError::LightLevelOutOfRange { level: 16 })
+    );
+    assert_eq!(
+        world.fill_section_block_light(SectionPos::new(99, 4, 99), 8),
+        Err(WorldError::ChunkUnloaded(ChunkPos::new(99, 99)))
+    );
+    assert_eq!(world.dirty_section_count(), 0);
+
+    // No-op fill (already uniform 0) marks 0 sections dirty.
+    world
+        .fill_section_sky_light(SectionPos::new(0, 4, 0), 0)
+        .unwrap();
+    world
+        .fill_section_block_light(SectionPos::new(0, 4, 0), 0)
+        .unwrap();
+    assert_eq!(world.dirty_section_count(), 0);
+
+    // Changing uniform sky light to 15 in interior section (0, 4, 0) dirties all 27 3x3x3 sections.
+    world
+        .fill_section_sky_light(SectionPos::new(0, 4, 0), 15)
+        .unwrap();
+    assert_eq!(world.consume_dirty().len(), 27);
+    assert!(!world
+        .get_chunk(ChunkPos::new(0, 0))
+        .unwrap()
+        .section(4)
+        .unwrap()
+        .has_sky_light_storage());
+
+    // Bottom section (0, 0, 0) has no y = -1 neighbors -> 18 dirty sections.
+    world
+        .fill_section_block_light(SectionPos::new(0, 0, 0), 9)
+        .unwrap();
+    let dirty_bottom = world.consume_dirty();
+    assert_eq!(dirty_bottom.len(), 18);
+    assert!(dirty_bottom.iter().all(|s| s.y == 0 || s.y == 1));
+}
+
+#[test]
+fn remove_chunk_insert_replace_and_manual_dirty() {
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    world.insert_chunk(ChunkPos::new(2, 0), ChunkColumn::new());
+
+    world
+        .set_block(BlockPos::new(5, 5, 5), builtin::STONE, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(37, 5, 5), builtin::DIRT, &reg)
+        .unwrap();
+    assert!(world.is_section_dirty(SectionPos::new(0, 4, 0)));
+    assert!(world.is_section_dirty(SectionPos::new(2, 4, 0)));
+
+    // Removing (0, 0) clears its dirty entries without touching (2, 0).
+    let removed = world.remove_chunk(ChunkPos::new(0, 0));
+    assert!(removed.is_some());
+    assert!(!world.contains_chunk(ChunkPos::new(0, 0)));
+    assert!(!world.is_section_dirty(SectionPos::new(0, 4, 0)));
+    assert!(world.is_section_dirty(SectionPos::new(2, 4, 0)));
+    assert_eq!(world.remove_chunk(ChunkPos::new(0, 0)), None);
+
+    // Replacing (2, 0) returns the previous column.
+    let prev = world.insert_chunk(ChunkPos::new(2, 0), ChunkColumn::new());
+    assert!(prev.is_some());
+    assert_eq!(prev.unwrap().get_block(5, 5, 5), builtin::DIRT);
+    assert_eq!(world.get_block(BlockPos::new(37, 5, 5)), BlockStateId::AIR);
+
+    // Manual dirty marking ignores unloaded chunks and out-of-bounds sections.
+    let _ = world.consume_dirty();
+    world.mark_section_dirty(SectionPos::new(99, 4, 0));
+    world.mark_section_dirty(SectionPos::new(2, -1, 0));
+    world.mark_section_dirty(SectionPos::new(2, 16, 0));
+    world.mark_chunk_dirty(ChunkPos::new(99, 0));
+    assert_eq!(world.dirty_section_count(), 0);
+
+    world.mark_chunk_dirty(ChunkPos::new(2, 0));
+    assert_eq!(world.dirty_section_count(), 16);
+    assert_eq!(world.sorted_chunk_positions(), vec![ChunkPos::new(2, 0)]);
+}
+
+#[test]
+fn snapshot_uniform_neighbor_light_errors_and_full_equivalence() {
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    load_3x3_chunks(&mut world, ChunkPos::new(0, 0));
+
+    // Error paths.
+    assert_eq!(
+        world.build_section_snapshot(SectionPos::new(0, -1, 0)),
+        Err(WorldError::SectionYOutOfBounds { section_y: -1 })
+    );
+    assert_eq!(
+        world.build_section_snapshot(SectionPos::new(0, 16, 0)),
+        Err(WorldError::SectionYOutOfBounds { section_y: 16 })
+    );
+    assert_eq!(
+        world.build_section_snapshot(SectionPos::new(5, 4, 5)),
+        Err(WorldError::ChunkUnloaded(ChunkPos::new(5, 5)))
+    );
+
+    // Populate uniform light in neighbors + mixed allocated light and blocks across borders.
+    world
+        .fill_section_sky_light(SectionPos::new(0, 5, 0), 15)
+        .unwrap();
+    world
+        .fill_section_block_light(SectionPos::new(-1, 4, 0), 11)
+        .unwrap();
+    world
+        .fill_section_sky_light(SectionPos::new(1, 3, -1), 7)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(0, 0, 0), builtin::STONE, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(16, 15, 16), builtin::GLOWSTONE, &reg)
+        .unwrap();
+    world.set_sky_light(BlockPos::new(7, 8, 9), 13).unwrap();
+    world.set_block_light(BlockPos::new(-1, 2, 15), 6).unwrap();
+
+    // Unload one corner chunk to also exercise unloaded padding alongside loaded uniform neighbors.
+    world.remove_chunk(ChunkPos::new(1, 1));
+
+    let sec_pos = SectionPos::new(0, 4, 0);
+    let snap = world.build_section_snapshot(sec_pos).unwrap();
+    let origin = sec_pos.min_block_pos();
+
+    // Exhaustively verify all 5,832 cells match direct World reads.
+    for ly in -1..=16_i32 {
+        for lz in -1..=16_i32 {
+            for lx in -1..=16_i32 {
+                let wp = BlockPos::new(origin.x + lx, origin.y + ly, origin.z + lz);
+                assert_eq!(
+                    snap.get_block(lx, ly, lz),
+                    world.get_block(wp),
+                    "block mismatch at ({lx},{ly},{lz})"
+                );
+                assert_eq!(
+                    snap.get_sky_light(lx, ly, lz),
+                    world.get_sky_light(wp),
+                    "sky mismatch at ({lx},{ly},{lz})"
+                );
+                assert_eq!(
+                    snap.get_block_light(lx, ly, lz),
+                    world.get_block_light(wp),
+                    "blk mismatch at ({lx},{ly},{lz})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn world_hash_logical_equivalence_and_dirty_independence() {
+    let reg = Registry::builtin();
+    let mut w_collapsed = World::new();
+    let mut w_allocated = World::new();
+    w_collapsed.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    w_allocated.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+
+    // Allocate sky light = 0 in w_allocated via set+reset, and sky light = 15 in section 5.
+    w_allocated
+        .set_sky_light(BlockPos::new(1, 0, 1), 9)
+        .unwrap();
+    w_allocated
+        .set_sky_light(BlockPos::new(1, 0, 1), 0)
+        .unwrap();
+
+    w_collapsed
+        .fill_section_sky_light(SectionPos::new(0, 5, 0), 15)
+        .unwrap();
+    for y in 16..32 {
+        for z in 0..16 {
+            for x in 0..16 {
+                w_allocated
+                    .set_sky_light(BlockPos::new(x, y, z), 15)
+                    .unwrap();
+            }
+        }
+    }
+    assert!(!w_collapsed
+        .get_chunk(ChunkPos::new(0, 0))
+        .unwrap()
+        .section(5)
+        .unwrap()
+        .has_sky_light_storage());
+    assert!(w_allocated
+        .get_chunk(ChunkPos::new(0, 0))
+        .unwrap()
+        .section(5)
+        .unwrap()
+        .has_sky_light_storage());
+
+    // Different dirty states must not affect world_hash.
+    let _ = w_collapsed.consume_dirty();
+    assert_eq!(w_collapsed.world_hash(), w_allocated.world_hash());
+
+    // Place and remove a block in w_allocated -> collapses back and matches.
+    w_allocated
+        .set_block(BlockPos::new(3, 3, 3), builtin::STONE, &reg)
+        .unwrap();
+    assert_ne!(w_collapsed.world_hash(), w_allocated.world_hash());
+    w_allocated
+        .set_block(BlockPos::new(3, 3, 3), BlockStateId::AIR, &reg)
+        .unwrap();
+    assert_eq!(w_collapsed.world_hash(), w_allocated.world_hash());
+}
+
+#[test]
+fn column_direct_errors_out_of_bounds_and_heightmap_edges() {
+    let reg = Registry::builtin();
+    let mut col = ChunkColumn::new();
+
+    // Out-of-height read defaults.
+    assert_eq!(col.get_block(0, MIN_Y - 1, 0), BlockStateId::AIR);
+    assert_eq!(col.get_block(0, MAX_Y + 1, 0), BlockStateId::AIR);
+    assert_eq!(col.get_sky_light(0, MIN_Y - 1, 0), BELOW_WORLD_SKY_LIGHT);
+    assert_eq!(col.get_sky_light(0, MAX_Y + 1, 0), ABOVE_WORLD_SKY_LIGHT);
+    assert_eq!(col.get_block_light(0, MIN_Y - 1, 0), UNLOADED_BLOCK_LIGHT);
+    assert_eq!(col.get_block_light(0, MAX_Y + 1, 0), UNLOADED_BLOCK_LIGHT);
+
+    // Column setter errors.
+    assert_eq!(
+        col.set_block(16, 0, 0, builtin::STONE, &reg),
+        Err(WorldError::LocalCoordOutOfBounds { x: 16, y: 0, z: 0 })
+    );
+    assert_eq!(
+        col.set_block(0, MIN_Y - 1, 0, builtin::STONE, &reg),
+        Err(WorldError::OutOfHeightBounds { y: MIN_Y - 1 })
+    );
+    assert_eq!(
+        col.set_block(0, 0, 0, BlockStateId::new(1234), &reg),
+        Err(WorldError::UnknownBlockState(BlockStateId::new(1234)))
+    );
+    assert_eq!(
+        col.set_sky_light(0, 0, 16, 5),
+        Err(WorldError::LocalCoordOutOfBounds { x: 0, y: 0, z: 16 })
+    );
+    assert_eq!(
+        col.set_block_light(0, MAX_Y + 1, 0, 5),
+        Err(WorldError::OutOfHeightBounds { y: MAX_Y + 1 })
+    );
+
+    // Heightmap edge at MIN_Y and MAX_Y + slab light-blocking via face_occlusion.
+    col.set_block(0, MIN_Y, 0, builtin::BEDROCK, &reg).unwrap();
+    assert_eq!(col.motion_blocking_height(0, 0), -64);
+    assert_eq!(col.light_blocking_height(0, 0), -64);
+
+    col.set_block(0, MAX_Y, 0, builtin::OAK_SLAB_BOTTOM, &reg)
+        .unwrap();
+    assert_eq!(col.motion_blocking_height(0, 0), 191);
+    assert_eq!(col.light_blocking_height(0, 0), 191);
+
+    col.set_block(0, MAX_Y, 0, BlockStateId::AIR, &reg).unwrap();
+    assert_eq!(col.motion_blocking_height(0, 0), -64);
+    assert_eq!(col.light_blocking_height(0, 0), -64);
+
+    // Direct section_mut edit followed by recompute_heightmaps.
+    col.section_mut(10)
+        .unwrap()
+        .set_block(7, 3, 9, builtin::GLASS);
+    col.section_mut(5)
+        .unwrap()
+        .set_block(7, 2, 9, builtin::OAK_LEAVES);
+    col.recompute_heightmaps(&reg);
+    assert_eq!(
+        i32::from(col.motion_blocking_height(7, 9)),
+        MIN_Y + 10 * 16 + 3
+    );
+    assert_eq!(
+        i32::from(col.light_blocking_height(7, 9)),
+        MIN_Y + 5 * 16 + 2
+    );
+    assert_eq!(col.non_empty_section_count(), 3);
+}
+
+#[test]
+fn display_defaults_error_trait_and_documented_type_sizes() {
+    let errors = [
+        WorldError::OutOfHeightBounds { y: 200 },
+        WorldError::SectionYOutOfBounds { section_y: 16 },
+        WorldError::ChunkUnloaded(ChunkPos::new(-1, 2)),
+        WorldError::UnknownBlockState(BlockStateId::new(99)),
+        WorldError::LightLevelOutOfRange { level: 16 },
+        WorldError::LocalCoordOutOfBounds { x: 16, y: 0, z: 0 },
+    ];
+    for err in &errors {
+        assert_ne!(err.to_string(), "");
+        let dyn_err: &dyn std::error::Error = err;
+        assert!(dyn_err.source().is_none());
+    }
+
+    assert_eq!(BlockPos::default().to_string(), "(0, 0, 0)");
+    assert_eq!(ChunkPos::default().to_string(), "Chunk(0, 0)");
+    assert_eq!(SectionPos::default().to_string(), "Section(0, 0, 0)");
+    assert!(ChunkSection::default().is_empty());
+    assert_eq!(ChunkColumn::default().non_empty_section_count(), 0);
+    assert_eq!(World::default().loaded_chunk_count(), 0);
+
+    let mut world = World::new();
+    world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    let snap = world
+        .build_section_snapshot(SectionPos::new(0, 0, 0))
+        .unwrap();
+    assert_eq!(
+        snap.memory_bytes(),
+        size_of::<zc_world::SectionSnapshot>() + 5832 * 4
+    );
+
+    // Pin documented struct sizes on 64-bit targets.
+    assert_eq!(size_of::<Direction>(), 1);
+    assert_eq!(size_of::<ChunkPos>(), 8);
+    assert_eq!(size_of::<BlockPos>(), 12);
+    assert_eq!(size_of::<SectionPos>(), 12);
+    if size_of::<usize>() == 8 {
+        assert_eq!(size_of::<ChunkSection>(), 32);
+        assert_eq!(size_of::<ChunkColumn>(), 1536);
+        assert_eq!(size_of::<zc_world::SectionSnapshot>(), 40);
+        assert_eq!(size_of::<World>(), 56);
+    }
+}
+
+#[test]
+#[should_panic(expected = "section_index")]
+fn section_index_panics_out_of_bounds() {
+    let _ = section_index(16, 0, 0);
+}
+
+#[test]
+#[should_panic(expected = "column_index")]
+fn column_index_panics_out_of_bounds() {
+    let _ = column_index(0, 16);
+}
+
+#[test]
+#[should_panic(expected = "snapshot_index")]
+fn snapshot_index_panics_out_of_bounds() {
+    let _ = snapshot_index(-2, 0, 0);
+}
+
+#[test]
+#[should_panic(expected = "section-local")]
+fn from_section_local_panics_out_of_bounds() {
+    let _ = BlockPos::from_section_local(SectionPos::new(0, 0, 0), 0, 16, 0);
 }

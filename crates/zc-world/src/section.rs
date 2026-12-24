@@ -18,7 +18,11 @@ use crate::{section_index, WorldError, MAX_LIGHT, NIBBLE_ARRAY_LEN, SECTION_SIZE
 /// - Nibble packing: for `idx = section_index(x, y, z)`, even `idx` uses the low nibble
 ///   (`byte & 0x0F`) and odd `idx` uses the high nibble (`(byte >> 4) & 0x0F`) of
 ///   `bytes[idx >> 1]`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// # Logical equality
+/// `PartialEq` compares logical block and light contents across all 4,096 cells, independent of
+/// whether a uniform light layer is collapsed (`None`) or heap-allocated (`Some`).
+#[derive(Clone, Debug)]
 pub struct ChunkSection {
     blocks: Option<Box<[u16; SECTION_VOLUME]>>,
     non_air_count: u16,
@@ -27,6 +31,30 @@ pub struct ChunkSection {
     block_light: Option<Box<[u8; NIBBLE_ARRAY_LEN]>>,
     block_light_uniform: u8,
 }
+
+impl PartialEq for ChunkSection {
+    fn eq(&self, other: &Self) -> bool {
+        if self.non_air_count != other.non_air_count {
+            return false;
+        }
+        if self.non_air_count != 0 && self.blocks != other.blocks {
+            return false;
+        }
+        nibble_layer_eq(
+            self.sky_light.as_deref(),
+            self.sky_light_uniform,
+            other.sky_light.as_deref(),
+            other.sky_light_uniform,
+        ) && nibble_layer_eq(
+            self.block_light.as_deref(),
+            self.block_light_uniform,
+            other.block_light.as_deref(),
+            other.block_light_uniform,
+        )
+    }
+}
+
+impl Eq for ChunkSection {}
 
 impl ChunkSection {
     /// Creates an empty (all-air) section with uniform sky light `0` and uniform block light `0`.
@@ -121,12 +149,9 @@ impl ChunkSection {
             return prev;
         }
 
-        let buf = self.blocks.get_or_insert_with(|| {
-            vec![0u16; SECTION_VOLUME]
-                .into_boxed_slice()
-                .try_into()
-                .unwrap()
-        });
+        let buf = self
+            .blocks
+            .get_or_insert_with(|| alloc_boxed_array::<u16, SECTION_VOLUME>(0));
         let prev = BlockStateId::new(buf[idx]);
         if prev.is_air() {
             self.non_air_count += 1;
@@ -234,22 +259,22 @@ impl ChunkSection {
     /// Returns the heap bytes currently owned by this section (excluding `size_of::<Self>()`).
     #[must_use]
     pub const fn heap_bytes(&self) -> usize {
-        let blocks_bytes = if self.blocks.is_some() {
+        let block_storage_bytes = if self.blocks.is_some() {
             SECTION_VOLUME * size_of::<u16>()
         } else {
             0
         };
-        let sky_bytes = if self.sky_light.is_some() {
+        let sky_light_bytes = if self.sky_light.is_some() {
             NIBBLE_ARRAY_LEN
         } else {
             0
         };
-        let block_bytes = if self.block_light.is_some() {
+        let block_light_bytes = if self.block_light.is_some() {
             NIBBLE_ARRAY_LEN
         } else {
             0
         };
-        blocks_bytes + sky_bytes + block_bytes
+        block_storage_bytes + sky_light_bytes + block_light_bytes
     }
 
     /// Returns the estimated total memory footprint of this section in bytes
@@ -259,7 +284,7 @@ impl ChunkSection {
         size_of::<Self>() + self.heap_bytes()
     }
 
-    /// Raw block slice accessor for internal hashing and snapshot construction.
+    /// Raw block slice accessor for internal hashing, heightmap recompute, and snapshot building.
     pub(crate) fn blocks_raw(&self) -> Option<&[u16; SECTION_VOLUME]> {
         self.blocks.as_deref()
     }
@@ -273,11 +298,85 @@ impl ChunkSection {
     pub(crate) fn block_light_raw(&self) -> Option<&[u8; NIBBLE_ARRAY_LEN]> {
         self.block_light.as_deref()
     }
+
+    /// Returns `true` if every cell in this section's sky-light layer already equals `level`.
+    pub(crate) fn is_sky_light_uniform_at(&self, level: u8) -> bool {
+        nibble_layer_is_uniform(self.sky_light.as_deref(), self.sky_light_uniform, level)
+    }
+
+    /// Returns `true` if every cell in this section's block-light layer already equals `level`.
+    pub(crate) fn is_block_light_uniform_at(&self, level: u8) -> bool {
+        nibble_layer_is_uniform(self.block_light.as_deref(), self.block_light_uniform, level)
+    }
+
+    /// Internal unchecked sky-light write for pre-validated `(x, y, z, level)`.
+    pub(crate) fn set_sky_light_unchecked(
+        &mut self,
+        x: usize,
+        y: usize,
+        z: usize,
+        level: u8,
+    ) -> u8 {
+        set_nibble_layer(
+            &mut self.sky_light,
+            self.sky_light_uniform,
+            section_index(x, y, z),
+            level,
+        )
+    }
+
+    /// Internal unchecked block-light write for pre-validated `(x, y, z, level)`.
+    pub(crate) fn set_block_light_unchecked(
+        &mut self,
+        x: usize,
+        y: usize,
+        z: usize,
+        level: u8,
+    ) -> u8 {
+        set_nibble_layer(
+            &mut self.block_light,
+            self.block_light_uniform,
+            section_index(x, y, z),
+            level,
+        )
+    }
 }
 
 impl Default for ChunkSection {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Heap-allocates a fixed-size boxed array filled with `val` without staging `[T; N]` on the stack.
+pub(crate) fn alloc_boxed_array<T: Copy, const N: usize>(val: T) -> Box<[T; N]> {
+    vec![val; N]
+        .into_boxed_slice()
+        .try_into()
+        .unwrap_or_else(|_| unreachable!("vec length matches N"))
+}
+
+fn nibble_layer_is_uniform(buf: Option<&[u8; NIBBLE_ARRAY_LEN]>, uniform: u8, target: u8) -> bool {
+    match buf {
+        None => uniform == target,
+        Some(bytes) => {
+            let packed = (target << 4) | target;
+            bytes.iter().all(|&b| b == packed)
+        }
+    }
+}
+
+fn nibble_layer_eq(
+    a_buf: Option<&[u8; NIBBLE_ARRAY_LEN]>,
+    a_uniform: u8,
+    b_buf: Option<&[u8; NIBBLE_ARRAY_LEN]>,
+    b_uniform: u8,
+) -> bool {
+    match (a_buf, b_buf) {
+        (None, None) => a_uniform == b_uniform,
+        (Some(a), Some(b)) => a == b,
+        (Some(bytes), None) => nibble_layer_is_uniform(Some(bytes), a_uniform, b_uniform),
+        (None, Some(bytes)) => nibble_layer_is_uniform(Some(bytes), b_uniform, a_uniform),
     }
 }
 
@@ -335,7 +434,7 @@ fn set_nibble_layer(
         return uniform;
     }
     let packed = (uniform << 4) | uniform;
-    let mut boxed = Box::new([packed; NIBBLE_ARRAY_LEN]);
+    let mut boxed = alloc_boxed_array::<u8, NIBBLE_ARRAY_LEN>(packed);
     let prev = set_nibble(&mut boxed, idx, level);
     *layer = Some(boxed);
     prev

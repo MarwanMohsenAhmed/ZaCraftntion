@@ -4,7 +4,7 @@ use std::fmt;
 
 use zc_registry::face_mask;
 
-use crate::{MAX_Y, MIN_Y, SECTION_COUNT, SECTION_SIZE, SNAPSHOT_SIZE};
+use crate::{MAX_Y, MIN_Y, SECTION_COUNT_I32, SECTION_SIZE, SECTION_SIZE_I32, SNAPSHOT_SIZE};
 
 /// Six cardinal directions in a Y-up, right-handed coordinate system.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -149,8 +149,8 @@ impl BlockPos {
     #[must_use]
     pub const fn chunk_pos(self) -> ChunkPos {
         ChunkPos {
-            x: self.x.div_euclid(SECTION_SIZE as i32),
-            z: self.z.div_euclid(SECTION_SIZE as i32),
+            x: self.x.div_euclid(SECTION_SIZE_I32),
+            z: self.z.div_euclid(SECTION_SIZE_I32),
         }
     }
 
@@ -158,22 +158,26 @@ impl BlockPos {
     ///
     /// `SectionPos::y` is the zero-based section index relative to [`MIN_Y`]:
     /// in-bounds blocks (`-64..=191`) map to `section.y` in `0..16`.
+    /// Never overflows for any `i32` coordinate.
     #[must_use]
     pub const fn section_pos(self) -> SectionPos {
         SectionPos {
-            x: self.x.div_euclid(SECTION_SIZE as i32),
-            y: (self.y - MIN_Y).div_euclid(SECTION_SIZE as i32),
-            z: self.z.div_euclid(SECTION_SIZE as i32),
+            x: self.x.div_euclid(SECTION_SIZE_I32),
+            y: self.y.div_euclid(SECTION_SIZE_I32) - (MIN_Y / SECTION_SIZE_I32),
+            z: self.z.div_euclid(SECTION_SIZE_I32),
         }
     }
 
     /// Returns section-local coordinates `(lx, ly, lz)` each in `0..16` using Euclidean remainder.
+    /// Never overflows for any `i32` coordinate.
     #[must_use]
     pub const fn local_coords(self) -> (usize, usize, usize) {
+        // Because `MIN_Y = -64` is a multiple of 16, `(y - MIN_Y).rem_euclid(16) == y.rem_euclid(16)`.
+        // Two's-complement bitmask `& 15` equals `rem_euclid(16)` for every `i32`.
         (
-            self.x.rem_euclid(SECTION_SIZE as i32) as usize,
-            (self.y - MIN_Y).rem_euclid(SECTION_SIZE as i32) as usize,
-            self.z.rem_euclid(SECTION_SIZE as i32) as usize,
+            (self.x.cast_unsigned() & 15) as usize,
+            (self.y.cast_unsigned() & 15) as usize,
+            (self.z.cast_unsigned() & 15) as usize,
         )
     }
 
@@ -182,15 +186,16 @@ impl BlockPos {
     /// # Panics
     /// Panics if any local coordinate is `>= 16`.
     #[must_use]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
     pub const fn from_section_local(section: SectionPos, lx: usize, ly: usize, lz: usize) -> Self {
         assert!(
             lx < SECTION_SIZE && ly < SECTION_SIZE && lz < SECTION_SIZE,
             "section-local coordinates must be in 0..16"
         );
         Self {
-            x: section.x * (SECTION_SIZE as i32) + (lx as i32),
-            y: MIN_Y + section.y * (SECTION_SIZE as i32) + (ly as i32),
-            z: section.z * (SECTION_SIZE as i32) + (lz as i32),
+            x: section.x * SECTION_SIZE_I32 + (lx as i32),
+            y: MIN_Y + section.y * SECTION_SIZE_I32 + (ly as i32),
+            z: section.z * SECTION_SIZE_I32 + (lz as i32),
         }
     }
 }
@@ -220,13 +225,13 @@ impl ChunkPos {
     /// Minimum world block X coordinate contained in this chunk (`x * 16`).
     #[must_use]
     pub const fn min_block_x(self) -> i32 {
-        self.x * (SECTION_SIZE as i32)
+        self.x * SECTION_SIZE_I32
     }
 
     /// Minimum world block Z coordinate contained in this chunk (`z * 16`).
     #[must_use]
     pub const fn min_block_z(self) -> i32 {
-        self.z * (SECTION_SIZE as i32)
+        self.z * SECTION_SIZE_I32
     }
 
     /// Builds a [`SectionPos`] in this chunk column at section index `section_y`.
@@ -276,16 +281,16 @@ impl SectionPos {
     /// Returns `true` if `self.y` is within `0..SECTION_COUNT` (`0..16`).
     #[must_use]
     pub const fn is_in_bounds(self) -> bool {
-        self.y >= 0 && self.y < SECTION_COUNT as i32
+        self.y >= 0 && self.y < SECTION_COUNT_I32
     }
 
     /// Returns the minimum world [`BlockPos`] (`lx = 0, ly = 0, lz = 0`) of this section.
     #[must_use]
     pub const fn min_block_pos(self) -> BlockPos {
         BlockPos {
-            x: self.x * (SECTION_SIZE as i32),
-            y: MIN_Y + self.y * (SECTION_SIZE as i32),
-            z: self.z * (SECTION_SIZE as i32),
+            x: self.x * SECTION_SIZE_I32,
+            y: MIN_Y + self.y * SECTION_SIZE_I32,
+            z: self.z * SECTION_SIZE_I32,
         }
     }
 }
@@ -337,8 +342,8 @@ pub const fn snapshot_index(lx: i32, ly: i32, lz: i32) -> usize {
         lx >= -1 && lx <= 16 && ly >= -1 && ly <= 16 && lz >= -1 && lz <= 16,
         "snapshot_index coordinates must be in -1..=16"
     );
-    let sx = (lx + 1) as usize;
-    let sy = (ly + 1) as usize;
-    let sz = (lz + 1) as usize;
+    let sx = (lx + 1).cast_unsigned() as usize;
+    let sy = (ly + 1).cast_unsigned() as usize;
+    let sz = (lz + 1).cast_unsigned() as usize;
     (sy * SNAPSHOT_SIZE + sz) * SNAPSHOT_SIZE + sx
 }

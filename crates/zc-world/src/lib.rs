@@ -11,9 +11,30 @@
 //! - [`World`] single-owner chunk store, deterministic dirty-section queue, owned 18×18×18
 //!   [`SectionSnapshot`] builder, deterministic [`World::world_hash`], and memory accounting.
 //!
+//! # Example
+//! ```
+//! use zc_registry::{builtin, Registry};
+//! use zc_world::{BlockPos, ChunkColumn, ChunkPos, SectionPos, World};
+//!
+//! let reg = Registry::builtin();
+//! let mut world = World::new();
+//! world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+//!
+//! world.set_block(BlockPos::new(4, 0, 4), builtin::GLOWSTONE, &reg).unwrap();
+//! world.set_block_light(BlockPos::new(4, 0, 4), 15).unwrap();
+//!
+//! // y = 0 sits on the bottom border of section 4, so section 3 is also dirtied.
+//! assert_eq!(world.consume_dirty(), vec![SectionPos::new(0, 3, 0), SectionPos::new(0, 4, 0)]);
+//! let snap = world.build_section_snapshot(SectionPos::new(0, 4, 0)).unwrap();
+//! assert_eq!(snap.get_block(4, 0, 4), builtin::GLOWSTONE);
+//! assert_eq!(snap.get_block_light(4, 0, 4), 15);
+//! ```
+//!
 //! # Non-goals
 //! `zc-world` stores light values but does **not** run light propagation (`zc-lighting`), terrain
 //! generation (`zc-terrain`), meshing (`zc-meshing`), or persistence (`zc-save`).
+
+#![forbid(unsafe_code)]
 
 mod column;
 mod coords;
@@ -62,4 +83,18 @@ pub const ABOVE_WORLD_SKY_LIGHT: u8 = 15;
 /// Sky-light value returned for positions below [`MIN_Y`] (`0`).
 pub const BELOW_WORLD_SKY_LIGHT: u8 = 0;
 /// Sentinel heightmap value (`MIN_Y - 1 = -65`) indicating no matching block exists in a column.
-pub const EMPTY_HEIGHTMAP_VALUE: i16 = (MIN_Y - 1) as i16;
+pub const EMPTY_HEIGHTMAP_VALUE: i16 = -65;
+
+/// Internal `i32` mirror of [`SECTION_SIZE`] for lossless coordinate arithmetic.
+pub(crate) const SECTION_SIZE_I32: i32 = 16;
+/// Internal `i32` mirror of [`SECTION_COUNT`] for lossless section bounds checks.
+pub(crate) const SECTION_COUNT_I32: i32 = 16;
+
+const _: () = {
+    assert!(SECTION_SIZE_I32.cast_unsigned() as usize == SECTION_SIZE);
+    assert!(SECTION_COUNT_I32.cast_unsigned() as usize == SECTION_COUNT);
+    assert!(MIN_Y % SECTION_SIZE_I32 == 0);
+    assert!((MAX_Y - MIN_Y + 1).cast_unsigned() as usize == WORLD_HEIGHT);
+    assert!(WORLD_HEIGHT == SECTION_COUNT * SECTION_SIZE);
+    assert!(EMPTY_HEIGHTMAP_VALUE as i32 == MIN_Y - 1);
+};

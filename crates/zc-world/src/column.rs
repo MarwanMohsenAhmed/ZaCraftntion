@@ -2,12 +2,12 @@
 
 use std::mem::size_of;
 
-use zc_registry::{BlockStateId, Registry};
+use zc_registry::{BlockDef, BlockStateId, Registry};
 
 use crate::{
     column_index, ChunkSection, WorldError, ABOVE_WORLD_SKY_LIGHT, BELOW_WORLD_SKY_LIGHT,
     COLUMN_AREA, EMPTY_HEIGHTMAP_VALUE, MAX_Y, MIN_Y, SECTION_COUNT, SECTION_SIZE,
-    UNLOADED_BLOCK_LIGHT,
+    SECTION_SIZE_I32, UNLOADED_BLOCK_LIGHT,
 };
 
 /// A vertical 16×256×16 chunk column spanning `Y = MIN_Y..=MAX_Y` (`-64..=191`).
@@ -61,6 +61,10 @@ impl ChunkColumn {
         &self.sections
     }
 
+    pub(crate) fn sections_mut(&mut self) -> &mut [ChunkSection; SECTION_COUNT] {
+        &mut self.sections
+    }
+
     /// Reads the [`BlockStateId`] at column-local `(lx, lz)` and world `y`.
     ///
     /// Returns [`BlockStateId::AIR`] if `y` is outside `[MIN_Y, MAX_Y]`.
@@ -76,7 +80,7 @@ impl ChunkColumn {
         if !(MIN_Y..=MAX_Y).contains(&y) {
             return BlockStateId::AIR;
         }
-        let rel_y = (y - MIN_Y) as usize;
+        let rel_y = (y - MIN_Y).cast_unsigned() as usize;
         self.sections[rel_y >> 4].get_block(lx, rel_y & 15, lz)
     }
 
@@ -105,12 +109,28 @@ impl ChunkColumn {
             return Err(WorldError::UnknownBlockState(id));
         };
 
-        let rel_y = (y - MIN_Y) as usize;
-        let prev = self.sections[rel_y >> 4].set_block(lx, rel_y & 15, lz, id);
+        let rel_y = (y - MIN_Y).cast_unsigned() as usize;
+        Ok(self.set_block_prevalidated(lx, rel_y >> 4, rel_y & 15, lz, y, id, new_def, registry))
+    }
+
+    /// Internal fast path for `World::set_block` after bounds and registry validation.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn set_block_prevalidated(
+        &mut self,
+        lx: usize,
+        sy: usize,
+        ly: usize,
+        lz: usize,
+        y: i32,
+        id: BlockStateId,
+        new_def: &BlockDef,
+        registry: &Registry,
+    ) -> BlockStateId {
+        let prev = self.sections[sy].set_block(lx, ly, lz, id);
 
         if prev != id {
             let col_idx = column_index(lx, lz);
-            let y_i16 = y as i16;
+            let y_i16 = world_y_to_i16(y);
 
             // Update motion-blocking heightmap.
             if new_def.is_motion_blocking() {
@@ -119,9 +139,7 @@ impl ChunkColumn {
                 }
             } else if self.motion_blocking[col_idx] == y_i16 {
                 self.motion_blocking[col_idx] = self.scan_highest_matching(lx, lz, y - 1, |bid| {
-                    registry
-                        .get(bid)
-                        .is_some_and(zc_registry::BlockDef::is_motion_blocking)
+                    registry.get(bid).is_some_and(BlockDef::is_motion_blocking)
                 });
             }
 
@@ -132,14 +150,12 @@ impl ChunkColumn {
                 }
             } else if self.light_blocking[col_idx] == y_i16 {
                 self.light_blocking[col_idx] = self.scan_highest_matching(lx, lz, y - 1, |bid| {
-                    registry
-                        .get(bid)
-                        .is_some_and(zc_registry::BlockDef::is_light_blocking)
+                    registry.get(bid).is_some_and(BlockDef::is_light_blocking)
                 });
             }
         }
 
-        Ok(prev)
+        prev
     }
 
     /// Reads sky light (`0..=15`) at column-local `(lx, lz)` and world `y`.
@@ -161,7 +177,7 @@ impl ChunkColumn {
         if y < MIN_Y {
             return BELOW_WORLD_SKY_LIGHT;
         }
-        let rel_y = (y - MIN_Y) as usize;
+        let rel_y = (y - MIN_Y).cast_unsigned() as usize;
         self.sections[rel_y >> 4].get_sky_light(lx, rel_y & 15, lz)
     }
 
@@ -183,7 +199,7 @@ impl ChunkColumn {
         if !(MIN_Y..=MAX_Y).contains(&y) {
             return Err(WorldError::OutOfHeightBounds { y });
         }
-        let rel_y = (y - MIN_Y) as usize;
+        let rel_y = (y - MIN_Y).cast_unsigned() as usize;
         self.sections[rel_y >> 4].set_sky_light(lx, rel_y & 15, lz, level)
     }
 
@@ -202,7 +218,7 @@ impl ChunkColumn {
         if !(MIN_Y..=MAX_Y).contains(&y) {
             return UNLOADED_BLOCK_LIGHT;
         }
-        let rel_y = (y - MIN_Y) as usize;
+        let rel_y = (y - MIN_Y).cast_unsigned() as usize;
         self.sections[rel_y >> 4].get_block_light(lx, rel_y & 15, lz)
     }
 
@@ -224,7 +240,7 @@ impl ChunkColumn {
         if !(MIN_Y..=MAX_Y).contains(&y) {
             return Err(WorldError::OutOfHeightBounds { y });
         }
-        let rel_y = (y - MIN_Y) as usize;
+        let rel_y = (y - MIN_Y).cast_unsigned() as usize;
         self.sections[rel_y >> 4].set_block_light(lx, rel_y & 15, lz, level)
     }
 
@@ -259,42 +275,46 @@ impl ChunkColumn {
     }
 
     /// Recomputes both heightmaps from scratch across all 256 columns using `registry`.
+    ///
+    /// Scans sections top-down in native YZX memory order (skipping empty sections in O(1)) and
+    /// stops as soon as every column has resolved both heights.
     pub fn recompute_heightmaps(&mut self, registry: &Registry) {
-        for lz in 0..SECTION_SIZE {
-            for lx in 0..SECTION_SIZE {
-                let col_idx = column_index(lx, lz);
-                let mut motion_y = EMPTY_HEIGHTMAP_VALUE;
-                let mut light_y = EMPTY_HEIGHTMAP_VALUE;
+        self.motion_blocking.fill(EMPTY_HEIGHTMAP_VALUE);
+        self.light_blocking.fill(EMPTY_HEIGHTMAP_VALUE);
+        let mut unresolved = COLUMN_AREA * 2;
 
-                'sections: for sy in (0..SECTION_COUNT).rev() {
-                    let section = &self.sections[sy];
-                    if section.is_empty() {
+        for sy in (0..SECTION_COUNT).rev() {
+            let Some(blocks) = self.sections[sy].blocks_raw() else {
+                continue;
+            };
+            let base_y = section_base_y(sy);
+            for ly in (0..SECTION_SIZE).rev() {
+                let y_i16 = world_y_to_i16(base_y + local_coord_to_i32(ly));
+                let layer_offset = ly << 8;
+                for col_idx in 0..COLUMN_AREA {
+                    let raw = blocks[layer_offset | col_idx];
+                    if raw == 0 {
                         continue;
                     }
-                    let base_y = MIN_Y + (sy as i32) * (SECTION_SIZE as i32);
-                    for ly in (0..SECTION_SIZE).rev() {
-                        let id = section.get_block(lx, ly, lz);
-                        if id.is_air() {
-                            continue;
+                    let need_motion = self.motion_blocking[col_idx] == EMPTY_HEIGHTMAP_VALUE;
+                    let need_light = self.light_blocking[col_idx] == EMPTY_HEIGHTMAP_VALUE;
+                    if !need_motion && !need_light {
+                        continue;
+                    }
+                    if let Some(def) = registry.get(BlockStateId::new(raw)) {
+                        if need_motion && def.is_motion_blocking() {
+                            self.motion_blocking[col_idx] = y_i16;
+                            unresolved -= 1;
                         }
-                        if let Some(def) = registry.get(id) {
-                            let y_i16 = (base_y + ly as i32) as i16;
-                            if motion_y == EMPTY_HEIGHTMAP_VALUE && def.is_motion_blocking() {
-                                motion_y = y_i16;
-                            }
-                            if light_y == EMPTY_HEIGHTMAP_VALUE && def.is_light_blocking() {
-                                light_y = y_i16;
-                            }
-                            if motion_y != EMPTY_HEIGHTMAP_VALUE && light_y != EMPTY_HEIGHTMAP_VALUE
-                            {
-                                break 'sections;
-                            }
+                        if need_light && def.is_light_blocking() {
+                            self.light_blocking[col_idx] = y_i16;
+                            unresolved -= 1;
+                        }
+                        if unresolved == 0 {
+                            return;
                         }
                     }
                 }
-
-                self.motion_blocking[col_idx] = motion_y;
-                self.light_blocking[col_idx] = light_y;
             }
         }
     }
@@ -326,25 +346,28 @@ impl ChunkColumn {
             return EMPTY_HEIGHTMAP_VALUE;
         }
         let clamped_start = start_y.min(MAX_Y);
-        let start_rel = (clamped_start - MIN_Y) as usize;
-        let start_sy = start_rel >> 4;
-        let start_ly = start_rel & 15;
+        let rel_offset = (clamped_start - MIN_Y).cast_unsigned() as usize;
+        let top_section = rel_offset >> 4;
+        let top_local = rel_offset & 15;
+        let col_offset = column_index(lx, lz);
 
-        for sy in (0..=start_sy).rev() {
-            let section = &self.sections[sy];
-            if section.is_empty() {
+        for sy in (0..=top_section).rev() {
+            let Some(blocks) = self.sections[sy].blocks_raw() else {
                 continue;
-            }
-            let max_ly = if sy == start_sy {
-                start_ly
+            };
+            let max_ly = if sy == top_section {
+                top_local
             } else {
                 SECTION_SIZE - 1
             };
-            let base_y = MIN_Y + (sy as i32) * (SECTION_SIZE as i32);
+            let base_y = section_base_y(sy);
             for ly in (0..=max_ly).rev() {
-                let id = section.get_block(lx, ly, lz);
-                if !id.is_air() && predicate(id) {
-                    return (base_y + ly as i32) as i16;
+                let raw = blocks[(ly << 8) | col_offset];
+                if raw != 0 {
+                    let id = BlockStateId::new(raw);
+                    if predicate(id) {
+                        return world_y_to_i16(base_y + local_coord_to_i32(ly));
+                    }
                 }
             }
         }
@@ -356,4 +379,25 @@ impl Default for ChunkColumn {
     fn default() -> Self {
         Self::new()
     }
+}
+
+#[inline]
+#[allow(clippy::cast_possible_truncation)]
+const fn world_y_to_i16(y: i32) -> i16 {
+    debug_assert!(y >= MIN_Y && y <= MAX_Y);
+    y as i16
+}
+
+#[inline]
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+const fn local_coord_to_i32(local: usize) -> i32 {
+    debug_assert!(local < SECTION_SIZE);
+    local as i32
+}
+
+#[inline]
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+const fn section_base_y(sy: usize) -> i32 {
+    debug_assert!(sy < SECTION_COUNT);
+    MIN_Y + (sy as i32) * SECTION_SIZE_I32
 }

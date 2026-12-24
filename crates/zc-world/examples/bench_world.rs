@@ -74,7 +74,7 @@ fn bench_snapshots(world: &World) -> (u32, Duration) {
         let col = world.get_chunk(cp).unwrap();
         for sy in 0..SECTION_COUNT {
             if !col.section(sy).unwrap().is_empty() {
-                non_empty_sections.push(SectionPos::new(cp.x, sy as i32, cp.z));
+                non_empty_sections.push(SectionPos::new(cp.x, i32::try_from(sy).unwrap(), cp.z));
             }
         }
     }
@@ -87,7 +87,7 @@ fn bench_snapshots(world: &World) -> (u32, Duration) {
     }
     let elapsed = start.elapsed();
     black_box(acc);
-    (non_empty_sections.len() as u32, elapsed)
+    (u32::try_from(non_empty_sections.len()).unwrap(), elapsed)
 }
 
 fn print_row(label: &str, ops: u32, elapsed: Duration) {
@@ -115,7 +115,8 @@ fn main() {
     let hash_elapsed = t_hash.elapsed();
 
     let mem_bytes = world.memory_bytes();
-    let mem_mib = f64::from(mem_bytes as u32) / (1024.0 * 1024.0);
+    #[allow(clippy::cast_precision_loss)]
+    let mem_mib = (mem_bytes as f64) / (1024.0 * 1024.0);
 
     println!(
         "zc-world benchmark (5x5 chunks = {} chunks, {} non-empty sections)",
