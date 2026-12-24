@@ -43,5 +43,5 @@
 
 ## Rendering Notes
 
-- `grass_top.png` and `leaves_transparent.png` are pre-tinted green upstream; `zc-render`'s R4a shader applies biome tint multiplication on `GRASS_TOP`, `OAK_LEAVES`, and `WATER`, which darkens pre-tinted green/blue tiles slightly.
+- `grass_top.png`, `leaves_transparent.png`, and `water.png` are pre-tinted upstream; `pack.toml` sets `grass_top = false`, `oak_leaves = false`, and `water = false` under `[tint]` so `zc-render`'s shader skips vertex biome-tint multiplication for those tiles (preserving `grass_top` / `dirt_grass` colour parity and foliage brightness).
 - `water.png` is opaque (`alpha = 255`) upstream; it renders as opaque water in the fluid pass without modifying the upstream CC0 PNG.

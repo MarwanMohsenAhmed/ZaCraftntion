@@ -554,15 +554,6 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let event_loop = match EventLoop::new() {
-        Ok(el) => el,
-        Err(e) => {
-            eprintln!("Error: failed to initialize event loop: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    event_loop.set_control_flow(ControlFlow::Poll);
-
     let (atlas, pack_summary) = if let Some(ref pack_dir) = args.resource_pack {
         match load_resource_pack(pack_dir) {
             Ok((loaded, summary)) => (loaded, Some(summary)),
@@ -577,6 +568,15 @@ fn main() -> ExitCode {
     } else {
         (ProceduralAtlas::generate(), None)
     };
+
+    let event_loop = match EventLoop::new() {
+        Ok(el) => el,
+        Err(e) => {
+            eprintln!("Error: failed to initialize event loop: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    event_loop.set_control_flow(ControlFlow::Poll);
 
     let mut app = ViewerApp::new(args, atlas, pack_summary);
     if let Err(e) = event_loop.run_app(&mut app) {

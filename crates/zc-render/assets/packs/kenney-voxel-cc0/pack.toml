@@ -2,6 +2,7 @@
 # Format: documented TOML-subset parsed by zc-render::resource_pack (no external parser crate).
 
 [pack]
+format_version = 1
 name = "Kenney Voxel Pack (CC0)"
 license = "CC0-1.0"
 author = "Kenney Vleugels (Kenney, https://kenney.nl)"
@@ -28,3 +29,10 @@ coal_ore = "tiles/stone_coal.png"
 iron_ore = "tiles/stone_iron.png"
 gold_ore = "tiles/stone_gold.png"
 diamond_ore = "tiles/stone_diamond.png"
+
+[tint]
+# Upstream Kenney tiles are already coloured (pre-tinted green/cyan), so disable
+# vertex biome-tint multiplication to prevent double-tinting and grass_top/grass_side mismatch.
+grass_top = false
+oak_leaves = false
+water = false

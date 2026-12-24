@@ -5,9 +5,9 @@
 `zc-render` is the `wgpu`-based voxel renderer for ZaCraftntion (R4a: first picture + R4b: resource-pack loader). It owns:
 - `wgpu` instance/surface/adapter/device setup, depth buffer (`Depth32Float`), and resize/suboptimal/surface-loss recovery (`Renderer`, `RendererConfig`, `AdapterSummary`, `RenderError`).
 - Exact 28-byte vertex layout matching `zc-meshing`'s `Vertex` contract (`VERTEX_ATTRIBUTES`, `vertex_buffer_layout`).
-- 28-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×4` grid of `32×32` cells = `256×128` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`), populated either procedurally (default) or from a folder resource pack (`load_resource_pack`, `ProceduralAtlas::from_resource_pack`) with per-tile procedural fallback.
+- 28-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×4` grid of `32×32` cells = `256×128` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`), populated either procedurally (default) or from a folder/in-memory resource pack (`load_resource_pack`, `load_resource_pack_from_memory`, `ProceduralAtlas::from_resource_pack`) with per-tile procedural fallback and optional per-tile shader tint opt-out.
 - Three render pipelines executed in a single render pass: `Opaque` (depth write on), `Cutout` (alpha-test `discard`, depth write on), and `Translucent` + `Fluid` (depth write off, alpha blend, back-to-front sorted).
-- WGSL shader (`SHADER_SOURCE`) with directional face shading, AO curve, day/night sky light + warm block light (clamped to `1.0`), emissive boost, linearized tint channels, dynamic atlas padding, and sky-matched distance fog.
+- WGSL shader (`SHADER_SOURCE`) with directional face shading, AO curve, day/night sky light + warm block light (clamped to `1.0`), emissive boost, linearized tint channels with per-tile opt-out bitmask (`atlas_params.x`), dynamic atlas padding, and sky-matched distance fog.
 - Right-handed Y-up fly camera (`Camera`, `CameraInput`) with `NaN`/`Inf` resilience, Gribb-Hartmann 6-plane frustum culling (`Frustum`, `SectionAabb`), and CPU-side section bookkeeping (`SectionBookkeeping`, `VisiblePlan`, `WorldGeometryStats`, `FrameStats`).
 - On-demand binary P6 PPM screenshot readback (`Renderer::save_screenshot_ppm`, `try_encode_ppm_p6`, `encode_ppm_p6`, `write_ppm_p6`, `padded_bytes_per_row`).
 - Hand-parsed CLI arguments (`ViewerArgs`, `CliError`), deterministic text-to-`u64` seed hashing (`parse_seed`, `hash_seed_text`), and GPU-free in-window seed state machine (`SeedController`) for `examples/viewer.rs`.
@@ -68,10 +68,11 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
 - **Sampler:** `mag_filter: Nearest` (crisp up-close voxel pixels), `min_filter: Linear`, `mipmap_filter: Linear`, `AddressMode::ClampToEdge`.
 - **Leaf cutout quality:** Transparent holes in `OAK_LEAVES` are RGB-dilated from opaque leaf neighbors before downsampling (preventing black fringes under linear filtering), and each mip level applies binary-search alpha scaling (`[0.5, 4.0]`) to preserve base-level `alpha >= 128` cutout coverage.
 
-### Resource-Pack Format, Resize Policy & Bundled CC0 Pack (R4b)
-- **Folder layout:** A resource pack is a directory containing `pack.toml` and relative PNG tile files (no external TOML/serde crate; parsed directly by `ResourcePackManifest::parse`).
+### Resource-Pack Format, Security, Resize Policy & Bundled CC0 Pack (R4b)
+- **Folder layout & manifest schema:** A resource pack is a directory containing `pack.toml` and relative PNG tile files (no external TOML/serde crate; parsed directly by `ResourcePackManifest::parse`). Leading UTF-8 BOM is accepted; duplicate sections, duplicate keys in `[pack]`/`[tiles]`/`[tint]`, and unescaped inner quotes are rejected.
   ```toml
   [pack]
+  format_version = 1
   name = "Kenney Voxel Pack (CC0)"
   license = "CC0-1.0"
   author = "Kenney Vleugels (Kenney, https://kenney.nl)"
@@ -80,14 +81,26 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
   [tiles]
   stone = "tiles/stone.png"
   oak_leaves = "tiles/leaves_transparent.png"
+
+  [tint]
+  # Optional per-tile shader tint opt-out for pre-tinted packs (default: true).
+  grass_top = false
+  oak_leaves = false
+  water = false
   ```
-- **Per-tile procedural fallback:** Any of the 28 canonical tile names (`TILE_NAMES`: `missing`, `stone`, `dirt`, `grass_top`, `grass_side`, `sand`, `gravel`, `bedrock`, `cobblestone`, `oak_log_end`, `oak_log_side`, `oak_leaves`, `oak_planks`, `glass`, `water`, `lava`, `coal_ore`, `iron_ore`, `gold_ore`, `diamond_ore`, `torch_top`, `torch_side`, `torch_bottom`, `lantern_cap`, `lantern_side`, `glowstone`, `redstone_lamp_off`, `redstone_lamp_on`) omitted from `[tiles]` falls back seamlessly to `ProceduralAtlas::generate()`.
+- **Per-tile procedural fallback:** Any of the 28 canonical tile names (`TILE_NAMES`: `missing`, `stone`, `dirt`, `grass_top`, `grass_side`, `sand`, `gravel`, `bedrock`, `cobblestone`, `oak_log_end`, `oak_log_side`, `oak_leaves`, `oak_planks`, `glass`, `water`, `lava`, `coal_ore`, `iron_ore`, `gold_ore`, `diamond_ore`, `torch_top`, `torch_side`, `torch_bottom`, `lantern_cap`, `lantern_side`, `glowstone`, `redstone_lamp_off`, `redstone_lamp_on`) omitted from `[tiles]` falls back seamlessly to `ProceduralAtlas::generate()`. A compile-time `const` assertion locks every `zc_meshing::tiles::*` ID to its exact index in `TILE_NAMES`.
+- **Per-tile tint opt-out (`[tint]`):** Optional `<tile_name> = false` entries set bits in `ProceduralAtlas::untinted_tile_mask()` (uploaded in `FrameUniforms::atlas_params.x`). When bit `tile_id` is `1`, `shader.wgsl` skips vertex biome-tint multiplication for that tile so pre-tinted third-party packs (like Kenney's green `grass_top.png` and `leaves_transparent.png` and cyan `water.png`) do not double-tint. `ProceduralAtlas::generate()` always uses mask `0`.
+- **Security & containment (untrusted packs):**
+  - `load_resource_pack` canonicalizes the pack root, rejects symlinks on every path component of `pack.toml` and every tile path, verifies canonical targets stay inside the pack root, and requires regular files.
+  - `validate_relative_tile_path` rejects `..`, leading `/`, backslashes `\`, colons `:` (Windows drive letters and ADS on all OSes), and NUL/control characters.
+  - Bounded reads cap `pack.toml` at `MAX_MANIFEST_BYTES` (`64 KiB`), each tile file at `MAX_TILE_FILE_BYTES` (`2 MiB`), and the PNG decoder memory budget at `MAX_PNG_DECODE_BYTES` (`2 MiB`) via `png::Decoder::new_with_limits`.
+  - `load_resource_pack_from_memory` provides a pure, `std::fs`-free seam for `wasm32`, zip archives, or future Minecraft-format pack adapters.
 - **Resize / downscale policy:**
   - `16×16` native PNGs are loaded verbatim (exact 1:1 pixel fidelity).
   - Larger square power-of-two PNGs (`32×32`, `64×64`, `128×128`, `256×256` up to `MAX_TILE_SIZE = 256`) are iteratively 2×2 box-downsampled in linear RGB space with alpha-weighted colour averaging (and cutout alpha-coverage preservation for `oak_leaves`).
+  - Supported PNG colour types: RGBA, RGB, Grayscale, GrayscaleAlpha, Indexed/Palette (with or without `tRNS`), 1/2/4/8/16-bit depths (`EXPAND | STRIP_16 | ALPHA`), and Adam7 interlaced PNGs.
   - Non-square PNGs, dimensions `< 16×16`, non-power-of-two sizes, and dimensions `> 256×256` are rejected with `ResourcePackError::UnsupportedTileSize`.
-  - Path traversal (`..`, absolute paths, backslashes) is rejected with `ResourcePackError::InvalidTilePath`.
-- **Bundled default pack:** `crates/zc-render/assets/packs/kenney-voxel-cc0/` bundles 17 unmodified `128×128` CC0-1.0 PNG tiles from **Kenney Voxel Pack** by Kenney Vleugels (`https://kenney.nl/assets/voxel-pack`, licence `https://creativecommons.org/publicdomain/zero/1.0/`) alongside verbatim `LICENSE` and `CREDITS.md` (11 unmapped tiles fall back procedurally). The viewer still defaults to the procedural atlas unless `--resource-pack <dir>` is passed.
+- **Bundled default pack:** `crates/zc-render/assets/packs/kenney-voxel-cc0/` bundles 17 unmodified `128×128` CC0-1.0 PNG tiles (`71,240` bytes of PNGs; `76,096`+ bytes including metadata) from **Kenney Voxel Pack** by Kenney Vleugels (`https://kenney.nl/assets/voxel-pack`, licence `https://creativecommons.org/publicdomain/zero/1.0/`) alongside verbatim `LICENSE`, `CREDITS.md`, and `pack.toml` (`format_version = 1`, `[tint]` opt-out for `grass_top`, `oak_leaves`, `water`; 11 unmapped tiles fall back procedurally). The viewer still defaults to the procedural atlas unless `--resource-pack <dir>` is passed.
 
 ### WGSL Lighting, Tints & Fog Formula
 - `face_shade`: `Up = 1.00`, `Down = 0.50`, `South/North = 0.80`, `East/West = 0.65`.
@@ -97,13 +110,13 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
 - `blk_rgb = c(block) * vec3(1.00, 0.74, 0.42)`.
 - Non-emissive: `lit_rgb = min(max(sky_rgb, blk_rgb) + vec3(0.03, 0.035, 0.05), vec3(1.0)) * (face_shade * ao_curve)`.
 - Emissive (`(flags & 0x10) != 0`): `lit_rgb = vec3(0.95 + 0.05 * face_shade)`.
-- Linearized tints (`flags & 0x0F`): `1` Grass `(0.195, 0.571, 0.073)` (matches `GRASS_SIDE` overhang linear RGB), `2` Foliage `(0.107, 0.420, 0.047)`, `3` Water `(0.040, 0.254, 0.745)`.
+- Linearized tints (`flags & 0x0F`, skipped when bit `tile_id` is set in `atlas_params.x`): `1` Grass `(0.195, 0.571, 0.073)` (matches `GRASS_SIDE` overhang linear RGB), `2` Foliage `(0.107, 0.420, 0.047)`, `3` Water `(0.040, 0.254, 0.745)`.
 - Distance fog: smoothstep `[fog_start, fog_end]` toward `sky_color` (`fog_params.w` carries `TILE_PAD`).
 
 ### Seed Hashing Contract
-- Numeric decimal (`42`, `1_000`) and hex (`0xDEADBEEF`, `0X1234`) strings parse directly to their exact `u64` value.
-- Any non-empty non-numeric string (trimmed of surrounding whitespace) is hashed deterministically to `u64` via **FNV-1a 64-bit** (`offset = 0xCBF2_9CE4_8422_2325`, `prime = 0x0000_0100_0000_01B3`) over UTF-8 bytes (`hash_seed_text`).
-- Empty or whitespace-only strings return `Err(CliError)`.
+- Numeric decimal (`42`) and hex (`0xDEADBEEF`, `0X1234`) strings parse directly to their exact `u64` value.
+- Any non-empty non-numeric string is hashed deterministically to `u64` via **FNV-1a 64-bit** (`offset = 0xCBF2_9CE4_8422_2325`, `prime = 0x0000_0100_0000_01B3`) over UTF-8 bytes (`hash_seed_text`).
+- Empty strings return `Err(CliError)`.
 
 ## 4. Public API Reference
 
@@ -138,8 +151,8 @@ pub const DEFAULT_WIDTH: u32 = 1280;
 pub const DEFAULT_HEIGHT: u32 = 720;
 pub const MAX_SEED_INPUT_CHARS: usize = 64;
 
-pub const fn hash_seed_text(text: &str) -> u64;
-pub fn parse_seed(raw: &str) -> Result<u64, CliError>;
+pub fn hash_seed_text(text: &str) -> u64;
+pub fn parse_seed(input: &str) -> Result<u64, CliError>;
 
 pub const fn padded_bytes_per_row(width: u32) -> u32;
 pub fn try_encode_ppm_p6(width: u32, height: u32, padded_bytes: &[u8], bytes_per_row: u32, is_bgra: bool) -> io::Result<Vec<u8>>;
@@ -149,13 +162,15 @@ pub fn write_ppm_p6(path: &Path, width: u32, height: u32, padded_bytes: &[u8], b
 
 ### Core Types
 ```rust
-pub struct AtlasMipLevel { pub level: u32, pub width: u32, pub height: u32, pub tile_size: u32, pub tile_pad: u32, pub pixels: Vec<u8> }
-pub struct ProceduralAtlas { pub width: u32, pub height: u32, pub tile_count: usize, pub pixels: Vec<u8> /* + private mips */ }
+pub struct AtlasMipLevel { pub level: u32, pub width: u32, pub height: u32, pub pixels: Vec<u8> }
+pub struct ProceduralAtlas { pub width: u32, pub height: u32, pub tile_count: usize, pub pixels: Vec<u8> /* + private mips & untinted_tile_mask */ }
 impl ProceduralAtlas {
     pub fn generate() -> Self;
     pub fn from_resource_pack(dir: &Path) -> Result<(Self, ResourcePackSummary), ResourcePackError>;
     pub fn mip_levels(&self) -> &[AtlasMipLevel];
     pub fn mip_level_count(&self) -> u32;
+    pub const fn untinted_tile_mask(&self) -> u32;
+    pub const fn is_tile_tinted(&self, tile_id: u16) -> bool;
     pub fn tile_pixel(&self, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
     pub fn tile_mip_pixel(&self, level: u32, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
 }
@@ -209,6 +224,8 @@ pub struct Renderer { /* private */ }
 impl Renderer {
     pub fn new_blocking(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig) -> Result<Self, RenderError>;
     pub fn new_blocking_with_atlas(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig, atlas: &ProceduralAtlas) -> Result<Self, RenderError>;
+    pub async fn new(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig) -> Result<Self, RenderError>;
+    pub async fn new_with_atlas(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig, atlas: &ProceduralAtlas) -> Result<Self, RenderError>;
     pub fn adapter_summary(&self) -> &AdapterSummary;
     pub const fn config(&self) -> RendererConfig;
     pub fn set_config(&mut self, config: RendererConfig);
@@ -224,35 +241,42 @@ impl Renderer {
 }
 
 pub const MANIFEST_FILENAME: &str = "pack.toml";
+pub const MANIFEST_FORMAT_VERSION: u32 = 1;
 pub const MAX_TILE_SIZE: u32 = 256;
+pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
+pub const MAX_TILE_FILE_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_PNG_DECODE_BYTES: usize = 2 * 1024 * 1024;
 pub const TILE_NAMES: [&str; 28];
 pub fn tile_id_by_name(name: &str) -> Option<u16>;
 pub fn tile_name(tile_id: u16) -> Option<&'static str>;
 pub fn load_resource_pack(dir: &Path) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError>;
-pub struct ResourcePackManifest { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub tiles: BTreeMap<u16, String> }
+pub fn load_resource_pack_from_memory<F>(manifest_toml: &str, read_tile_bytes: F) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError> where F: FnMut(&str) -> Result<Vec<u8>, std::io::Error>;
+pub struct ResourcePackManifest { pub format_version: u32, pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub tiles: BTreeMap<u16, String>, pub tint_overrides: BTreeMap<u16, bool> }
+impl ResourcePackManifest {
+    pub fn parse(input: &str) -> Result<Self, ResourcePackError>;
+    pub fn untinted_tile_mask(&self) -> u32;
+}
 pub struct ResourcePackSummary { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub replaced_count: usize, pub fallback_count: usize, pub replaced_tiles: [bool; 28] }
-pub enum ResourcePackError { Io { .. }, ManifestSyntax { .. }, MissingManifestField(&'static str), UnknownTileName { .. }, DuplicateTile { .. }, InvalidTilePath { .. }, PngDecode { .. }, UnsupportedTileSize { .. } }
+pub enum ResourcePackError { Io { .. }, FileTooLarge { .. }, ManifestSyntax { .. }, MissingManifestField(&'static str), UnsupportedFormatVersion { .. }, UnknownTileName { .. }, DuplicateTile { .. }, InvalidTilePath { .. }, PngDecode { .. }, UnsupportedTileSize { .. } }
 
-pub struct ViewerArgs { pub seed: u64, pub radius: u32, pub width: u32, pub height: u32, pub resource_pack: Option<PathBuf>, pub show_help: bool }
+pub struct ViewerArgs { pub seed: u64, pub radius: u32, pub width: u32, pub height: u32, pub resource_pack: Option<PathBuf>, pub show_help: bool } // Clone, Debug, PartialEq, Eq (not Copy due to PathBuf)
 pub struct CliError { pub message: String }
-pub struct SeedController { /* private: current, label, history, editing, edit_buffer, status */ }
+pub struct SeedController { /* private */ }
 impl SeedController {
-    pub fn new(initial_seed: u64, initial_label: Option<String>) -> Self;
-    pub const fn current_seed(&self) -> u64;
-    pub fn current_label(&self) -> Option<&str>;
+    pub fn new(initial_seed: u64) -> Self;
+    pub const fn current(&self) -> u64;
     pub fn history_len(&self) -> usize;
     pub const fn is_editing(&self) -> bool;
     pub fn edit_buffer(&self) -> &str;
-    pub fn status(&self) -> Option<&str>;
     pub fn next_seed(&mut self) -> u64;
     pub fn random_seed(&mut self) -> u64;
     pub fn random_seed_from_entropy(&mut self, entropy: u64) -> u64;
     pub fn previous_seed(&mut self) -> Option<u64>;
     pub fn begin_edit(&mut self);
-    pub fn push_edit_char(&mut self, ch: char);
-    pub fn pop_edit_char(&mut self);
+    pub fn push_edit_char(&mut self, ch: char) -> bool;
+    pub fn pop_edit_char(&mut self) -> bool;
     pub fn cancel_edit(&mut self);
-    pub fn submit_edit(&mut self) -> Result<u64, CliError>;
+    pub fn submit_edit(&mut self) -> Result<Option<(u64, String)>, CliError>;
 }
 ```
 
@@ -277,7 +301,7 @@ cargo run --release -p zc-render --example viewer -- --resource-pack crates/zc-r
 cargo run --release -p zc-render --example viewer -- --seed=forest-valley --radius=2
 cargo run --release -p zc-render --example viewer -- --help
 ```
-Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <1..=6>` (default `3` = 7×7 chunks; try `--radius 2` if FPS is low), `--width <320..=7680>` (default `1280`), `--height <240..=4320>` (default `720`), `--resource-pack <dir>` (folder pack with `pack.toml`; default remains procedural), `-h`/`--help`. Startup logs print the active pack name, licence, and replaced vs procedural fallback tile counts.
+Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <1..=6>` (default `3` = 7×7 chunks; try `--radius 2` if FPS is low), `--width <320..=7680>` (default `1280`), `--height <240..=4320>` (default `720`), `--resource-pack <dir>` (folder pack with `pack.toml`; default remains procedural), `-h`/`--help`. Startup logs print the active pack name, licence, and replaced vs procedural fallback tile counts; pack loading occurs before OS event-loop initialization so invalid pack paths fail immediately with a clear diagnostic.
 
 ### In-Window Controls
 - **Left-drag mouse:** Look around (pitch clamped to `±89°`, HiDPI-normalized)
@@ -298,13 +322,15 @@ Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <
 ## 5. Data Layout and Memory
 
 - **Per-quad GPU geometry:** `4 × 28 = 112` vertex bytes + `6 × 4 = 24` index bytes = `136` bytes/quad.
-- **Procedural atlas (4 mips):** `256×128×4` (`131,072` B) + `128×64×4` (`32,768` B) + `64×32×4` (`8,192` B) + `32×16×4` (`2,048` B) = `174,080` bytes (~170 KiB).
+- **Procedural / resource-pack atlas (4 mips):** `256×128×4` (`131,072` B) + `128×64×4` (`32,768` B) + `64×32×4` (`8,192` B) + `32×16×4` (`2,048` B) = `174,080` bytes (~170 KiB).
+- **Frame uniforms (`FrameUniforms`):** `128` bytes (including `atlas_params: [u32; 4]` carrying `untinted_tile_mask` in `.x`).
 - **Dynamic section uniform buffer:** `256` bytes/slot (aligned to `min_uniform_buffer_offset_alignment`), initially `512` slots (`128` KiB), doubling automatically if visible section count exceeds capacity.
 - **Hot-path rules:** `VisiblePlan`, `section_staging`, and `section_slots` are reused across frames with zero per-frame `HashMap` or `Vec` reallocations in steady state. `upload_section` reuses existing GPU vertex/index buffers via `queue.write_buffer` when `needed <= capacity <= needed * 2`. Per-frame CPU work is `O(N)` frustum culling + `O(V log V)` distance sorting over `V` visible sections.
 
 ## 6. Errors and Edge Cases
 
 - **No GPU / driver error:** `Renderer::new_blocking` returns `Err(RenderError::NoAdapter | RequestDevice | CreateSurface | UnsupportedSurface)` with a human-readable diagnostic; `viewer.rs` prints it and exits non-zero without panicking.
+- **Hostile / malformed resource packs:** Symlinks, canonical escapes, Windows drive letters/colons, control characters, oversized manifests/PNGs, decompression bombs, corrupt CRCs, non-power-of-two/non-square dimensions, duplicate keys/sections, and unsupported `format_version` all return typed `ResourcePackError` values without panicking or reading outside the pack folder.
 - **Resize / minimize / suboptimal:** Zero-width or zero-height resize events are ignored safely; `CurrentSurfaceTexture::Lost | Outdated` and `Suboptimal` trigger `surface.configure` automatically.
 - **Screenshot format safety:** `save_screenshot_ppm` validates that the swapchain uses an 8-bit 4-channel RGBA/BGRA format and checks `device.poll()` before reading back; `try_encode_ppm_p6` validates buffer length and row stride without panicking.
 - **Empty sections:** `upload_section` drops any prior GPU buffers for `mesh.pos` and allocates nothing.
@@ -312,7 +338,7 @@ Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <
 
 ## 7. Testing
 
-CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-test (**23 integration tests + 1 doc-test = 24 tests, all passing** without a GPU):
+CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-test (**29 integration tests + 1 doc-test = 30 tests, all passing** without a GPU):
 1. `test_01_vertex_layout_matches_meshing_contract` — verifies 28-byte stride, offsets `0/12/20/24`, formats, and little-endian byte packing.
 2. `test_02_camera_movement_pitch_clamp_and_matrices` — verifies forward/right basis, `±89°` pitch clamp, sprint movement, and finite matrices (including degenerate aspect).
 3. `test_03_frustum_culling_front_back_and_edges` — verifies in-front drawn, containing kept, behind/side culled, near-plane straddling kept conservatively.
@@ -336,16 +362,25 @@ CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-t
 21. `test_21_resource_pack_mip_chain_padding_and_zero_bleed` — verifies all 4 mip levels (`8/4/2/1` pads) remain bleed-free with contrasting loaded tiles.
 22. `test_22_bundled_kenney_cc0_pack_loads_cleanly` — verifies the bundled `kenney-voxel-cc0` pack (`17` replaced, `11` fallback, leaf cutout + glass transparency, fallback equality).
 23. `test_23_cli_resource_pack_flag_parsing_and_help` — verifies `--resource-pack <dir>`, `--resource-pack=<dir>`, empty/missing value errors, and `--help` text.
+24. `test_24_roast_hostile_manifest_duplicates_quotes_bom_version_and_limits` — verifies duplicate `[pack]` keys, duplicate sections, trailing header garbage, unescaped inner quotes, UTF-8 BOM support, `format_version` bounds, `[tint]` errors, and `MAX_MANIFEST_BYTES` enforcement.
+25. `test_25_roast_path_traversal_windows_prefixes_control_chars_and_symlinks` — verifies cross-platform rejection of Windows drive letters/ADS colons/NUL/control chars and Unix symlink escapes (file, directory, manifest).
+26. `test_26_roast_png_format_variants_interlace_crc_and_size_limit` — verifies 16-bit RGBA, 24-bit RGB, 8-bit & 4-bit Grayscale, GrayscaleAlpha, Indexed+`tRNS`, genuine Adam7 interlaced RGBA PNG, corrupt CRC rejection, and `MAX_TILE_FILE_BYTES` enforcement.
+27. `test_27_roast_exact_linear_rgb_and_alpha_weighted_downsampling` — verifies exact linear-RGB 50% gray (`188`, not naive `128`) and alpha-weighted RGB preservation (`[0, 255, 0, 64]`, zero transparent-black darkening).
+28. `test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity` — verifies procedural mask `0`, Kenney `[tint]` opt-out bitmask for `grass_top`/`oak_leaves`/`water`, and byte-identical parity between `load_resource_pack_from_memory` and `load_resource_pack`.
+29. `test_29_roast_bundled_kenney_pack_inventory_and_hash_guard` — verifies exact 17-file inventory under `tiles/` and deterministic FNV-1a integrity hashes for `LICENSE` and all 17 PNGs.
 
 ## 8. Known Limits and Extension Points
 
-- **Known limits (R4a/R4b):** No shadows, no animated water/lava strips, no per-tile untinted flag for pre-tinted third-party grass/leaves, no per-quad translucent sorting within a section (section-level back-to-front only), no block interaction or collision, no HUD text overlay (seed & stats live in window title + console).
+- **Known limits (R4a/R4b):** No shadows, no animated water/lava strips, Kenney `water.png` is opaque (`alpha = 255`) upstream and renders opaque without modifying the CC0 asset, no per-quad translucent sorting within a section (section-level back-to-front only), no block interaction or collision, no HUD text overlay (seed & stats live in window title + console).
 - **What `zc-game` may rely on:**
   - `Renderer` is decoupled from `winit` (accepts any `wgpu::SurfaceTarget<'static>`).
   - `upload_section` / `remove_section` / `clear_sections` / `contains_section` support incremental dirty-section streaming from `World::consume_dirty()` with in-place GPU buffer reuse.
-  - `SectionBookkeeping`, `Camera`, `Frustum`, `ProceduralAtlas`, `SeedController`, and `parse_seed` have zero GPU dependencies and remain unit-testable headless.
+  - `SectionBookkeeping`, `Camera`, `Frustum`, `ProceduralAtlas`, `load_resource_pack_from_memory`, `SeedController`, and `parse_seed` have zero GPU or filesystem dependencies and remain unit-testable headless and on `wasm32`.
 
 ## 9. Versioning
 
-- **Breaking changes:** Changing `VERTEX_ATTRIBUTES` / 28-byte stride, changing `Renderer` public signatures, changing `RenderError` variants, changing `ProceduralAtlas` tile ID indexing relative to `zc_meshing::tiles::*`, or changing `hash_seed_text` (FNV-1a 64-bit) seed mapping.
-- **On-disk/wire formats:** Binary PPM (`P6`, 8-bit RGB) written by `save_screenshot_ppm`.
+- **Breaking changes:** Changing `VERTEX_ATTRIBUTES` / 28-byte stride, changing `Renderer` public signatures, changing `RenderError` or `ResourcePackError` variants, changing `ProceduralAtlas` tile ID indexing relative to `zc_meshing::tiles::*`, or changing `hash_seed_text` (FNV-1a 64-bit) seed mapping.
+- **R4b / R4b-roast API notes:**
+  - `ViewerArgs` dropped `Copy` in R4b when `pub resource_pack: Option<PathBuf>` was added (remains `Clone, Debug, PartialEq, Eq`).
+  - R4b mini-roast added `ResourcePackError::FileTooLarge` and `ResourcePackError::UnsupportedFormatVersion`, plus `format_version: u32` and `tint_overrides: BTreeMap<u16, bool>` on `ResourcePackManifest` (for manifest schema evolution and pre-tinted pack opt-out).
+- **On-disk/wire formats:** Binary PPM (`P6`, 8-bit RGB) written by `save_screenshot_ppm`; `pack.toml` (`format_version = 1`) read by `resource_pack`.

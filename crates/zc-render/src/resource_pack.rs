@@ -5,6 +5,7 @@
 //! more PNG tile files referenced by relative paths:
 //! ```toml
 //! [pack]
+//! format_version = 1
 //! name = "My Voxel Pack"
 //! license = "CC0-1.0"
 //! author = "Artist Name"
@@ -13,6 +14,12 @@
 //! [tiles]
 //! stone = "tiles/stone.png"
 //! dirt = "tiles/dirt.png"
+//!
+//! [tint]
+//! # Optional: disable shader biome-tint multiplication for pre-tinted tiles.
+//! grass_top = false
+//! oak_leaves = false
+//! water = false
 //! ```
 //!
 //! # Resize / Downscale Policy
@@ -28,13 +35,25 @@
 //!   [`MAX_TILE_SIZE`] (`256×256`) return
 //!   [`ResourcePackError::UnsupportedTileSize`].
 //!
+//! # Security & Containment
+//! User-supplied packs are untrusted input:
+//! - Manifest and tile file reads are bounded ([`MAX_MANIFEST_BYTES`],
+//!   [`MAX_TILE_FILE_BYTES`]) and PNG decoder memory is capped
+//!   ([`MAX_PNG_DECODE_BYTES`]).
+//! - Relative paths reject `..`, leading `/`, backslashes `\`, colons `:`
+//!   (Windows drive letters and alternate data streams), NUL/control characters,
+//!   symlinks along any component, non-regular files, and canonical targets
+//!   outside the pack directory.
+//! - For `wasm32` or archive/adapter loaders without `std::fs`, use
+//!   [`load_resource_pack_from_memory`].
+//!
 //! Any builtin tile omitted from `[tiles]` falls back cleanly to the
 //! corresponding procedural tile from [`ProceduralAtlas`].
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs;
-use std::io::Cursor;
+use std::fs::{self, File};
+use std::io::{self, Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 
 use zc_meshing::{tiles, BUILTIN_TILE_COUNT};
@@ -46,8 +65,20 @@ use crate::atlas::{
 /// Manifest filename expected at the root of a resource-pack directory.
 pub const MANIFEST_FILENAME: &str = "pack.toml";
 
+/// Highest `pack.toml` `format_version` supported by this loader.
+pub const MANIFEST_FORMAT_VERSION: u32 = 1;
+
 /// Maximum accepted square PNG dimension (`256×256` pixels).
 pub const MAX_TILE_SIZE: u32 = 256;
+
+/// Maximum allowed `pack.toml` size in bytes (`64 KiB`).
+pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
+
+/// Maximum allowed compressed PNG file size per tile in bytes (`2 MiB`).
+pub const MAX_TILE_FILE_BYTES: usize = 2 * 1024 * 1024;
+
+/// Maximum memory budget granted to the PNG decoder per tile (`2 MiB`).
+pub const MAX_PNG_DECODE_BYTES: usize = 2 * 1024 * 1024;
 
 /// Canonical manifest tile names indexed by `zc_meshing::tiles::*` ID (`0..=27`).
 pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
@@ -81,6 +112,41 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "redstone_lamp_on",
 ];
 
+// Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
+// locked to its exact index in `TILE_NAMES` and fit inside a 32-bit tint mask.
+const _: () = {
+    assert!(BUILTIN_TILE_COUNT == 28);
+    assert!(BUILTIN_TILE_COUNT <= 32);
+    assert!(tiles::MISSING == 0);
+    assert!(tiles::STONE == 1);
+    assert!(tiles::DIRT == 2);
+    assert!(tiles::GRASS_TOP == 3);
+    assert!(tiles::GRASS_SIDE == 4);
+    assert!(tiles::SAND == 5);
+    assert!(tiles::GRAVEL == 6);
+    assert!(tiles::BEDROCK == 7);
+    assert!(tiles::COBBLESTONE == 8);
+    assert!(tiles::OAK_LOG_END == 9);
+    assert!(tiles::OAK_LOG_SIDE == 10);
+    assert!(tiles::OAK_LEAVES == 11);
+    assert!(tiles::OAK_PLANKS == 12);
+    assert!(tiles::GLASS == 13);
+    assert!(tiles::WATER == 14);
+    assert!(tiles::LAVA == 15);
+    assert!(tiles::COAL_ORE == 16);
+    assert!(tiles::IRON_ORE == 17);
+    assert!(tiles::GOLD_ORE == 18);
+    assert!(tiles::DIAMOND_ORE == 19);
+    assert!(tiles::TORCH_TOP == 20);
+    assert!(tiles::TORCH_SIDE == 21);
+    assert!(tiles::TORCH_BOTTOM == 22);
+    assert!(tiles::LANTERN_CAP == 23);
+    assert!(tiles::LANTERN_SIDE == 24);
+    assert!(tiles::GLOWSTONE == 25);
+    assert!(tiles::REDSTONE_LAMP_OFF == 26);
+    assert!(tiles::REDSTONE_LAMP_ON == 27);
+};
+
 /// Resolves a manifest tile name (e.g. `"stone"`, `"oak_leaves"`) to its
 /// `zc_meshing::tiles::*` ID (`0..28`).
 #[must_use]
@@ -105,7 +171,14 @@ pub enum ResourcePackError {
         /// Path that failed to open or read.
         path: PathBuf,
         /// Underlying OS I/O error.
-        source: std::io::Error,
+        source: io::Error,
+    },
+    /// Manifest or tile file exceeds the configured byte limit.
+    FileTooLarge {
+        /// Path or logical tile path that exceeded the cap.
+        path: PathBuf,
+        /// Maximum permitted size in bytes.
+        max_bytes: usize,
     },
     /// Manifest syntax error on a specific 1-based line.
     ManifestSyntax {
@@ -116,28 +189,35 @@ pub enum ResourcePackError {
     },
     /// Required field missing from the `[pack]` header section.
     MissingManifestField(&'static str),
-    /// Unrecognized tile name inside `[tiles]`.
+    /// Manifest `format_version` is unsupported (`0` or newer than [`MANIFEST_FORMAT_VERSION`]).
+    UnsupportedFormatVersion {
+        /// Requested `format_version` value from `pack.toml`.
+        version: u32,
+        /// Maximum version supported by this build.
+        max_supported: u32,
+    },
+    /// Unrecognized tile name inside `[tiles]` or `[tint]`.
     UnknownTileName {
         /// 1-based line number in `pack.toml`.
         line: usize,
         /// Unknown tile key.
         name: String,
     },
-    /// Duplicate tile mapping inside `[tiles]`.
+    /// Duplicate tile mapping inside `[tiles]` or `[tint]`.
     DuplicateTile {
         /// 1-based line number in `pack.toml`.
         line: usize,
         /// Repeated tile key.
         name: String,
     },
-    /// Unsafe or invalid relative tile path (e.g. absolute path or `..`).
+    /// Unsafe or invalid relative tile path (e.g. `..`, absolute path, drive letter, symlink escape).
     InvalidTilePath {
         /// Tile name whose path was rejected.
         tile: String,
         /// Raw path string from the manifest.
         path: String,
     },
-    /// PNG decoding failed (corrupt header, truncated data, invalid chunks).
+    /// PNG decoding failed (corrupt header, truncated data, invalid chunks, or memory limit hit).
     PngDecode {
         /// Tile name being decoded.
         tile: String,
@@ -165,6 +245,13 @@ impl fmt::Display for ResourcePackError {
             Self::Io { path, source } => {
                 write!(f, "failed to read '{}': {source}", path.display())
             }
+            Self::FileTooLarge { path, max_bytes } => {
+                write!(
+                    f,
+                    "file '{}' exceeds maximum allowed size of {max_bytes} bytes",
+                    path.display()
+                )
+            }
             Self::ManifestSyntax { line, message } => {
                 write!(f, "{MANIFEST_FILENAME}:{line}: {message}")
             }
@@ -172,6 +259,15 @@ impl fmt::Display for ResourcePackError {
                 write!(
                     f,
                     "{MANIFEST_FILENAME}: missing required [pack] field '{field}'"
+                )
+            }
+            Self::UnsupportedFormatVersion {
+                version,
+                max_supported,
+            } => {
+                write!(
+                    f,
+                    "{MANIFEST_FILENAME}: unsupported format_version {version} (supported: 1..={max_supported})"
                 )
             }
             Self::UnknownTileName { line, name } => {
@@ -186,7 +282,7 @@ impl fmt::Display for ResourcePackError {
             Self::InvalidTilePath { tile, path } => {
                 write!(
                     f,
-                    "invalid relative path '{path}' for tile '{tile}' (must stay inside pack directory)"
+                    "invalid relative path '{path}' for tile '{tile}' (must be a safe relative path inside pack directory)"
                 )
             }
             Self::PngDecode {
@@ -226,9 +322,11 @@ impl std::error::Error for ResourcePackError {
     }
 }
 
-/// Parsed `pack.toml` manifest metadata and tile file mapping.
+/// Parsed `pack.toml` manifest metadata, tile file mapping, and tint overrides.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResourcePackManifest {
+    /// Manifest schema version (defaults to `1` when omitted).
+    pub format_version: u32,
     /// Human-readable pack display name.
     pub name: String,
     /// SPDX or clear licence identifier (e.g. `"CC0-1.0"`, `"CC-BY-4.0"`).
@@ -239,24 +337,36 @@ pub struct ResourcePackManifest {
     pub source: Option<String>,
     /// Deterministic mapping of builtin tile ID (`0..28`) to relative PNG path.
     pub tiles: BTreeMap<u16, String>,
+    /// Optional per-tile shader tint toggles (`false` disables vertex biome tint
+    /// for pre-tinted third-party tiles such as grass, leaves, or water).
+    pub tint_overrides: BTreeMap<u16, bool>,
 }
 
 impl ResourcePackManifest {
     /// Parses a `pack.toml` manifest string without external parser crates.
+    #[allow(clippy::too_many_lines)] // flat state-machine dispatch for [pack], [tiles], [tint]
     pub fn parse(input: &str) -> Result<Self, ResourcePackError> {
         #[derive(Copy, Clone, PartialEq, Eq)]
         enum Section {
             None,
             Pack,
             Tiles,
+            Tint,
         }
 
+        let input = input.strip_prefix('\u{feff}').unwrap_or(input);
         let mut section = Section::None;
+        let mut seen_pack = false;
+        let mut seen_tiles = false;
+        let mut seen_tint = false;
+
+        let mut format_version: Option<u32> = None;
         let mut name: Option<String> = None;
         let mut license: Option<String> = None;
         let mut author: Option<String> = None;
         let mut source: Option<String> = None;
         let mut tiles_map = BTreeMap::new();
+        let mut tint_overrides = BTreeMap::new();
 
         for (idx, raw_line) in input.lines().enumerate() {
             let line_no = idx + 1;
@@ -265,16 +375,52 @@ impl ResourcePackManifest {
                 continue;
             }
 
-            if trimmed.starts_with('[') && trimmed.ends_with(']') {
-                let header = trimmed[1..trimmed.len() - 1].trim();
+            if trimmed.starts_with('[') {
+                let Some(inner) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']'))
+                else {
+                    return Err(ResourcePackError::ManifestSyntax {
+                        line: line_no,
+                        message: "malformed section header (expected [pack], [tiles], or [tint])"
+                            .to_owned(),
+                    });
+                };
+                let header = inner.trim();
                 section = match header {
-                    "pack" => Section::Pack,
-                    "tiles" => Section::Tiles,
+                    "pack" => {
+                        if seen_pack {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: "duplicate section '[pack]'".to_owned(),
+                            });
+                        }
+                        seen_pack = true;
+                        Section::Pack
+                    }
+                    "tiles" => {
+                        if seen_tiles {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: "duplicate section '[tiles]'".to_owned(),
+                            });
+                        }
+                        seen_tiles = true;
+                        Section::Tiles
+                    }
+                    "tint" => {
+                        if seen_tint {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: "duplicate section '[tint]'".to_owned(),
+                            });
+                        }
+                        seen_tint = true;
+                        Section::Tint
+                    }
                     other => {
                         return Err(ResourcePackError::ManifestSyntax {
                             line: line_no,
                             message: format!(
-                                "unknown section '[{other}]' (expected [pack] or [tiles])"
+                                "unknown section '[{other}]' (expected [pack], [tiles], or [tint])"
                             ),
                         });
                     }
@@ -295,20 +441,52 @@ impl ResourcePackManifest {
                     message: "empty key before '='".to_owned(),
                 });
             }
-            let val = parse_manifest_value(raw_val.trim(), line_no)?;
+            let raw_val_trimmed = raw_val.trim();
 
             match section {
                 Section::None => {
                     return Err(ResourcePackError::ManifestSyntax {
                         line: line_no,
-                        message: "key-value entry outside [pack] or [tiles] section".to_owned(),
+                        message: "key-value entry outside [pack], [tiles], or [tint] section"
+                            .to_owned(),
                     });
                 }
                 Section::Pack => match key {
-                    "name" => name = Some(val),
-                    "license" => license = Some(val),
-                    "author" => author = Some(val),
-                    "source" => source = Some(val),
+                    "format_version" => {
+                        if format_version.is_some() {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: "duplicate [pack] field 'format_version'".to_owned(),
+                            });
+                        }
+                        let parsed: u32 = raw_val_trimmed.parse().map_err(|_| {
+                            ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: format!(
+                                    "invalid format_version '{raw_val_trimmed}': expected positive integer"
+                                ),
+                            }
+                        })?;
+                        if parsed == 0 || parsed > MANIFEST_FORMAT_VERSION {
+                            return Err(ResourcePackError::UnsupportedFormatVersion {
+                                version: parsed,
+                                max_supported: MANIFEST_FORMAT_VERSION,
+                            });
+                        }
+                        format_version = Some(parsed);
+                    }
+                    "name" => {
+                        set_unique_pack_field(&mut name, "name", raw_val_trimmed, line_no)?;
+                    }
+                    "license" => {
+                        set_unique_pack_field(&mut license, "license", raw_val_trimmed, line_no)?;
+                    }
+                    "author" => {
+                        set_unique_pack_field(&mut author, "author", raw_val_trimmed, line_no)?;
+                    }
+                    "source" => {
+                        set_unique_pack_field(&mut source, "source", raw_val_trimmed, line_no)?;
+                    }
                     other => {
                         return Err(ResourcePackError::ManifestSyntax {
                             line: line_no,
@@ -317,6 +495,7 @@ impl ResourcePackManifest {
                     }
                 },
                 Section::Tiles => {
+                    let val = parse_manifest_value(raw_val_trimmed, line_no)?;
                     let Some(tile_id) = tile_id_by_name(key) else {
                         return Err(ResourcePackError::UnknownTileName {
                             line: line_no,
@@ -332,6 +511,33 @@ impl ResourcePackManifest {
                     validate_relative_tile_path(key, &val)?;
                     tiles_map.insert(tile_id, val);
                 }
+                Section::Tint => {
+                    let Some(tile_id) = tile_id_by_name(key) else {
+                        return Err(ResourcePackError::UnknownTileName {
+                            line: line_no,
+                            name: key.to_owned(),
+                        });
+                    };
+                    if tint_overrides.contains_key(&tile_id) {
+                        return Err(ResourcePackError::DuplicateTile {
+                            line: line_no,
+                            name: key.to_owned(),
+                        });
+                    }
+                    let enabled = match raw_val_trimmed {
+                        "true" => true,
+                        "false" => false,
+                        other => {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: format!(
+                                    "invalid [tint] value '{other}' for tile '{key}' (expected true or false)"
+                                ),
+                            });
+                        }
+                    };
+                    tint_overrides.insert(tile_id, enabled);
+                }
             }
         }
 
@@ -343,13 +549,44 @@ impl ResourcePackManifest {
             .ok_or(ResourcePackError::MissingManifestField("license"))?;
 
         Ok(Self {
+            format_version: format_version.unwrap_or(MANIFEST_FORMAT_VERSION),
             name,
             license,
             author: author.filter(|s| !s.trim().is_empty()),
             source: source.filter(|s| !s.trim().is_empty()),
             tiles: tiles_map,
+            tint_overrides,
         })
     }
+
+    /// Computes the bitmask of tiles with shader tinting disabled (`bit i == 1`
+    /// means tile `i` skips vertex biome-tint multiplication).
+    #[must_use]
+    pub fn untinted_tile_mask(&self) -> u32 {
+        let mut mask = 0u32;
+        for (&tile_id, &enabled) in &self.tint_overrides {
+            if !enabled && usize::from(tile_id) < BUILTIN_TILE_COUNT {
+                mask |= 1u32 << tile_id;
+            }
+        }
+        mask
+    }
+}
+
+fn set_unique_pack_field(
+    slot: &mut Option<String>,
+    field: &str,
+    raw_val: &str,
+    line_no: usize,
+) -> Result<(), ResourcePackError> {
+    if slot.is_some() {
+        return Err(ResourcePackError::ManifestSyntax {
+            line: line_no,
+            message: format!("duplicate [pack] field '{field}'"),
+        });
+    }
+    *slot = Some(parse_manifest_value(raw_val, line_no)?);
+    Ok(())
 }
 
 /// Summary of a loaded resource pack for startup logging and inspection.
@@ -382,41 +619,111 @@ impl ResourcePackSummary {
     }
 }
 
-/// Loads a folder resource pack from `dir`, decoding and validating every
-/// mapped PNG and falling back per-tile to the procedural atlas for unmapped tiles.
+/// Pure, `std::fs`-free resource-pack loader seam for `wasm32`, archives,
+/// or future pack adapters (e.g. Minecraft-layout packs).
+///
+/// Parses `manifest_toml`, invokes `read_tile_bytes(relative_path)` for each
+/// mapped tile, validates PNG byte limits and dimensions, applies box
+/// downsampling and cutout coverage preservation, and falls back per-tile to
+/// [`ProceduralAtlas`] for unmapped tiles.
+pub fn load_resource_pack_from_memory<F>(
+    manifest_toml: &str,
+    mut read_tile_bytes: F,
+) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError>
+where
+    F: FnMut(&str) -> Result<Vec<u8>, io::Error>,
+{
+    if manifest_toml.len() > MAX_MANIFEST_BYTES {
+        return Err(ResourcePackError::FileTooLarge {
+            path: PathBuf::from(MANIFEST_FILENAME),
+            max_bytes: MAX_MANIFEST_BYTES,
+        });
+    }
+    let manifest = ResourcePackManifest::parse(manifest_toml)?;
+    load_manifest_with_reader(manifest, |rel_path| {
+        let bytes = read_tile_bytes(rel_path).map_err(|source| ResourcePackError::Io {
+            path: PathBuf::from(rel_path),
+            source,
+        })?;
+        if bytes.len() > MAX_TILE_FILE_BYTES {
+            return Err(ResourcePackError::FileTooLarge {
+                path: PathBuf::from(rel_path),
+                max_bytes: MAX_TILE_FILE_BYTES,
+            });
+        }
+        Ok((PathBuf::from(rel_path), bytes))
+    })
+}
+
+/// Loads a folder resource pack from `dir`, enforcing symlink/containment
+/// checks and size limits, decoding and validating every mapped PNG, and
+/// falling back per-tile to the procedural atlas for unmapped tiles.
 pub fn load_resource_pack(
     dir: &Path,
 ) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError> {
-    let manifest_path = dir.join(MANIFEST_FILENAME);
-    let manifest_text =
-        fs::read_to_string(&manifest_path).map_err(|source| ResourcePackError::Io {
-            path: manifest_path.clone(),
-            source,
-        })?;
+    let pack_root = fs::canonicalize(dir).map_err(|source| ResourcePackError::Io {
+        path: dir.to_path_buf(),
+        source,
+    })?;
+    let manifest_bytes =
+        read_bounded_contained_file(&pack_root, Path::new(MANIFEST_FILENAME), MAX_MANIFEST_BYTES)
+            .map_err(|err| map_contained_err(err, None, MANIFEST_FILENAME))?;
+    let manifest_text = String::from_utf8(manifest_bytes).map_err(|e| ResourcePackError::Io {
+        path: dir.join(MANIFEST_FILENAME),
+        source: io::Error::new(io::ErrorKind::InvalidData, e),
+    })?;
     let manifest = ResourcePackManifest::parse(&manifest_text)?;
 
+    load_manifest_with_reader(manifest, |rel_path| {
+        let full_path = dir.join(rel_path);
+        let bytes =
+            read_bounded_contained_file(&pack_root, Path::new(rel_path), MAX_TILE_FILE_BYTES)
+                .map_err(|err| map_contained_err(err, Some(rel_path), rel_path))?;
+        Ok((full_path, bytes))
+    })
+}
+
+fn load_manifest_with_reader<F>(
+    manifest: ResourcePackManifest,
+    mut read_tile: F,
+) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError>
+where
+    F: FnMut(&str) -> Result<(PathBuf, Vec<u8>), ResourcePackError>,
+{
     let mut tile_pixels: Vec<[[u8; 4]; 256]> = (0..BUILTIN_TILE_COUNT)
         .map(|idx| {
             let id = u16::try_from(idx).unwrap_or(0);
-            generate_tile_pixels(id)
+            if manifest.tiles.contains_key(&id) {
+                [[0u8; 4]; 256]
+            } else {
+                generate_tile_pixels(id)
+            }
         })
         .collect();
     let mut replaced_tiles = [false; BUILTIN_TILE_COUNT];
 
     for (&tile_id, rel_path) in &manifest.tiles {
         let name = tile_name(tile_id).unwrap_or("unknown");
-        let full_path = dir.join(rel_path);
-        let bytes = fs::read(&full_path).map_err(|source| ResourcePackError::Io {
-            path: full_path.clone(),
-            source,
-        })?;
+        // Re-validate in case a caller constructed `ResourcePackManifest` manually.
+        validate_relative_tile_path(name, rel_path)?;
+        let (display_path, bytes) = match read_tile(rel_path) {
+            Ok(v) => v,
+            Err(ResourcePackError::InvalidTilePath { path, .. }) => {
+                return Err(ResourcePackError::InvalidTilePath {
+                    tile: name.to_owned(),
+                    path,
+                });
+            }
+            Err(other) => return Err(other),
+        };
         let is_cutout = tile_id == tiles::OAK_LEAVES;
-        let decoded = decode_and_fit_tile_png(name, &full_path, &bytes, is_cutout)?;
+        let decoded = decode_and_fit_tile_png(name, &display_path, &bytes, is_cutout)?;
         tile_pixels[usize::from(tile_id)] = decoded;
         replaced_tiles[usize::from(tile_id)] = true;
     }
 
-    let atlas = ProceduralAtlas::from_tiles(&tile_pixels);
+    let untinted_mask = manifest.untinted_tile_mask();
+    let atlas = ProceduralAtlas::from_tiles_with_tint_mask(&tile_pixels, untinted_mask);
     let replaced_count = manifest.tiles.len();
     let fallback_count = BUILTIN_TILE_COUNT.saturating_sub(replaced_count);
 
@@ -433,15 +740,121 @@ pub fn load_resource_pack(
     Ok((atlas, summary))
 }
 
+enum ContainedReadError {
+    Io { path: PathBuf, source: io::Error },
+    TooLarge { path: PathBuf, max_bytes: usize },
+    EscapesPack,
+}
+
+fn map_contained_err(
+    err: ContainedReadError,
+    tile_rel: Option<&str>,
+    raw_rel: &str,
+) -> ResourcePackError {
+    match err {
+        ContainedReadError::Io { path, source } => ResourcePackError::Io { path, source },
+        ContainedReadError::TooLarge { path, max_bytes } => {
+            ResourcePackError::FileTooLarge { path, max_bytes }
+        }
+        ContainedReadError::EscapesPack => {
+            if let Some(rel) = tile_rel {
+                ResourcePackError::InvalidTilePath {
+                    tile: String::new(),
+                    path: rel.to_owned(),
+                }
+            } else {
+                ResourcePackError::Io {
+                    path: PathBuf::from(raw_rel),
+                    source: io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        "manifest symlink or path escapes pack directory",
+                    ),
+                }
+            }
+        }
+    }
+}
+
+/// Reads a regular file strictly inside `pack_root`, rejecting any symlink
+/// along `rel_path`, any canonical target outside `pack_root`, any non-regular
+/// file (directory/FIFO/device), and any content exceeding `max_bytes`.
+fn read_bounded_contained_file(
+    pack_root: &Path,
+    rel_path: &Path,
+    max_bytes: usize,
+) -> Result<Vec<u8>, ContainedReadError> {
+    let mut cur = pack_root.to_path_buf();
+    for comp in rel_path.components() {
+        match comp {
+            Component::CurDir => {}
+            Component::Normal(seg) => {
+                cur.push(seg);
+                let meta = fs::symlink_metadata(&cur).map_err(|source| ContainedReadError::Io {
+                    path: cur.clone(),
+                    source,
+                })?;
+                if meta.file_type().is_symlink() {
+                    return Err(ContainedReadError::EscapesPack);
+                }
+            }
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(ContainedReadError::EscapesPack);
+            }
+        }
+    }
+
+    let canonical = fs::canonicalize(&cur).map_err(|source| ContainedReadError::Io {
+        path: cur.clone(),
+        source,
+    })?;
+    if !canonical.starts_with(pack_root) {
+        return Err(ContainedReadError::EscapesPack);
+    }
+
+    let file = File::open(&canonical).map_err(|source| ContainedReadError::Io {
+        path: cur.clone(),
+        source,
+    })?;
+    let meta = file.metadata().map_err(|source| ContainedReadError::Io {
+        path: cur.clone(),
+        source,
+    })?;
+    if !meta.file_type().is_file() {
+        return Err(ContainedReadError::Io {
+            path: cur,
+            source: io::Error::new(io::ErrorKind::InvalidInput, "expected a regular file"),
+        });
+    }
+
+    let cap = max_bytes.saturating_add(1);
+    let mut buf = Vec::new();
+    file.take(cap as u64)
+        .read_to_end(&mut buf)
+        .map_err(|source| ContainedReadError::Io {
+            path: cur.clone(),
+            source,
+        })?;
+    if buf.len() > max_bytes {
+        return Err(ContainedReadError::TooLarge {
+            path: cur,
+            max_bytes,
+        });
+    }
+    Ok(buf)
+}
+
 /// Decodes a PNG into RGBA8 pixels, enforces the square power-of-two
-/// `16..=256` size policy, and box-downsamples larger tiles to `16×16`.
+/// `16..=256` size policy and memory caps, and box-downsamples larger tiles to `16×16`.
 fn decode_and_fit_tile_png(
     tile: &str,
     path: &Path,
     bytes: &[u8],
     is_cutout: bool,
 ) -> Result<[[u8; 4]; 256], ResourcePackError> {
-    let mut decoder = png::Decoder::new(Cursor::new(bytes));
+    let limits = png::Limits {
+        bytes: MAX_PNG_DECODE_BYTES,
+    };
+    let mut decoder = png::Decoder::new_with_limits(Cursor::new(bytes), limits);
     decoder.set_transformations(
         png::Transformations::EXPAND | png::Transformations::STRIP_16 | png::Transformations::ALPHA,
     );
@@ -473,6 +886,15 @@ fn decode_and_fit_tile_png(
             message: "PNG output buffer size overflow".to_owned(),
         });
     };
+    if buf_size > MAX_PNG_DECODE_BYTES {
+        return Err(ResourcePackError::PngDecode {
+            tile: tile.to_owned(),
+            path: path.to_path_buf(),
+            message: format!(
+                "PNG decoded buffer ({buf_size} bytes) exceeds limit ({MAX_PNG_DECODE_BYTES} bytes)"
+            ),
+        });
+    }
     let mut buf = vec![0u8; buf_size];
     let out_info = reader
         .next_frame(&mut buf)
@@ -481,6 +903,24 @@ fn decode_and_fit_tile_png(
             path: path.to_path_buf(),
             message: e.to_string(),
         })?;
+    if out_info.width != width || out_info.height != height {
+        return Err(ResourcePackError::PngDecode {
+            tile: tile.to_owned(),
+            path: path.to_path_buf(),
+            message: format!(
+                "PNG frame dimensions {}x{} do not match header {}x{}",
+                out_info.width, out_info.height, width, height
+            ),
+        });
+    }
+    if out_info.bit_depth != png::BitDepth::Eight {
+        return Err(ResourcePackError::PngDecode {
+            tile: tile.to_owned(),
+            path: path.to_path_buf(),
+            message: format!("unexpected decoded PNG bit depth {:?}", out_info.bit_depth),
+        });
+    }
+
     let raw = &buf[..out_info.buffer_size()];
     let pixel_count = (width as usize) * (height as usize);
 
@@ -499,6 +939,16 @@ fn decode_and_fit_tile_png(
         dim /= 2;
     }
 
+    if pixels.len() != 256 {
+        return Err(ResourcePackError::PngDecode {
+            tile: tile.to_owned(),
+            path: path.to_path_buf(),
+            message: format!(
+                "unexpected downsampled pixel count {} (expected 256)",
+                pixels.len()
+            ),
+        });
+    }
     let mut out = [[0u8; 4]; 256];
     out.copy_from_slice(&pixels);
     Ok(out)
@@ -556,6 +1006,11 @@ fn parse_manifest_value(raw: &str, line_no: usize) -> Result<String, ResourcePac
                         });
                     }
                 }
+            } else if ch == '"' {
+                return Err(ResourcePackError::ManifestSyntax {
+                    line: line_no,
+                    message: "unescaped '\"' inside quoted string".to_owned(),
+                });
             } else {
                 out.push(ch);
             }
@@ -572,37 +1027,39 @@ fn parse_manifest_value(raw: &str, line_no: usize) -> Result<String, ResourcePac
 }
 
 fn validate_relative_tile_path(tile: &str, raw_path: &str) -> Result<(), ResourcePackError> {
-    if raw_path.is_empty() || raw_path.contains('\\') {
-        return Err(ResourcePackError::InvalidTilePath {
-            tile: tile.to_owned(),
-            path: raw_path.to_owned(),
-        });
+    let invalid = || ResourcePackError::InvalidTilePath {
+        tile: tile.to_owned(),
+        path: raw_path.to_owned(),
+    };
+    if raw_path.is_empty()
+        || raw_path.starts_with('/')
+        || raw_path.contains('\\')
+        || raw_path.contains(':')
+        || raw_path.chars().any(char::is_control)
+    {
+        return Err(invalid());
     }
     let path = Path::new(raw_path);
     if path.is_absolute() {
-        return Err(ResourcePackError::InvalidTilePath {
-            tile: tile.to_owned(),
-            path: raw_path.to_owned(),
-        });
+        return Err(invalid());
     }
     let mut has_normal = false;
     for comp in path.components() {
         match comp {
-            Component::Normal(_) => has_normal = true,
+            Component::Normal(seg) => {
+                if seg.is_empty() {
+                    return Err(invalid());
+                }
+                has_normal = true;
+            }
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(ResourcePackError::InvalidTilePath {
-                    tile: tile.to_owned(),
-                    path: raw_path.to_owned(),
-                });
+                return Err(invalid());
             }
         }
     }
     if !has_normal {
-        return Err(ResourcePackError::InvalidTilePath {
-            tile: tile.to_owned(),
-            path: raw_path.to_owned(),
-        });
+        return Err(invalid());
     }
     Ok(())
 }

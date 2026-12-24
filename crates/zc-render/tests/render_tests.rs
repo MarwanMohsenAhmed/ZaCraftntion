@@ -1271,3 +1271,527 @@ fn test_23_cli_resource_pack_flag_parsing_and_help() {
     assert!(ViewerArgs::parse(["--resource-pack="]).is_err());
     assert!(ViewerArgs::USAGE.contains("--resource-pack"));
 }
+
+// --- R4b Mini-Roast Regression Tests ---
+
+// 24. Hostile pack.toml: duplicate [pack] keys, duplicate sections, unescaped quotes,
+//     trailing header garbage, UTF-8 BOM, format_version validation, [tint] errors, size cap.
+#[test]
+fn test_24_roast_hostile_manifest_duplicates_quotes_bom_version_and_limits() {
+    use zc_render::{
+        load_resource_pack, load_resource_pack_from_memory, ResourcePackError,
+        ResourcePackManifest, MANIFEST_FORMAT_VERSION, MAX_MANIFEST_BYTES,
+    };
+
+    // Duplicate keys in [pack] must fail instead of silently overwriting.
+    for dup_manifest in [
+        "[pack]\nname = \"A\"\nname = \"B\"\nlicense = \"CC0-1.0\"\n",
+        "[pack]\nname = \"A\"\nlicense = \"CC0-1.0\"\nlicense = \"GPL-3.0\"\n",
+        "[pack]\nname = \"A\"\nlicense = \"CC0-1.0\"\nauthor = \"X\"\nauthor = \"Y\"\n",
+        "[pack]\nname = \"A\"\nlicense = \"CC0-1.0\"\nsource = \"https://a\"\nsource = \"https://b\"\n",
+        "[pack]\nformat_version = 1\nformat_version = 1\nname = \"A\"\nlicense = \"CC0-1.0\"\n",
+    ] {
+        assert!(
+            matches!(
+                ResourcePackManifest::parse(dup_manifest),
+                Err(ResourcePackError::ManifestSyntax { .. })
+            ),
+            "expected ManifestSyntax for duplicate [pack] key: {dup_manifest}"
+        );
+    }
+
+    // Duplicate section headers must fail.
+    for dup_sec in [
+        "[pack]\nname = \"A\"\nlicense = \"CC0-1.0\"\n[pack]\n",
+        "[pack]\nname = \"A\"\nlicense = \"CC0-1.0\"\n[tiles]\n[tiles]\n",
+        "[pack]\nname = \"A\"\nlicense = \"CC0-1.0\"\n[tint]\n[tint]\n",
+    ] {
+        assert!(matches!(
+            ResourcePackManifest::parse(dup_sec),
+            Err(ResourcePackError::ManifestSyntax { .. })
+        ));
+    }
+
+    // Malformed section header & unescaped inner quotes must fail.
+    assert!(matches!(
+        ResourcePackManifest::parse("[pack] trailing\nname = \"A\"\nlicense = \"CC0\"\n"),
+        Err(ResourcePackError::ManifestSyntax { .. })
+    ));
+    assert!(matches!(
+        ResourcePackManifest::parse("[pack]\nname = \"foo\" garbage \"\nlicense = \"CC0\"\n"),
+        Err(ResourcePackError::ManifestSyntax { .. })
+    ));
+
+    // UTF-8 BOM at start of manifest parses cleanly (Windows Notepad compatibility).
+    let bom_manifest =
+        "\u{feff}[pack]\nformat_version = 1\nname = \"BomPack\"\nlicense = \"CC0-1.0\"\n";
+    let parsed = ResourcePackManifest::parse(bom_manifest).expect("UTF-8 BOM manifest parses");
+    assert_eq!(parsed.format_version, MANIFEST_FORMAT_VERSION);
+    assert_eq!(parsed.name, "BomPack");
+
+    // Unsupported format_version values (0 and > 1) return UnsupportedFormatVersion.
+    for bad_ver in [0u32, MANIFEST_FORMAT_VERSION + 1] {
+        let src =
+            format!("[pack]\nformat_version = {bad_ver}\nname = \"V\"\nlicense = \"CC0-1.0\"\n");
+        assert!(matches!(
+            ResourcePackManifest::parse(&src),
+            Err(ResourcePackError::UnsupportedFormatVersion { version, .. }) if version == bad_ver
+        ));
+    }
+    assert!(matches!(
+        ResourcePackManifest::parse(
+            "[pack]\nformat_version = \"abc\"\nname = \"V\"\nlicense = \"CC0-1.0\"\n"
+        ),
+        Err(ResourcePackError::ManifestSyntax { .. })
+    ));
+
+    // [tint] validation: invalid bool, unknown tile, duplicate tile.
+    assert!(matches!(
+        ResourcePackManifest::parse(
+            "[pack]\nname = \"T\"\nlicense = \"CC0\"\n[tint]\ngrass_top = maybe\n"
+        ),
+        Err(ResourcePackError::ManifestSyntax { .. })
+    ));
+    assert!(matches!(
+        ResourcePackManifest::parse(
+            "[pack]\nname = \"T\"\nlicense = \"CC0\"\n[tint]\nfake_tile = false\n"
+        ),
+        Err(ResourcePackError::UnknownTileName { .. })
+    ));
+    assert!(matches!(
+        ResourcePackManifest::parse(
+            "[pack]\nname = \"T\"\nlicense = \"CC0\"\n[tint]\ngrass_top = false\ngrass_top = true\n"
+        ),
+        Err(ResourcePackError::DuplicateTile { .. })
+    ));
+
+    // Oversized manifest rejected both in-memory and on-disk.
+    let mut huge = String::from("[pack]\nname = \"Huge\"\nlicense = \"CC0-1.0\"\n");
+    while huge.len() <= MAX_MANIFEST_BYTES {
+        huge.push_str("# padding line to exceed manifest limit\n");
+    }
+    assert!(matches!(
+        load_resource_pack_from_memory(&huge, |_| unreachable!()),
+        Err(ResourcePackError::FileTooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES
+    ));
+    let dir = TempPackDir::new("huge_manifest");
+    dir.write_file("pack.toml", huge.as_bytes());
+    assert!(matches!(
+        load_resource_pack(&dir.path),
+        Err(ResourcePackError::FileTooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES
+    ));
+}
+
+// 25. Cross-platform path traversal (Windows drive letters, colons, control chars) and symlinks.
+#[test]
+fn test_25_roast_path_traversal_windows_prefixes_control_chars_and_symlinks() {
+    use zc_render::{ResourcePackError, ResourcePackManifest};
+
+    for bad_path in [
+        "C:stone.png",
+        "C:/Windows/win.ini",
+        "D:/secret.png",
+        "tiles/stone.png:ads",
+        "/etc/passwd",
+        "a/../outside.png",
+        "../outside.png",
+        "tiles/stone.png\0.png",
+        "tiles/stone\t.png",
+        ".",
+        "./",
+    ] {
+        let src = format!(
+            "[pack]\nname = \"Traversal\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"{bad_path}\"\n"
+        );
+        let res = ResourcePackManifest::parse(&src);
+        assert!(
+            matches!(res, Err(ResourcePackError::InvalidTilePath { .. })),
+            "expected InvalidTilePath for '{bad_path}', got {res:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        use zc_render::load_resource_pack;
+
+        let outside = TempPackDir::new("symlink_outside");
+        let rgba = [100u8, 150, 200, 255].repeat(16 * 16);
+        outside.write_rgba_png("secret.png", 16, 16, &rgba);
+        outside.write_file(
+            "secret.toml",
+            b"[pack]\nname = \"Outside\"\nlicense = \"CC0-1.0\"\n",
+        );
+
+        // 1. Symlink tile file pointing outside pack directory.
+        let pack_file_sym = TempPackDir::new("symlink_tile_file");
+        pack_file_sym.write_file(
+            "pack.toml",
+            b"[pack]\nname = \"SymFile\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"tiles/stone.png\"\n",
+        );
+        std::fs::create_dir_all(pack_file_sym.path.join("tiles")).expect("create tiles dir");
+        symlink(
+            outside.path.join("secret.png"),
+            pack_file_sym.path.join("tiles/stone.png"),
+        )
+        .expect("create tile symlink");
+        let err = load_resource_pack(&pack_file_sym.path).unwrap_err();
+        assert!(
+            matches!(err, ResourcePackError::InvalidTilePath { .. }),
+            "expected InvalidTilePath for symlink tile escape, got {err:?}"
+        );
+
+        // 2. Symlink directory pointing outside pack directory.
+        let pack_dir_sym = TempPackDir::new("symlink_tile_dir");
+        pack_dir_sym.write_file(
+            "pack.toml",
+            b"[pack]\nname = \"SymDir\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"tiles/secret.png\"\n",
+        );
+        symlink(&outside.path, pack_dir_sym.path.join("tiles")).expect("create dir symlink");
+        let err = load_resource_pack(&pack_dir_sym.path).unwrap_err();
+        assert!(
+            matches!(err, ResourcePackError::InvalidTilePath { .. }),
+            "expected InvalidTilePath for symlink dir escape, got {err:?}"
+        );
+
+        // 3. Symlink pack.toml pointing outside pack directory.
+        let pack_manifest_sym = TempPackDir::new("symlink_manifest");
+        symlink(
+            outside.path.join("secret.toml"),
+            pack_manifest_sym.path.join("pack.toml"),
+        )
+        .expect("create manifest symlink");
+        let err = load_resource_pack(&pack_manifest_sym.path).unwrap_err();
+        assert!(
+            matches!(err, ResourcePackError::Io { .. }),
+            "expected Io error for symlink pack.toml, got {err:?}"
+        );
+    }
+}
+
+fn encode_16x16_png_variant(
+    color: png::ColorType,
+    depth: png::BitDepth,
+    palette: Option<&[u8]>,
+    trns: Option<&[u8]>,
+    data: &[u8],
+) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, 16, 16);
+        enc.set_color(color);
+        enc.set_depth(depth);
+        if let Some(pal) = palette {
+            enc.set_palette(pal);
+        }
+        if let Some(t) = trns {
+            enc.set_trns(t);
+        }
+        let mut writer = enc.write_header().expect("write header");
+        writer.write_image_data(data).expect("write data");
+    }
+    out
+}
+
+// Genuine 16x16 RGBA8 Adam7-interlaced PNG (IHDR interlace = 1), solid (77, 144, 211, 255).
+const ADAM7_16X16_PNG: &[u8] = &[
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 6,
+    0, 0, 1, 104, 244, 207, 247, 0, 0, 0, 30, 73, 68, 65, 84, 120, 218, 99, 240, 157, 112, 249, 63,
+    8, 51, 16, 193, 160, 175, 192, 168, 130, 193, 171, 96, 212, 128, 17, 97, 0, 0, 192, 222, 175,
+    31, 195, 249, 244, 90, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
+// 26. PNG format variants (16-bit, RGB, Grayscale 8/4-bit, GrayscaleAlpha, Indexed+tRNS,
+//     Adam7 interlaced), corrupted CRC, and oversized PNG file rejection.
+#[test]
+fn test_26_roast_png_format_variants_interlace_crc_and_size_limit() {
+    use zc_render::{
+        load_resource_pack, load_resource_pack_from_memory, ResourcePackError, MAX_TILE_FILE_BYTES,
+    };
+
+    let rgba16 = [0xFFu8, 0xFF, 0x80, 0x80, 0x00, 0x00, 0xFF, 0xFF].repeat(16 * 16);
+    let rgb8 = [10u8, 20, 30].repeat(16 * 16);
+    let gray8 = vec![123u8; 16 * 16];
+    let gray4 = vec![0xFFu8; 16 * 8];
+    let ga8 = [200u8, 77].repeat(16 * 16);
+    let indexed = vec![1u8; 16 * 16];
+
+    let png_rgb8 =
+        encode_16x16_png_variant(png::ColorType::Rgb, png::BitDepth::Eight, None, None, &rgb8);
+
+    let dir = TempPackDir::new("png_variants");
+    dir.write_file(
+        "pack.toml",
+        b"[pack]\nname = \"Variants\"\nlicense = \"CC0-1.0\"\n[tiles]\n          stone = \"rgba16.png\"\n          dirt = \"rgb8.png\"\n          sand = \"gray8.png\"\n          gravel = \"gray4.png\"\n          glass = \"ga8.png\"\n          water = \"indexed.png\"\n          lava = \"adam7.png\"\n",
+    );
+    dir.write_file(
+        "rgba16.png",
+        &encode_16x16_png_variant(
+            png::ColorType::Rgba,
+            png::BitDepth::Sixteen,
+            None,
+            None,
+            &rgba16,
+        ),
+    );
+    dir.write_file("rgb8.png", &png_rgb8);
+    dir.write_file(
+        "gray8.png",
+        &encode_16x16_png_variant(
+            png::ColorType::Grayscale,
+            png::BitDepth::Eight,
+            None,
+            None,
+            &gray8,
+        ),
+    );
+    dir.write_file(
+        "gray4.png",
+        &encode_16x16_png_variant(
+            png::ColorType::Grayscale,
+            png::BitDepth::Four,
+            None,
+            None,
+            &gray4,
+        ),
+    );
+    dir.write_file(
+        "ga8.png",
+        &encode_16x16_png_variant(
+            png::ColorType::GrayscaleAlpha,
+            png::BitDepth::Eight,
+            None,
+            None,
+            &ga8,
+        ),
+    );
+    dir.write_file(
+        "indexed.png",
+        &encode_16x16_png_variant(
+            png::ColorType::Indexed,
+            png::BitDepth::Eight,
+            Some(&[12u8, 34, 56, 200, 100, 50]),
+            Some(&[255u8, 90]),
+            &indexed,
+        ),
+    );
+    dir.write_file("adam7.png", ADAM7_16X16_PNG);
+
+    let (atlas, summary) = load_resource_pack(&dir.path).expect("all PNG variants decode");
+    assert_eq!(summary.replaced_count, 7);
+    assert_eq!(atlas.tile_pixel(tiles::STONE, 0, 0), [255, 128, 0, 255]);
+    assert_eq!(atlas.tile_pixel(tiles::DIRT, 0, 0), [10, 20, 30, 255]);
+    assert_eq!(atlas.tile_pixel(tiles::SAND, 0, 0), [123, 123, 123, 255]);
+    assert_eq!(atlas.tile_pixel(tiles::GRAVEL, 0, 0), [255, 255, 255, 255]);
+    assert_eq!(atlas.tile_pixel(tiles::GLASS, 0, 0), [200, 200, 200, 77]);
+    assert_eq!(atlas.tile_pixel(tiles::WATER, 0, 0), [200, 100, 50, 90]);
+    assert_eq!(atlas.tile_pixel(tiles::LAVA, 0, 0), [77, 144, 211, 255]);
+    assert_eq!(atlas.tile_pixel(tiles::LAVA, 15, 15), [77, 144, 211, 255]);
+
+    // Corrupted CRC on valid PNG returns PngDecode error cleanly (no panic).
+    let mut bad_crc = png_rgb8;
+    let last_idat_byte = bad_crc.len() - 16;
+    bad_crc[last_idat_byte] ^= 0xFF;
+    let crc_res = load_resource_pack_from_memory(
+        "[pack]\nname = \"Crc\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"s.png\"\n",
+        |_| Ok(bad_crc.clone()),
+    );
+    assert!(
+        matches!(crc_res, Err(ResourcePackError::PngDecode { .. })),
+        "expected PngDecode on corrupt CRC, got {crc_res:?}"
+    );
+
+    // Oversized tile file (> MAX_TILE_FILE_BYTES) rejected cleanly.
+    let huge_res = load_resource_pack_from_memory(
+        "[pack]\nname = \"HugePng\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"s.png\"\n",
+        |_| Ok(vec![0u8; MAX_TILE_FILE_BYTES + 1]),
+    );
+    assert!(
+        matches!(
+            huge_res,
+            Err(ResourcePackError::FileTooLarge { max_bytes, .. }) if max_bytes == MAX_TILE_FILE_BYTES
+        ),
+        "expected FileTooLarge on oversized PNG, got {huge_res:?}"
+    );
+}
+
+// 27. Exact linear-RGB and alpha-weighted 2x2 downsampling verification.
+#[test]
+fn test_27_roast_exact_linear_rgb_and_alpha_weighted_downsampling() {
+    use zc_render::load_resource_pack;
+
+    let dir = TempPackDir::new("exact_downsample");
+    dir.write_file(
+        "pack.toml",
+        b"[pack]\nname = \"ExactMath\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"checker32.png\"\nglass = \"alpha32.png\"\n",
+    );
+
+    // 32x32 checkerboard: each 2x2 block has 2 black (0,0,0,255) and 2 white (255,255,255,255).
+    // Linear average = 0.5 -> sRGB = round((1.055 * 0.5^(1/2.4) - 0.055) * 255) = 188 (NOT naive 128).
+    let mut checker = vec![0u8; 32 * 32 * 4];
+    for y in 0..32usize {
+        for x in 0..32usize {
+            let idx = (y * 32 + x) * 4;
+            let white = (x + y).is_multiple_of(2);
+            let px = if white {
+                [255u8, 255, 255, 255]
+            } else {
+                [0u8, 0, 0, 255]
+            };
+            checker[idx..idx + 4].copy_from_slice(&px);
+        }
+    }
+    dir.write_rgba_png("checker32.png", 32, 32, &checker);
+
+    // 32x32 alpha test: each 2x2 block has 1 opaque green (0,255,0,255) + 3 transparent black (0,0,0,0).
+    // Alpha-weighted RGB MUST stay (0, 255, 0) with alpha = round(255/4) = 64 (zero black bleed).
+    let mut alpha_weighted = vec![0u8; 32 * 32 * 4];
+    for y in 0..32usize {
+        for x in 0..32usize {
+            let idx = (y * 32 + x) * 4;
+            let px = if x.is_multiple_of(2) && y.is_multiple_of(2) {
+                [0u8, 255, 0, 255]
+            } else {
+                [0u8, 0, 0, 0]
+            };
+            alpha_weighted[idx..idx + 4].copy_from_slice(&px);
+        }
+    }
+    dir.write_rgba_png("alpha32.png", 32, 32, &alpha_weighted);
+
+    let (atlas, _) = load_resource_pack(&dir.path).expect("exact downsample pack loads");
+    for y in 0..16 {
+        for x in 0..16 {
+            assert_eq!(
+                atlas.tile_pixel(tiles::STONE, x, y),
+                [188, 188, 188, 255],
+                "linear-RGB 50% gray must encode to sRGB 188, not naive 128"
+            );
+            assert_eq!(
+                atlas.tile_pixel(tiles::GLASS, x, y),
+                [0, 255, 0, 64],
+                "alpha-weighted averaging must preserve opaque RGB without transparent-black darkening"
+            );
+        }
+    }
+}
+
+// 28. Per-tile tint opt-out ([tint]) & in-memory loader parity with disk loader.
+#[test]
+fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
+    use std::path::PathBuf;
+    use zc_render::{load_resource_pack, load_resource_pack_from_memory};
+
+    // Procedural default keeps all tiles tinted (mask == 0).
+    let proc_atlas = ProceduralAtlas::generate();
+    assert_eq!(proc_atlas.untinted_tile_mask(), 0);
+    assert!(proc_atlas.is_tile_tinted(tiles::GRASS_TOP));
+    assert!(proc_atlas.is_tile_tinted(tiles::OAK_LEAVES));
+    assert!(proc_atlas.is_tile_tinted(tiles::WATER));
+
+    // Bundled Kenney pack opts out of vertex tinting for pre-tinted grass_top, oak_leaves, water.
+    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("assets")
+        .join("packs")
+        .join("kenney-voxel-cc0");
+    let (disk_atlas, disk_summary) =
+        load_resource_pack(&pack_dir).expect("bundled Kenney pack loads from disk");
+    let expected_mask =
+        (1u32 << tiles::GRASS_TOP) | (1u32 << tiles::OAK_LEAVES) | (1u32 << tiles::WATER);
+    assert_eq!(disk_atlas.untinted_tile_mask(), expected_mask);
+    assert!(!disk_atlas.is_tile_tinted(tiles::GRASS_TOP));
+    assert!(!disk_atlas.is_tile_tinted(tiles::OAK_LEAVES));
+    assert!(!disk_atlas.is_tile_tinted(tiles::WATER));
+    assert!(disk_atlas.is_tile_tinted(tiles::STONE));
+    assert!(disk_atlas.is_tile_tinted(tiles::GRASS_SIDE));
+
+    // In-memory loader (wasm32/adapter seam) must produce byte-identical atlas and summary.
+    let manifest_toml =
+        std::fs::read_to_string(pack_dir.join("pack.toml")).expect("read bundled pack.toml");
+    let (mem_atlas, mem_summary) =
+        load_resource_pack_from_memory(&manifest_toml, |rel| std::fs::read(pack_dir.join(rel)))
+            .expect("bundled Kenney pack loads from memory");
+    assert_eq!(mem_summary, disk_summary);
+    assert_eq!(
+        mem_atlas.untinted_tile_mask(),
+        disk_atlas.untinted_tile_mask()
+    );
+    assert_eq!(mem_atlas.pixels, disk_atlas.pixels);
+    assert_eq!(mem_atlas.mip_levels(), disk_atlas.mip_levels());
+}
+
+// 29. Bundled Kenney CC0 pack inventory & deterministic FNV-1a integrity guard.
+#[test]
+fn test_29_roast_bundled_kenney_pack_inventory_and_hash_guard() {
+    use std::path::PathBuf;
+
+    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("assets")
+        .join("packs")
+        .join("kenney-voxel-cc0");
+
+    let fnv1a = |bytes: &[u8]| -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325_u64;
+        for &b in bytes {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h
+    };
+
+    // Guard verbatim CC0 LICENSE file.
+    let lic = std::fs::read(pack_dir.join("LICENSE")).expect("read LICENSE");
+    assert_eq!(lic.len(), 600);
+    assert_eq!(fnv1a(&lic), 0xb3f6_5f08_7875_b30e);
+
+    // Guard exact 17-file inventory in tiles/ (no orphan/extra files, no silent edits).
+    let expected_files = [
+        "dirt.png",
+        "dirt_grass.png",
+        "glass.png",
+        "grass_top.png",
+        "gravel_stone.png",
+        "lava.png",
+        "leaves_transparent.png",
+        "sand.png",
+        "stone.png",
+        "stone_coal.png",
+        "stone_diamond.png",
+        "stone_gold.png",
+        "stone_iron.png",
+        "trunk_side.png",
+        "trunk_top.png",
+        "water.png",
+        "wood.png",
+    ];
+    let mut actual_files: Vec<String> = std::fs::read_dir(pack_dir.join("tiles"))
+        .expect("read tiles dir")
+        .map(|entry| {
+            entry
+                .expect("dir entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    actual_files.sort();
+    assert_eq!(actual_files, expected_files);
+
+    let mut combined_hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut total_bytes = 0usize;
+    for name in &actual_files {
+        let data = std::fs::read(pack_dir.join("tiles").join(name)).expect("read tile png");
+        total_bytes += data.len();
+        for &b in name
+            .as_bytes()
+            .iter()
+            .chain(std::iter::once(&0u8))
+            .chain(&data)
+        {
+            combined_hash ^= u64::from(b);
+            combined_hash = combined_hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    assert_eq!(total_bytes, 71_240);
+    assert_eq!(combined_hash, 0xefc6_b456_d463_732f);
+}

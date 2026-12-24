@@ -71,6 +71,8 @@ pub struct ProceduralAtlas {
     pub pixels: Vec<u8>,
     /// Complete mip chain (`0..ATLAS_MIP_LEVELS`), where index `0` mirrors `pixels`.
     mip_levels: Vec<AtlasMipLevel>,
+    /// Bitmask of tile IDs (`0..32`) that opt out of vertex biome-tint multiplication.
+    untinted_tile_mask: u32,
 }
 
 impl ProceduralAtlas {
@@ -98,9 +100,20 @@ impl ProceduralAtlas {
         crate::resource_pack::load_resource_pack(dir)
     }
 
-    /// Builds a complete 28-tile mipmapped atlas from 28 `16×16` RGBA8 tile buffers.
+    /// Builds a complete 28-tile mipmapped atlas from 28 `16×16` RGBA8 tile buffers
+    /// with default shader tinting enabled on all tiles.
     #[must_use]
     pub(crate) fn from_tiles(tiles: &[[[u8; 4]; 256]]) -> Self {
+        Self::from_tiles_with_tint_mask(tiles, 0)
+    }
+
+    /// Builds a complete 28-tile mipmapped atlas from 28 `16×16` RGBA8 tile buffers
+    /// and a per-tile `untinted_tile_mask` (`bit i == 1` disables vertex tinting for tile `i`).
+    #[must_use]
+    pub(crate) fn from_tiles_with_tint_mask(
+        tiles: &[[[u8; 4]; 256]],
+        untinted_tile_mask: u32,
+    ) -> Self {
         let mut mip_levels: Vec<AtlasMipLevel> = (0..ATLAS_MIP_LEVELS)
             .map(|level| {
                 let width = ATLAS_WIDTH >> level;
@@ -169,6 +182,7 @@ impl ProceduralAtlas {
             tile_count: BUILTIN_TILE_COUNT,
             pixels,
             mip_levels,
+            untinted_tile_mask,
         }
     }
 
@@ -182,6 +196,24 @@ impl ProceduralAtlas {
     #[must_use]
     pub fn mip_level_count(&self) -> u32 {
         u32::try_from(self.mip_levels.len()).unwrap_or(1)
+    }
+
+    /// Bitmask of tiles (`bit i == 1`) that skip vertex biome-tint multiplication.
+    ///
+    /// Returns `0` for [`ProceduralAtlas::generate()`].
+    #[must_use]
+    pub const fn untinted_tile_mask(&self) -> u32 {
+        self.untinted_tile_mask
+    }
+
+    /// Returns `true` if shader vertex biome tinting is enabled for `tile_id`.
+    #[must_use]
+    pub const fn is_tile_tinted(&self, tile_id: u16) -> bool {
+        if tile_id >= 32 {
+            true
+        } else {
+            (self.untinted_tile_mask & (1u32 << tile_id)) == 0
+        }
     }
 
     /// Reads an RGBA pixel `(tx, ty)` inside tile `tile_id` at mip level 0 (`0..16`, `v=0` top).

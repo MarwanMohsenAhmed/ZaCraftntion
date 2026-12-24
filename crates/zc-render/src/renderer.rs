@@ -183,6 +183,7 @@ struct FrameUniforms {
     camera_pos: [f32; 4],
     sky_color: [f32; 4],
     fog_params: [f32; 4],
+    atlas_params: [u32; 4],
 }
 
 #[repr(C)]
@@ -219,6 +220,7 @@ pub struct Renderer {
     frame_uniform_buf: wgpu::Buffer,
     frame_bind_group: wgpu::BindGroup,
     atlas_bind_group: wgpu::BindGroup,
+    untinted_tile_mask: u32,
 
     section_bgl: wgpu::BindGroupLayout,
     section_uniform_buf: wgpu::Buffer,
@@ -561,6 +563,7 @@ impl Renderer {
             frame_uniform_buf,
             frame_bind_group,
             atlas_bind_group,
+            untinted_tile_mask: atlas.untinted_tile_mask(),
             section_bgl,
             section_uniform_buf,
             section_bind_group,
@@ -872,6 +875,7 @@ impl Renderer {
                 ATLAS_ROWS as f32,
                 TILE_PAD as f32,
             ],
+            atlas_params: [self.untinted_tile_mask, 0, 0, 0],
         };
         self.queue
             .write_buffer(&self.frame_uniform_buf, 0, bytemuck::bytes_of(&frame_u));

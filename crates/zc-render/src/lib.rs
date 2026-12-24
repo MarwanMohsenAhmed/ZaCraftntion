@@ -57,8 +57,10 @@ pub use renderer::{
     Renderer, RendererConfig, DEPTH_FORMAT, SHADER_SOURCE, VERTEX_ATTRIBUTES,
 };
 pub use resource_pack::{
-    load_resource_pack, tile_id_by_name, tile_name, ResourcePackError, ResourcePackManifest,
-    ResourcePackSummary, MANIFEST_FILENAME, MAX_TILE_SIZE, TILE_NAMES,
+    load_resource_pack, load_resource_pack_from_memory, tile_id_by_name, tile_name,
+    ResourcePackError, ResourcePackManifest, ResourcePackSummary, MANIFEST_FILENAME,
+    MANIFEST_FORMAT_VERSION, MAX_MANIFEST_BYTES, MAX_PNG_DECODE_BYTES, MAX_TILE_FILE_BYTES,
+    MAX_TILE_SIZE, TILE_NAMES,
 };
 pub use screenshot::{encode_ppm_p6, padded_bytes_per_row, try_encode_ppm_p6, write_ppm_p6};
 pub use sections::{SectionBookkeeping, SectionMeta, VisiblePlan, WorldGeometryStats};
