@@ -1,0 +1,431 @@
+//! `ZaCraftntion` R4a First-Picture Viewer.
+//!
+//! Run with:
+//! ```powershell
+//! cargo run --release -p zc-render --example viewer
+//! ```
+
+#![forbid(unsafe_code)]
+#![allow(clippy::cast_precision_loss)] // spawn coords and MiB stats are small values
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::Instant;
+
+use glam::Vec3;
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::window::{Window, WindowId};
+
+use zc_lighting::LightEngine;
+use zc_meshing::Mesher;
+use zc_registry::Registry;
+use zc_render::{Camera, CameraInput, FrameStats, Renderer, RendererConfig, ViewerArgs};
+use zc_terrain::{TerrainConfig, TerrainGenerator};
+use zc_world::{ChunkPos, World, SECTION_COUNT};
+
+struct ViewerApp {
+    args: ViewerArgs,
+    registry: Registry,
+    seed: u64,
+    window: Option<Arc<Window>>,
+    renderer: Option<Renderer>,
+    camera: Camera,
+    input: CameraInput,
+    dragging: bool,
+    last_cursor: Option<(f64, f64)>,
+
+    day_factor: f32,
+    target_day_factor: f32,
+
+    last_frame: Instant,
+    fps_accum_time: f64,
+    fps_accum_frames: u32,
+    console_stats_timer: f64,
+    last_stats: FrameStats,
+    fatal_error: Option<String>,
+}
+
+impl ViewerApp {
+    fn new(args: ViewerArgs) -> Self {
+        let now = Instant::now();
+        Self {
+            seed: args.seed,
+            args,
+            registry: Registry::builtin(),
+            window: None,
+            renderer: None,
+            camera: Camera::default(),
+            input: CameraInput::default(),
+            dragging: false,
+            last_cursor: None,
+            day_factor: 1.0,
+            target_day_factor: 1.0,
+            last_frame: now,
+            fps_accum_time: 0.0,
+            fps_accum_frames: 0,
+            console_stats_timer: 0.0,
+            last_stats: FrameStats::default(),
+            fatal_error: None,
+        }
+    }
+
+    fn build_and_upload_world(&mut self) {
+        let Some(renderer) = self.renderer.as_mut() else {
+            return;
+        };
+
+        let t0 = Instant::now();
+        let gen = TerrainGenerator::new(self.seed, TerrainConfig::default());
+        let spawn = gen.find_spawn();
+        let center = spawn.chunk_pos();
+        let r = self.args.radius as i32;
+
+        let mut chunks = Vec::with_capacity(((2 * r + 1) * (2 * r + 1)) as usize);
+        for dz in -r..=r {
+            for dx in -r..=r {
+                chunks.push(ChunkPos::new(center.x + dx, center.z + dz));
+            }
+        }
+
+        let mut world = World::new();
+        let _terrain_stats = gen.generate_region(&mut world, &self.registry, &chunks);
+
+        let mut lighting = LightEngine::new();
+        let _light_stats = lighting.relight_chunks(&mut world, &self.registry, &chunks);
+
+        renderer.clear_sections();
+        let mut mesher = Mesher::with_capacity([2048, 256, 64, 256]);
+        for &cp in &chunks {
+            for sy in 0..SECTION_COUNT as i32 {
+                let spos = cp.section_pos(sy);
+                if let Ok(snap) = world.build_section_snapshot(spos) {
+                    let mesh = mesher.mesh_section(&snap, &self.registry);
+                    if !mesh.is_empty() {
+                        renderer.upload_section(mesh);
+                    }
+                }
+            }
+        }
+
+        // Spawn camera 12 blocks above find_spawn looking slightly down at terrain.
+        self.camera = Camera::new(
+            Vec3::new(
+                spawn.x as f32 + 0.5,
+                spawn.y as f32 + 12.0,
+                spawn.z as f32 + 0.5,
+            ),
+            0.35,
+            -0.30,
+        );
+
+        let geom = renderer.geometry_stats();
+        let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        println!(
+            "World ready in {:.1} ms | seed=0x{:016x} ({}) | chunks={} ({}x{}) | non-empty sections={}",
+            elapsed_ms,
+            self.seed,
+            self.seed,
+            chunks.len(),
+            2 * r + 1,
+            2 * r + 1,
+            geom.sections
+        );
+        println!(
+            "  Quads: opaque={} cutout={} translucent={} fluid={} | vertices={} | geometry={:.2} MiB (V={:.2}, I={:.2})",
+            geom.opaque_quads,
+            geom.cutout_quads,
+            geom.translucent_quads,
+            geom.fluid_quads,
+            geom.total_vertices,
+            geom.total_mib(),
+            geom.vertex_bytes as f64 / (1024.0 * 1024.0),
+            geom.index_bytes as f64 / (1024.0 * 1024.0),
+        );
+    }
+
+    fn print_controls() {
+        println!("Controls:");
+        println!("  Left-drag mouse : Look around (pitch clamped)");
+        println!("  W / A / S / D   : Fly horizontally");
+        println!("  Space / E       : Fly up");
+        println!("  Q / C / Ctrl    : Fly down");
+        println!("  Left Shift      : Sprint (2.5x speed)");
+        println!("  Mouse wheel     : Adjust fly speed");
+        println!("  T               : Toggle Day / Night");
+        println!("  R               : Regenerate world with seed + 1");
+        println!("  P               : Save screenshot.ppm (binary P6)");
+        println!("  F               : Print live stats");
+        println!("  Esc             : Quit");
+    }
+
+    fn print_stats_line(&self, fps: f64) {
+        let s = self.last_stats;
+        let mode = if self.target_day_factor > 0.5 {
+            "Day"
+        } else {
+            "Night"
+        };
+        println!(
+            "[stats] {:.1} FPS | draws={} (culled={}) | sections={} (culled={}) | tris={} | {} | pos=({:.1}, {:.1}, {:.1})",
+            fps,
+            s.draw_calls_issued,
+            s.draw_calls_culled,
+            s.sections_drawn,
+            s.sections_culled,
+            s.triangles,
+            mode,
+            self.camera.position.x,
+            self.camera.position.y,
+            self.camera.position.z
+        );
+    }
+}
+
+impl ApplicationHandler for ViewerApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let attrs = Window::default_attributes()
+            .with_title("ZaCraftntion R4 | Initializing...")
+            .with_inner_size(LogicalSize::new(self.args.width, self.args.height));
+
+        let window = match event_loop.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                self.fatal_error = Some(format!("failed to create window: {e}"));
+                event_loop.exit();
+                return;
+            }
+        };
+
+        let phys = window.inner_size();
+        let cfg = RendererConfig::for_chunk_radius(self.args.radius);
+        match Renderer::new_blocking(Arc::clone(&window), phys.width, phys.height, cfg) {
+            Ok(renderer) => {
+                let info = renderer.adapter_summary();
+                println!(
+                    "ZaCraftntion R4a Viewer | Adapter: {} | Backend: {} | Type: {} | Format: {}",
+                    info.name, info.backend, info.device_type, info.surface_format
+                );
+                Self::print_controls();
+                self.renderer = Some(renderer);
+                self.window = Some(window);
+                self.build_and_upload_world();
+                self.last_frame = Instant::now();
+            }
+            Err(err) => {
+                self.fatal_error = Some(err.to_string());
+                event_loop.exit();
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_lines)] // single winit event dispatch match
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        match event {
+            WindowEvent::CloseRequested => {
+                event_loop.exit();
+            }
+            WindowEvent::Resized(new_size) => {
+                if let Some(renderer) = self.renderer.as_mut() {
+                    renderer.resize(new_size.width, new_size.height);
+                }
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.dragging = state == ElementState::Pressed;
+                if !self.dragging {
+                    self.last_cursor = None;
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                if self.dragging {
+                    if let Some((lx, ly)) = self.last_cursor {
+                        let dx = (position.x - lx) as f32;
+                        let dy = (position.y - ly) as f32;
+                        let sens = 0.0045_f32;
+                        self.camera.rotate(dx * sens, -dy * sens);
+                    }
+                    self.last_cursor = Some((position.x, position.y));
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let steps = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y,
+                    MouseScrollDelta::PixelDelta(p) => (p.y / 32.0) as f32,
+                };
+                self.camera.adjust_speed(steps);
+            }
+            WindowEvent::KeyboardInput { event, .. } => {
+                let pressed = event.state == ElementState::Pressed;
+                if let PhysicalKey::Code(code) = event.physical_key {
+                    match code {
+                        KeyCode::Escape if pressed => event_loop.exit(),
+                        KeyCode::KeyW => self.input.forward = pressed,
+                        KeyCode::KeyS => self.input.backward = pressed,
+                        KeyCode::KeyA => self.input.left = pressed,
+                        KeyCode::KeyD => self.input.right = pressed,
+                        KeyCode::Space | KeyCode::KeyE => self.input.up = pressed,
+                        KeyCode::KeyQ | KeyCode::KeyC | KeyCode::ControlLeft => {
+                            self.input.down = pressed;
+                        }
+                        KeyCode::ShiftLeft | KeyCode::ShiftRight => self.input.sprint = pressed,
+                        KeyCode::KeyT if pressed && !event.repeat => {
+                            self.target_day_factor = if self.target_day_factor > 0.5 {
+                                0.0
+                            } else {
+                                1.0
+                            };
+                            println!(
+                                "Toggled lighting target -> {}",
+                                if self.target_day_factor > 0.5 {
+                                    "Day"
+                                } else {
+                                    "Night"
+                                }
+                            );
+                        }
+                        KeyCode::KeyR if pressed && !event.repeat => {
+                            self.seed = self.seed.wrapping_add(1);
+                            println!("Regenerating world with seed 0x{:016x}...", self.seed);
+                            self.build_and_upload_world();
+                        }
+                        KeyCode::KeyP if pressed && !event.repeat => {
+                            if let Some(renderer) = self.renderer.as_mut() {
+                                let path = PathBuf::from("screenshot.ppm");
+                                match renderer.save_screenshot_ppm(
+                                    &path,
+                                    &self.camera,
+                                    self.day_factor,
+                                ) {
+                                    Ok(()) => {
+                                        let full = std::fs::canonicalize(&path).unwrap_or(path);
+                                        println!("Saved screenshot to {}", full.display());
+                                    }
+                                    Err(e) => eprintln!("Screenshot failed: {e}"),
+                                }
+                            }
+                        }
+                        KeyCode::KeyF if pressed && !event.repeat => {
+                            let fps = if self.fps_accum_time > 0.0 {
+                                f64::from(self.fps_accum_frames) / self.fps_accum_time
+                            } else {
+                                0.0
+                            };
+                            self.print_stats_line(fps);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                let now = Instant::now();
+                let dt = (now - self.last_frame).as_secs_f32().clamp(0.0, 0.1);
+                self.last_frame = now;
+
+                self.camera.apply_input(&self.input, dt);
+
+                // Smooth day/night transition (~1.2 seconds).
+                let diff = self.target_day_factor - self.day_factor;
+                if diff.abs() > 1e-4 {
+                    let step = 0.85 * dt;
+                    self.day_factor += diff.clamp(-step, step);
+                }
+
+                if let Some(renderer) = self.renderer.as_mut() {
+                    match renderer.render_frame(&self.camera, self.day_factor) {
+                        Ok(stats) => self.last_stats = stats,
+                        Err(e) => {
+                            self.fatal_error = Some(e.to_string());
+                            event_loop.exit();
+                            return;
+                        }
+                    }
+                }
+
+                self.fps_accum_time += f64::from(dt);
+                self.fps_accum_frames += 1;
+                self.console_stats_timer += f64::from(dt);
+
+                if self.fps_accum_time >= 0.5 {
+                    let fps = f64::from(self.fps_accum_frames) / self.fps_accum_time;
+                    let ms = if fps > 0.0 { 1000.0 / fps } else { 0.0 };
+                    if let Some(window) = self.window.as_ref() {
+                        let mode = if self.target_day_factor > 0.5 {
+                            "Day"
+                        } else {
+                            "Night"
+                        };
+                        window.set_title(&format!(
+                            "ZaCraftntion R4 | {fps:.1} FPS ({ms:.1} ms) | {mode} | draws {} | seed 0x{:x}",
+                            self.last_stats.draw_calls_issued, self.seed
+                        ));
+                    }
+                    if self.console_stats_timer >= 5.0 {
+                        self.print_stats_line(fps);
+                        self.console_stats_timer = 0.0;
+                    }
+                    self.fps_accum_time = 0.0;
+                    self.fps_accum_frames = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let args = match ViewerArgs::parse(std::env::args().skip(1)) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if args.show_help {
+        println!("{}", ViewerArgs::USAGE);
+        return ExitCode::SUCCESS;
+    }
+
+    let event_loop = match EventLoop::new() {
+        Ok(el) => el,
+        Err(e) => {
+            eprintln!("Error: failed to initialize event loop: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    event_loop.set_control_flow(ControlFlow::Poll);
+
+    let mut app = ViewerApp::new(args);
+    if let Err(e) = event_loop.run_app(&mut app) {
+        eprintln!("Error: event loop terminated with error: {e}");
+        return ExitCode::FAILURE;
+    }
+
+    if let Some(err) = app.fatal_error {
+        eprintln!("Error: {err}");
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}

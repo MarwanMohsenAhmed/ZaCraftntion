@@ -54,7 +54,7 @@ Let `entry_mask = dir.opposite().face_mask()` and `n_occ = neighbor_def.occludes
 | Fluid (`zc:water`, `zc:lava`) | `Fluid` | `Up`: `neighbor_id != block_id`; `Down`/sides: `neighbor_id != block_id && !n_occ` |
 | `zc:oak_slab_bottom` | `Opaque` | `Up`: always (recessed at `y = 0.5`); `Down`: `!n_occ`; sides: `!n_occ && neighbor_shape != SlabBottom` |
 | `zc:oak_slab_top` | `Opaque` | `Down`: always (recessed at `y = 0.5`); `Up`: `!n_occ`; sides: `!n_occ && neighbor_shape != SlabTop` |
-| `zc:torch`, `zc:lantern`, custom `NonFull` | `Opaque` | Face is inset (not flush with `[0, 1]^3`), OR `!n_occ` |
+| `zc:torch`, `zc:lantern`, custom `NonFull` | registry `render_layer` (`Cutout` for torch/lantern) | Face is inset (not flush with `[0, 1]^3`), OR `!n_occ` |
 
 ### Sub-Block Geometry Extents (Block-Local `[0, 1]^3`)
 - **Fluid (`water`, `lava`):** `[0, 1] × [0, h] × [0, 1]` where `h = 1.0` if the cell above is the same fluid, else `14/16 = 0.875`. Side UVs span `v in [1.0 - h, 1.0]`.

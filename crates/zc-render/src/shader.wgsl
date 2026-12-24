@@ -1,0 +1,150 @@
+// ZaCraftntion R4a Voxel Shader (WGSL)
+//
+// Bindings:
+//   @group(0) @binding(0): FrameUniforms (view_proj, camera_pos, sky_color, fog, day_factor)
+//   @group(1) @binding(0): texture_2d<f32> (144x72 procedural 8x4 atlas, 18x18 padded cells)
+//   @group(1) @binding(1): sampler (nearest-neighbour, clamp-to-edge)
+//   @group(2) @binding(0): SectionUniform (dynamic offset per visible section)
+
+struct FrameUniforms {
+    view_proj: mat4x4<f32>,
+    camera_pos: vec4<f32>,  // xyz = camera world position, w = day_factor (0..=1)
+    sky_color: vec4<f32>,   // rgb = current sky/fog colour, w = fog_start
+    fog_params: vec4<f32>,  // x = fog_end, y = atlas_cols, z = atlas_rows, w = pad
+};
+
+struct SectionUniform {
+    origin: vec4<f32>,      // xyz = section world min corner, w = unused
+};
+
+@group(0) @binding(0) var<uniform> frame: FrameUniforms;
+@group(1) @binding(0) var atlas_tex: texture_2d<f32>;
+@group(1) @binding(1) var atlas_sampler: sampler;
+@group(2) @binding(0) var<uniform> section: SectionUniform;
+
+struct VertexInput {
+    @location(0) position: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) packed_meta: u32,
+    @location(3) lighting: vec4<u32>,
+};
+
+struct VertexOutput {
+    @builtin(position) clip_pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) tile_id: u32,
+    @location(2) @interpolate(flat) face_dir: u32,
+    @location(3) @interpolate(flat) flags: u32,
+    @location(4) ao: f32,
+    @location(5) sky_light: f32,
+    @location(6) block_light: f32,
+    @location(7) cam_dist: f32,
+};
+
+@vertex
+fn vs_main(in: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    let world_pos = in.position + section.origin.xyz;
+    out.clip_pos = frame.view_proj * vec4<f32>(world_pos, 1.0);
+    out.uv = in.uv;
+    out.tile_id = in.packed_meta & 0xFFFFu;
+    out.face_dir = (in.packed_meta >> 16u) & 0xFFu;
+    out.flags = (in.packed_meta >> 24u) & 0xFFu;
+    out.ao = f32(in.lighting.x);
+    out.sky_light = f32(in.lighting.y) / 255.0;
+    out.block_light = f32(in.lighting.z) / 255.0;
+    out.cam_dist = length(world_pos - frame.camera_pos.xyz);
+    return out;
+}
+
+fn face_shade(dir: u32) -> f32 {
+    switch dir {
+        case 0u: { return 1.00; } // Up (+Y)
+        case 1u: { return 0.50; } // Down (-Y)
+        case 2u, 3u: { return 0.80; } // South (+Z) / North (-Z)
+        default: { return 0.65; } // East (+X) / West (-X)
+    }
+}
+
+fn tint_color(channel: u32) -> vec3<f32> {
+    switch channel {
+        case 1u: { return vec3<f32>(0.48, 0.78, 0.30); } // Grass
+        case 2u: { return vec3<f32>(0.36, 0.68, 0.24); } // Foliage
+        case 3u: { return vec3<f32>(0.22, 0.54, 0.88); } // Water
+        default: { return vec3<f32>(1.0, 1.0, 1.0); }    // None
+    }
+}
+
+fn atlas_uv(tile_id: u32, local_uv: vec2<f32>) -> vec2<f32> {
+    let cols = u32(frame.fog_params.y);
+    let rows = u32(frame.fog_params.z);
+    let clamped_tile = min(tile_id, cols * rows - 1u);
+    let col = f32(clamped_tile % cols);
+    let row = f32(clamped_tile / cols);
+    // Each cell is 18x18 (1px extruded border around 16x16 inner tile).
+    let clamped_uv = clamp(local_uv, vec2<f32>(0.0), vec2<f32>(1.0));
+    let cell_px = vec2<f32>(1.0, 1.0) + clamped_uv * 16.0;
+    let atlas_px = vec2<f32>(col * 18.0, row * 18.0) + cell_px;
+    let atlas_dim = vec2<f32>(f32(cols) * 18.0, f32(rows) * 18.0);
+    return atlas_px / atlas_dim;
+}
+
+fn shade_fragment(in: VertexOutput, cutout: bool) -> vec4<f32> {
+    let uv = atlas_uv(in.tile_id, in.uv);
+    let tex = textureSample(atlas_tex, atlas_sampler, uv);
+    if cutout && tex.a < 0.5 {
+        discard;
+    }
+
+    let tint = tint_color(in.flags & 0x0Fu);
+    let emissive = (in.flags & 0x10u) != 0u;
+    let albedo = tex.rgb * tint;
+
+    let f_shade = face_shade(in.face_dir);
+    var lit_rgb: vec3<f32>;
+    if emissive {
+        // Full-bright emissive boost with subtle directional shading for 3D legibility.
+        lit_rgb = vec3<f32>(0.95 + 0.05 * f_shade);
+    } else {
+        let ao_curve = 0.45 + 0.55 * clamp(in.ao / 3.0, 0.0, 1.0);
+        let sky_curve = in.sky_light * (0.25 + 0.75 * in.sky_light);
+        let blk_curve = in.block_light * (0.25 + 0.75 * in.block_light);
+
+        let day_factor = clamp(frame.camera_pos.w, 0.0, 1.0);
+        let day_sky = vec3<f32>(1.00, 0.99, 0.96);
+        let night_sky = vec3<f32>(0.14, 0.19, 0.34);
+        let sky_rgb = sky_curve * mix(night_sky, day_sky, day_factor);
+        let blk_rgb = blk_curve * vec3<f32>(1.00, 0.74, 0.42);
+        let ambient = vec3<f32>(0.03, 0.035, 0.05);
+
+        lit_rgb = (max(sky_rgb, blk_rgb) + ambient) * (f_shade * ao_curve);
+    }
+
+    let lit_color = albedo * lit_rgb;
+
+    // Distance fog matched to sky_color.
+    let fog_start = frame.sky_color.w;
+    let fog_end = max(frame.fog_params.x, fog_start + 1.0);
+    let fog_t = clamp((in.cam_dist - fog_start) / (fog_end - fog_start), 0.0, 1.0);
+    let fog_smooth = fog_t * fog_t * (3.0 - 2.0 * fog_t);
+    let final_rgb = mix(lit_color, frame.sky_color.rgb, fog_smooth);
+
+    return vec4<f32>(final_rgb, tex.a);
+}
+
+@fragment
+fn fs_opaque(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = shade_fragment(in, false);
+    return vec4<f32>(c.rgb, 1.0);
+}
+
+@fragment
+fn fs_cutout(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = shade_fragment(in, true);
+    return vec4<f32>(c.rgb, 1.0);
+}
+
+@fragment
+fn fs_translucent(in: VertexOutput) -> @location(0) vec4<f32> {
+    return shade_fragment(in, false);
+}

@@ -1,0 +1,1050 @@
+//! `wgpu` renderer core: device/surface setup, procedural atlas, pipelines,
+//! per-section static GPU buffers, dynamic section origins, and PPM readback.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::path::Path;
+use std::sync::mpsc;
+
+use bytemuck::{Pod, Zeroable};
+use wgpu::util::DeviceExt;
+use zc_meshing::{LayerMesh, SectionMesh, Vertex};
+use zc_world::SectionPos;
+
+use crate::atlas::{ProceduralAtlas, ATLAS_COLS, ATLAS_ROWS};
+use crate::camera::Camera;
+use crate::screenshot::{padded_bytes_per_row, write_ppm_p6};
+use crate::sections::{SectionBookkeeping, VisiblePlan, WorldGeometryStats};
+
+/// Embedded WGSL shader source for all three render passes.
+pub const SHADER_SOURCE: &str = include_str!("shader.wgsl");
+
+/// Depth buffer texture format.
+pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+/// Exact `wgpu` vertex attributes matching the 28-byte `zc_meshing::Vertex` contract.
+pub const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
+    // @location(0) position: vec3<f32> at offset 0
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x3,
+        offset: 0,
+        shader_location: 0,
+    },
+    // @location(1) uv: vec2<f32> at offset 12
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: 12,
+        shader_location: 1,
+    },
+    // @location(2) packed_meta: u32 (tile_id: u16, face_dir: u8, flags: u8) at offset 20
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Uint32,
+        offset: 20,
+        shader_location: 2,
+    },
+    // @location(3) lighting: vec4<u32> (ao, sky_light, block_light, _pad) at offset 24
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Uint8x4,
+        offset: 24,
+        shader_location: 3,
+    },
+];
+
+/// Returns the `wgpu::VertexBufferLayout` matching `zc_meshing::Vertex` byte-for-byte.
+pub const fn vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
+        array_stride: Vertex::STRIDE as wgpu::BufferAddress,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &VERTEX_ATTRIBUTES,
+    }
+}
+
+/// Computes the sky/fog RGB colour for `day_factor` (`0.0` = night, `1.0` = day).
+pub fn sky_color_for_day_factor(day_factor: f32) -> [f32; 3] {
+    let t = day_factor.clamp(0.0, 1.0);
+    let night = [0.04_f32, 0.06, 0.13];
+    let day = [0.52_f32, 0.74, 0.96];
+    [
+        night[0] + (day[0] - night[0]) * t,
+        night[1] + (day[1] - night[1]) * t,
+        night[2] + (day[2] - night[2]) * t,
+    ]
+}
+
+/// Configuration passed when constructing [`Renderer`].
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct RendererConfig {
+    /// Distance in blocks where fog begins.
+    pub fog_start: f32,
+    /// Distance in blocks where fog reaches 100% sky colour.
+    pub fog_end: f32,
+}
+
+impl Default for RendererConfig {
+    fn default() -> Self {
+        Self::for_chunk_radius(3)
+    }
+}
+
+impl RendererConfig {
+    /// Derives sensible fog distances for a loaded chunk radius (`1..=6`).
+    pub fn for_chunk_radius(radius: u32) -> Self {
+        let max_dist = (radius.max(1) as f32) * 16.0;
+        Self {
+            fog_start: max_dist * 0.65,
+            fog_end: max_dist * 1.15,
+        }
+    }
+}
+
+/// Human-readable adapter details reported at startup.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdapterSummary {
+    /// GPU/adapter name from driver.
+    pub name: String,
+    /// Active graphics backend (e.g. `Dx12`, `Vulkan`, `Metal`, `Gl`).
+    pub backend: String,
+    /// Device type (e.g. `IntegratedGpu`, `DiscreteGpu`, `Cpu`).
+    pub device_type: String,
+    /// Chosen swapchain texture format.
+    pub surface_format: String,
+}
+
+/// Per-frame draw statistics returned by [`Renderer::render_frame`].
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct FrameStats {
+    /// Draw calls submitted to the GPU this frame.
+    pub draw_calls_issued: u32,
+    /// Draw calls skipped via CPU frustum culling.
+    pub draw_calls_culled: u32,
+    /// Visible non-empty sections drawn this frame.
+    pub sections_drawn: usize,
+    /// Non-empty sections culled by the view frustum.
+    pub sections_culled: usize,
+    /// Total triangles submitted this frame.
+    pub triangles: u64,
+}
+
+/// Structured error type for GPU initialization, rendering, and screenshot capture.
+#[derive(Debug)]
+pub enum RenderError {
+    /// Surface creation failed.
+    CreateSurface(String),
+    /// No compatible GPU adapter was found.
+    NoAdapter,
+    /// Logical device/queue creation failed.
+    RequestDevice(String),
+    /// Surface reported no supported formats.
+    UnsupportedSurface,
+    /// Swapchain acquire/present error.
+    Surface(String),
+    /// Screenshot buffer map failed.
+    ScreenshotMap(String),
+    /// Screenshot file write failed.
+    ScreenshotIo(std::io::Error),
+}
+
+impl fmt::Display for RenderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CreateSurface(msg) => write!(f, "failed to create wgpu surface: {msg}"),
+            Self::NoAdapter => write!(
+                f,
+                "no compatible GPU adapter found (Direct3D 12 / Vulkan / Metal / GL). \
+                 Ensure graphics drivers are installed and up to date."
+            ),
+            Self::RequestDevice(msg) => write!(f, "failed to open GPU device: {msg}"),
+            Self::UnsupportedSurface => {
+                write!(f, "window surface reported no compatible texture formats")
+            }
+            Self::Surface(msg) => write!(f, "surface error: {msg}"),
+            Self::ScreenshotMap(msg) => {
+                write!(f, "failed to map screenshot readback buffer: {msg}")
+            }
+            Self::ScreenshotIo(err) => write!(f, "failed to write screenshot file: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for RenderError {}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Pod, Zeroable)]
+struct FrameUniforms {
+    view_proj: [[f32; 4]; 4],
+    camera_pos: [f32; 4],
+    sky_color: [f32; 4],
+    fog_params: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Pod, Zeroable)]
+struct SectionUniform {
+    origin: [f32; 4],
+}
+
+struct GpuLayerBuffer {
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    index_count: u32,
+}
+
+struct GpuSectionBuffers {
+    opaque: Option<GpuLayerBuffer>,
+    cutout: Option<GpuLayerBuffer>,
+    translucent: Option<GpuLayerBuffer>,
+    fluid: Option<GpuLayerBuffer>,
+}
+
+/// Core `wgpu` voxel renderer.
+pub struct Renderer {
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    surface_config: wgpu::SurfaceConfiguration,
+    depth_view: wgpu::TextureView,
+    adapter_summary: AdapterSummary,
+    config: RendererConfig,
+
+    frame_uniform_buf: wgpu::Buffer,
+    frame_bind_group: wgpu::BindGroup,
+    atlas_bind_group: wgpu::BindGroup,
+
+    section_bgl: wgpu::BindGroupLayout,
+    section_uniform_buf: wgpu::Buffer,
+    section_bind_group: wgpu::BindGroup,
+    section_slot_stride: usize,
+    section_slot_capacity: usize,
+    section_staging: Vec<u8>,
+
+    opaque_pipeline: wgpu::RenderPipeline,
+    cutout_pipeline: wgpu::RenderPipeline,
+    translucent_pipeline: wgpu::RenderPipeline,
+
+    bookkeeping: SectionBookkeeping,
+    gpu_sections: HashMap<SectionPos, GpuSectionBuffers>,
+    visible_plan: VisiblePlan,
+    vertex_pack_scratch: Vec<u8>,
+}
+
+impl Renderer {
+    /// Initializes `wgpu`, configures the surface (`PresentMode::Fifo`, no MSAA),
+    /// generates and uploads the procedural atlas, and compiles the 3 pipelines.
+    #[allow(clippy::too_many_lines)] // linear GPU setup sequence
+    pub fn new_blocking(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+        config: RendererConfig,
+    ) -> Result<Self, RenderError> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let surface = instance
+            .create_surface(target)
+            .map_err(|e| RenderError::CreateSurface(e.to_string()))?;
+
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+            apply_limit_buckets: false,
+        }))
+        .map_err(|_| RenderError::NoAdapter)?;
+
+        let info = adapter.get_info();
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("zc-render-device"),
+            required_features: wgpu::Features::empty(),
+            required_limits:
+                wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+            experimental_features: wgpu::ExperimentalFeatures::disabled(),
+            memory_hints: wgpu::MemoryHints::Performance,
+            trace: wgpu::Trace::Off,
+            ..Default::default()
+        }))
+        .map_err(|e| RenderError::RequestDevice(e.to_string()))?;
+
+        let caps = surface.get_capabilities(&adapter);
+        let format = caps
+            .formats
+            .iter()
+            .copied()
+            .find(wgpu::TextureFormat::has_srgb_suffix)
+            .or_else(|| caps.formats.first().copied())
+            .ok_or(RenderError::UnsupportedSurface)?;
+
+        let present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Fifo) {
+            wgpu::PresentMode::Fifo
+        } else {
+            caps.present_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::PresentMode::Fifo)
+        };
+        let alpha_mode = caps
+            .alpha_modes
+            .first()
+            .copied()
+            .unwrap_or(wgpu::CompositeAlphaMode::Auto);
+
+        let safe_w = width.max(1);
+        let safe_h = height.max(1);
+        let surface_config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: safe_w,
+            height: safe_h,
+            present_mode,
+            desired_maximum_frame_latency: 2,
+            alpha_mode,
+            view_formats: vec![],
+            color_space: wgpu::SurfaceColorSpace::Srgb,
+        };
+        surface.configure(&device, &surface_config);
+
+        let depth_view = create_depth_view(&device, safe_w, safe_h);
+
+        // Group 0: FrameUniforms
+        let frame_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("frame-bgl"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(
+                        std::mem::size_of::<FrameUniforms>() as u64
+                    ),
+                },
+                count: None,
+            }],
+        });
+
+        let frame_uniform_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("frame-uniform-buf"),
+            contents: bytemuck::bytes_of(&FrameUniforms::zeroed()),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+
+        let frame_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("frame-bind-group"),
+            layout: &frame_bgl,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: frame_uniform_buf.as_entire_binding(),
+            }],
+        });
+
+        // Group 1: Procedural Atlas texture + nearest sampler
+        let atlas = ProceduralAtlas::generate();
+        let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("procedural-atlas"),
+            size: wgpu::Extent3d {
+                width: atlas.width,
+                height: atlas.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &atlas_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &atlas.pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(atlas.width * 4),
+                rows_per_image: Some(atlas.height),
+            },
+            wgpu::Extent3d {
+                width: atlas.width,
+                height: atlas.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        let atlas_view = atlas_tex.create_view(&wgpu::TextureViewDescriptor::default());
+        let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("atlas-nearest-sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
+
+        let atlas_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("atlas-bgl"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+
+        let atlas_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("atlas-bind-group"),
+            layout: &atlas_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&atlas_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&atlas_sampler),
+                },
+            ],
+        });
+
+        // Group 2: Dynamic SectionUniform buffer
+        let align = device.limits().min_uniform_buffer_offset_alignment.max(256) as usize;
+        let section_slot_stride = std::mem::size_of::<SectionUniform>().div_ceil(align) * align;
+        let initial_slots = 512usize;
+
+        let section_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("section-bgl"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(
+                        std::mem::size_of::<SectionUniform>() as u64
+                    ),
+                },
+                count: None,
+            }],
+        });
+
+        let (section_uniform_buf, section_bind_group) = create_section_uniform_resources(
+            &device,
+            &section_bgl,
+            section_slot_stride,
+            initial_slots,
+        );
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("voxel-pipeline-layout"),
+            bind_group_layouts: &[Some(&frame_bgl), Some(&atlas_bgl), Some(&section_bgl)],
+            immediate_size: 0,
+        });
+
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("voxel-shader"),
+            source: wgpu::ShaderSource::Wgsl(SHADER_SOURCE.into()),
+        });
+
+        let opaque_pipeline = create_voxel_pipeline(
+            &device,
+            &pipeline_layout,
+            &shader,
+            format,
+            "opaque-pipeline",
+            "fs_opaque",
+            true,
+            wgpu::BlendState::REPLACE,
+            Some(wgpu::Face::Back),
+        );
+        let cutout_pipeline = create_voxel_pipeline(
+            &device,
+            &pipeline_layout,
+            &shader,
+            format,
+            "cutout-pipeline",
+            "fs_cutout",
+            true,
+            wgpu::BlendState::REPLACE,
+            Some(wgpu::Face::Back),
+        );
+        let translucent_pipeline = create_voxel_pipeline(
+            &device,
+            &pipeline_layout,
+            &shader,
+            format,
+            "translucent-pipeline",
+            "fs_translucent",
+            false,
+            wgpu::BlendState::ALPHA_BLENDING,
+            None,
+        );
+
+        let adapter_summary = AdapterSummary {
+            name: info.name,
+            backend: format!("{:?}", info.backend),
+            device_type: format!("{:?}", info.device_type),
+            surface_format: format!("{format:?}"),
+        };
+
+        Ok(Self {
+            surface,
+            device,
+            queue,
+            surface_config,
+            depth_view,
+            adapter_summary,
+            config,
+            frame_uniform_buf,
+            frame_bind_group,
+            atlas_bind_group,
+            section_bgl,
+            section_uniform_buf,
+            section_bind_group,
+            section_slot_stride,
+            section_slot_capacity: initial_slots,
+            section_staging: Vec::with_capacity(initial_slots * section_slot_stride),
+            opaque_pipeline,
+            cutout_pipeline,
+            translucent_pipeline,
+            bookkeeping: SectionBookkeeping::new(),
+            gpu_sections: HashMap::new(),
+            visible_plan: VisiblePlan::default(),
+            vertex_pack_scratch: Vec::new(),
+        })
+    }
+
+    /// Returns human-readable GPU adapter/backend information.
+    pub fn adapter_summary(&self) -> &AdapterSummary {
+        &self.adapter_summary
+    }
+
+    /// Updates fog configuration (e.g. after changing loaded radius).
+    pub fn set_config(&mut self, config: RendererConfig) {
+        self.config = config;
+    }
+
+    /// Current surface dimensions `(width, height)` in pixels.
+    pub const fn size(&self) -> (u32, u32) {
+        (self.surface_config.width, self.surface_config.height)
+    }
+
+    /// Reconfigures swapchain surface and depth buffer after a window resize.
+    /// Zero-sized (minimized) sizes are safely ignored until restored.
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        if width == self.surface_config.width && height == self.surface_config.height {
+            return;
+        }
+        self.surface_config.width = width;
+        self.surface_config.height = height;
+        self.surface.configure(&self.device, &self.surface_config);
+        self.depth_view = create_depth_view(&self.device, width, height);
+    }
+
+    /// Uploads or replaces a section's non-empty layers on the GPU.
+    /// Empty sections remove any prior entry and allocate zero GPU buffers.
+    pub fn upload_section(&mut self, mesh: &SectionMesh) {
+        let kept = self.bookkeeping.upsert(mesh);
+        if !kept {
+            self.gpu_sections.remove(&mesh.pos);
+            return;
+        }
+
+        let buffers = GpuSectionBuffers {
+            opaque: upload_layer(
+                &self.device,
+                &mesh.opaque,
+                &mut self.vertex_pack_scratch,
+                "sec-opaque",
+            ),
+            cutout: upload_layer(
+                &self.device,
+                &mesh.cutout,
+                &mut self.vertex_pack_scratch,
+                "sec-cutout",
+            ),
+            translucent: upload_layer(
+                &self.device,
+                &mesh.translucent,
+                &mut self.vertex_pack_scratch,
+                "sec-translucent",
+            ),
+            fluid: upload_layer(
+                &self.device,
+                &mesh.fluid,
+                &mut self.vertex_pack_scratch,
+                "sec-fluid",
+            ),
+        };
+        self.gpu_sections.insert(mesh.pos, buffers);
+    }
+
+    /// Removes a section's GPU buffers if loaded.
+    pub fn remove_section(&mut self, pos: SectionPos) {
+        self.bookkeeping.remove(pos);
+        self.gpu_sections.remove(&pos);
+    }
+
+    /// Drops all uploaded section buffers (e.g. before regenerating with a new seed).
+    pub fn clear_sections(&mut self) {
+        self.bookkeeping.clear();
+        self.gpu_sections.clear();
+    }
+
+    /// Returns aggregate geometry stats across all uploaded sections.
+    pub const fn geometry_stats(&self) -> WorldGeometryStats {
+        self.bookkeeping.stats()
+    }
+
+    /// Renders one frame to the swapchain surface and returns draw statistics.
+    pub fn render_frame(
+        &mut self,
+        camera: &Camera,
+        day_factor: f32,
+    ) -> Result<FrameStats, RenderError> {
+        if self.surface_config.width == 0 || self.surface_config.height == 0 {
+            return Ok(FrameStats::default());
+        }
+
+        let output = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(tex)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(tex) => tex,
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&self.device, &self.surface_config);
+                return Ok(FrameStats::default());
+            }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(FrameStats::default());
+            }
+            wgpu::CurrentSurfaceTexture::Validation => {
+                return Err(RenderError::Surface(
+                    "surface validation error while acquiring frame".to_owned(),
+                ));
+            }
+        };
+
+        let color_view = output
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame-encoder"),
+            });
+        let stats = self.encode_scene_pass(&mut encoder, &color_view, camera, day_factor);
+        self.queue.submit(std::iter::once(encoder.finish()));
+        self.queue.present(output);
+        Ok(stats)
+    }
+
+    /// Renders the current view into an on-demand offscreen texture, copies it
+    /// to a CPU-readable staging buffer, strips row padding, and writes binary
+    /// P6 PPM to `path`.
+    pub fn save_screenshot_ppm(
+        &mut self,
+        path: &Path,
+        camera: &Camera,
+        day_factor: f32,
+    ) -> Result<(), RenderError> {
+        let width = self.surface_config.width.max(1);
+        let height = self.surface_config.height.max(1);
+        let format = self.surface_config.format;
+
+        let target_tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("screenshot-target"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let target_view = target_tex.create_view(&wgpu::TextureViewDescriptor::default());
+
+        let bytes_per_row = padded_bytes_per_row(width);
+        let buf_size = u64::from(bytes_per_row) * u64::from(height);
+        let readback_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("screenshot-readback"),
+            size: buf_size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("screenshot-encoder"),
+            });
+        let _ = self.encode_scene_pass(&mut encoder, &target_view, camera, day_factor);
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &target_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback_buf,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.queue.submit(std::iter::once(encoder.finish()));
+
+        let slice = readback_buf.slice(..);
+        let (tx, rx) = mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |res| {
+            let _ = tx.send(res);
+        });
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+        rx.recv()
+            .map_err(|e| RenderError::ScreenshotMap(e.to_string()))?
+            .map_err(|e| RenderError::ScreenshotMap(e.to_string()))?;
+
+        let data = slice
+            .get_mapped_range()
+            .map_err(|e| RenderError::ScreenshotMap(e.to_string()))?;
+        let is_bgra = matches!(
+            format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        );
+        let write_res = write_ppm_p6(path, width, height, &data, bytes_per_row, is_bgra);
+        drop(data);
+        readback_buf.unmap();
+
+        write_res.map_err(RenderError::ScreenshotIo)
+    }
+
+    #[allow(clippy::too_many_lines)] // one render pass, three pipeline phases
+    fn encode_scene_pass(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        color_view: &wgpu::TextureView,
+        camera: &Camera,
+        day_factor: f32,
+    ) -> FrameStats {
+        let aspect = self.surface_config.width as f32 / self.surface_config.height as f32;
+        let vp = camera.view_projection(aspect);
+        let frustum = camera.frustum(aspect);
+        let sky = sky_color_for_day_factor(day_factor);
+
+        let frame_u = FrameUniforms {
+            view_proj: vp.to_cols_array_2d(),
+            camera_pos: [
+                camera.position.x,
+                camera.position.y,
+                camera.position.z,
+                day_factor.clamp(0.0, 1.0),
+            ],
+            sky_color: [sky[0], sky[1], sky[2], self.config.fog_start],
+            fog_params: [
+                self.config.fog_end,
+                ATLAS_COLS as f32,
+                ATLAS_ROWS as f32,
+                0.0,
+            ],
+        };
+        self.queue
+            .write_buffer(&self.frame_uniform_buf, 0, bytemuck::bytes_of(&frame_u));
+
+        self.bookkeeping
+            .build_visible_plan(&frustum, camera.position, &mut self.visible_plan);
+
+        let visible_count = self.visible_plan.front_to_back.len();
+        if visible_count > self.section_slot_capacity {
+            let new_cap = visible_count.next_power_of_two().max(512);
+            let (buf, bg) = create_section_uniform_resources(
+                &self.device,
+                &self.section_bgl,
+                self.section_slot_stride,
+                new_cap,
+            );
+            self.section_uniform_buf = buf;
+            self.section_bind_group = bg;
+            self.section_slot_capacity = new_cap;
+        }
+
+        // Pack visible section origins into the reused staging buffer once per frame.
+        let required_bytes = visible_count * self.section_slot_stride;
+        self.section_staging.resize(required_bytes, 0);
+
+        let mut slot_by_pos: HashMap<SectionPos, u32> = HashMap::with_capacity(visible_count);
+        for (slot_idx, &(pos, _)) in self.visible_plan.front_to_back.iter().enumerate() {
+            let min_p = pos.min_block_pos();
+            let u = SectionUniform {
+                origin: [min_p.x as f32, min_p.y as f32, min_p.z as f32, 0.0],
+            };
+            let byte_offset = slot_idx * self.section_slot_stride;
+            let bytes = bytemuck::bytes_of(&u);
+            self.section_staging[byte_offset..byte_offset + bytes.len()].copy_from_slice(bytes);
+            slot_by_pos.insert(pos, byte_offset as u32);
+        }
+        if required_bytes > 0 {
+            self.queue.write_buffer(
+                &self.section_uniform_buf,
+                0,
+                &self.section_staging[..required_bytes],
+            );
+        }
+
+        let mut stats = FrameStats {
+            draw_calls_issued: 0,
+            draw_calls_culled: self.visible_plan.culled_draw_calls,
+            sections_drawn: visible_count,
+            sections_culled: self.visible_plan.culled_sections,
+            triangles: 0,
+        };
+
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("voxel-main-pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: color_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: f64::from(sky[0]),
+                        g: f64::from(sky[1]),
+                        b: f64::from(sky[2]),
+                        a: 1.0,
+                    }),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        pass.set_bind_group(1, &self.atlas_bind_group, &[]);
+
+        // Pass 1: Opaque (front-to-back, depth write on)
+        pass.set_pipeline(&self.opaque_pipeline);
+        for &(pos, _) in &self.visible_plan.front_to_back {
+            if let (Some(sec), Some(&dyn_off)) =
+                (self.gpu_sections.get(&pos), slot_by_pos.get(&pos))
+            {
+                if let Some(layer) = &sec.opaque {
+                    pass.set_bind_group(2, &self.section_bind_group, &[dyn_off]);
+                    draw_layer(&mut pass, layer, &mut stats);
+                }
+            }
+        }
+
+        // Pass 2: Cutout (front-to-back, alpha-test discard, depth write on)
+        pass.set_pipeline(&self.cutout_pipeline);
+        for &(pos, _) in &self.visible_plan.front_to_back {
+            if let (Some(sec), Some(&dyn_off)) =
+                (self.gpu_sections.get(&pos), slot_by_pos.get(&pos))
+            {
+                if let Some(layer) = &sec.cutout {
+                    pass.set_bind_group(2, &self.section_bind_group, &[dyn_off]);
+                    draw_layer(&mut pass, layer, &mut stats);
+                }
+            }
+        }
+
+        // Pass 3: Translucent + Fluid (back-to-front, depth write off, alpha blend)
+        pass.set_pipeline(&self.translucent_pipeline);
+        for &(pos, _) in &self.visible_plan.back_to_front_alpha {
+            if let (Some(sec), Some(&dyn_off)) =
+                (self.gpu_sections.get(&pos), slot_by_pos.get(&pos))
+            {
+                pass.set_bind_group(2, &self.section_bind_group, &[dyn_off]);
+                if let Some(layer) = &sec.translucent {
+                    draw_layer(&mut pass, layer, &mut stats);
+                }
+                if let Some(layer) = &sec.fluid {
+                    draw_layer(&mut pass, layer, &mut stats);
+                }
+            }
+        }
+
+        stats
+    }
+}
+
+fn draw_layer<'a>(
+    pass: &mut wgpu::RenderPass<'a>,
+    layer: &'a GpuLayerBuffer,
+    stats: &mut FrameStats,
+) {
+    pass.set_vertex_buffer(0, layer.vertex_buffer.slice(..));
+    pass.set_index_buffer(layer.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+    pass.draw_indexed(0..layer.index_count, 0, 0..1);
+    stats.draw_calls_issued += 1;
+    stats.triangles += u64::from(layer.index_count / 3);
+}
+
+fn upload_layer(
+    device: &wgpu::Device,
+    mesh: &LayerMesh,
+    scratch: &mut Vec<u8>,
+    label: &str,
+) -> Option<GpuLayerBuffer> {
+    if mesh.is_empty() {
+        return None;
+    }
+    scratch.clear();
+    scratch.reserve(mesh.vertices.len() * Vertex::STRIDE);
+    for v in &mesh.vertices {
+        scratch.extend_from_slice(&v.to_le_bytes());
+    }
+    let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: scratch,
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: bytemuck::cast_slice(&mesh.indices),
+        usage: wgpu::BufferUsages::INDEX,
+    });
+    Some(GpuLayerBuffer {
+        vertex_buffer,
+        index_buffer,
+        index_count: mesh.indices.len() as u32,
+    })
+}
+
+fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::TextureView {
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("depth-buffer"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: DEPTH_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    tex.create_view(&wgpu::TextureViewDescriptor::default())
+}
+
+fn create_section_uniform_resources(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    slot_stride: usize,
+    slot_capacity: usize,
+) -> (wgpu::Buffer, wgpu::BindGroup) {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("section-dynamic-uniform-buf"),
+        size: (slot_stride * slot_capacity) as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("section-dynamic-bind-group"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer: &buffer,
+                offset: 0,
+                size: wgpu::BufferSize::new(std::mem::size_of::<SectionUniform>() as u64),
+            }),
+        }],
+    });
+    (buffer, bind_group)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn create_voxel_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    color_format: wgpu::TextureFormat,
+    label: &str,
+    fs_entry: &str,
+    depth_write_enabled: bool,
+    blend: wgpu::BlendState,
+    cull_mode: Option<wgpu::Face>,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(vertex_buffer_layout())],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some(fs_entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: Some(blend),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode,
+            unclipped_depth: false,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(depth_write_enabled),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: 1,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
+        multiview_mask: None,
+        cache: None,
+    })
+}

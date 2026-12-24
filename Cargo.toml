@@ -6,6 +6,7 @@ members = [
     "crates/zc-lighting",
     "crates/zc-terrain",
     "crates/zc-meshing",
+    "crates/zc-render",
 ]
 
 [workspace.package]
