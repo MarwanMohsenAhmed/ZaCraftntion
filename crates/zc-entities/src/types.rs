@@ -48,6 +48,30 @@ impl EntityKind {
     /// All spawnable mob kinds in R8a v1, in canonical deterministic order.
     pub const SPAWNABLE_V1: [Self; 3] = [Self::Pig, Self::Zombie, Self::Villager];
 
+    /// Canonical namespaced identifier (`"zc:<name>"`) matching `zc-commands` selectors.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Pig => "zc:pig",
+            Self::Zombie => "zc:zombie",
+            Self::Villager => "zc:villager",
+            Self::ItemDrop => "zc:item_drop",
+        }
+    }
+
+    /// Resolves a bare (`"pig"`) or namespaced (`"zc:pig"`) entity key into an `EntityKind`.
+    #[must_use]
+    pub fn from_key(raw: &str) -> Option<Self> {
+        let name = raw.strip_prefix("zc:").unwrap_or(raw);
+        match name {
+            "pig" => Some(Self::Pig),
+            "zombie" => Some(Self::Zombie),
+            "villager" => Some(Self::Villager),
+            "item_drop" => Some(Self::ItemDrop),
+            _ => None,
+        }
+    }
+
     /// Horizontal AABB width in blocks.
     #[must_use]
     pub const fn width(self) -> f64 {
@@ -155,8 +179,7 @@ pub struct Entity {
     pub on_ground: bool,
     /// Total simulated ticks lived (frozen ticks in unloaded chunks do not increment).
     pub age_ticks: u64,
-    /// Remaining hurt-flash ticks for rendering feedback.
-    /// Hurt-flash countdown ticks for rendering.
+    /// Remaining hurt-flash countdown ticks for rendering feedback.
     pub hurt_flash_ticks: u8,
     /// Remaining melee attack cooldown ticks (used by `Zombie`).
     pub attack_cooldown_ticks: u16,
@@ -209,6 +232,14 @@ pub struct EntitySnapshot {
     pub hurt_flash_ticks: u8,
 }
 
+impl EntitySnapshot {
+    /// Returns the world-space collision AABB for this snapshot's feet position and kind.
+    #[must_use]
+    pub fn aabb(&self) -> Aabb {
+        Aabb::from_feet_center(self.feet, self.kind.width(), self.kind.height())
+    }
+}
+
 /// Cause of damage dealt to an entity.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum DamageSource {
@@ -240,12 +271,23 @@ impl DamageSource {
             Self::Fall | Self::Lava | Self::Void => None,
         }
     }
+
+    /// Replaces any non-finite knockback origin with an originless `Generic` source
+    /// so non-finite floats never leak into `EntityEvent` streams.
+    #[must_use]
+    pub(crate) fn sanitized(self) -> Self {
+        match self {
+            Self::Attack { origin } if !origin.is_finite() => Self::Generic { origin: None },
+            Self::Generic { origin: Some(v) } if !v.is_finite() => Self::Generic { origin: None },
+            other => other,
+        }
+    }
 }
 
 /// Result returned by `EntityStore::damage`.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct DamageOutcome {
-    /// Actual damage amount applied.
+    /// Requested damage amount applied (health clamped at `0.0`).
     pub dealt: f32,
     /// Entity health after damage (`0.0` if died).
     pub remaining_health: f32,

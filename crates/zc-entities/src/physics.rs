@@ -6,8 +6,8 @@ use zc_physics::constants::{
     TERMINAL_VELOCITY, WATER_FLUID,
 };
 use zc_physics::{
-    fluid_constants, integrate_vertical_step, move_and_collide, query_point_medium, Medium,
-    MediumOverlap, MoveResult, Vec3,
+    fluid_constants, integrate_vertical_step, is_aabb_free, move_and_collide, query_aabb_medium,
+    query_point_medium, Aabb, Medium, MediumOverlap, MoveResult, Vec3,
 };
 use zc_registry::Registry;
 use zc_world::World;
@@ -47,6 +47,14 @@ pub(crate) struct PhysicsStepOutcome {
     pub moved: MoveResult,
     pub landed_fall_blocks: Option<f64>,
     pub fall_damage: f32,
+}
+
+fn sanitize_velocity_axis(v: f64) -> f64 {
+    if v.is_finite() {
+        v.clamp(-TERMINAL_VELOCITY, TERMINAL_VELOCITY)
+    } else {
+        0.0
+    }
 }
 
 fn approach_axis(current: f64, target: f64, max_delta: f64) -> f64 {
@@ -89,14 +97,31 @@ fn integrate_fluid_step(
     let mut vy = (entity.velocity.y + net_ay * TICK_DT) * drag_factor;
     vy = vy.clamp(-fc.max_speed, fc.max_speed);
 
-    if entity.blocked_horizontally {
+    // Shoreline exit boost: only boost when actively steering into a climbable 1-block bank
+    // with head in air, preventing an infinite bobbing loop against 2+ block pool walls.
+    if entity.blocked_horizontally && desired_len_sq > 1.0e-12 {
         let head_pos = Vec3::new(
             entity.feet.x,
             entity.feet.y + entity.kind.height() * 0.85,
             entity.feet.z,
         );
         if query_point_medium(world, registry, head_pos) == Medium::Air {
-            vy = vy.max(JUMP_VELOCITY * 0.75);
+            let inv_len = 1.0 / desired_len_sq.sqrt();
+            let dir_x = steering.desired_vx * inv_len;
+            let dir_z = steering.desired_vz * inv_len;
+            let step_ahead = entity.kind.width() * 0.5 + 0.3;
+            let bank_top_aabb = Aabb::from_feet_center(
+                Vec3::new(
+                    entity.feet.x + dir_x * step_ahead,
+                    entity.feet.y + 1.0,
+                    entity.feet.z + dir_z * step_ahead,
+                ),
+                entity.kind.width(),
+                entity.kind.height(),
+            );
+            if is_aabb_free(world, registry, bank_top_aabb) {
+                vy = vy.max(JUMP_VELOCITY * 0.75);
+            }
         }
     }
 
@@ -141,14 +166,14 @@ pub(crate) fn step_entity_physics(
     medium: MediumOverlap,
     steering: SteeringIntent,
 ) -> PhysicsStepOutcome {
-    if !entity.velocity.x.is_finite() {
-        entity.velocity.x = 0.0;
+    entity.velocity.x = sanitize_velocity_axis(entity.velocity.x);
+    entity.velocity.y = sanitize_velocity_axis(entity.velocity.y);
+    entity.velocity.z = sanitize_velocity_axis(entity.velocity.z);
+    if !entity.fall_distance.is_finite() || entity.fall_distance < 0.0 {
+        entity.fall_distance = 0.0;
     }
-    if !entity.velocity.y.is_finite() {
-        entity.velocity.y = 0.0;
-    }
-    if !entity.velocity.z.is_finite() {
-        entity.velocity.z = 0.0;
+    if !entity.yaw.is_finite() {
+        entity.yaw = 0.0;
     }
 
     let was_on_ground = entity.on_ground;
@@ -163,7 +188,8 @@ pub(crate) fn step_entity_physics(
         integrate_dry_step(entity, steering)
     };
 
-    let moved = move_and_collide(world, registry, entity.aabb(), Vec3::new(dx, dy, dz));
+    let old_aabb = entity.aabb();
+    let moved = move_and_collide(world, registry, old_aabb, Vec3::new(dx, dy, dz));
     entity.feet = moved.feet_center;
     entity.on_ground = moved.on_ground;
     entity.blocked_horizontally = moved.contacts.any_horizontal() && !moved.stepped_up;
@@ -180,9 +206,28 @@ pub(crate) fn step_entity_physics(
         post_vy
     };
 
+    // Check fluid contact before, after, and across any downward vertical sweep so
+    // shallow 1-block water pools and high-speed passes through water always break falls.
+    let touched_fluid = if medium.is_in_fluid() {
+        true
+    } else {
+        let post_medium = query_aabb_medium(world, registry, moved.aabb);
+        if post_medium.is_in_fluid() {
+            true
+        } else if moved.actual_delta.y < 0.0 {
+            let swept = Aabb::new(
+                Vec3::new(moved.aabb.min.x, moved.aabb.min.y, moved.aabb.min.z),
+                Vec3::new(moved.aabb.max.x, old_aabb.max.y, moved.aabb.max.z),
+            );
+            query_aabb_medium(world, registry, swept).is_in_fluid()
+        } else {
+            false
+        }
+    };
+
     let mut landed_fall_blocks = None;
     let mut fall_damage = 0.0;
-    if medium.is_in_fluid() {
+    if touched_fluid {
         entity.fall_distance = 0.0;
     } else {
         if moved.actual_delta.y < 0.0 {

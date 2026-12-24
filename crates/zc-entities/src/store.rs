@@ -1,5 +1,6 @@
 //! Single-owner, bounded, deterministic entity store (`EntityStore`).
 
+use zc_physics::constants::TERMINAL_VELOCITY;
 use zc_physics::{block_collision_aabb, is_aabb_free, query_aabb_medium, Aabb, Vec3};
 use zc_registry::{Registry, RenderLayer};
 use zc_world::{BlockPos, World, EMPTY_HEIGHTMAP_VALUE, MIN_Y};
@@ -31,6 +32,8 @@ pub struct EntityStore {
     rng: EntityRng,
     tick_count: u64,
     pending_events: Vec<EntityEvent>,
+    dropped_events_pending: usize,
+    dropped_events_last_tick: usize,
 }
 
 impl EntityStore {
@@ -52,6 +55,8 @@ impl EntityStore {
             rng: EntityRng::new(seed),
             tick_count: 0,
             pending_events: Vec::new(),
+            dropped_events_pending: 0,
+            dropped_events_last_tick: 0,
         }
     }
 
@@ -79,6 +84,13 @@ impl EntityStore {
         self.event_limit
     }
 
+    /// Returns the number of events dropped due to `event_limit` during the most recent
+    /// `tick()` or `drain_events()` call.
+    #[must_use]
+    pub const fn dropped_events_last_tick(&self) -> usize {
+        self.dropped_events_last_tick
+    }
+
     /// Returns the total number of ticks stepped by this store.
     #[must_use]
     pub const fn tick_count(&self) -> u64 {
@@ -99,6 +111,8 @@ impl EntityStore {
     }
 
     /// Looks up a mutable reference to a living entity by `EntityId` in O(log N).
+    ///
+    /// Callers must not mutate `Entity::id` (doing so violates the ascending-ID invariant).
     pub fn get_mut(&mut self, id: EntityId) -> Option<&mut Entity> {
         let idx = self.entities.binary_search_by_key(&id, |e| e.id).ok()?;
         self.entities.get_mut(idx)
@@ -171,6 +185,7 @@ impl EntityStore {
     /// Applies hurt-flash, knockback impulse away from `source.knockback_origin()` (if present),
     /// flee burst for `Pig`/`Villager`, and removes the entity immediately if `health <= 0.0`.
     /// Emits `EntityEvent::Damaged` (and `EntityEvent::Died` on death) into the pending event queue.
+    /// Non-finite knockback origins are sanitized to `DamageSource::Generic { origin: None }`.
     ///
     /// # Errors
     /// - `EntityError::InvalidDamageAmount` if `!amount.is_finite() || amount <= 0.0`.
@@ -184,6 +199,7 @@ impl EntityStore {
         if !amount.is_finite() || amount <= 0.0 {
             return Err(EntityError::InvalidDamageAmount);
         }
+        let source = source.sanitized();
         let idx = self
             .entities
             .binary_search_by_key(&id, |e| e.id)
@@ -226,15 +242,19 @@ impl EntityStore {
     }
 
     /// Drains any pending events (e.g. from `spawn` or `damage`) into `out`,
-    /// bounded by `self.event_limit()`.
+    /// bounded by `self.event_limit()`, updating `dropped_events_last_tick()`.
     pub fn drain_events(&mut self, out: &mut Vec<EntityEvent>) {
         out.clear();
+        let mut dropped = self.dropped_events_pending;
+        self.dropped_events_pending = 0;
         for ev in self.pending_events.drain(..) {
             if out.len() >= self.event_limit {
-                break;
+                dropped = dropped.saturating_add(1);
+            } else {
+                out.push(ev);
             }
-            out.push(ev);
         }
+        self.dropped_events_last_tick = dropped;
     }
 
     /// Advances all living entities by one fixed 20 TPS tick (`TICK_DT = 0.05` s).
@@ -250,7 +270,9 @@ impl EntityStore {
         events: &mut Vec<EntityEvent>,
     ) {
         self.drain_events(events);
+        let player_pos = player_pos.filter(|p| p.is_finite());
         let event_limit = self.event_limit;
+        let mut dropped = self.dropped_events_last_tick;
         let mut any_died = false;
 
         for entity in &mut self.entities {
@@ -262,6 +284,7 @@ impl EntityStore {
                 &mut self.rng,
                 events,
                 event_limit,
+                &mut dropped,
             ) {
                 any_died = true;
             }
@@ -270,6 +293,7 @@ impl EntityStore {
         if any_died {
             self.entities.retain(|e| e.health > 0.0);
         }
+        self.dropped_events_last_tick = dropped;
         self.tick_count = self.tick_count.saturating_add(1);
     }
 
@@ -318,12 +342,17 @@ impl EntityStore {
                 return report;
             }
         }
-        if self.entities.len() >= self.capacity_limit {
+        let remaining_cap = self.capacity_limit.saturating_sub(self.entities.len());
+        if remaining_cap == 0 {
             report.cap_reached = true;
             return report;
         }
 
-        let max_attempts = count.saturating_mul(NATURAL_SPAWN_ATTEMPTS_PER_ENTITY);
+        let effective_count = count.min(remaining_cap);
+        let max_attempts = effective_count.saturating_mul(NATURAL_SPAWN_ATTEMPTS_PER_ENTITY);
+        let min_i32 = f64::from(i32::MIN);
+        let max_i32 = f64::from(i32::MAX);
+
         for _ in 0..max_attempts {
             if report.spawned.len() >= count {
                 break;
@@ -345,12 +374,29 @@ impl EntityStore {
             let dist = radius * self.rng.next_f64().sqrt();
             let cand_x = center.x + dist * angle.cos();
             let cand_z = center.z + dist * angle.sin();
+            if !cand_x.is_finite() || !cand_z.is_finite() {
+                report.failures += 1;
+                continue;
+            }
+            let fx = cand_x.floor();
+            let fz = cand_z.floor();
+            if fx < min_i32 || fx > max_i32 || fz < min_i32 || fz > max_i32 {
+                report.failures += 1;
+                continue;
+            }
             let col_pos = Vec3::new(cand_x, center.y, cand_z).block_pos();
 
             let Some(feet) = find_surface_feet(world, registry, col_pos.x, col_pos.z, kind) else {
                 report.failures += 1;
                 continue;
             };
+
+            // Prevent stacking newly spawned mobs inside already-living entities.
+            let mob_aabb = Aabb::from_feet_center(feet, kind.width(), kind.height());
+            if self.entities.iter().any(|e| e.aabb().intersects(mob_aabb)) {
+                report.failures += 1;
+                continue;
+            }
 
             match self.spawn(kind, feet) {
                 Ok(id) => report.spawned.push(id),
@@ -363,6 +409,9 @@ impl EntityStore {
                 }
             }
         }
+        if report.spawned.len() < count && self.entities.len() >= self.capacity_limit {
+            report.cap_reached = true;
+        }
         report
     }
 
@@ -374,6 +423,41 @@ impl EntityStore {
            + std::iter::FusedIterator
            + '_ {
         self.entities.iter().map(Entity::snapshot)
+    }
+
+    /// Finds the nearest living entity snapshot within `max_distance` blocks (3D feet distance)
+    /// of `origin`, optionally filtered by `kind_filter`.
+    ///
+    /// Zero-allocation O(N) scan with deterministic tie-breaking by lowest ascending `EntityId`.
+    /// Returns `None` if `origin` or `max_distance` is non-finite, `max_distance < 0.0`, or no
+    /// living entity matches.
+    #[must_use]
+    pub fn nearest_snapshot(
+        &self,
+        origin: Vec3,
+        max_distance: f64,
+        kind_filter: Option<EntityKind>,
+    ) -> Option<(EntitySnapshot, f64)> {
+        if !origin.is_finite() || !max_distance.is_finite() || max_distance < 0.0 {
+            return None;
+        }
+        let max_dist_sq = max_distance * max_distance;
+        let mut best: Option<(EntitySnapshot, f64)> = None;
+        for entity in &self.entities {
+            if let Some(required) = kind_filter {
+                if entity.kind != required {
+                    continue;
+                }
+            }
+            if !entity.feet.is_finite() {
+                continue;
+            }
+            let dist_sq = (entity.feet - origin).length_squared();
+            if dist_sq <= max_dist_sq && best.is_none_or(|(_, best_sq)| dist_sq < best_sq) {
+                best = Some((entity.snapshot(), dist_sq));
+            }
+        }
+        best.map(|(snap, dist_sq)| (snap, dist_sq.sqrt()))
     }
 
     /// Computes a deterministic 64-bit FNV-1a hash over all current entity snapshots
@@ -402,11 +486,17 @@ impl EntityStore {
     }
 
     fn push_pending_event(&mut self, event: EntityEvent) {
-        push_bounded_event(&mut self.pending_events, self.event_limit, event);
+        push_bounded_event(
+            &mut self.pending_events,
+            self.event_limit,
+            event,
+            &mut self.dropped_events_pending,
+        );
     }
 }
 
 /// Steps a single entity by one tick; returns `true` if the entity died on this tick.
+#[allow(clippy::too_many_arguments)]
 fn tick_single_entity(
     entity: &mut Entity,
     world: &World,
@@ -415,7 +505,16 @@ fn tick_single_entity(
     rng: &mut EntityRng,
     events: &mut Vec<EntityEvent>,
     event_limit: usize,
+    dropped: &mut usize,
 ) -> bool {
+    if !entity.health.is_finite() || entity.health <= 0.0 {
+        entity.health = 0.0;
+        return true;
+    }
+    if !entity.feet.is_finite() {
+        return false;
+    }
+
     let chunk_pos = entity.feet.block_pos().chunk_pos();
     if !world.contains_chunk(chunk_pos) {
         return false;
@@ -433,6 +532,7 @@ fn tick_single_entity(
             rng,
             events,
             event_limit,
+            dropped,
         )
     {
         return true;
@@ -447,12 +547,13 @@ fn tick_single_entity(
             rng,
             events,
             event_limit,
+            dropped,
         )
     {
         return true;
     }
 
-    let steering = step_ai(entity, world, registry, player_pos, rng);
+    let steering = step_ai(entity, world, registry, player_pos, medium.in_lava, rng);
     let phys = step_entity_physics(entity, world, registry, medium, steering);
 
     if let Some(fall_blocks) = phys.landed_fall_blocks {
@@ -463,6 +564,7 @@ fn tick_single_entity(
                 id: entity.id,
                 fall_blocks,
             },
+            dropped,
         );
         if phys.fall_damage > 0.0
             && apply_and_emit_damage(
@@ -472,13 +574,14 @@ fn tick_single_entity(
                 rng,
                 events,
                 event_limit,
+                dropped,
             )
         {
             return true;
         }
     }
 
-    maybe_zombie_attack(entity, player_pos, events, event_limit);
+    maybe_zombie_attack(entity, player_pos, events, event_limit, dropped);
     false
 }
 
@@ -489,6 +592,7 @@ fn apply_and_emit_damage(
     rng: &mut EntityRng,
     events: &mut Vec<EntityEvent>,
     event_limit: usize,
+    dropped: &mut usize,
 ) -> bool {
     apply_damage_to_entity(entity, amount, source, rng);
     push_bounded_event(
@@ -501,6 +605,7 @@ fn apply_and_emit_damage(
             source,
             remaining_health: entity.health,
         },
+        dropped,
     );
     if entity.health <= 0.0 {
         push_bounded_event(
@@ -512,6 +617,7 @@ fn apply_and_emit_damage(
                 pos: entity.feet,
                 source,
             },
+            dropped,
         );
         return true;
     }
@@ -523,6 +629,7 @@ fn maybe_zombie_attack(
     player_pos: Option<Vec3>,
     events: &mut Vec<EntityEvent>,
     event_limit: usize,
+    dropped: &mut usize,
 ) {
     if entity.kind != EntityKind::Zombie || !matches!(entity.ai_state, AiState::Chase) {
         return;
@@ -543,13 +650,21 @@ fn maybe_zombie_attack(
                 kind: EntityKind::Zombie,
                 damage: ZOMBIE_ATTACK_DAMAGE,
             },
+            dropped,
         );
     }
 }
 
-fn push_bounded_event(buf: &mut Vec<EntityEvent>, limit: usize, event: EntityEvent) {
+fn push_bounded_event(
+    buf: &mut Vec<EntityEvent>,
+    limit: usize,
+    event: EntityEvent,
+    dropped: &mut usize,
+) {
     if buf.len() < limit {
         buf.push(event);
+    } else {
+        *dropped = dropped.saturating_add(1);
     }
 }
 
@@ -563,7 +678,7 @@ fn apply_damage_to_entity(
     entity.hurt_flash_ticks = HURT_FLASH_TICKS;
 
     if let Some(origin) = source.knockback_origin() {
-        if origin.is_finite() {
+        if origin.is_finite() && entity.feet.is_finite() {
             let dx = entity.feet.x - origin.x;
             let dz = entity.feet.z - origin.z;
             let dist_sq = dx * dx + dz * dz;
@@ -574,15 +689,43 @@ fn apply_damage_to_entity(
                 let (fx, fz) = yaw_forward_xz(entity.yaw);
                 (-fx, -fz)
             };
-            entity.velocity.x += kx * KNOCKBACK_HORIZONTAL;
-            entity.velocity.z += kz * KNOCKBACK_HORIZONTAL;
-            entity.velocity.y = entity.velocity.y.max(KNOCKBACK_VERTICAL);
+            let cur_x = if entity.velocity.x.is_finite() {
+                entity.velocity.x
+            } else {
+                0.0
+            };
+            let cur_y = if entity.velocity.y.is_finite() {
+                entity.velocity.y
+            } else {
+                0.0
+            };
+            let cur_z = if entity.velocity.z.is_finite() {
+                entity.velocity.z
+            } else {
+                0.0
+            };
+            entity.velocity.x =
+                (cur_x + kx * KNOCKBACK_HORIZONTAL).clamp(-TERMINAL_VELOCITY, TERMINAL_VELOCITY);
+            entity.velocity.z =
+                (cur_z + kz * KNOCKBACK_HORIZONTAL).clamp(-TERMINAL_VELOCITY, TERMINAL_VELOCITY);
+            entity.velocity.y = cur_y.clamp(KNOCKBACK_VERTICAL, TERMINAL_VELOCITY);
             entity.on_ground = false;
         }
     }
 
     if entity.health > 0.0 {
-        trigger_flee(entity, source.knockback_origin(), rng);
+        match source {
+            DamageSource::Void => {}
+            DamageSource::Lava => {
+                // Keep existing coherent flee heading in lava instead of re-rolling every tick.
+                if !matches!(entity.ai_state, AiState::Flee { .. }) {
+                    trigger_flee(entity, None, rng);
+                }
+            }
+            DamageSource::Attack { .. } | DamageSource::Fall | DamageSource::Generic { .. } => {
+                trigger_flee(entity, source.knockback_origin(), rng);
+            }
+        }
     }
 }
 
@@ -621,4 +764,22 @@ fn find_surface_feet(
     }
 
     Some(feet)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spawn_refuses_id_exhaustion_without_consuming_rng() {
+        let mut store = EntityStore::new(7);
+        store.next_id = u64::MAX;
+        let rng_before = store.rng().state();
+        assert_eq!(
+            store.spawn(EntityKind::Pig, Vec3::new(0.5, 1.0, 0.5)),
+            Err(SpawnError::IdExhausted)
+        );
+        assert!(store.is_empty());
+        assert_eq!(store.rng().state(), rng_before);
+    }
 }
