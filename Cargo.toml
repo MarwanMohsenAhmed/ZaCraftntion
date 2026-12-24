@@ -4,6 +4,7 @@ members = [
     "crates/zc-registry",
     "crates/zc-world",
     "crates/zc-lighting",
+    "crates/zc-terrain",
 ]
 
 [workspace.package]

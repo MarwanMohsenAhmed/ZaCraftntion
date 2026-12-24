@@ -1,0 +1,16 @@
+[package]
+name = "zc-terrain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic pure-function procedural terrain generator for ZaCraftntion"
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+zc-world = { path = "../zc-world" }
+
+[dev-dependencies]
+zc-lighting = { path = "../zc-lighting" }
+
+[lints]
+workspace = true

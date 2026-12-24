@@ -15,6 +15,15 @@ name = "zc-registry"
 version = "0.1.0"
 
 [[package]]
+name = "zc-terrain"
+version = "0.1.0"
+dependencies = [
+ "zc-lighting",
+ "zc-registry",
+ "zc-world",
+]
+
+[[package]]
 name = "zc-world"
 version = "0.1.0"
 dependencies = [
