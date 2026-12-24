@@ -20,21 +20,21 @@
 - Internal crate dependencies: **none**.
 - External crate dependencies: **none** (`std` only, including dev/tests).
 - Platform portability: compiles on native targets and `wasm32` without OS, filesystem, thread, or GPU APIs.
-- Safety: workspace enforces `#![forbid(unsafe_code)]`.
+- Safety: `#![forbid(unsafe_code)]` is enforced directly in `src/lib.rs` as well as via workspace lints.
 
 ## 3. Concepts and Invariants
 
 - **Reserved air ID:** `BlockStateId::AIR` (`0`) is always pre-registered at index `0` with key `"zc:air"` in every `RegistryBuilder` and `Registry`. Callers cannot overwrite or duplicate `"zc:air"`.
-- **Sequential, dense IDs:** Each successful `RegistryBuilder::register` assigns the next contiguous `u16` starting at `1`. Valid IDs always form the dense range `0..registry.len()`.
+- **Sequential, dense IDs:** Each successful `RegistryBuilder::register` assigns the next contiguous `u16` starting at `1`. Valid IDs always form the dense range `0..registry.len()`, up to `65_536` states (`0..=u16::MAX`).
 - **Immutability after freeze:** `RegistryBuilder::build(self)` consumes the builder and returns an immutable `Registry`. IDs cannot be added, removed, or reordered afterward, keeping `BlockStateId` values stable for the entire session and replay.
-- **Namespaced keys:** Keys use `"<namespace>:<name>"` (`"zc:stone"`, etc.). Keys are `&'static str` and must be non-empty and unique.
+- **Namespaced keys:** Keys use `"<namespace>:<name>"` (`"zc:stone"`, etc.). Keys are `&'static str`, unique, non-empty, and validated to contain exactly one `:` with lowercase ASCII `[a-z0-9_.-]` for the namespace and `[a-z0-9_./-]` for the name.
 - **Light property bounds:** `opacity` and `emission` are validated to `0..=15` (`MAX_LIGHT_LEVEL`). `face_occlusion` is validated to the lower 6 bits (`face_mask::ALL = 0b0011_1111`).
 - **Face bit order:** Bits `0..6` of `face_occlusion` correspond to `+Y`, `-Y`, `+Z`, `-Z`, `+X`, `-X` and match `zc_world::Direction::face_mask()`.
-- **Hardness convention:** `hardness >= 0.0` indicates a breakable block; `hardness == -1.0` indicates an unbreakable block (e.g. `zc:bedrock`). `NaN`, `inf`, and other negative values are rejected.
+- **Hardness convention:** `hardness >= 0.0` indicates a breakable block (`-0.0` is canonicalized to `+0.0` on registration); `hardness == -1.0` indicates an unbreakable block (e.g. `zc:bedrock`, `zc:air`). `NaN`, `±inf`, and other negative values are rejected.
 - **Heightmap predicates:**
   - `BlockDef::is_motion_blocking()` is `self.has_collision || matches!(self.render_layer, RenderLayer::Fluid)`.
   - `BlockDef::is_light_blocking()` is `self.opacity > 0 || self.face_occlusion != 0`.
-- **Deterministic iteration:** `Registry::iter()` always yields `(BlockStateId, &BlockDef)` in strictly ascending ID order `0..len()`.
+- **Deterministic iteration:** `Registry::iter()` always yields `(BlockStateId, &BlockDef)` in strictly ascending ID order `0..len()` (and supports `.rev()` via `DoubleEndedIterator`).
 
 ## 4. Public API Reference
 
@@ -137,6 +137,7 @@ impl BlockDef {
 #[derive(Clone, Debug, PartialEq)]
 pub enum RegistryError {
     EmptyKey,
+    InvalidKey(&'static str),
     DuplicateKey(&'static str),
     OpacityOutOfRange { key: &'static str, value: u8 },
     EmissionOutOfRange { key: &'static str, value: u8 },
@@ -159,11 +160,11 @@ impl RegistryBuilder {
     pub fn register(&mut self, def: BlockDef) -> Result<BlockStateId, RegistryError>;
     pub fn len(&self) -> usize;
     pub fn is_empty(&self) -> bool;
-    pub fn build(mut self) -> Registry;
+    pub fn build(self) -> Registry;
 }
 impl Default for RegistryBuilder { ... }
 ```
-- `register`: O(1) amortized. Validates all fields before mutating internal storage; on `Err`, the builder is unchanged. Never panics.
+- `register`: O(1) amortized. Validates all fields before mutating internal storage; on `Err`, the builder is unchanged. Canonicalizes `-0.0` hardness to `+0.0`. Never panics.
 
 ### `Registry`
 
@@ -180,12 +181,14 @@ impl Registry {
     pub fn get_by_key(&self, key: &str) -> Option<(BlockStateId, &BlockDef)>;
     pub fn len(&self) -> usize;
     pub fn is_empty(&self) -> bool;
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = (BlockStateId, &BlockDef)>;
+    pub fn iter(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (BlockStateId, &BlockDef)> + DoubleEndedIterator + FusedIterator;
 }
 ```
 - `get` / `contains_id`: O(1) direct slice index.
 - `id_by_key` / `get_by_key`: O(1) expected (`HashMap`).
-- `iter`: O(N) in ascending `BlockStateId` order.
+- `iter`: O(N) in ascending `BlockStateId` order, supporting exact length and reverse iteration.
 
 ### `builtin` Module
 
@@ -221,8 +224,9 @@ pub mod builtin {
 ```
 
 #### Built-in Property Notes (Explicit Assumptions)
-- `zc:water`: `opacity = 1` (matches modern Minecraft Java 1.14+ where water attenuates sky light by 1 per block; older editions used 3), `hardness = 100.0`, `has_collision = false`, `is_motion_blocking() = true`.
-- `zc:lava`: `opacity = 15`, `emission = 15`, `face_occlusion = NONE`, `hardness = 100.0`.
+- `zc:air`: `opacity = 0`, `emission = 0`, `face_occlusion = NONE`, `render_layer = Opaque` (by convention; never meshed), `shape = Empty`, `has_collision = false`, `hardness = -1.0` (`is_breakable() = false`), `tool = ToolTag::None`.
+- `zc:water`: `opacity = 1` (matches modern Minecraft Java 1.14+ where water attenuates sky light by 1 per block; older editions used 3), `hardness = 100.0`, `has_collision = false`, `is_motion_blocking() = true`. Gameplay mining checks must filter `render_layer != RenderLayer::Fluid` rather than relying solely on `is_breakable()`.
+- `zc:lava`: `opacity = 15`, `emission = 15`, `face_occlusion = NONE`, `hardness = 100.0`, `has_collision = false`, `is_motion_blocking() = true`. Same mining caveat as water.
 - `zc:oak_leaves`: `opacity = 1`, `face_occlusion = NONE`, `render_layer = Cutout`, `tool = ToolTag::Hoe`.
 - `zc:oak_slab_bottom` / `zc:oak_slab_top`: `opacity = 0`, `face_occlusion = NEG_Y` / `POS_Y` respectively (light passes horizontally and from the open half, while the solid face occludes light).
 - `zc:lantern`: `emission = 15`, `has_collision = true`, `shape = BlockShape::NonFull`, `hardness = 3.5`.
@@ -255,37 +259,47 @@ assert_eq!(custom_reg.id_by_key("zc:obsidian"), Some(custom_id));
 
 ## 5. Data Layout and Memory
 
-Measured sizes on `x86_64` Linux (`rustc 1.100.1`):
+Measured and test-enforced sizes on `x86_64` Linux (`rustc 1.100.1`):
 - `BlockStateId`: **2 bytes** (`#[repr(transparent)]` over `u16`).
 - `RenderLayer`, `BlockShape`, `ToolTag`: **1 byte** each.
-- `BlockDef`: **32 bytes** (`&'static str` = 16 B, `f32` = 4 B, six 1-byte fields + padding).
+- `BlockDef`: **32 bytes** (`&'static str` = 16 B, `f32` = 4 B, seven 1-byte fields + 5 B padding).
 - `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (25 states), `defs` is 800 bytes and fits in L1 cache.
 - Hot-path rule: downstream loops (`zc-lighting`, `zc-meshing`, `zc-world`) must look up properties by `BlockStateId` via `Registry::get` (single bounds-checked slice index, zero hashing or allocation), never by string key.
 
 ## 6. Errors and Edge Cases
 
-- `RegistryBuilder::register` rejects empty keys, duplicate keys (including `"zc:air"`), `opacity > 15`, `emission > 15`, `face_occlusion` bits outside `0..6`, invalid `hardness` (`NaN`, `±inf`, `< 0.0` other than `-1.0`), and capacity beyond `65_535` states.
-- `Registry::get(id)` returns `None` for any `id.get() as usize >= registry.len()`. Callers must handle `None` or validate IDs at world boundaries.
+- `RegistryBuilder::register` rejects empty keys (`EmptyKey`), malformed keys not matching `<namespace>:<name>` (`InvalidKey`), duplicate keys including `"zc:air"` (`DuplicateKey`), `opacity > 15`, `emission > 15`, `face_occlusion` bits outside `0..6`, invalid `hardness` (`NaN`, `±inf`, `< 0.0` other than `-1.0`), and capacity beyond `65_536` states (`0..=u16::MAX`).
+- `-0.0` hardness is canonicalized to `+0.0` on registration.
+- `Registry::get(id)` returns `None` for any `usize::from(id.get()) >= registry.len()`. Callers must handle `None` or validate IDs at world boundaries.
 - `Registry::is_empty()` is always `false` because air is pre-registered.
 
 ## 7. Testing
 
-Unit tests in `crates/zc-registry/src/lib.rs` (5 tests, all passing):
-- `air_is_pre_registered_at_zero` — pins down air at ID `0`, `"zc:air"`, opacity/emission `0`, non-blocking predicates.
+Unit tests in `crates/zc-registry/src/lib.rs` (13 unit tests + 1 doc-test, all passing):
+- `air_is_pre_registered_at_zero` — pins down air at ID `0`, `"zc:air"`, opacity/emission `0`, `Opaque` layer, `Empty` shape, unbreakable (`-1.0`), non-blocking predicates.
 - `sequential_ids_and_lookup_agreement` — verifies sequential ID assignment `1, 2, 3`, `iter()` order, and exact agreement between `get`, `id_by_key`, and `get_by_key`.
 - `rejects_duplicate_key_and_preserves_state` — verifies `"zc:air"` and user duplicate keys fail with `DuplicateKey` without mutating builder length.
 - `rejects_invalid_properties` — verifies `EmptyKey`, `OpacityOutOfRange`, `EmissionOutOfRange`, `InvalidFaceOcclusion`, and `InvalidHardness` (`-2.0`, `NaN`).
 - `builtin_covers_property_space_and_matches_constants` — verifies all 25 `builtin::*` constants match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
+- `rejects_malformed_keys_and_accepts_valid_namespaced_keys` — verifies `InvalidKey` for missing colon, empty parts, uppercase, whitespace, and control characters, while accepting valid `<namespace>:<name>` keys.
+- `hardness_edge_cases_and_negative_zero_canonicalization` — verifies `±inf` and negative values near `0.0` / `-1.0` are rejected, and `-0.0` is canonicalized to `+0.0`.
+- `face_occlusion_validation_and_predicate_edge_cases` — verifies invalid high bits (`0x80`, `0xC0`, `0xFF`) are rejected and tests `occludes_face` on `NONE`, `ALL`, multi-bit masks, and invalid masks.
+- `predicates_across_block_categories` — verifies `is_full_cube`, `is_breakable`, `is_motion_blocking`, and `is_light_blocking` across stone, glass, leaves, slabs, torch, and lava.
+- `lookups_contains_id_builder_default_and_iter_bounds` — verifies `RegistryBuilder::default`, `is_empty`, `contains_id`, missing ID/key lookups, `ExactSizeIterator::len`, and `DoubleEndedIterator::rev`.
+- `block_state_id_traits_and_error_display` — verifies `BlockStateId` traits (`Default`, `Display`, `Ord`, `Hash`) and `Display` + `Error` for all `RegistryError` variants.
+- `capacity_allows_all_65536_u16_ids_then_rejects` — verifies `BlockStateId(65_535)` is accepted as the 65,536th state and the 65,537th fails with `CapacityExceeded`.
+- `type_sizes_match_documented_layout` — pins down `size_of` for `BlockStateId`, `RenderLayer`, `BlockShape`, `ToolTag`, `BlockDef`, and `Registry`.
+- Crate-level doc-test in `src/lib.rs` — exercises `Registry::builtin()` and custom `Registry::builder()` registration.
 
 ## 8. Known Limits and Extension Points
 
-- **Static keys only (`&'static str`):** Sufficient for compiled-in blocks; runtime data-pack loading in a future stage would widen `key` to `Box<str>` or intern strings in the registry.
+- **Static keys only (`&'static str`):** Sufficient for compiled-in blocks; runtime data-pack loading and unknown-block Minecraft import placeholders in a future stage will require owned/interned keys (e.g. `Box<str>` or a string arena).
 - **No combinatorial blockstate properties:** Directional/lit/half variants are registered as explicit flat states (`zc:oak_slab_bottom`, `zc:oak_slab_top`, `zc:redstone_lamp`, `zc:redstone_lamp_lit`). A future `zc-registry` extension can add a property-map layer on top while keeping `BlockStateId` as the flat `u16` runtime key.
 - **Next-stage hooks (`zc-lighting`):** `zc-lighting` relies on `BlockDef::opacity`, `BlockDef::emission`, `BlockDef::face_occlusion`, `BlockDef::occludes_face(dir.face_mask())`, and `Registry::get(id)` being O(1) and immutable.
 
 ## 9. Versioning
 
-- **Breaking changes:** Reordering or removing any `builtin::*` ID, changing `BlockStateId::AIR` from `0`, changing `face_mask` bit positions, changing `is_motion_blocking` / `is_light_blocking` semantics, or adding required fields to `BlockDef`.
+- **Breaking changes:** Reordering or removing any `builtin::*` ID, changing `BlockStateId::AIR` from `0`, changing `face_mask` bit positions, changing `is_motion_blocking` / `is_light_blocking` semantics, adding required fields to `BlockDef`, or adding variants to non-`#[non_exhaustive]` enums (`RegistryError`, `RenderLayer`, `BlockShape`, `ToolTag`).
 - **On-disk/wire formats:** None defined by `zc-registry`. Persistence crates (`zc-save`, `zc-replay`) must serialize string keys (`BlockDef::key`) in a palette header rather than assuming `BlockStateId` numeric stability across engine versions.
 
 ## R1 integration clarifications: builtin light properties

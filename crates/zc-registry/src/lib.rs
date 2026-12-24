@@ -7,13 +7,42 @@
 //! - `BlockStateId::AIR` (`0`) is always pre-registered at index `0` with key `"zc:air"`.
 //! - Every additional registered block receives a sequential `BlockStateId` starting at `1`.
 //! - Once built, a [`Registry`] is immutable, so IDs remain stable for the lifetime of a session.
-//! - Zero external dependencies (`std` only) and `#[forbid(unsafe_code)]`.
+//! - Zero external dependencies (`std` only) and `#![forbid(unsafe_code)]`.
+//!
+//! # Example
+//! ```
+//! use zc_registry::{builtin, face_mask, BlockDef, BlockShape, Registry, RenderLayer, ToolTag};
+//!
+//! let reg = Registry::builtin();
+//! assert_eq!(reg.len(), builtin::BUILTIN_COUNT);
+//! assert_eq!(reg.get(builtin::TORCH).unwrap().emission, 14);
+//!
+//! let mut builder = Registry::builder();
+//! let obsidian = builder
+//!     .register(BlockDef {
+//!         key: "zc:obsidian",
+//!         opacity: 15,
+//!         emission: 0,
+//!         face_occlusion: face_mask::ALL,
+//!         render_layer: RenderLayer::Opaque,
+//!         shape: BlockShape::FullCube,
+//!         has_collision: true,
+//!         hardness: 50.0,
+//!         tool: ToolTag::Pickaxe,
+//!     })
+//!     .unwrap();
+//! let custom = builder.build();
+//! assert_eq!(custom.id_by_key("zc:obsidian"), Some(obsidian));
+//! ```
+
+#![forbid(unsafe_code)]
 
 pub mod builtin;
 
 use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
+use std::iter::FusedIterator;
 
 /// Maximum valid light opacity or emission level (`0..=15`).
 pub const MAX_LIGHT_LEVEL: u8 = 15;
@@ -147,7 +176,7 @@ pub struct BlockDef {
     pub shape: BlockShape,
     /// Whether entities collide with this block.
     pub has_collision: bool,
-    /// Mining hardness (`>= 0.0`, or `-1.0` for unbreakable blocks such as bedrock).
+    /// Mining hardness (`>= 0.0`, or `-1.0` for unbreakable blocks such as bedrock and air).
     pub hardness: f32,
     /// Preferred harvesting tool category.
     pub tool: ToolTag,
@@ -192,6 +221,9 @@ impl BlockDef {
 pub enum RegistryError {
     /// A block definition had an empty `key`.
     EmptyKey,
+    /// A block definition had a malformed `key` (must match `<namespace>:<name>` using
+    /// lowercase ASCII `[a-z0-9_.-]` for namespace and `[a-z0-9_./-]` for name).
+    InvalidKey(&'static str),
     /// A block definition reused a `key` that is already registered.
     DuplicateKey(&'static str),
     /// `opacity` exceeded [`MAX_LIGHT_LEVEL`] (`15`).
@@ -222,7 +254,7 @@ pub enum RegistryError {
         /// Invalid hardness value.
         value: f32,
     },
-    /// Registration would exceed the `u16::MAX` (`65_535`) maximum block state count.
+    /// Registration would exceed the `65_536` (`0..=u16::MAX`) maximum block state count.
     CapacityExceeded,
 }
 
@@ -230,6 +262,10 @@ impl fmt::Display for RegistryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyKey => write!(f, "block key must not be empty"),
+            Self::InvalidKey(key) => write!(
+                f,
+                "invalid block key {key:?} (must match <namespace>:<name> with lowercase ASCII [a-z0-9_.-] and [a-z0-9_./-])"
+            ),
             Self::DuplicateKey(key) => write!(f, "duplicate block key: {key:?}"),
             Self::OpacityOutOfRange { key, value } => {
                 write!(
@@ -260,7 +296,7 @@ impl fmt::Display for RegistryError {
                 write!(
                     f,
                     "registry capacity exceeded (maximum {} states)",
-                    u16::MAX
+                    u32::from(u16::MAX) + 1
                 )
             }
         }
@@ -268,6 +304,22 @@ impl fmt::Display for RegistryError {
 }
 
 impl Error for RegistryError {}
+
+fn is_valid_key(key: &str) -> bool {
+    let Some((namespace, name)) = key.split_once(':') else {
+        return false;
+    };
+    if namespace.is_empty() || name.is_empty() {
+        return false;
+    }
+    let ns_ok = namespace
+        .bytes()
+        .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.'));
+    let name_ok = name
+        .bytes()
+        .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.' | b'/'));
+    ns_ok && name_ok
+}
 
 /// Mutable builder used to construct an immutable [`Registry`].
 ///
@@ -282,34 +334,44 @@ impl RegistryBuilder {
     /// Creates a new builder with [`BlockStateId::AIR`] (`"zc:air"`) pre-registered at ID `0`.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_capacity(1)
+    }
+
+    pub(crate) fn with_capacity(capacity: usize) -> Self {
+        let cap = capacity.max(1);
         let air = BlockDef {
             key: "zc:air",
             opacity: 0,
             emission: 0,
             face_occlusion: face_mask::NONE,
-            render_layer: RenderLayer::Cutout,
+            render_layer: RenderLayer::Opaque,
             shape: BlockShape::Empty,
             has_collision: false,
-            hardness: 0.0,
+            hardness: -1.0,
             tool: ToolTag::None,
         };
-        let mut by_key = HashMap::new();
+        let mut defs = Vec::with_capacity(cap);
+        defs.push(air);
+        let mut by_key = HashMap::with_capacity(cap);
         by_key.insert(air.key, BlockStateId::AIR);
-        Self {
-            defs: vec![air],
-            by_key,
-        }
+        Self { defs, by_key }
     }
 
     /// Validates and registers a [`BlockDef`], returning its assigned sequential [`BlockStateId`].
     ///
+    /// Negative zero (`-0.0`) hardness is canonicalized to `0.0`.
+    ///
     /// # Errors
-    /// Returns a [`RegistryError`] if the key is empty or duplicated, `opacity` or `emission`
-    /// exceeds `15`, `face_occlusion` has bits outside [`face_mask::ALL`], `hardness` is invalid,
-    /// or the `u16::MAX` capacity is reached. On error, the builder state is unchanged.
-    pub fn register(&mut self, def: BlockDef) -> Result<BlockStateId, RegistryError> {
+    /// Returns a [`RegistryError`] if the key is empty, malformed, or duplicated, `opacity` or
+    /// `emission` exceeds `15`, `face_occlusion` has bits outside [`face_mask::ALL`], `hardness`
+    /// is invalid, or the `65_536` (`0..=u16::MAX`) capacity is reached. On error, the builder
+    /// state is unchanged.
+    pub fn register(&mut self, mut def: BlockDef) -> Result<BlockStateId, RegistryError> {
         if def.key.is_empty() {
             return Err(RegistryError::EmptyKey);
+        }
+        if !is_valid_key(def.key) {
+            return Err(RegistryError::InvalidKey(def.key));
         }
         if self.by_key.contains_key(def.key) {
             return Err(RegistryError::DuplicateKey(def.key));
@@ -333,18 +395,19 @@ impl RegistryBuilder {
             });
         }
         let valid_hardness = def.hardness.is_finite()
-            && (def.hardness >= 0.0 || (def.hardness - (-1.0)).abs() == 0.0);
+            && (def.hardness >= 0.0 || def.hardness.to_bits() == (-1.0_f32).to_bits());
         if !valid_hardness {
             return Err(RegistryError::InvalidHardness {
                 key: def.key,
                 value: def.hardness,
             });
         }
-        if self.defs.len() >= usize::from(u16::MAX) {
-            return Err(RegistryError::CapacityExceeded);
+        if def.hardness.to_bits() == (-0.0_f32).to_bits() {
+            def.hardness = 0.0;
         }
+        let raw_id = u16::try_from(self.defs.len()).map_err(|_| RegistryError::CapacityExceeded)?;
 
-        let id = BlockStateId::new(self.defs.len() as u16);
+        let id = BlockStateId::new(raw_id);
         self.defs.push(def);
         self.by_key.insert(def.key, id);
         Ok(id)
@@ -365,7 +428,6 @@ impl RegistryBuilder {
     /// Freezes the builder into an immutable [`Registry`].
     #[must_use]
     pub fn build(mut self) -> Registry {
-        self.defs.shrink_to_fit();
         self.by_key.shrink_to_fit();
         Registry {
             defs: self.defs.into_boxed_slice(),
@@ -442,17 +504,23 @@ impl Registry {
     }
 
     /// Iterates over all registered `(BlockStateId, &BlockDef)` pairs in ascending ID order.
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = (BlockStateId, &BlockDef)> {
-        self.defs
-            .iter()
-            .enumerate()
-            .map(|(idx, def)| (BlockStateId::new(idx as u16), def))
+    pub fn iter(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (BlockStateId, &BlockDef)> + DoubleEndedIterator + FusedIterator
+    {
+        self.defs.iter().enumerate().map(|(idx, def)| {
+            // `RegistryBuilder::register` bounds `defs.len() <= 65_536`, so `idx <= u16::MAX`.
+            let raw = u16::try_from(idx).unwrap_or(u16::MAX);
+            (BlockStateId::new(raw), def)
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
+    use std::mem::size_of;
 
     fn sample_def(key: &'static str) -> BlockDef {
         BlockDef {
@@ -481,9 +549,14 @@ mod tests {
         assert_eq!(air.opacity, 0);
         assert_eq!(air.emission, 0);
         assert_eq!(air.face_occlusion, face_mask::NONE);
+        assert_eq!(air.render_layer, RenderLayer::Opaque);
+        assert_eq!(air.shape, BlockShape::Empty);
         assert!(!air.has_collision);
+        assert!(!air.is_breakable());
+        assert!(!air.is_full_cube());
         assert!(!air.is_motion_blocking());
         assert!(!air.is_light_blocking());
+        assert_eq!(air.tool, ToolTag::None);
     }
 
     #[test]
@@ -529,7 +602,7 @@ mod tests {
 
         let empty = BlockDef {
             key: "",
-            ..sample_def("x")
+            ..sample_def("zc:x")
         };
         assert_eq!(builder.register(empty), Err(RegistryError::EmptyKey));
 
@@ -673,5 +746,264 @@ mod tests {
         // Bedrock unbreakable
         let bedrock = reg.get(builtin::BEDROCK).unwrap();
         assert!(!bedrock.is_breakable());
+    }
+
+    #[test]
+    fn rejects_malformed_keys_and_accepts_valid_namespaced_keys() {
+        let mut builder = Registry::builder();
+        let bad_keys = [
+            " ",
+            "stone",
+            ":stone",
+            "zc:",
+            ":",
+            "zc:a:b",
+            "ZC:stone",
+            "zc:Stone",
+            "zc:stone ",
+            " zc:stone",
+            "zc:stone\n",
+            "zc/sub:stone",
+            "zc:my block",
+        ];
+        for key in bad_keys {
+            assert_eq!(
+                builder.register(sample_def(key)),
+                Err(RegistryError::InvalidKey(key)),
+                "expected InvalidKey for {key:?}"
+            );
+        }
+        assert_eq!(builder.len(), 1);
+
+        let good_keys = ["zc:stone_bricks", "my-mod.v1:sub/path_01-a.b", "a:0"];
+        for (i, key) in good_keys.iter().enumerate() {
+            let id = builder.register(sample_def(key)).unwrap();
+            assert_eq!(usize::from(id.get()), i + 1);
+        }
+        assert_eq!(builder.len(), 1 + good_keys.len());
+    }
+
+    #[test]
+    fn hardness_edge_cases_and_negative_zero_canonicalization() {
+        let mut builder = Registry::builder();
+
+        for bad in [f32::INFINITY, f32::NEG_INFINITY, -0.0001, -0.9999, -1.0001] {
+            assert_eq!(
+                builder.register(BlockDef {
+                    hardness: bad,
+                    ..sample_def("zc:bad_h")
+                }),
+                Err(RegistryError::InvalidHardness {
+                    key: "zc:bad_h",
+                    value: bad,
+                })
+            );
+        }
+
+        let neg_zero_id = builder
+            .register(BlockDef {
+                hardness: -0.0,
+                ..sample_def("zc:neg_zero")
+            })
+            .unwrap();
+        let zero_id = builder
+            .register(BlockDef {
+                hardness: 0.0,
+                ..sample_def("zc:zero")
+            })
+            .unwrap();
+        let unbreakable_id = builder
+            .register(BlockDef {
+                hardness: -1.0,
+                ..sample_def("zc:unbreakable")
+            })
+            .unwrap();
+
+        let reg = builder.build();
+        let neg_zero = reg.get(neg_zero_id).unwrap();
+        assert_eq!(neg_zero.hardness.to_bits(), 0.0_f32.to_bits());
+        assert!(neg_zero.is_breakable());
+        assert!(reg.get(zero_id).unwrap().is_breakable());
+        assert!(!reg.get(unbreakable_id).unwrap().is_breakable());
+    }
+
+    #[test]
+    fn face_occlusion_validation_and_predicate_edge_cases() {
+        let mut builder = Registry::builder();
+        for bad_mask in [0b1000_0000, 0b1100_0000, 0b1111_1111, face_mask::ALL | 0x40] {
+            assert_eq!(
+                builder.register(BlockDef {
+                    face_occlusion: bad_mask,
+                    ..sample_def("zc:bad_face")
+                }),
+                Err(RegistryError::InvalidFaceOcclusion {
+                    key: "zc:bad_face",
+                    mask: bad_mask,
+                })
+            );
+        }
+
+        let reg = Registry::builtin();
+        let stone = reg.get(builtin::STONE).unwrap();
+        assert!(!stone.occludes_face(face_mask::NONE));
+        assert!(stone.occludes_face(face_mask::ALL));
+        assert!(stone.occludes_face(face_mask::POS_Y | face_mask::NEG_Y));
+        assert!(!stone.occludes_face(0b0100_0000));
+        assert!(!stone.occludes_face(face_mask::POS_Y | 0b1000_0000));
+
+        let slab_bot = reg.get(builtin::OAK_SLAB_BOTTOM).unwrap();
+        assert!(!slab_bot.occludes_face(face_mask::NONE));
+        assert!(slab_bot.occludes_face(face_mask::NEG_Y));
+        assert!(!slab_bot.occludes_face(face_mask::NEG_Y | face_mask::POS_Y));
+    }
+
+    #[test]
+    fn predicates_across_block_categories() {
+        let reg = Registry::builtin();
+
+        let stone = reg.get(builtin::STONE).unwrap();
+        assert!(stone.is_full_cube());
+        assert!(stone.is_breakable());
+        assert!(stone.is_motion_blocking());
+        assert!(stone.is_light_blocking());
+
+        let glass = reg.get(builtin::GLASS).unwrap();
+        assert!(glass.is_full_cube());
+        assert!(glass.is_breakable());
+        assert!(glass.is_motion_blocking());
+        assert!(!glass.is_light_blocking());
+
+        let leaves = reg.get(builtin::OAK_LEAVES).unwrap();
+        assert!(leaves.is_full_cube());
+        assert!(leaves.is_light_blocking());
+
+        let slab = reg.get(builtin::OAK_SLAB_BOTTOM).unwrap();
+        assert!(!slab.is_full_cube());
+        assert!(slab.is_motion_blocking());
+        assert!(slab.is_light_blocking());
+
+        let torch = reg.get(builtin::TORCH).unwrap();
+        assert!(!torch.is_full_cube());
+        assert!(torch.is_breakable());
+        assert!(!torch.is_motion_blocking());
+        assert!(!torch.is_light_blocking());
+
+        let lava = reg.get(builtin::LAVA).unwrap();
+        assert!(!lava.is_full_cube());
+        assert!(!lava.has_collision);
+        assert!(lava.is_motion_blocking());
+        assert!(lava.is_light_blocking());
+    }
+
+    #[test]
+    fn lookups_contains_id_builder_default_and_iter_bounds() {
+        let builder = RegistryBuilder::default();
+        assert!(!builder.is_empty());
+        assert_eq!(builder.len(), 1);
+
+        let reg = Registry::builtin();
+        assert!(reg.contains_id(builtin::AIR));
+        assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
+        assert!(!reg.contains_id(BlockStateId::new(25)));
+        assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
+        assert!(reg.get(BlockStateId::new(25)).is_none());
+        assert!(reg.id_by_key("zc:missing").is_none());
+        assert!(reg.get_by_key("zc:missing").is_none());
+
+        let iter = reg.iter();
+        assert_eq!(iter.len(), builtin::BUILTIN_COUNT);
+        let forward: Vec<BlockStateId> = reg.iter().map(|(id, _)| id).collect();
+        let mut reverse: Vec<BlockStateId> = reg.iter().rev().map(|(id, _)| id).collect();
+        reverse.reverse();
+        assert_eq!(forward, reverse);
+    }
+
+    #[test]
+    fn block_state_id_traits_and_error_display() {
+        assert_eq!(BlockStateId::default(), BlockStateId::AIR);
+        assert_eq!(format!("{}", BlockStateId::new(7)), "BlockStateId(7)");
+        assert!(BlockStateId::AIR < BlockStateId::new(1));
+        assert!(!BlockStateId::new(1).is_air());
+
+        let mut set = HashSet::new();
+        set.insert(BlockStateId::AIR);
+        set.insert(BlockStateId::new(1));
+        assert_eq!(set.len(), 2);
+
+        let errors = [
+            RegistryError::EmptyKey,
+            RegistryError::InvalidKey("bad"),
+            RegistryError::DuplicateKey("zc:stone"),
+            RegistryError::OpacityOutOfRange {
+                key: "zc:a",
+                value: 16,
+            },
+            RegistryError::EmissionOutOfRange {
+                key: "zc:a",
+                value: 20,
+            },
+            RegistryError::InvalidFaceOcclusion {
+                key: "zc:a",
+                mask: 0x80,
+            },
+            RegistryError::InvalidHardness {
+                key: "zc:a",
+                value: -2.0,
+            },
+            RegistryError::CapacityExceeded,
+        ];
+        for err in errors {
+            let msg = err.to_string();
+            assert_ne!(msg, "");
+            let _: &dyn Error = &err;
+        }
+        assert!(RegistryError::CapacityExceeded
+            .to_string()
+            .contains("65536"));
+    }
+
+    #[test]
+    fn capacity_allows_all_65536_u16_ids_then_rejects() {
+        // Test the exact u16 boundary (ID 65_535 accepted, 65_537th state rejected)
+        // without allocating 65k static strings by pre-filling `defs` directly.
+        let mut builder = RegistryBuilder::with_capacity(usize::from(u16::MAX) + 1);
+        builder
+            .defs
+            .resize(usize::from(u16::MAX), sample_def("zc:pad"));
+        assert_eq!(builder.len(), usize::from(u16::MAX));
+
+        let last_id = builder.register(sample_def("zc:last_valid")).unwrap();
+        assert_eq!(last_id, BlockStateId::new(u16::MAX));
+        assert_eq!(builder.len(), usize::from(u16::MAX) + 1);
+
+        assert_eq!(
+            builder.register(sample_def("zc:overflow")),
+            Err(RegistryError::CapacityExceeded)
+        );
+        assert_eq!(builder.len(), usize::from(u16::MAX) + 1);
+
+        let reg = builder.build();
+        assert!(reg.contains_id(BlockStateId::new(u16::MAX)));
+        assert_eq!(
+            reg.get(BlockStateId::new(u16::MAX)).map(|d| d.key),
+            Some("zc:last_valid")
+        );
+        assert_eq!(
+            reg.iter().next_back().map(|(id, d)| (id, d.key)),
+            Some((BlockStateId::new(u16::MAX), "zc:last_valid"))
+        );
+    }
+
+    #[test]
+    fn type_sizes_match_documented_layout() {
+        assert_eq!(size_of::<BlockStateId>(), 2);
+        assert_eq!(size_of::<RenderLayer>(), 1);
+        assert_eq!(size_of::<BlockShape>(), 1);
+        assert_eq!(size_of::<ToolTag>(), 1);
+        #[cfg(target_pointer_width = "64")]
+        {
+            assert_eq!(size_of::<BlockDef>(), 32);
+            assert_eq!(size_of::<Registry>(), 64);
+        }
     }
 }

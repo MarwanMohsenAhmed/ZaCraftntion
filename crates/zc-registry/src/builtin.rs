@@ -1,6 +1,8 @@
 //! Built-in seed block set and stable ID constants for [`Registry::builtin`].
 
-use crate::{face_mask, BlockDef, BlockShape, BlockStateId, Registry, RenderLayer, ToolTag};
+use crate::{
+    face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
+};
 
 /// Total number of block states in [`Registry::builtin`] (air + 24 blocks).
 pub const BUILTIN_COUNT: usize = 25;
@@ -197,8 +199,10 @@ const BUILTIN_DEFS: [BlockDef; 24] = [
     },
 ];
 
+const _: () = assert!(BUILTIN_DEFS.len() + 1 == BUILTIN_COUNT);
+
 pub(crate) fn build_builtin_registry() -> Registry {
-    let mut b = Registry::builder();
+    let mut b = RegistryBuilder::with_capacity(BUILTIN_COUNT);
     for def in BUILTIN_DEFS {
         b.register(def)
             .expect("built-in block definitions are statically valid");
