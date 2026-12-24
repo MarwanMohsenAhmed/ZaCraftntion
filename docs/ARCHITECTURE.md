@@ -1,7 +1,10 @@
 # ZaCraftntion Architecture
 
-Status: locked direction, R0 (`zc-registry` + `zc-world`) implemented and verified; R1 `zc-lighting` next. Changes to this map require a
-written rationale in the stage report that proposes them.
+Status: locked direction. R0-R4 (`zc-registry`, `zc-world`, `zc-lighting`,
+`zc-terrain`, `zc-meshing`, `zc-render`) implemented, roast-audited library by
+library, and verified (123 workspace tests at the render roast). Next stage is
+owner-ordered; the map order below remains the default. Changes to this map
+require a written rationale in the stage report that proposes them.
 
 ## Product
 
@@ -51,6 +54,22 @@ Rules:
 - `glam` is the math library when vectors/matrices are needed. Coordinates,
   directions, and AABBs are our own types because they encode game rules.
 - No ECS framework until `zc-entities` is designed on its own evidence.
+
+## Additions backlog (owner rule, 2026-12-24)
+
+Follow the base plan above. Anything extra is built as its own engine/crate or
+as a modification of the single owning crate in that crate's stage, with its
+own brief, guide update, tests, and roast. Extras never smuggle scope into an
+unrelated stage.
+
+| Addition | Origin | Owning home when scheduled |
+|----------|--------|----------------------------|
+| Character/entity animation, rigs, pose state | Original animation engine + FINAL-PLAN-V2 (pose/animation flags, rigs); not yet a Rust crate | `zc-entities` stage, split into `zc-animation` only if it outgrows it |
+| Cinematic camera director (spline keyframes, FOV/roll, scrub, export) | FINAL-PLAN-V2 Replay Studio | `zc-replay` + `zc-game` |
+| CLI/script control of character and camera | Old CLI-first animation spec; deterministic per-tick input intents proposed 2026-12-24, not yet locked | `zc-sim` input contract + a `zc-cli`/script composition layer |
+| Seed control (numeric/hex/text, random, history, typed entry) | Base plan had seeded generation; full UX added in the `zc-render` roast | Done in `zc-render` viewer; launcher/game reuse `parse_seed` |
+| Villages and villagers (structures, professions, trading) | Explicitly out of scope in FINAL-PLAN-V2; owner asked 2026-12-24 | Future `zc-structures` for village generation, villager AI/trading in `zc-entities` expansion |
+| GPUI launcher | Owner proposal 2026-12-24; GPUI is Apache-2.0, pre-1.0 | Separate `zc-launcher` binary after save/settings contracts exist; never a dependency of the game core |
 
 ## World invariants (locked)
 
