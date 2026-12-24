@@ -1,20 +1,20 @@
 //! Encoding, decoding, and header inspection for the `ZCSAVE01` v1 binary format.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use zc_registry::{BlockStateId, Registry};
 use zc_world::{
     ChunkColumn, ChunkPos, ChunkSection, World, SECTION_COUNT, SECTION_SIZE, SECTION_VOLUME,
 };
 
-use crate::crc32::crc32_ieee;
+use crate::crc32::crc32_ieee_parts;
 use crate::io::{Reader, Writer};
 use crate::types::{
     CommandBlockSave, EntitySave, LoadedSave, PlayerSave, SaveError, SaveInfo, SaveMetadata,
     FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_CHUNKS, MAX_COMMAND_BLOCKS, MAX_COMMAND_LEN,
-    MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN, MAX_PALETTE_SIZE, MAX_RLE_RUNS, MAX_SECTIONS,
-    MAX_SECTION_BYTES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS, SECTION_TAG_ENTITIES,
-    SECTION_TAG_METADATA,
+    MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN, MAX_NON_EMPTY_SECTIONS, MAX_PALETTE_SIZE,
+    MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
+    SECTION_TAG_ENTITIES, SECTION_TAG_METADATA,
 };
 use crate::varint::{decode_varint_u32, encode_varint_u32};
 
@@ -33,13 +33,14 @@ const MIN_ENTITY_ENTRY_BYTES: usize = 4 + 1 + 24 + 8 + 4; // len + >=1 byte + fe
 /// - Per-section palettes are ordered by first occurrence in canonical YZX scan order (`(y << 8) | (z << 4) | x`).
 /// - Command blocks are sorted by `[x, y, z]` lexicographically (duplicates return `Err(SaveError::DuplicateCommandPos)`).
 /// - Entities are written in the caller's slice order (callers should pass ascending `EntityId` order).
+/// - Negative zero (`-0.0`) floats are canonicalized to `+0.0`.
 /// - Light arrays are intentionally omitted; callers must relight after [`load_world`].
 ///
 /// # Errors
 ///
-/// Returns [`SaveError`] if any cap is exceeded, any float is non-finite, `selected_slot >= 9`,
-/// a block state ID is missing from `registry`, a command position is duplicated, a key is empty
-/// or oversized, or the encoded file exceeds [`MAX_FILE_BYTES`].
+/// Returns [`SaveError`] if any cap is exceeded, any float is non-finite, any health is negative,
+/// `selected_slot >= 9`, a block state ID is missing from `registry`, a command position is
+/// duplicated, a key is empty, malformed, or oversized, or the encoded file exceeds [`MAX_FILE_BYTES`].
 pub fn save_world(
     world: &World,
     registry: &Registry,
@@ -84,8 +85,8 @@ pub fn save_world(
 ///
 /// # Errors
 ///
-/// Returns [`SaveError`] on any framing, version, CRC32, cap, UTF-8, float, palette, RLE,
-/// duplicate, missing-section, or trailing-data violation. Never panics on any byte slice.
+/// Returns [`SaveError`] on any framing, version, CRC32, cap, UTF-8, key-format, float, health,
+/// palette, RLE, duplicate, missing-section, or trailing-data violation. Never panics on any byte slice.
 pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveError> {
     if bytes.len() > MAX_FILE_BYTES {
         return Err(SaveError::FileTooLarge {
@@ -196,12 +197,13 @@ pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveE
 /// Inspects a `ZCSAVE01` v1 save buffer without constructing a [`World`] or decoding chunks/entities.
 ///
 /// Validates magic, version, section framing, CRC32 checksums, required section presence,
-/// and count caps, returning [`SaveInfo`] with version, seed, ticks, and chunk/command/entity counts.
+/// complete `METADATA` structure (without registry lookup), and count caps/minimum-size bounds,
+/// returning [`SaveInfo`] with version, seed, ticks, and chunk/command/entity counts.
 ///
 /// # Errors
 ///
-/// Returns [`SaveError`] if framing, version, CRC32, required sections, or caps are invalid.
-/// Never panics on any byte slice.
+/// Returns [`SaveError`] if framing, version, CRC32, required sections, metadata fields, or caps
+/// are invalid. Never panics on any byte slice.
 #[allow(clippy::too_many_lines)]
 pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
     if bytes.len() > MAX_FILE_BYTES {
@@ -235,10 +237,14 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
                     return Err(SaveError::DuplicateSection { tag });
                 }
                 let mut sub = Reader::new(payload);
-                let seed = sub.read_u64()?;
-                let day_ticks = sub.read_u64()?;
-                let game_tick = sub.read_u64()?;
-                meta_summary = Some((seed, day_ticks, game_tick));
+                let summary = inspect_metadata(&mut sub)?;
+                if sub.remaining() != 0 {
+                    return Err(SaveError::TrailingSectionData {
+                        tag,
+                        extra_bytes: sub.remaining(),
+                    });
+                }
+                meta_summary = Some(summary);
             }
             SECTION_TAG_CHUNKS => {
                 if chunk_count.is_some() {
@@ -254,6 +260,12 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
                     return Err(SaveError::TooManyChunks {
                         count: count_usize,
                         max: MAX_CHUNKS,
+                    });
+                }
+                if count_usize == 0 && sub.remaining() != 0 {
+                    return Err(SaveError::TrailingSectionData {
+                        tag,
+                        extra_bytes: sub.remaining(),
                     });
                 }
                 sub.ensure_min_entries(count_usize, MIN_CHUNK_BYTES)?;
@@ -276,6 +288,12 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
                         max: MAX_COMMAND_BLOCKS,
                     });
                 }
+                if count_usize == 0 && sub.remaining() != 0 {
+                    return Err(SaveError::TrailingSectionData {
+                        tag,
+                        extra_bytes: sub.remaining(),
+                    });
+                }
                 sub.ensure_min_entries(count_usize, MIN_COMMAND_ENTRY_BYTES)?;
                 command_count = Some(count);
             }
@@ -294,6 +312,12 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
                     return Err(SaveError::TooManyEntities {
                         count: count_usize,
                         max: MAX_ENTITIES,
+                    });
+                }
+                if count_usize == 0 && sub.remaining() != 0 {
+                    return Err(SaveError::TrailingSectionData {
+                        tag,
+                        extra_bytes: sub.remaining(),
                     });
                 }
                 sub.ensure_min_entries(count_usize, MIN_ENTITY_ENTRY_BYTES)?;
@@ -330,6 +354,43 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
     })
 }
 
+/// Validates `<namespace>:<name>` syntax matching `zc-registry`'s key rules.
+fn is_valid_namespaced_key(key: &str) -> bool {
+    let Some((namespace, name)) = key.split_once(':') else {
+        return false;
+    };
+    if namespace.is_empty() || name.is_empty() {
+        return false;
+    }
+    let ns_ok = namespace
+        .bytes()
+        .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.'));
+    let name_ok = name
+        .bytes()
+        .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.' | b'/'));
+    ns_ok && name_ok
+}
+
+fn validate_namespaced_key(field: &'static str, key: &str) -> Result<(), SaveError> {
+    if !is_valid_namespaced_key(key) {
+        return Err(SaveError::InvalidKey {
+            field,
+            key: key.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+fn validate_health(field: &'static str, health: f32) -> Result<(), SaveError> {
+    if !health.is_finite() {
+        return Err(SaveError::NonFiniteFloat { field });
+    }
+    if health < 0.0 {
+        return Err(SaveError::NegativeHealth { field });
+    }
+    Ok(())
+}
+
 fn read_file_header(reader: &mut Reader<'_>) -> Result<u32, SaveError> {
     let magic = reader.read_array::<8>()?;
     if magic != MAGIC {
@@ -358,9 +419,11 @@ fn write_section(out: &mut Writer, tag: u32, payload: &[u8]) -> Result<(), SaveE
             max: MAX_SECTION_BYTES,
         });
     }
-    let crc = crc32_ieee(payload);
-    out.write_u32(tag);
-    out.write_u64(len_u64);
+    let tag_bytes = tag.to_le_bytes();
+    let len_bytes = len_u64.to_le_bytes();
+    let crc = crc32_ieee_parts(&[&tag_bytes, &len_bytes, payload]);
+    out.write_bytes(&tag_bytes);
+    out.write_bytes(&len_bytes);
     out.write_bytes(payload);
     out.write_u32(crc);
     Ok(())
@@ -421,7 +484,7 @@ fn read_section_frame<'a>(
 
     let payload = reader.read_slice(payload_len)?;
     let expected_crc = reader.read_u32()?;
-    let actual_crc = crc32_ieee(payload);
+    let actual_crc = crc32_ieee_parts(&[&tag.to_le_bytes(), &length.to_le_bytes(), payload]);
     if actual_crc != expected_crc {
         return Err(SaveError::CrcMismatch {
             tag,
@@ -439,6 +502,7 @@ fn encode_metadata(meta: &SaveMetadata, registry: &Registry) -> Result<Vec<u8>, 
             slot: meta.player.selected_slot,
         });
     }
+    validate_health("player.health", meta.player.health)?;
 
     let mut w = Writer::with_capacity(256);
     w.write_u64(meta.seed);
@@ -465,6 +529,37 @@ fn encode_metadata(meta: &SaveMetadata, registry: &Registry) -> Result<Vec<u8>, 
     }
 
     Ok(w.into_inner())
+}
+
+fn inspect_metadata(reader: &mut Reader<'_>) -> Result<(u64, u64, u64), SaveError> {
+    let seed = reader.read_u64()?;
+    let day_ticks = reader.read_u64()?;
+    let game_tick = reader.read_u64()?;
+
+    for _ in 0..3 {
+        let _ = reader.read_f64("player.feet")?;
+    }
+    for _ in 0..3 {
+        let _ = reader.read_f64("player.velocity")?;
+    }
+    let _ = reader.read_f64("player.yaw")?;
+    let _ = reader.read_f64("player.pitch")?;
+    let _ = reader.read_bool("player.fly")?;
+    let selected_slot = reader.read_u8()?;
+    if usize::from(selected_slot) >= HOTBAR_SLOTS {
+        return Err(SaveError::InvalidSelectedSlot {
+            slot: selected_slot,
+        });
+    }
+    let health = reader.read_f32("player.health")?;
+    validate_health("player.health", health)?;
+
+    for _ in 0..HOTBAR_SLOTS {
+        let key = reader.read_str("player.hotbar", MAX_KEY_LEN, false)?;
+        validate_namespaced_key("player.hotbar", key)?;
+    }
+
+    Ok((seed, day_ticks, game_tick))
 }
 
 fn decode_metadata(
@@ -495,13 +590,16 @@ fn decode_metadata(
         });
     }
     let health = reader.read_f32("player.health")?;
+    validate_health("player.health", health)?;
 
     let mut hotbar = [BlockStateId::AIR; HOTBAR_SLOTS];
     for slot in &mut hotbar {
-        let key = reader.read_string("player.hotbar", MAX_KEY_LEN, false)?;
+        let key = reader.read_str("player.hotbar", MAX_KEY_LEN, false)?;
         let id = registry
-            .id_by_key(&key)
-            .ok_or(SaveError::UnknownBlockKey { key })?;
+            .id_by_key(key)
+            .ok_or_else(|| SaveError::UnknownBlockKey {
+                key: key.to_owned(),
+            })?;
         *slot = id;
     }
 
@@ -541,13 +639,23 @@ fn encode_chunks(world: &World, registry: &Registry) -> Result<Vec<u8>, SaveErro
     let mut palette_ids: HashMap<BlockStateId, u32> = HashMap::new();
     let mut palette_keys: Vec<&'static str> = Vec::new();
     let mut runs: Vec<(u32, u32)> = Vec::new();
+    let mut non_empty_sections: usize = 0;
 
     for pos in positions {
-        w.write_i32(pos.x);
-        w.write_i32(pos.z);
-
         if let Some(col) = world.get_chunk(pos) {
+            w.write_i32(pos.x);
+            w.write_i32(pos.z);
+
             for section in col.sections() {
+                if !section.is_empty() {
+                    non_empty_sections += 1;
+                    if non_empty_sections > MAX_NON_EMPTY_SECTIONS {
+                        return Err(SaveError::TooManyNonEmptySections {
+                            count: non_empty_sections,
+                            max: MAX_NON_EMPTY_SECTIONS,
+                        });
+                    }
+                }
                 encode_section(
                     section,
                     registry,
@@ -647,6 +755,22 @@ fn encode_section(
     Ok(())
 }
 
+struct SectionDecodeScratch {
+    palette: Vec<BlockStateId>,
+    palette_seen: HashSet<BlockStateId>,
+    palette_used: Vec<bool>,
+}
+
+impl SectionDecodeScratch {
+    fn new() -> Self {
+        Self {
+            palette: Vec::new(),
+            palette_seen: HashSet::new(),
+            palette_used: Vec::new(),
+        }
+    }
+}
+
 fn decode_chunks(reader: &mut Reader<'_>, registry: &Registry) -> Result<World, SaveError> {
     let raw_count = reader.read_u32()?;
     let chunk_count = usize::try_from(raw_count).map_err(|_| SaveError::TooManyChunks {
@@ -662,7 +786,8 @@ fn decode_chunks(reader: &mut Reader<'_>, registry: &Registry) -> Result<World, 
     reader.ensure_min_entries(chunk_count, MIN_CHUNK_BYTES)?;
 
     let mut world = World::new();
-    let mut palette: Vec<BlockStateId> = Vec::new();
+    let mut scratch = SectionDecodeScratch::new();
+    let mut non_empty_sections: usize = 0;
 
     for _ in 0..chunk_count {
         let cx = reader.read_i32()?;
@@ -678,8 +803,15 @@ fn decode_chunks(reader: &mut Reader<'_>, registry: &Registry) -> Result<World, 
             if is_empty {
                 continue;
             }
+            non_empty_sections += 1;
+            if non_empty_sections > MAX_NON_EMPTY_SECTIONS {
+                return Err(SaveError::TooManyNonEmptySections {
+                    count: non_empty_sections,
+                    max: MAX_NON_EMPTY_SECTIONS,
+                });
+            }
             if let Some(section) = column.section_mut(sy) {
-                decode_section(reader, registry, section, &mut palette)?;
+                decode_section(reader, registry, section, &mut scratch)?;
             }
         }
         column.recompute_heightmaps(registry);
@@ -689,11 +821,12 @@ fn decode_chunks(reader: &mut Reader<'_>, registry: &Registry) -> Result<World, 
     Ok(world)
 }
 
+#[allow(clippy::too_many_lines)]
 fn decode_section(
     reader: &mut Reader<'_>,
     registry: &Registry,
     section: &mut ChunkSection,
-    palette: &mut Vec<BlockStateId>,
+    scratch: &mut SectionDecodeScratch,
 ) -> Result<(), SaveError> {
     let raw_palette_len = reader.read_u32()?;
     let palette_len = usize::try_from(raw_palette_len).map_err(|_| SaveError::PaletteTooLarge {
@@ -711,18 +844,37 @@ fn decode_section(
     }
     reader.ensure_min_entries(palette_len, MIN_PALETTE_ENTRY_BYTES)?;
 
-    palette.clear();
+    scratch.palette.clear();
     let reserve_cap = palette_len.min(256);
-    if palette.capacity() < reserve_cap {
-        palette.reserve(reserve_cap - palette.capacity());
+    if scratch.palette.capacity() < reserve_cap {
+        scratch
+            .palette
+            .reserve(reserve_cap - scratch.palette.capacity());
+    }
+
+    let use_hash_dedup = palette_len > 32;
+    if use_hash_dedup {
+        scratch.palette_seen.clear();
     }
 
     for _ in 0..palette_len {
-        let key = reader.read_string("section.palette", MAX_KEY_LEN, false)?;
+        let key = reader.read_str("section.palette", MAX_KEY_LEN, false)?;
         let id = registry
-            .id_by_key(&key)
-            .ok_or(SaveError::UnknownBlockKey { key })?;
-        palette.push(id);
+            .id_by_key(key)
+            .ok_or_else(|| SaveError::UnknownBlockKey {
+                key: key.to_owned(),
+            })?;
+        let is_dup = if use_hash_dedup {
+            !scratch.palette_seen.insert(id)
+        } else {
+            scratch.palette.contains(&id)
+        };
+        if is_dup {
+            return Err(SaveError::DuplicatePaletteEntry {
+                key: key.to_owned(),
+            });
+        }
+        scratch.palette.push(id);
     }
 
     let raw_run_count = decode_varint_u32(reader)?;
@@ -744,7 +896,11 @@ fn decode_section(
     }
     reader.ensure_min_entries(run_count, MIN_RLE_RUN_BYTES)?;
 
+    scratch.palette_used.clear();
+    scratch.palette_used.resize(palette_len, false);
+
     let mut cell_idx: usize = 0;
+    let mut prev_pidx: Option<usize> = None;
     for _ in 0..run_count {
         let run_len_u32 = decode_varint_u32(reader)?;
         if run_len_u32 == 0 {
@@ -761,7 +917,6 @@ fn decode_section(
                 palette_len,
             });
         }
-
         let run_len = usize::try_from(run_len_u32).map_err(|_| SaveError::RleLengthMismatch {
             expected: SECTION_VOLUME,
             got: usize::MAX,
@@ -778,8 +933,13 @@ fn decode_section(
                 got: next_idx,
             });
         }
+        if prev_pidx == Some(pidx) {
+            return Err(SaveError::NonMinimalRleRun { index: pidx_u32 });
+        }
+        prev_pidx = Some(pidx);
+        scratch.palette_used[pidx] = true;
 
-        let state_id = palette[pidx];
+        let state_id = scratch.palette[pidx];
         if !state_id.is_air() {
             for idx in cell_idx..next_idx {
                 let lx = idx & 15;
@@ -796,6 +956,10 @@ fn decode_section(
             expected: SECTION_VOLUME,
             got: cell_idx,
         });
+    }
+
+    if let Some(unused_idx) = scratch.palette_used.iter().position(|&used| !used) {
+        return Err(SaveError::UnusedPaletteEntry { index: unused_idx });
     }
 
     Ok(())
@@ -885,6 +1049,21 @@ fn encode_entities(entities: &[EntitySave]) -> Result<Vec<u8>, SaveError> {
     w.write_u32(count_u32);
 
     for entity in entities {
+        if entity.kind_key.len() > MAX_KEY_LEN {
+            return Err(SaveError::StringTooLong {
+                field: "entity.kind_key",
+                len: entity.kind_key.len(),
+                max: MAX_KEY_LEN,
+            });
+        }
+        if entity.kind_key.is_empty() {
+            return Err(SaveError::EmptyKey {
+                field: "entity.kind_key",
+            });
+        }
+        validate_namespaced_key("entity.kind_key", &entity.kind_key)?;
+        validate_health("entity.health", entity.health)?;
+
         w.write_string("entity.kind_key", &entity.kind_key, MAX_KEY_LEN, false)?;
         for v in entity.feet {
             w.write_f64("entity.feet", v)?;
@@ -912,7 +1091,9 @@ fn decode_entities(reader: &mut Reader<'_>) -> Result<Vec<EntitySave>, SaveError
 
     let mut out = Vec::with_capacity(count.min(1024));
     for _ in 0..count {
-        let kind_key = reader.read_string("entity.kind_key", MAX_KEY_LEN, false)?;
+        let kind_key = reader.read_str("entity.kind_key", MAX_KEY_LEN, false)?;
+        validate_namespaced_key("entity.kind_key", kind_key)?;
+        let kind_key = kind_key.to_owned();
         let feet = [
             reader.read_f64("entity.feet")?,
             reader.read_f64("entity.feet")?,
@@ -920,6 +1101,7 @@ fn decode_entities(reader: &mut Reader<'_>) -> Result<Vec<EntitySave>, SaveError
         ];
         let yaw = reader.read_f64("entity.yaw")?;
         let health = reader.read_f32("entity.health")?;
+        validate_health("entity.health", health)?;
         out.push(EntitySave {
             kind_key,
             feet,

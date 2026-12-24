@@ -4,8 +4,9 @@ use zc_registry::{builtin, BlockDef, BlockShape, BlockStateId, Registry, RenderL
 use zc_save::{
     crc32_ieee, inspect_header, load_world, save_world, CommandBlockSave, EntitySave, PlayerSave,
     SaveError, SaveMetadata, FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_CHUNKS, MAX_COMMAND_BLOCKS,
-    MAX_COMMAND_LEN, MAX_ENTITIES, MAX_SECTIONS, MAX_SECTION_BYTES, SECTION_TAG_CHUNKS,
-    SECTION_TAG_COMMAND_BLOCKS, SECTION_TAG_ENTITIES, SECTION_TAG_METADATA,
+    MAX_COMMAND_LEN, MAX_ENTITIES, MAX_KEY_LEN, MAX_NON_EMPTY_SECTIONS, MAX_SECTIONS,
+    MAX_SECTION_BYTES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS, SECTION_TAG_ENTITIES,
+    SECTION_TAG_METADATA,
 };
 use zc_world::{BlockPos, ChunkColumn, ChunkPos, World, MAX_Y, MIN_Y};
 
@@ -154,6 +155,15 @@ fn find_section_offsets(bytes: &[u8], target_tag: u32) -> (usize, usize, usize, 
     panic!("section tag {target_tag} not found");
 }
 
+/// Computes the normative ZCSAVE01 v1 section CRC32 over `tag (4 B LE) || length (8 B LE) || payload`.
+fn section_crc32(tag: u32, payload: &[u8]) -> u32 {
+    let mut buf = Vec::with_capacity(12 + payload.len());
+    buf.extend_from_slice(&tag.to_le_bytes());
+    buf.extend_from_slice(&(payload.len() as u64).to_le_bytes());
+    buf.extend_from_slice(payload);
+    crc32_ieee(&buf)
+}
+
 /// Rewrites a section's payload and recomputes its length + CRC32.
 fn replace_section_payload(bytes: &[u8], target_tag: u32, new_payload: &[u8]) -> Vec<u8> {
     let (frame_start, _payload_start, _old_len, old_crc_pos) =
@@ -163,7 +173,7 @@ fn replace_section_payload(bytes: &[u8], target_tag: u32, new_payload: &[u8]) ->
     out.extend_from_slice(&target_tag.to_le_bytes());
     out.extend_from_slice(&(new_payload.len() as u64).to_le_bytes());
     out.extend_from_slice(new_payload);
-    out.extend_from_slice(&crc32_ieee(new_payload).to_le_bytes());
+    out.extend_from_slice(&section_crc32(target_tag, new_payload).to_le_bytes());
     out.extend_from_slice(&bytes[old_crc_pos + 4..]);
     out
 }
@@ -173,7 +183,7 @@ fn append_section(bytes: &mut Vec<u8>, tag: u32, payload: &[u8]) {
     bytes.extend_from_slice(&tag.to_le_bytes());
     bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
     bytes.extend_from_slice(payload);
-    bytes.extend_from_slice(&crc32_ieee(payload).to_le_bytes());
+    bytes.extend_from_slice(&section_crc32(tag, payload).to_le_bytes());
 }
 
 #[test]
@@ -1114,4 +1124,683 @@ fn corruption_matrix_bool_utf8_slot_empty_palette_dup_chunk_and_hotbar_key() {
     }
     .to_string();
     assert!(err_msg.contains("zc:test"));
+}
+
+#[test]
+fn r9_crc_covers_section_tag_and_length_for_known_and_unknown_sections() {
+    let registry = Registry::builtin();
+    let world = build_terrain_fixture(0, &registry);
+    let mut valid = save_world(
+        &world,
+        &registry,
+        &sample_meta(),
+        &sample_commands(),
+        &sample_entities(),
+    )
+    .unwrap();
+    append_section(&mut valid, 0x1234_5678, b"sidecar-payload");
+
+    // Flipping a bit in an unknown section's tag MUST fail with CrcMismatch (not be silently skipped).
+    let (unk_start, _, _, _) = find_section_offsets(&valid, 0x1234_5678);
+    let mut flipped_unknown_tag = valid.clone();
+    flipped_unknown_tag[unk_start] ^= 0x01;
+    assert!(matches!(
+        load_world(&flipped_unknown_tag, &registry),
+        Err(SaveError::CrcMismatch {
+            tag: 0x1234_5679,
+            ..
+        })
+    ));
+    assert!(matches!(
+        inspect_header(&flipped_unknown_tag),
+        Err(SaveError::CrcMismatch {
+            tag: 0x1234_5679,
+            ..
+        })
+    ));
+
+    // Flipping a bit in a required section's tag (ENTITIES 4 -> 5) MUST fail with CrcMismatch,
+    // not be misdiagnosed as MissingSection.
+    let (ent_start, _, _, _) = find_section_offsets(&valid, SECTION_TAG_ENTITIES);
+    let mut flipped_req_tag = valid.clone();
+    flipped_req_tag[ent_start] ^= 0x01;
+    assert!(matches!(
+        load_world(&flipped_req_tag, &registry),
+        Err(SaveError::CrcMismatch { tag: 5, .. })
+    ));
+    assert!(matches!(
+        inspect_header(&flipped_req_tag),
+        Err(SaveError::CrcMismatch { tag: 5, .. })
+    ));
+}
+
+#[test]
+fn r9_exhaustive_truncation_every_single_byte_never_panics() {
+    let registry = Registry::builtin();
+    let mut world = World::new();
+    let mut col = ChunkColumn::new();
+    col.set_block(0, MIN_Y, 0, builtin::BEDROCK, &registry)
+        .unwrap();
+    col.set_block(5, 0, 7, builtin::STONE, &registry).unwrap();
+    col.set_block(15, MAX_Y, 15, builtin::TORCH, &registry)
+        .unwrap();
+    world.insert_chunk(ChunkPos::new(-1, 2), col);
+
+    let base = save_world(
+        &world,
+        &registry,
+        &sample_meta(),
+        &sample_commands(),
+        &sample_entities(),
+    )
+    .unwrap();
+
+    // Every single byte truncation of a canonical 4-section save must fail cleanly.
+    for cut in 0..base.len() {
+        assert!(
+            load_world(&base[..cut], &registry).is_err(),
+            "load_world must reject truncation at byte {cut}/{}",
+            base.len()
+        );
+        assert!(
+            inspect_header(&base[..cut]).is_err(),
+            "inspect_header must reject truncation at byte {cut}/{}",
+            base.len()
+        );
+    }
+    assert!(load_world(&base, &registry).is_ok());
+    assert!(inspect_header(&base).is_ok());
+
+    // Every partial truncation inside a trailing unknown section must also fail cleanly.
+    let mut with_unknown = base.clone();
+    append_section(&mut with_unknown, 0x0000_0099, b"ext");
+    for cut in (base.len() + 1)..with_unknown.len() {
+        assert!(
+            load_world(&with_unknown[..cut], &registry).is_err(),
+            "load_world must reject unknown-section truncation at byte {cut}/{}",
+            with_unknown.len()
+        );
+        assert!(
+            inspect_header(&with_unknown[..cut]).is_err(),
+            "inspect_header must reject unknown-section truncation at byte {cut}/{}",
+            with_unknown.len()
+        );
+    }
+    assert!(load_world(&with_unknown, &registry).is_ok());
+    assert!(inspect_header(&with_unknown).is_ok());
+}
+
+#[test]
+fn r9_out_of_order_required_sections_and_duplicate_unknown_tags_accepted() {
+    let registry = Registry::builtin();
+    let world = build_terrain_fixture(0, &registry);
+    let meta = sample_meta();
+    let commands = sample_commands();
+    let entities = sample_entities();
+    let valid = save_world(&world, &registry, &meta, &commands, &entities).unwrap();
+
+    // Extract raw frames for tags 1, 2, 3, 4 and reassemble in reverse order with duplicate unknown tag 0x5555.
+    let extract_frame = |tag: u32| -> &[u8] {
+        let (fs, _ps, _plen, crc_pos) = find_section_offsets(&valid, tag);
+        &valid[fs..crc_pos + 4]
+    };
+    let mut reordered = Vec::new();
+    reordered.extend_from_slice(&MAGIC);
+    reordered.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    append_section(&mut reordered, 0x5555, b"first-unknown");
+    reordered.extend_from_slice(extract_frame(SECTION_TAG_ENTITIES));
+    reordered.extend_from_slice(extract_frame(SECTION_TAG_COMMAND_BLOCKS));
+    append_section(&mut reordered, 0x5555, b"second-unknown-same-tag");
+    reordered.extend_from_slice(extract_frame(SECTION_TAG_CHUNKS));
+    reordered.extend_from_slice(extract_frame(SECTION_TAG_METADATA));
+
+    let info = inspect_header(&reordered).unwrap();
+    assert_eq!(info.unknown_section_count, 2);
+    assert_eq!(info.chunk_count, 1);
+
+    let loaded = load_world(&reordered, &registry).unwrap();
+    assert_eq!(loaded.world.world_hash(), world.world_hash());
+    assert_eq!(loaded.meta, meta);
+    assert_eq!(loaded.commands, commands);
+    assert_eq!(loaded.entities, entities);
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn r9_rle_and_palette_strict_canonicality_rejections() {
+    let registry = Registry::builtin();
+    let world = build_terrain_fixture(0, &registry);
+    let valid = save_world(&world, &registry, &sample_meta(), &[], &[]).unwrap();
+
+    let make_section_payload = |keys: &[&str], runs: &[(u32, u32)]| -> Vec<u8> {
+        let mut p = Vec::new();
+        p.extend_from_slice(&1u32.to_le_bytes()); // 1 chunk
+        p.extend_from_slice(&0i32.to_le_bytes());
+        p.extend_from_slice(&0i32.to_le_bytes());
+        p.push(0); // section 0 non-empty
+        p.extend_from_slice(&u32::try_from(keys.len()).unwrap().to_le_bytes());
+        for &k in keys {
+            p.extend_from_slice(&u32::try_from(k.len()).unwrap().to_le_bytes());
+            p.extend_from_slice(k.as_bytes());
+        }
+        encode_varint_test(u32::try_from(runs.len()).unwrap(), &mut p);
+        for &(rlen, pidx) in runs {
+            encode_varint_test(rlen, &mut p);
+            encode_varint_test(pidx, &mut p);
+        }
+        p.extend_from_slice(&[1u8; 15]);
+        p
+    };
+
+    // 1. Non-minimal adjacent RLE runs with same palette_idx
+    let non_minimal = replace_section_payload(
+        &valid,
+        SECTION_TAG_CHUNKS,
+        &make_section_payload(&["zc:stone"], &[(2048, 0), (2048, 0)]),
+    );
+    assert_eq!(
+        load_world(&non_minimal, &registry).unwrap_err(),
+        SaveError::NonMinimalRleRun { index: 0 }
+    );
+
+    // 2. Duplicate palette entry (small palette <= 32 path)
+    let dup_pal = replace_section_payload(
+        &valid,
+        SECTION_TAG_CHUNKS,
+        &make_section_payload(&["zc:stone", "zc:stone"], &[(2048, 0), (2048, 1)]),
+    );
+    assert_eq!(
+        load_world(&dup_pal, &registry).unwrap_err(),
+        SaveError::DuplicatePaletteEntry {
+            key: "zc:stone".to_owned()
+        }
+    );
+
+    // 3. Duplicate palette entry (large palette > 32 HashSet path)
+    let mut big_keys: Vec<&str> = registry.iter().take(40).map(|(_, def)| def.key).collect();
+    big_keys.push("zc:stone");
+    let dup_big_pal = replace_section_payload(
+        &valid,
+        SECTION_TAG_CHUNKS,
+        &make_section_payload(&big_keys, &[(4096, 0)]),
+    );
+    assert_eq!(
+        load_world(&dup_big_pal, &registry).unwrap_err(),
+        SaveError::DuplicatePaletteEntry {
+            key: "zc:stone".to_owned()
+        }
+    );
+
+    // 4. Unused palette entry
+    let unused_pal = replace_section_payload(
+        &valid,
+        SECTION_TAG_CHUNKS,
+        &make_section_payload(&["zc:stone", "zc:dirt"], &[(4096, 0)]),
+    );
+    assert_eq!(
+        load_world(&unused_pal, &registry).unwrap_err(),
+        SaveError::UnusedPaletteEntry { index: 1 }
+    );
+
+    // 5. All-air non-empty section collapses cleanly to empty ChunkSection
+    let all_air_non_empty = replace_section_payload(
+        &valid,
+        SECTION_TAG_CHUNKS,
+        &make_section_payload(&["zc:air"], &[(4096, 0)]),
+    );
+    let loaded = load_world(&all_air_non_empty, &registry).unwrap();
+    let sec0 = loaded
+        .world
+        .get_chunk(ChunkPos::new(0, 0))
+        .unwrap()
+        .section(0)
+        .unwrap();
+    assert!(sec0.is_empty());
+    assert!(!sec0.has_block_storage());
+}
+
+#[test]
+fn r9_cell_order_asymmetric_yzx_proof_against_real_zc_world() {
+    let registry = Registry::builtin();
+    let mut world = World::new();
+    let mut col = ChunkColumn::new();
+
+    // Place 3 distinct blocks at mutually-permuted local (x, y, z) inside section 0 (base y = -64):
+    // In YZX index = (y << 8) | (z << 4) | x:
+    //   (3, 1, 2) -> idx = (1<<8)|(2<<4)|3 = 291  (first!)
+    //   (1, 2, 3) -> idx = (2<<8)|(3<<4)|1 = 561  (second!)
+    //   (2, 3, 1) -> idx = (3<<8)|(1<<4)|2 = 786  (third!)
+    col.set_block(1, MIN_Y + 2, 3, builtin::IRON_ORE, &registry)
+        .unwrap();
+    col.set_block(2, MIN_Y + 3, 1, builtin::GOLD_ORE, &registry)
+        .unwrap();
+    col.set_block(3, MIN_Y + 1, 2, builtin::COAL_ORE, &registry)
+        .unwrap();
+    // Also place at section 15 (MAX_Y = 191 -> ly = 15)
+    col.set_block(13, MAX_Y, 7, builtin::DIAMOND_ORE, &registry)
+        .unwrap();
+    world.insert_chunk(ChunkPos::new(0, 0), col);
+
+    let bytes = save_world(&world, &registry, &sample_meta(), &[], &[]).unwrap();
+
+    // Verify wire palette order in section 0 matches YZX first-occurrence order:
+    // air (idx 0), coal_ore (idx 291), iron_ore (idx 561), gold_ore (idx 786).
+    let (_fs, ps, plen, _cp) = find_section_offsets(&bytes, SECTION_TAG_CHUNKS);
+    let chunk_payload = &bytes[ps..ps + plen];
+    // chunk_count(4) + cx(4) + cz(4) + is_empty(1) + palette_len(4)
+    let pal_len = u32::from_le_bytes(chunk_payload[13..17].try_into().unwrap());
+    assert_eq!(pal_len, 4);
+    let mut off = 17usize;
+    let mut wire_keys = Vec::new();
+    for _ in 0..4 {
+        let klen = usize::try_from(u32::from_le_bytes(
+            chunk_payload[off..off + 4].try_into().unwrap(),
+        ))
+        .unwrap();
+        off += 4;
+        wire_keys.push(std::str::from_utf8(&chunk_payload[off..off + klen]).unwrap());
+        off += klen;
+    }
+    assert_eq!(
+        wire_keys,
+        vec!["zc:air", "zc:coal_ore", "zc:iron_ore", "zc:gold_ore"]
+    );
+
+    // Verify exact coordinate roundtrip
+    let loaded = load_world(&bytes, &registry).unwrap();
+    assert_eq!(
+        loaded.world.get_block(BlockPos::new(3, MIN_Y + 1, 2)),
+        builtin::COAL_ORE
+    );
+    assert_eq!(
+        loaded.world.get_block(BlockPos::new(1, MIN_Y + 2, 3)),
+        builtin::IRON_ORE
+    );
+    assert_eq!(
+        loaded.world.get_block(BlockPos::new(2, MIN_Y + 3, 1)),
+        builtin::GOLD_ORE
+    );
+    assert_eq!(
+        loaded.world.get_block(BlockPos::new(13, MAX_Y, 7)),
+        builtin::DIAMOND_ORE
+    );
+    assert_eq!(loaded.world.world_hash(), world.world_hash());
+}
+
+#[test]
+fn r9_small_file_huge_world_decompression_bomb_rejected() {
+    let registry = Registry::builtin();
+    let world = World::new();
+    let base = save_world(&world, &registry, &sample_meta(), &[], &[]).unwrap();
+
+    // Craft a ~705 KiB CHUNKS payload encoding 2,049 chunks * 16 non-empty sections = 32,784 sections
+    // (> MAX_NON_EMPTY_SECTIONS = 32,768). Each non-empty section is only 21 bytes on disk
+    // (is_empty=0, palette=["zc:stone"], runs=[(4096, 0)]).
+    let bomb_chunks: u32 = u32::try_from(MAX_NON_EMPTY_SECTIONS / 16 + 1).unwrap();
+    let mut single_section = Vec::new();
+    single_section.push(0u8); // is_empty = false
+    single_section.extend_from_slice(&1u32.to_le_bytes());
+    let stone_key = b"zc:stone";
+    single_section.extend_from_slice(&u32::try_from(stone_key.len()).unwrap().to_le_bytes());
+    single_section.extend_from_slice(stone_key);
+    encode_varint_test(1, &mut single_section); // run_count = 1
+    encode_varint_test(4096, &mut single_section); // run_len = 4096
+    encode_varint_test(0, &mut single_section); // pidx = 0
+
+    let mut bomb_payload =
+        Vec::with_capacity(4 + (bomb_chunks as usize) * (8 + 16 * single_section.len()));
+    bomb_payload.extend_from_slice(&bomb_chunks.to_le_bytes());
+    for cx in 0..bomb_chunks {
+        bomb_payload.extend_from_slice(&cx.cast_signed().to_le_bytes());
+        bomb_payload.extend_from_slice(&0i32.to_le_bytes());
+        for _ in 0..16 {
+            bomb_payload.extend_from_slice(&single_section);
+        }
+    }
+    assert!(
+        bomb_payload.len() < 1024 * 1024,
+        "bomb payload is under 1 MiB"
+    );
+
+    let bomb_file = replace_section_payload(&base, SECTION_TAG_CHUNKS, &bomb_payload);
+    assert_eq!(
+        load_world(&bomb_file, &registry).unwrap_err(),
+        SaveError::TooManyNonEmptySections {
+            count: MAX_NON_EMPTY_SECTIONS + 1,
+            max: MAX_NON_EMPTY_SECTIONS
+        }
+    );
+}
+
+#[test]
+fn r9_float_edge_cases_neg_zero_subnormals_health_and_yaw_extremes() {
+    let registry = Registry::builtin();
+    let world = World::new();
+
+    // 1. -0.0 canonicalizes to +0.0 on encode (identical wire bytes to +0.0)
+    let mut meta_pos = sample_meta();
+    meta_pos.player.feet = [0.0, 0.0, 0.0];
+    meta_pos.player.velocity = [0.0, 0.0, 0.0];
+    meta_pos.player.yaw = 0.0;
+    meta_pos.player.pitch = 0.0;
+    meta_pos.player.health = 0.0;
+    let ent_pos = vec![EntitySave {
+        kind_key: "zc:pig".to_owned(),
+        feet: [0.0, 0.0, 0.0],
+        yaw: 0.0,
+        health: 0.0,
+    }];
+
+    let mut meta_neg = meta_pos.clone();
+    meta_neg.player.feet = [-0.0, -0.0, -0.0];
+    meta_neg.player.velocity = [-0.0, -0.0, -0.0];
+    meta_neg.player.yaw = -0.0;
+    meta_neg.player.pitch = -0.0;
+    meta_neg.player.health = -0.0;
+    let ent_neg = vec![EntitySave {
+        kind_key: "zc:pig".to_owned(),
+        feet: [-0.0, -0.0, -0.0],
+        yaw: -0.0,
+        health: -0.0,
+    }];
+
+    let bytes_pos = save_world(&world, &registry, &meta_pos, &[], &ent_pos).unwrap();
+    let bytes_neg = save_world(&world, &registry, &meta_neg, &[], &ent_neg).unwrap();
+    assert_eq!(bytes_pos, bytes_neg);
+
+    // 2. Raw -0.0 bits in wire bytes normalize to +0.0 on decode
+    let (_fs, ps, plen, _cp) = find_section_offsets(&bytes_pos, SECTION_TAG_METADATA);
+    let mut raw_neg_meta = bytes_pos[ps..ps + plen].to_vec();
+    raw_neg_meta[24..32].copy_from_slice(&(-0.0_f64).to_bits().to_le_bytes());
+    let wire_neg = replace_section_payload(&bytes_pos, SECTION_TAG_METADATA, &raw_neg_meta);
+    let loaded_neg = load_world(&wire_neg, &registry).unwrap();
+    assert_eq!(loaded_neg.meta.player.feet[0].to_bits(), 0);
+
+    // 3. Subnormal finite floats and extreme finite yaw/pitch/health roundtrip bit-for-bit
+    let sub_f64 = f64::from_bits(1);
+    let sub_f32 = f32::from_bits(1);
+    let mut meta_ext = sample_meta();
+    meta_ext.player.feet = [sub_f64, -sub_f64, 1e12];
+    meta_ext.player.yaw = -1e12;
+    meta_ext.player.pitch = 1e12;
+    meta_ext.player.health = sub_f32;
+    let ent_ext = vec![EntitySave {
+        kind_key: "zc:pig".to_owned(),
+        feet: [sub_f64, 0.0, -sub_f64],
+        yaw: 1e12,
+        health: 1e6,
+    }];
+    let ext_bytes = save_world(&world, &registry, &meta_ext, &[], &ent_ext).unwrap();
+    let ext_loaded = load_world(&ext_bytes, &registry).unwrap();
+    assert_eq!(ext_loaded.meta.player.feet[0].to_bits(), sub_f64.to_bits());
+    assert_eq!(
+        ext_loaded.meta.player.feet[1].to_bits(),
+        (-sub_f64).to_bits()
+    );
+    assert_eq!(ext_loaded.meta.player.health.to_bits(), sub_f32.to_bits());
+    assert_eq!(ext_loaded.meta, meta_ext);
+    assert_eq!(ext_loaded.entities, ent_ext);
+
+    // 4. Negative health rejected on save AND load for both player and entity
+    let mut bad_player_meta = sample_meta();
+    bad_player_meta.player.health = -0.001;
+    assert_eq!(
+        save_world(&world, &registry, &bad_player_meta, &[], &[]).unwrap_err(),
+        SaveError::NegativeHealth {
+            field: "player.health"
+        }
+    );
+
+    let bad_entity_list = vec![EntitySave {
+        kind_key: "zc:pig".to_owned(),
+        feet: [0.0, 0.0, 0.0],
+        yaw: 0.0,
+        health: -1.0,
+    }];
+    assert_eq!(
+        save_world(&world, &registry, &sample_meta(), &[], &bad_entity_list).unwrap_err(),
+        SaveError::NegativeHealth {
+            field: "entity.health"
+        }
+    );
+
+    // Inject negative player.health on wire (offset 90..94 in METADATA payload)
+    let mut wire_neg_health = bytes_pos[ps..ps + plen].to_vec();
+    wire_neg_health[90..94].copy_from_slice(&(-5.0_f32).to_bits().to_le_bytes());
+    let bad_wire_health =
+        replace_section_payload(&bytes_pos, SECTION_TAG_METADATA, &wire_neg_health);
+    assert_eq!(
+        load_world(&bad_wire_health, &registry).unwrap_err(),
+        SaveError::NegativeHealth {
+            field: "player.health"
+        }
+    );
+    assert_eq!(
+        inspect_header(&bad_wire_health).unwrap_err(),
+        SaveError::NegativeHealth {
+            field: "player.health"
+        }
+    );
+}
+
+#[test]
+fn r9_integer_edge_cases_i32_extremes_and_u64_max() {
+    let registry = Registry::builtin();
+    let mut world = World::new();
+    for pos in [
+        ChunkPos::new(i32::MIN, i32::MIN),
+        ChunkPos::new(i32::MIN, i32::MAX),
+        ChunkPos::new(i32::MAX, i32::MIN),
+        ChunkPos::new(i32::MAX, i32::MAX),
+    ] {
+        let mut col = ChunkColumn::new();
+        col.set_block(0, 0, 0, builtin::STONE, &registry).unwrap();
+        world.insert_chunk(pos, col);
+    }
+
+    let mut meta = sample_meta();
+    meta.seed = u64::MAX;
+    meta.day_ticks = u64::MAX;
+    meta.game_tick = u64::MAX;
+    meta.player.selected_slot = 8;
+
+    let commands = vec![
+        CommandBlockSave {
+            pos: [i32::MAX, i32::MAX, i32::MAX],
+            command: "/max".to_owned(),
+        },
+        CommandBlockSave {
+            pos: [i32::MIN, i32::MIN, i32::MIN],
+            command: "/min".to_owned(),
+        },
+    ];
+
+    let bytes = save_world(&world, &registry, &meta, &commands, &[]).unwrap();
+    let loaded = load_world(&bytes, &registry).unwrap();
+    assert_eq!(loaded.world.world_hash(), world.world_hash());
+    assert_eq!(loaded.meta, meta);
+    assert_eq!(loaded.commands[0].pos, [i32::MIN, i32::MIN, i32::MIN]);
+    assert_eq!(loaded.commands[1].pos, [i32::MAX, i32::MAX, i32::MAX]);
+}
+
+#[test]
+fn r9_key_identity_validation_and_api_misuse() {
+    let registry = Registry::builtin();
+    let world = World::new();
+
+    // 1. Entity kind_key syntax validation (empty, oversized, malformed)
+    let empty_ent = vec![EntitySave {
+        kind_key: String::new(),
+        feet: [0.0, 0.0, 0.0],
+        yaw: 0.0,
+        health: 10.0,
+    }];
+    assert_eq!(
+        save_world(&world, &registry, &sample_meta(), &[], &empty_ent).unwrap_err(),
+        SaveError::EmptyKey {
+            field: "entity.kind_key"
+        }
+    );
+
+    let long_ent = vec![EntitySave {
+        kind_key: format!("zc:{}", "a".repeat(MAX_KEY_LEN)),
+        feet: [0.0, 0.0, 0.0],
+        yaw: 0.0,
+        health: 10.0,
+    }];
+    assert!(matches!(
+        save_world(&world, &registry, &sample_meta(), &[], &long_ent),
+        Err(SaveError::StringTooLong {
+            field: "entity.kind_key",
+            max: MAX_KEY_LEN,
+            ..
+        })
+    ));
+
+    for bad_key in [
+        "pig",
+        "ZC:pig",
+        "zc:bad key",
+        "zc:pig\0",
+        "../pig",
+        ":pig",
+        "zc:",
+    ] {
+        let ent = vec![EntitySave {
+            kind_key: bad_key.to_owned(),
+            feet: [0.0, 0.0, 0.0],
+            yaw: 0.0,
+            health: 10.0,
+        }];
+        assert_eq!(
+            save_world(&world, &registry, &sample_meta(), &[], &ent).unwrap_err(),
+            SaveError::InvalidKey {
+                field: "entity.kind_key",
+                key: bad_key.to_owned(),
+            }
+        );
+    }
+
+    // Also verify decode rejects malformed entity.kind_key on wire
+    let base = save_world(&world, &registry, &sample_meta(), &[], &[]).unwrap();
+    let mut bad_ent_payload = Vec::new();
+    bad_ent_payload.extend_from_slice(&1u32.to_le_bytes());
+    let raw_key = b"BAD KEY";
+    bad_ent_payload.extend_from_slice(&u32::try_from(raw_key.len()).unwrap().to_le_bytes());
+    bad_ent_payload.extend_from_slice(raw_key);
+    bad_ent_payload.extend_from_slice(&[0u8; 36]); // feet(24) + yaw(8) + health(4)
+    let bad_ent_file = replace_section_payload(&base, SECTION_TAG_ENTITIES, &bad_ent_payload);
+    assert_eq!(
+        load_world(&bad_ent_file, &registry).unwrap_err(),
+        SaveError::InvalidKey {
+            field: "entity.kind_key",
+            key: "BAD KEY".to_owned(),
+        }
+    );
+
+    // 2. API misuse: save with unregistered BlockStateId in chunk (via section_mut)
+    let mut bad_world = World::new();
+    let mut col = ChunkColumn::new();
+    let bogus_id = BlockStateId::new(9999);
+    col.section_mut(0).unwrap().set_block(0, 0, 0, bogus_id);
+    bad_world.insert_chunk(ChunkPos::new(0, 0), col);
+    assert_eq!(
+        save_world(&bad_world, &registry, &sample_meta(), &[], &[]).unwrap_err(),
+        SaveError::UnknownBlockStateId { id: bogus_id }
+    );
+
+    // 3. API misuse: save with unregistered BlockStateId in player.hotbar
+    let mut bad_hotbar_meta = sample_meta();
+    bad_hotbar_meta.player.hotbar[4] = bogus_id;
+    assert_eq!(
+        save_world(&world, &registry, &bad_hotbar_meta, &[], &[]).unwrap_err(),
+        SaveError::UnknownBlockStateId { id: bogus_id }
+    );
+
+    // 4. API misuse: load into a smaller (air-only) registry
+    let small_reg = Registry::builder().build();
+    let mut one_block_world = World::new();
+    one_block_world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    one_block_world
+        .set_block(BlockPos::new(0, 0, 0), builtin::STONE, &registry)
+        .unwrap();
+    let mut air_hotbar_meta = sample_meta();
+    air_hotbar_meta.player.hotbar = [BlockStateId::AIR; HOTBAR_SLOTS];
+    let saved_stone = save_world(&one_block_world, &registry, &air_hotbar_meta, &[], &[]).unwrap();
+    assert_eq!(
+        load_world(&saved_stone, &small_reg).unwrap_err(),
+        SaveError::UnknownBlockKey {
+            key: "zc:stone".to_owned()
+        }
+    );
+}
+
+#[test]
+fn r9_roundtrip_heightmaps_and_light_reset_honesty() {
+    let registry = Registry::builtin();
+    let mut world = World::new();
+    let mut col = ChunkColumn::new();
+    // (1, 1): STONE at y=10, GLASS at y=50 (motion-blocking, NOT light-blocking), TORCH at y=80 (neither)
+    col.set_block(1, 10, 1, builtin::STONE, &registry).unwrap();
+    col.set_block(1, 50, 1, builtin::GLASS, &registry).unwrap();
+    col.set_block(1, 80, 1, builtin::TORCH, &registry).unwrap();
+    // (2, 2): WATER at y=30 (both motion-blocking and light-blocking)
+    col.set_block(2, 30, 2, builtin::WATER, &registry).unwrap();
+    world.insert_chunk(ChunkPos::new(0, 0), col);
+
+    // Add non-zero sky & block light to verify light reset honesty on world_hash
+    let unlit_hash = world.world_hash();
+    world.set_sky_light(BlockPos::new(1, 51, 1), 15).unwrap();
+    world.set_block_light(BlockPos::new(1, 80, 1), 14).unwrap();
+    let lit_hash = world.world_hash();
+    assert_ne!(lit_hash, unlit_hash);
+
+    let bytes = save_world(&world, &registry, &sample_meta(), &[], &[]).unwrap();
+    let loaded = load_world(&bytes, &registry).unwrap();
+
+    // Lit world_hash differs immediately after load (light reset to uniform 0),
+    // while matching the unlit world_hash and exact heightmaps!
+    assert_ne!(loaded.world.world_hash(), lit_hash);
+    assert_eq!(loaded.world.world_hash(), unlit_hash);
+
+    let loaded_col = loaded.world.get_chunk(ChunkPos::new(0, 0)).unwrap();
+    assert_eq!(loaded_col.motion_blocking_height(1, 1), 50);
+    assert_eq!(loaded_col.light_blocking_height(1, 1), 10);
+    assert_eq!(loaded_col.motion_blocking_height(2, 2), 30);
+    assert_eq!(loaded_col.light_blocking_height(2, 2), 30);
+    assert_eq!(
+        loaded_col.motion_blocking_height(0, 0),
+        zc_world::EMPTY_HEIGHTMAP_VALUE
+    );
+}
+
+#[test]
+fn r9_inspect_header_rejects_truncated_metadata_and_padded_empty_sections() {
+    let registry = Registry::builtin();
+    let world = World::new();
+    let valid = save_world(&world, &registry, &sample_meta(), &[], &[]).unwrap();
+
+    // 1. Truncated METADATA (only 24 bytes: seed + day_ticks + game_tick) with valid CRC
+    let (_fs, ps, _plen, _cp) = find_section_offsets(&valid, SECTION_TAG_METADATA);
+    let trunc_meta = replace_section_payload(&valid, SECTION_TAG_METADATA, &valid[ps..ps + 24]);
+    assert!(matches!(
+        inspect_header(&trunc_meta),
+        Err(SaveError::UnexpectedEof { .. })
+    ));
+
+    // 2. Padded empty CHUNKS / COMMAND_BLOCKS / ENTITIES (count = 0 + 1 trailing byte)
+    for tag in [
+        SECTION_TAG_CHUNKS,
+        SECTION_TAG_COMMAND_BLOCKS,
+        SECTION_TAG_ENTITIES,
+    ] {
+        let padded = replace_section_payload(&valid, tag, &[0, 0, 0, 0, 0xAB]);
+        assert_eq!(
+            inspect_header(&padded).unwrap_err(),
+            SaveError::TrailingSectionData {
+                tag,
+                extra_bytes: 1
+            }
+        );
+    }
 }

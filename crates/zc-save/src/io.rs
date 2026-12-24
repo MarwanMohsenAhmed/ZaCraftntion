@@ -69,7 +69,7 @@ impl<'a> Reader<'a> {
         if !val.is_finite() {
             return Err(SaveError::NonFiniteFloat { field });
         }
-        Ok(val)
+        Ok(if val == 0.0 { 0.0 } else { val })
     }
 
     pub fn read_f64(&mut self, field: &'static str) -> Result<f64, SaveError> {
@@ -77,17 +77,17 @@ impl<'a> Reader<'a> {
         if !val.is_finite() {
             return Err(SaveError::NonFiniteFloat { field });
         }
-        Ok(val)
+        Ok(if val == 0.0 { 0.0 } else { val })
     }
 
-    /// Reads a `u32`-length-prefixed UTF-8 string after verifying both `max_len`
-    /// and remaining bytes before any heap allocation.
-    pub fn read_string(
+    /// Reads a `u32`-length-prefixed UTF-8 string slice without heap allocation after
+    /// verifying both `max_len` and remaining bytes.
+    pub fn read_str(
         &mut self,
         field: &'static str,
         max_len: usize,
         allow_empty: bool,
-    ) -> Result<String, SaveError> {
+    ) -> Result<&'a str, SaveError> {
         let raw_len = self.read_u32()?;
         let len = usize::try_from(raw_len).map_err(|_| SaveError::StringTooLong {
             field,
@@ -105,8 +105,19 @@ impl<'a> Reader<'a> {
             return Err(SaveError::EmptyKey { field });
         }
         let bytes = self.read_slice(len)?;
-        let s = std::str::from_utf8(bytes).map_err(|_| SaveError::InvalidUtf8 { field })?;
-        Ok(s.to_owned())
+        std::str::from_utf8(bytes).map_err(|_| SaveError::InvalidUtf8 { field })
+    }
+
+    /// Reads a `u32`-length-prefixed UTF-8 `String` after verifying both `max_len`
+    /// and remaining bytes before any heap allocation.
+    pub fn read_string(
+        &mut self,
+        field: &'static str,
+        max_len: usize,
+        allow_empty: bool,
+    ) -> Result<String, SaveError> {
+        self.read_str(field, max_len, allow_empty)
+            .map(str::to_owned)
     }
 
     /// Checks that `count` entries of minimum wire size `min_entry_bytes` can fit
@@ -175,7 +186,8 @@ impl Writer {
         if !v.is_finite() {
             return Err(SaveError::NonFiniteFloat { field });
         }
-        self.write_u32(v.to_bits());
+        let canonical = if v == 0.0 { 0.0 } else { v };
+        self.write_u32(canonical.to_bits());
         Ok(())
     }
 
@@ -183,7 +195,8 @@ impl Writer {
         if !v.is_finite() {
             return Err(SaveError::NonFiniteFloat { field });
         }
-        self.write_u64(v.to_bits());
+        let canonical = if v == 0.0 { 0.0 } else { v };
+        self.write_u64(canonical.to_bits());
         Ok(())
     }
 

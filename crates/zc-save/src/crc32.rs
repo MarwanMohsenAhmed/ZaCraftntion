@@ -27,17 +27,26 @@ const CRC32_TABLE: [u32; 256] = build_table();
 /// Computes the standard IEEE 802.3 CRC32 checksum of `data`.
 #[must_use]
 pub fn crc32_ieee(data: &[u8]) -> u32 {
+    crc32_ieee_parts(&[data])
+}
+
+/// Computes the standard IEEE 802.3 CRC32 checksum over the concatenation of `parts`
+/// without allocating an intermediate buffer.
+#[must_use]
+pub(crate) fn crc32_ieee_parts(parts: &[&[u8]]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
-    for &byte in data {
-        let idx = ((crc ^ u32::from(byte)) & 0xFF) as usize;
-        crc = (crc >> 8) ^ CRC32_TABLE[idx];
+    for part in parts {
+        for &byte in *part {
+            let idx = ((crc ^ u32::from(byte)) & 0xFF) as usize;
+            crc = (crc >> 8) ^ CRC32_TABLE[idx];
+        }
     }
     !crc
 }
 
 #[cfg(test)]
 mod tests {
-    use super::crc32_ieee;
+    use super::{crc32_ieee, crc32_ieee_parts};
 
     #[test]
     fn ieee_standard_check_vectors() {
@@ -46,6 +55,10 @@ mod tests {
         assert_eq!(
             crc32_ieee(b"The quick brown fox jumps over the lazy dog"),
             0x414F_A339
+        );
+        assert_eq!(
+            crc32_ieee_parts(&[b"1234", b"567", b"89"]),
+            crc32_ieee(b"123456789")
         );
     }
 }

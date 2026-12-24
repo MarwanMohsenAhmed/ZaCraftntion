@@ -37,6 +37,12 @@ pub const MAX_SECTIONS: usize = 64;
 /// Maximum number of chunks per save file.
 pub const MAX_CHUNKS: usize = 65_536;
 
+/// Maximum total number of non-empty 16x16x16 chunk sections across a save file.
+///
+/// Bounds decoded block storage to at most `32_768 * 8 KiB = 256 MiB`, preventing
+/// small RLE-compressed save files from expanding into multi-gigabyte worlds.
+pub const MAX_NON_EMPTY_SECTIONS: usize = 32_768;
+
 /// Maximum number of palette entries in a single 16x16x16 section.
 pub const MAX_PALETTE_SIZE: usize = SECTION_VOLUME;
 
@@ -247,6 +253,11 @@ pub enum SaveError {
         /// `field`.
         field: &'static str,
     },
+    /// `NegativeHealth` error.
+    NegativeHealth {
+        /// `field`.
+        field: &'static str,
+    },
     /// `InvalidSelectedSlot` error.
     InvalidSelectedSlot {
         /// `slot`.
@@ -266,8 +277,22 @@ pub enum SaveError {
         /// `field`.
         field: &'static str,
     },
+    /// `InvalidKey` error.
+    InvalidKey {
+        /// `field`.
+        field: &'static str,
+        /// `key`.
+        key: String,
+    },
     /// `TooManyChunks` error.
     TooManyChunks {
+        /// `count`.
+        count: usize,
+        /// `max`.
+        max: usize,
+    },
+    /// `TooManyNonEmptySections` error.
+    TooManyNonEmptySections {
         /// `count`.
         count: usize,
         /// `max`.
@@ -286,6 +311,16 @@ pub enum SaveError {
         len: usize,
         /// `max`.
         max: usize,
+    },
+    /// `DuplicatePaletteEntry` error.
+    DuplicatePaletteEntry {
+        /// `key`.
+        key: String,
+    },
+    /// `UnusedPaletteEntry` error.
+    UnusedPaletteEntry {
+        /// `index`.
+        index: usize,
     },
     /// `UnknownBlockKey` error.
     UnknownBlockKey {
@@ -310,6 +345,11 @@ pub enum SaveError {
     },
     /// `ZeroRleRunLength` error.
     ZeroRleRunLength,
+    /// `NonMinimalRleRun` error.
+    NonMinimalRleRun {
+        /// `index`.
+        index: u32,
+    },
     /// `PaletteIndexOutOfBounds` error.
     PaletteIndexOutOfBounds {
         /// `index`.
@@ -420,6 +460,9 @@ impl fmt::Display for SaveError {
             Self::NonFiniteFloat { field } => {
                 write!(f, "non-finite floating-point value in field '{field}'")
             }
+            Self::NegativeHealth { field } => {
+                write!(f, "negative health value in field '{field}'")
+            }
             Self::InvalidSelectedSlot { slot } => {
                 write!(
                     f,
@@ -435,8 +478,20 @@ impl fmt::Display for SaveError {
             Self::EmptyKey { field } => {
                 write!(f, "empty key string in field '{field}'")
             }
+            Self::InvalidKey { field, key } => {
+                write!(
+                    f,
+                    "invalid namespaced key '{key}' in field '{field}' (expected <namespace>:<name>)"
+                )
+            }
             Self::TooManyChunks { count, max } => {
                 write!(f, "chunk count {count} exceeds maximum {max}")
+            }
+            Self::TooManyNonEmptySections { count, max } => {
+                write!(
+                    f,
+                    "non-empty chunk section count {count} exceeds maximum {max}"
+                )
             }
             Self::DuplicateChunk { pos } => {
                 write!(f, "duplicate chunk at position {pos}")
@@ -444,6 +499,12 @@ impl fmt::Display for SaveError {
             Self::EmptyPalette => write!(f, "non-empty chunk section has an empty palette"),
             Self::PaletteTooLarge { len, max } => {
                 write!(f, "section palette length {len} exceeds maximum {max}")
+            }
+            Self::DuplicatePaletteEntry { key } => {
+                write!(f, "duplicate block registry key '{key}' in section palette")
+            }
+            Self::UnusedPaletteEntry { index } => {
+                write!(f, "unused section palette entry at index {index}")
             }
             Self::UnknownBlockKey { key } => {
                 write!(f, "unknown block registry key '{key}'")
@@ -459,6 +520,12 @@ impl fmt::Display for SaveError {
                 write!(f, "section RLE run count {count} exceeds maximum {max}")
             }
             Self::ZeroRleRunLength => write!(f, "RLE run length must be at least 1"),
+            Self::NonMinimalRleRun { index } => {
+                write!(
+                    f,
+                    "non-minimal adjacent RLE runs with identical palette index {index}"
+                )
+            }
             Self::PaletteIndexOutOfBounds { index, palette_len } => {
                 write!(
                     f,
