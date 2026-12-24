@@ -988,3 +988,117 @@ fn far_coordinate_precision_and_type_sizes() {
     assert_eq!(size_of::<MoveResult>(), 112);
     assert_eq!(size_of::<RaycastHit>(), 48);
 }
+
+#[test]
+fn regression_walk_off_ledge_clears_on_ground() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    world
+        .set_block(BlockPos::new(4, 0, 4), builtin::STONE, &reg)
+        .unwrap();
+
+    // Player resting at edge of (4, 0, 4): feet x = 4.9 -> aabb x in [4.6, 5.2].
+    let edge_player = Aabb::from_player_feet(Vec3::new(4.9, 1.0, 4.5));
+    // Stationary downward sweep remains on_ground.
+    let stay = move_and_collide(&world, &reg, edge_player, Vec3::new(0.0, -0.07, 0.0));
+    assert!(
+        stay.on_ground,
+        "stationary player on ledge must stay on_ground"
+    );
+
+    // Moving +0.5 in X carries AABB to [5.1, 5.7], completely over air at (5, 0, 4).
+    let off = move_and_collide(&world, &reg, edge_player, Vec3::new(0.5, -0.07, 0.0));
+    assert!(
+        !off.on_ground,
+        "player carried completely off ledge must not report phantom on_ground"
+    );
+    assert!(off.feet_center.x > 5.3);
+}
+
+#[test]
+fn regression_extreme_y_above_max_y_does_not_hang() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    world
+        .set_block(BlockPos::new(4, 10, 4), builtin::STONE, &reg)
+        .unwrap();
+
+    // 1. Huge upward displacement above MAX_Y in loaded chunk finishes immediately.
+    let high = Aabb::from_player_feet(Vec3::new(4.5, f64::from(MAX_Y) + 5.0, 4.5));
+    let up = move_and_collide(&world, &reg, high, Vec3::new(0.0, 1.0e9, 0.0));
+    assert!(!up.hit_head);
+    assert_near(
+        up.feet_center.y,
+        f64::from(MAX_Y) + 5.0 + 1.0e9,
+        1.0,
+        "unblocked extreme +Y above MAX_Y",
+    );
+
+    // 2. Huge downward fall from high above MAX_Y lands cleanly on stone at y = 11.0.
+    let sky = Aabb::from_player_feet(Vec3::new(4.5, 1.0e8, 4.5));
+    let fall = move_and_collide(&world, &reg, sky, Vec3::new(0.0, -1.0e8, 0.0));
+    assert!(fall.on_ground);
+    assert_eq!(fall.feet_center.y.to_bits(), 11.0_f64.to_bits());
+
+    // 3. Pure vertical downward raycast from high above MAX_Y hits stone at y = 11.0.
+    let hit = raycast(
+        &world,
+        &reg,
+        Vec3::new(4.5, 1.0e8, 4.5),
+        Vec3::new(0.0, -1.0, 0.0),
+        1.0e8,
+    )
+    .expect("vertical ray from high sky hits stone");
+    assert_eq!(hit.block_pos, BlockPos::new(4, 10, 4));
+    assert_eq!(hit.face, Direction::Up);
+}
+
+#[test]
+fn regression_inverted_aabb_rejected_safely() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    world
+        .set_block(BlockPos::new(4, 4, 4), builtin::STONE, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(4, 5, 4), builtin::WATER, &reg)
+        .unwrap();
+
+    let inverted = Aabb {
+        min: Vec3::new(5.0, 5.0, 5.0),
+        max: Vec3::new(4.0, 4.0, 4.0),
+    };
+    let moved = move_and_collide(&world, &reg, inverted, Vec3::new(1.0, 0.0, 0.0));
+    assert_eq!(moved.aabb, inverted);
+    assert_eq!(moved.actual_delta, Vec3::ZERO);
+    assert!(!moved.on_ground);
+    assert!(!is_aabb_free(&world, &reg, inverted));
+    assert!(!would_block_overlap_aabb(
+        BlockPos::new(4, 4, 4),
+        builtin::STONE,
+        &reg,
+        inverted
+    ));
+    assert_eq!(
+        query_aabb_medium(&world, &reg, inverted),
+        MediumOverlap::default()
+    );
+}
+
+#[test]
+fn regression_raycast_exact_max_distance_diagonal() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    world
+        .set_block(BlockPos::new(5, 5, 4), builtin::STONE, &reg)
+        .unwrap();
+
+    // From (0.0, 0.0, 4.5) along (1, 1, 0), corner of (5, 5, 4) is at exact distance 5 * sqrt(2).
+    let exact_dist = 5.0 * 2.0_f64.sqrt();
+    let hit = raycast(
+        &world,
+        &reg,
+        Vec3::new(0.0, 0.0, 4.5),
+        Vec3::new(1.0, 1.0, 0.0),
+        exact_dist,
+    )
+    .expect("diagonal ray at exact max_distance must hit");
+    assert_eq!(hit.block_pos, BlockPos::new(5, 5, 4));
+    assert_near(hit.distance, exact_dist, 1.0e-12, "exact diagonal distance");
+}

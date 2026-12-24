@@ -203,13 +203,25 @@ pub fn raycast(
 
     let mut t_current = 0.0;
 
-    while t_current <= max_distance {
+    while t_current <= max_distance + 1.0e-12 {
         if !world.contains_chunk(cell.chunk_pos()) || cell.y < MIN_Y {
             return None;
         }
         if cell.y > MAX_Y {
             if dir.y >= 0.0 {
                 return None;
+            }
+            if step_x == 0 && step_z == 0 && cell.y > MAX_Y + 1 {
+                // Pure vertical downward ray in a loaded chunk above MAX_Y:
+                // jump directly to the top of MAX_Y without stepping through empty sky.
+                let target_y = f64::from(MAX_Y) + 1.0;
+                t_current = (target_y - origin.y) / dir.y;
+                if t_current > max_distance + 1.0e-12 {
+                    return None;
+                }
+                cell.y = MAX_Y;
+                t_max_y = (f64::from(MAX_Y) - origin.y) / dir.y;
+                continue;
             }
         } else {
             let id = world.get_block(cell);

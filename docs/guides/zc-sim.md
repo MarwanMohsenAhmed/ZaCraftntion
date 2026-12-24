@@ -39,9 +39,9 @@
   - `forward_xz = (sin(yaw), 0, -cos(yaw))`, `right_xz = (cos(yaw), 0, sin(yaw))`.
 - **Exact tick order inside `Sim::step`:**
   1. Snapshot `prev_feet = player.feet` (for render interpolation).
-  2. Apply `input.yaw` / clamped `input.pitch`, `input.hotbar_select`, and `input.toggle_fly` edge.
-  3. Query body (`query_aabb_medium`) and eye (`query_point_medium`) fluid mediums.
-  4. Update `coyote_ticks` (`COYOTE_TICKS = 3`) and `jump_buffer_ticks` (`JUMP_BUFFER_TICKS = 3`) in dry `Walk` mode (cleared in `Fly` or fluid).
+  2. Apply `input.yaw` / clamped `input.pitch`, `input.hotbar_select`, and `input.toggle_fly` (per-tick caller pulse; caller clears on subsequent ticks).
+  3. Query body (`query_aabb_medium`) and eye (`query_point_medium`) fluid mediums (reported in `TickReport::medium` / `eye_medium` and used for this tick's physics).
+  4. Update `coyote_ticks` (`COYOTE_TICKS = 3`) and `jump_buffer_ticks` (`JUMP_BUFFER_TICKS = 3`, full 3-tick window symmetric with coyote time) in dry `Walk` mode (cleared in `Fly` or fluid).
   5. Integrate horizontal and vertical velocity using `zc-physics` constants and `integrate_vertical_step`:
      - **Dry Walk sprint rule:** active iff `input.sprint && input.forward && !input.back && !input.sneak`.
      - **Dry Walk jump:** fires when `jump_buffer_ticks > 0 && coyote_ticks > 0`, yielding the pinned 20 TPS midpoint apex of `1.26` blocks in 6 ticks.
@@ -247,7 +247,7 @@ impl ScheduledQueue {
 }
 impl Default for ScheduledQueue { ... }
 ```
-- **Complexity:** `schedule` O(log N); `take_due` O(K log N) for K due entries.
+- **Ordering & Complexity:** `ScheduledUpdate::Ord` compares `(due_tick, priority, sequence, pos)` so `Ord` is strictly consistent with `PartialEq`/`Eq`. `schedule` is O(log N); `take_due` is O(K log N) for K due entries.
 
 ### `SimRng` (`rng`)
 
@@ -320,15 +320,16 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 ## 6. Errors and Edge Cases
 
 - **No panics on runtime inputs:** No public function panics on runtime inputs.
-- **Non-finite inputs:** `TickAccumulator::advance` ignores `NaN`/`±inf`/`<= 0.0`; `PlayerState::set_look` ignores non-finite yaw/pitch; `Sim::interpolated_feet` falls back to `alpha = 1.0` on non-finite `alpha`.
+- **Non-finite inputs & state:** `TickAccumulator::advance` ignores `NaN`/`±inf`/`<= 0.0` and caps/resets cleanly if huge finite `frame_dt` (e.g. `f64::MAX`) overflows tick division; `PlayerState::set_look` ignores non-finite yaw/pitch; `Sim::step` sanitizes non-finite `player.velocity` components to `0.0` and guards non-finite `player.feet` without panicking; `Sim::interpolated_feet` falls back to `alpha = 1.0` on non-finite `alpha` and returns bit-exact `prev_feet` / `player.feet` at `0.0` / `1.0`.
 - **Out-of-range hotbar slot:** `InputFrame::hotbar_select` values `>= HOTBAR_SIZE` are ignored without mutating `selected_slot`.
 - **Unloaded chunks & world Y bounds:** Placement into unloaded chunks or outside `MIN_Y..=MAX_Y` returns `ActionRefusal::OutOfBoundsOrUnloaded`; collision and raycast obey `zc-physics`'s unloaded-chunk barrier rules.
 - **Scheduled queue full:** Returns `Err(ScheduleError::QueueFull { capacity })` without growing past `capacity_limit`.
-- **Huge frame hitches:** `TickAccumulator::advance` caps at `max_ticks_per_frame` and drops remaining backlog (`accumulated = 0.0`).
+- **Huge frame hitches:** When whole ticks exceed `max_ticks_per_frame` (or tick division overflows), `TickAccumulator::advance` caps at `max_ticks_per_frame` and drops remaining backlog (`accumulated = 0.0`).
+- **No-op fluid placement:** Attempting to place a fluid block into a cell already containing the identical `BlockStateId` returns `ActionRefusal::TargetOccupied` without emitting a no-op `BlockEdit`.
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (19 integration tests + 1 crate doc-test, all passing):
+Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (25 integration tests + 1 crate doc-test, all passing):
 - `spawn_fall_land_and_rest_stable` — fall, land at exact `y = 1.0`, and 60 resting ticks bit-exact.
 - `walk_acceleration_to_walk_speed_and_friction_stop` — accelerates to `WALK_SPEED` and brakes to exact `0.0`.
 - `sprint_faster_than_walk_and_sneak_slower` — verifies `SPRINT_SPEED > WALK_SPEED > SNEAK_SPEED` and blocks sprint while sneaking or moving backward.
@@ -348,6 +349,12 @@ Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (19 integration tes
 - `random_tick_sequence_reproducible_and_seed_sensitive` — identical seed reproduces identical positions; different seeds diverge; all positions stay within chunk and Y bounds.
 - `full_determinism_200_tick_script_identical_bits_and_edits` — 200-tick compound script (walk, sprint, jump, slabs, fly, break, place, random ticks) repeated twice with identical `to_bits()` player state and edit list.
 - `orientation_helpers_and_documented_type_sizes` — verifies `look_direction` cardinal axes and pins `size_of` for public types.
+- `regression_coyote_exact_window_without_phantom_grounded_tick` — verifies `on_ground` drops on the exact tick the player clears a ledge.
+- `regression_jump_buffer_full_three_tick_window` — verifies `JUMP_BUFFER_TICKS = 3` fires when landing 2 ticks after press and expires after 3 full ticks.
+- `regression_non_finite_player_state_no_panic_and_velocity_recovers` — verifies non-finite `feet` never panics in debug builds and non-finite `velocity` sanitizes and recovers immediately.
+- `regression_place_identical_fluid_refused_without_noop_edit` — verifies placing identical fluid into itself returns `TargetOccupied` with zero `BlockEdit`s.
+- `regression_accumulator_f64_max_does_not_brick` — verifies `advance(f64::MAX)` caps cleanly and recovers on subsequent frames.
+- `regression_scheduled_update_ord_eq_consistency_and_exact_interpolation_endpoints` — verifies `ScheduledUpdate` `Ord`/`Eq` consistency and bit-exact interpolation endpoints at large coordinates.
 
 ### Benchmark (`crates/zc-sim/examples/bench_sim.rs`)
 
@@ -355,11 +362,11 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 
 | Operation | Ops | Total | Measured Latency |
 |---|---|---|---|
-| `sim.step (flat walk)` | `100,000` | `48.328 ms` | `483.28 ns/op` |
-| `sim.step (walk + raycast break/place)` | `100,000` | `54.551 ms` | `545.51 ns/op` |
-| `sim.step (swim in water)` | `100,000` | `90.059 ms` | `900.59 ns/op` |
-| `sample_random_ticks (25 chunks x 3)` | `10,000` | `127.273 ms` | `12,727.27 ns/op` |
-| `scheduled_queue (64 push + drain)` | `50,000` | `126.271 ms` | `2,525.41 ns/op` |
+| `sim.step (flat walk)` | `100,000` | `33.311 ms` | `333.11 ns/op` |
+| `sim.step (walk + raycast break/place)` | `100,000` | `28.973 ms` | `289.73 ns/op` |
+| `sim.step (swim in water)` | `100,000` | `38.929 ms` | `389.29 ns/op` |
+| `sample_random_ticks (25 chunks x 3)` | `10,000` | `124.890 ms` | `12,489.04 ns/op` |
+| `scheduled_queue (64 push + drain)` | `50,000` | `115.901 ms` | `2,318.02 ns/op` |
 
 ## 8. Known Limits and Extension Points
 

@@ -49,6 +49,7 @@ impl Ord for ScheduledUpdate {
             .cmp(&other.due_tick)
             .then_with(|| self.priority.cmp(&other.priority))
             .then_with(|| self.sequence.cmp(&other.sequence))
+            .then_with(|| self.pos.cmp(&other.pos))
     }
 }
 

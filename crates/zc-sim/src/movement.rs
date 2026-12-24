@@ -83,6 +83,32 @@ pub(crate) fn step_movement(
     trackers: &mut MovementTrackers,
     input: &InputFrame,
 ) -> MovementOutcome {
+    if !player.velocity.x.is_finite() {
+        player.velocity.x = 0.0;
+    }
+    if !player.velocity.y.is_finite() {
+        player.velocity.y = 0.0;
+    }
+    if !player.velocity.z.is_finite() {
+        player.velocity.z = 0.0;
+    }
+    if !player.feet.is_finite() {
+        player.on_ground = false;
+        trackers.coyote_ticks = 0;
+        trackers.jump_buffer_ticks = 0;
+        trackers.last_horizontal_contact = false;
+        trackers.prev_jump_held = input.jump;
+        return MovementOutcome {
+            contacts: AxisContacts::default(),
+            medium: Medium::Air,
+            eye_medium: Medium::Air,
+            jumped: false,
+            landed: false,
+            stepped_up: false,
+            hit_head: false,
+        };
+    }
+
     let body_overlap = query_aabb_medium(world, registry, player.aabb());
     let eye_medium = query_point_medium(world, registry, player.eye_position());
     let dominant_medium = body_overlap.dominant();
@@ -263,7 +289,9 @@ pub(crate) fn step_movement(
                 if !player.on_ground {
                     trackers.coyote_ticks = trackers.coyote_ticks.saturating_sub(1);
                 }
-                trackers.jump_buffer_ticks = trackers.jump_buffer_ticks.saturating_sub(1);
+                if !jump_edge {
+                    trackers.jump_buffer_ticks = trackers.jump_buffer_ticks.saturating_sub(1);
+                }
             }
 
             let (dy, vy_next) = integrate_vertical_step(vy, GRAVITY, TERMINAL_VELOCITY, TICK_DT);

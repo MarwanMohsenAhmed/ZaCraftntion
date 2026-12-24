@@ -32,7 +32,7 @@
 - **Units and coordinate system:** Y-up, right-handed, 1 unit = 1 block, time in seconds, velocity in blocks/second. All physics math uses IEEE-754 `f64` without `f64::mul_add` (avoiding FMA divergence across CPUs/wasm32).
 - **Entity position convention:** **Feet-centre** `(x, y, z)` where `(x, z)` is horizontal centre and `y = aabb.min.y` is the bottom of the feet. Standing flush on top of block `y = 63` places `feet_center.y == 64.0`. Eye position is `feet_center + (0, PLAYER_EYE_HEIGHT, 0)`.
 - **Swept axis order:** `move_and_collide` resolves **`Y` first**, then the **dominant horizontal axis** (`X` then `Z` if `|dx| >= |dz|`, else `Z` then `X`).
-- **Face snapping & resting contact:** When an axis sweep strikes a collider plane, the leading face of the moving AABB is snapped directly to that plane (preventing 1-ULP drift), and perpendicular-axis checks inset by `CONTACT_EPS = 1e-7`. Standing on a floor keeps `min.y` bit-exact over unlimited resting ticks with `on_ground == true` and zero penetration.
+- **Face snapping & resting contact:** When an axis sweep strikes a collider plane, the leading face of the moving AABB is snapped directly to that plane (preventing 1-ULP drift), and perpendicular-axis checks inset by `CONTACT_EPS = 1e-7`. Standing on a floor keeps `min.y` bit-exact over unlimited resting ticks with `on_ground == true` and zero penetration. After horizontal movement, `on_ground` is re-probed against the final resolved AABB so walking off a ledge never reports a phantom grounded state.
 - **No tunnelling:** Each axis sweep checks all integer cells across the full signed displacement span (iterated in direction of motion with early exit on first blocking plane), making tunnelling through 1-block floors/walls or 0.5-block slabs impossible at any finite velocity.
 - **Step assist (`STEP_HEIGHT = 0.6`):** Triggered only when grounded before horizontal motion and blocked on `X` or `Z`. Performs three exact sweeps (`+STEP_HEIGHT` up, horizontal `(dx, dz)`, `-actual_lift` down) and accepts the result only if squared horizontal progress increases (`+1e-9`), `min.y` rises (`> CONTACT_EPS`), and the stepped position is grounded/supported.
 - **Collision shape mapping:**
@@ -270,15 +270,15 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 ## 6. Errors and Edge Cases
 
 - **No panics on runtime inputs:** No public function panics on runtime inputs (only `Aabb::new` has a `debug_assert!(min <= max)` in debug builds).
-- **Non-finite inputs:** `move_and_collide` returns the original `aabb` with zero displacement; `is_aabb_free` returns `false`; `would_block_overlap_aabb` returns `false`; `query_point_medium` returns `Medium::Air`; `query_aabb_medium` returns empty overlap; `raycast` returns `None`; `integrate_vertical_step` returns `(0.0, vy)`.
+- **Non-finite and inverted inputs:** Non-finite or inverted (`min > max`) AABBs are rejected without panicking: `move_and_collide` returns the original `aabb` with zero displacement; `is_aabb_free` returns `false`; `would_block_overlap_aabb` returns `false`; `query_point_medium` returns `Medium::Air`; `query_aabb_medium` returns empty overlap; `raycast` returns `None`; `integrate_vertical_step` returns `(0.0, vy)`.
 - **Zero/negative raycast parameters:** Zero-length `direction` or `max_distance < 0.0` returns `None`.
 - **Unknown `BlockStateId`:** If `Registry::get(id)` returns `None`, the block is treated as non-colliding, non-targetable, and `Medium::Air`.
 - **Unloaded chunks & vertical limits:** Unloaded chunks and `y < MIN_Y` are solid for collision and opaque-terminating (`None`) for raycast; they report `Medium::Air` for fluid queries. Above `MAX_Y` in a loaded chunk is open air.
-- **Extreme `i32` coordinates:** `floor_to_i32` clamps to `[i32::MIN, i32::MAX]`, and raycast stepping uses `checked_add` to return `None` cleanly instead of overflowing.
+- **Extreme `i32` coordinates & high-altitude sky:** `floor_to_i32` clamps to `[i32::MIN, i32::MAX]`, raycast stepping uses `checked_add` to return `None` cleanly instead of overflowing, vertical `move_and_collide` sweeps and pure-vertical downward `raycast`s fast-forward across uniform empty sky above `MAX_Y` (avoiding unbounded loops), and DDA loop termination allows a `1e-12` tolerance so exact-`max_distance` diagonal hits are not lost to accumulation rounding (while `ray_aabb_intersect` still enforces exact `t <= max_distance`).
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (20 integration tests + 1 crate doc-test, all passing):
+Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (24 integration tests + 1 crate doc-test, all passing):
 - `fall_and_land_exact_and_100_resting_ticks` — exact landing at `y = 1.0` and 100 resting ticks bit-exact without sinking or penetration.
 - `jump_arc_apex_in_range_20_tps_and_euler` — 20 TPS midpoint apex (`1.26` blocks, 6 ticks), 20 TPS move-then-gravity Euler apex (`1.47` blocks), and 60 TPS `dt`-invariance.
 - `wall_stop_and_tangential_slide` — flush wall stop preserving tangential motion.
@@ -299,6 +299,10 @@ Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (20 integra
 - `raycast_diagonal_tie_determinism_and_unloaded_stop` — repeatable diagonal corner raycast and termination at unloaded chunk gap.
 - `determinism_bit_for_bit_across_runs` — compound multi-tick scenario repeated bit-for-bit.
 - `far_coordinate_precision_and_type_sizes` — exact collision at `x = 100_004` and `size_of` layout pins.
+- `regression_walk_off_ledge_clears_on_ground` — walking off a ledge clears `on_ground` on the exact tick the AABB leaves support.
+- `regression_extreme_y_above_max_y_does_not_hang` — extreme `+Y`/`-Y` sweeps and vertical raycasts above `MAX_Y` complete immediately without unbounded sky loops.
+- `regression_inverted_aabb_rejected_safely` — inverted `Aabb` (`min > max`) is rejected cleanly by `move_and_collide`, `is_aabb_free`, `would_block_overlap_aabb`, and `query_aabb_medium`.
+- `regression_raycast_exact_max_distance_diagonal` — diagonal raycast hitting at exact `max_distance` succeeds without 1-ULP DDA drift miss.
 
 ### Benchmark (`crates/zc-physics/examples/bench_physics.rs`)
 
@@ -306,13 +310,13 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 
 | Operation | Measured Latency |
 |---|---|
-| `move_and_collide (flat walk)` | `491.37 ns/op` |
-| `move_and_collide (slab step-up)` | `838.28 ns/op` |
-| `move_and_collide (wall slide)` | `1,282.71 ns/op` |
-| `raycast (5-block hit)` | `209.26 ns/op` |
-| `raycast (5-block air miss)` | `339.49 ns/op` |
-| `query_aabb_medium (water)` | `97.46 ns/op` |
-| `is_aabb_free (player)` | `100.46 ns/op` |
+| `move_and_collide (flat walk)` | `307.31 ns/op` |
+| `move_and_collide (slab step-up)` | `361.61 ns/op` |
+| `move_and_collide (wall slide)` | `583.13 ns/op` |
+| `raycast (5-block hit)` | `81.43 ns/op` |
+| `raycast (5-block air miss)` | `112.23 ns/op` |
+| `query_aabb_medium (water)` | `48.87 ns/op` |
+| `is_aabb_free (player)` | `49.64 ns/op` |
 
 ## 8. Known Limits and Extension Points
 

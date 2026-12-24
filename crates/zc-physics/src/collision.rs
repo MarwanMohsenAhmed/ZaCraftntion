@@ -1,7 +1,7 @@
 //! Swept AABB collision resolution, step-assist, and placement overlap queries.
 
 use zc_registry::{BlockStateId, Registry};
-use zc_world::{BlockPos, World};
+use zc_world::{BlockPos, World, MAX_Y};
 
 use crate::constants::STEP_HEIGHT;
 use crate::math::{floor_to_i32, Aabb, Vec3, CONTACT_EPS, GROUND_PROBE_EPS};
@@ -58,6 +58,14 @@ pub struct MoveResult {
     pub hit_head: bool,
     /// `true` if automatic step-assist elevated the entity onto a step.
     pub stepped_up: bool,
+}
+
+#[inline]
+fn is_valid_aabb(aabb: Aabb) -> bool {
+    aabb.is_finite()
+        && aabb.min.x <= aabb.max.x
+        && aabb.min.y <= aabb.max.y
+        && aabb.min.z <= aabb.max.z
 }
 
 #[derive(Copy, Clone, Eq, PartialEq)]
@@ -177,6 +185,7 @@ fn block_pos_for_axis(axis: Axis, a: i32, b: i32, c: i32) -> BlockPos {
 /// the sweep axis in the direction of motion so high-velocity sweeps exit as
 /// soon as the nearest blocking plane is found, while taking the exact extremum
 /// over all overlapping colliders in each layer (order-independent).
+#[allow(clippy::too_many_lines)]
 fn sweep_axis(
     world: &World,
     registry: &Registry,
@@ -219,7 +228,12 @@ fn sweep_axis(
     if delta > 0.0 {
         let lead = axis_max(aabb, axis);
         let start_a = floor_to_i32(lead - CONTACT_EPS);
-        let end_a = floor_to_i32(lead + delta + CONTACT_EPS);
+        let mut end_a = floor_to_i32(lead + delta + CONTACT_EPS);
+        if axis == Axis::Y && end_a > MAX_Y + 1 {
+            // Above MAX_Y, loaded chunks are uniform open air and unloaded chunks
+            // are solid at every Y, so checking one layer above MAX_Y suffices.
+            end_a = start_a.max(MAX_Y + 1);
+        }
 
         for cell_a in start_a..=end_a {
             if f64::from(cell_a) > lead + best_d + CONTACT_EPS {
@@ -257,7 +271,8 @@ fn sweep_axis(
         let start_a = floor_to_i32(lead + CONTACT_EPS);
         let end_a = floor_to_i32(lead + delta - CONTACT_EPS);
 
-        for cell_a in (end_a..=start_a).rev() {
+        let mut cell_a = start_a;
+        while cell_a >= end_a {
             if f64::from(cell_a) + 1.0 < lead + best_d - CONTACT_EPS {
                 break;
             }
@@ -280,6 +295,18 @@ fn sweep_axis(
                     }
                 }
             }
+            if axis == Axis::Y && cell_a > MAX_Y + 1 && hit_plane.is_none() {
+                // Above MAX_Y in loaded chunks is open air; jump directly to MAX_Y.
+                if end_a > MAX_Y {
+                    break;
+                }
+                cell_a = MAX_Y;
+                continue;
+            }
+            if cell_a == end_a {
+                break;
+            }
+            cell_a -= 1;
         }
 
         if let Some(plane) = hit_plane {
@@ -332,7 +359,7 @@ fn sweep_horizontal(
 #[must_use]
 pub fn move_and_collide(world: &World, registry: &Registry, aabb: Aabb, delta: Vec3) -> MoveResult {
     let start_feet = aabb.feet_center();
-    if !aabb.is_finite() || !delta.is_finite() {
+    if !is_valid_aabb(aabb) || !delta.is_finite() {
         return MoveResult {
             aabb,
             feet_center: start_feet,
@@ -393,7 +420,9 @@ pub fn move_and_collide(world: &World, registry: &Registry, aabb: Aabb, delta: V
         }
     }
 
-    let on_ground = landed_y || (actual_y <= 0.0 && probe_ground(world, registry, normal_aabb));
+    let on_ground = actual_y <= 0.0
+        && ((landed_y && normal_x == 0.0 && normal_z == 0.0)
+            || probe_ground(world, registry, normal_aabb));
     let feet_center = normal_aabb.feet_center();
     let contacts = AxisContacts {
         pos_x: delta.x > 0.0 && norm_hit_x,
@@ -422,7 +451,7 @@ pub fn move_and_collide(world: &World, registry: &Registry, aabb: Aabb, delta: V
 /// Returns `false` if `aabb` has non-finite coordinates.
 #[must_use]
 pub fn is_aabb_free(world: &World, registry: &Registry, aabb: Aabb) -> bool {
-    if !aabb.is_finite() {
+    if !is_valid_aabb(aabb) {
         return false;
     }
     let min_x = floor_to_i32(aabb.min.x + CONTACT_EPS);
@@ -464,7 +493,7 @@ pub fn would_block_overlap_aabb(
     registry: &Registry,
     aabb: Aabb,
 ) -> bool {
-    if !aabb.is_finite() {
+    if !is_valid_aabb(aabb) {
         return false;
     }
     let Some(def) = registry.get(block_id) else {

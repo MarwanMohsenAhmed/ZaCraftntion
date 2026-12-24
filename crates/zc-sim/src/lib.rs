@@ -134,9 +134,9 @@ pub struct TickReport {
     pub place_result: Option<ActionOutcome>,
     /// Axis contacts reported by `zc_physics::move_and_collide`.
     pub contacts: AxisContacts,
-    /// Dominant fluid medium overlapping the player's body AABB.
+    /// Dominant fluid medium overlapping the player's body AABB (queried at step 3).
     pub medium: Medium,
-    /// Fluid medium at the player's eye position.
+    /// Fluid medium at the player's eye position (queried at step 3).
     pub eye_medium: Medium,
     /// `true` if a dry jump fired this tick.
     pub jumped: bool,
@@ -279,6 +279,12 @@ impl Sim {
         } else {
             1.0
         };
+        if a <= 0.0 {
+            return self.prev_feet;
+        }
+        if a >= 1.0 {
+            return self.player.feet;
+        }
         self.prev_feet + (self.player.feet - self.prev_feet).scale(a)
     }
 

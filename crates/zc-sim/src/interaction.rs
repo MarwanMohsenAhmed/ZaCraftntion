@@ -23,6 +23,9 @@ pub(crate) struct InteractionOutcome {
 }
 
 fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
+    if !player.feet.is_finite() {
+        return ActionOutcome::Refused(ActionRefusal::NoTarget);
+    }
     let eye = player.eye_position();
     let dir = player.look_direction();
     let Some(hit) = raycast(world, registry, eye, dir, INTERACT_REACH) else {
@@ -49,6 +52,9 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     if place_id.is_air() || !registry.contains_id(place_id) {
         return ActionOutcome::Refused(ActionRefusal::InvalidHotbarState);
     }
+    if !player.feet.is_finite() {
+        return ActionOutcome::Refused(ActionRefusal::NoTarget);
+    }
 
     let eye = player.eye_position();
     let dir = player.look_direction();
@@ -64,6 +70,9 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     }
 
     let existing = world.get_block(place_pos);
+    if existing == place_id {
+        return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
+    }
     let replaceable = existing.is_air()
         || registry
             .get(existing)

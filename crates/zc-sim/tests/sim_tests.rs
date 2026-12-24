@@ -1003,3 +1003,225 @@ fn orientation_helpers_and_documented_type_sizes() {
     assert_eq!(size_of::<PlayerState>(), 88);
     assert_eq!(size_of::<InputFrame>(), 32);
 }
+
+#[test]
+fn regression_coyote_exact_window_without_phantom_grounded_tick() {
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    world
+        .set_block(BlockPos::new(4, 0, 5), builtin::STONE, &reg)
+        .unwrap();
+
+    // Stand near the -Z edge of (4, 0, 5): feet z = 4.75 -> aabb z in [4.45, 5.05].
+    let mut sim = Sim::new(Vec3::new(4.5, 1.0, 4.75), 201);
+    sim.step(&mut world, &reg, &InputFrame::default());
+    assert!(sim.player().on_ground);
+
+    // Step forward (-Z) to leave (4, 0, 5) completely: on_ground must drop on the exact tick
+    // the AABB clears z = 5.0 (no phantom grounded tick over air).
+    let walk = InputFrame {
+        forward: true,
+        ..InputFrame::default()
+    };
+    sim.step(&mut world, &reg, &walk);
+    assert!(
+        sim.player().aabb().max.z <= 5.0,
+        "player should have cleared block edge"
+    );
+    assert!(
+        !sim.player().on_ground,
+        "must not remain on_ground after clearing ledge"
+    );
+}
+
+#[test]
+fn regression_jump_buffer_full_three_tick_window() {
+    let reg = Registry::builtin();
+    let mut world = flat_world(&reg);
+
+    // Press jump while airborne, then land after exactly 2 airborne ticks (tick 2 lands ->
+    // tick 3 fires jump, utilizing the full JUMP_BUFFER_TICKS = 3 window).
+    // From y = 1.35 with vy = 0:
+    //   tick 1: dy = -0.035 -> y = 1.315 (air)
+    //   tick 2: dy = -0.105 -> y = 1.210 (air)
+    //   tick 3: dy = -0.175 -> y = 1.035 (air)
+    //   tick 4: dy = -0.245 -> lands at y = 1.0
+    // Test 1: press on tick 2, land on tick 4 (2 ticks later) -> fires on tick 5.
+    let mut sim_in = Sim::new(Vec3::new(4.5, 1.35, 4.5), 202);
+    sim_in.step(&mut world, &reg, &InputFrame::default()); // tick 1
+    let r2 = sim_in.step(
+        &mut world,
+        &reg,
+        &InputFrame {
+            jump: true,
+            ..InputFrame::default()
+        },
+    ); // tick 2: press jump (buffer = 3)
+    assert!(!r2.jumped);
+    let r3 = sim_in.step(&mut world, &reg, &InputFrame::default()); // tick 3: air (buffer -> 2)
+    assert!(!r3.jumped && !sim_in.player().on_ground);
+    let r4 = sim_in.step(&mut world, &reg, &InputFrame::default()); // tick 4: lands (buffer -> 1)
+    assert!(r4.landed && !r4.jumped);
+    let r5 = sim_in.step(&mut world, &reg, &InputFrame::default()); // tick 5: fires!
+    assert!(
+        r5.jumped,
+        "jump pressed 2 ticks before landing must fire with JUMP_BUFFER_TICKS=3"
+    );
+
+    // Test 2: press on tick 1, land on tick 4 (3 ticks later) -> expires before tick 5.
+    let mut sim_out = Sim::new(Vec3::new(4.5, 1.35, 4.5), 203);
+    sim_out.step(
+        &mut world,
+        &reg,
+        &InputFrame {
+            jump: true,
+            ..InputFrame::default()
+        },
+    ); // tick 1: buffer = 3
+    sim_out.step(&mut world, &reg, &InputFrame::default()); // tick 2: buffer -> 2
+    sim_out.step(&mut world, &reg, &InputFrame::default()); // tick 3: buffer -> 1
+    let r4_out = sim_out.step(&mut world, &reg, &InputFrame::default()); // tick 4: lands, buffer -> 0
+    assert!(r4_out.landed && !r4_out.jumped);
+    let r5_out = sim_out.step(&mut world, &reg, &InputFrame::default()); // tick 5: expired
+    assert!(!r5_out.jumped, "jump buffer must expire after 3 full ticks");
+}
+
+#[test]
+fn regression_non_finite_player_state_no_panic_and_velocity_recovers() {
+    let reg = Registry::builtin();
+    let mut world = flat_world(&reg);
+
+    // 1. Non-finite feet must not panic even in debug builds.
+    let mut nan_sim = Sim::new(Vec3::new(f64::NAN, 1.0, 0.0), 204);
+    let r = nan_sim.step(
+        &mut world,
+        &reg,
+        &InputFrame {
+            forward: true,
+            break_held: true,
+            place_held: true,
+            ..InputFrame::default()
+        },
+    );
+    assert_eq!(r.medium, Medium::Air);
+    assert_eq!(
+        r.break_result,
+        Some(ActionOutcome::Refused(ActionRefusal::NoTarget))
+    );
+    assert_eq!(
+        r.place_result,
+        Some(ActionOutcome::Refused(ActionRefusal::NoTarget))
+    );
+
+    // 2. Non-finite velocity is sanitized to 0.0 and recovers immediately.
+    let mut sim = Sim::new(Vec3::new(4.5, 1.0, 4.5), 205);
+    sim.step(&mut world, &reg, &InputFrame::default());
+    sim.player_mut().velocity = Vec3::new(f64::NAN, f64::INFINITY, f64::NEG_INFINITY);
+    sim.step(
+        &mut world,
+        &reg,
+        &InputFrame {
+            forward: true,
+            ..InputFrame::default()
+        },
+    );
+    assert!(sim.player().velocity.is_finite());
+    assert!(sim.player().feet.is_finite());
+    assert!(
+        sim.player().velocity.z < 0.0,
+        "movement must recover from NaN/inf velocity"
+    );
+}
+
+#[test]
+fn regression_place_identical_fluid_refused_without_noop_edit() {
+    let reg = Registry::builtin();
+    let mut world = flat_world(&reg);
+    world
+        .set_block(BlockPos::new(4, 2, 2), builtin::STONE, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(4, 2, 3), builtin::WATER, &reg)
+        .unwrap();
+
+    let mut sim = Sim::new(Vec3::new(4.5, 1.0, 5.5), 206);
+    assert!(sim.player_mut().set_hotbar_slot(0, builtin::WATER));
+    sim.step(&mut world, &reg, &InputFrame::default());
+
+    let r = sim.step(
+        &mut world,
+        &reg,
+        &InputFrame {
+            yaw: 0.0,
+            pitch: -0.05,
+            place_held: true,
+            ..InputFrame::default()
+        },
+    );
+    assert_eq!(
+        r.edits.len(),
+        0,
+        "no-op fluid placement must not emit BlockEdit"
+    );
+    assert_eq!(
+        r.place_result,
+        Some(ActionOutcome::Refused(ActionRefusal::TargetOccupied))
+    );
+}
+
+#[test]
+fn regression_accumulator_f64_max_does_not_brick() {
+    let mut acc = TickAccumulator::new();
+    let ticks = acc.advance(f64::MAX);
+    assert_eq!(ticks, MAX_TICKS_PER_FRAME);
+    assert_eq!(acc.accumulated_seconds(), 0.0);
+    assert_eq!(acc.alpha(), 0.0);
+
+    // Must recover cleanly on normal frames afterward.
+    assert_eq!(acc.advance(TICK_DT), 1);
+}
+
+#[test]
+fn regression_scheduled_update_ord_eq_consistency_and_exact_interpolation_endpoints() {
+    // 1. ScheduledUpdate::cmp must agree with PartialEq when pos differs.
+    let a = ScheduledUpdate {
+        pos: BlockPos::new(0, 1, 0),
+        due_tick: 10,
+        priority: 0,
+        sequence: 1,
+    };
+    let b = ScheduledUpdate {
+        pos: BlockPos::new(1, 1, 0),
+        due_tick: 10,
+        priority: 0,
+        sequence: 1,
+    };
+    assert_ne!(a, b);
+    assert_ne!(a.cmp(&b), std::cmp::Ordering::Equal);
+    assert_eq!(a.cmp(&b), std::cmp::Ordering::Less);
+
+    // 2. Interpolation endpoints are bit-exact at alpha 0.0 and 1.0 even at large coordinates.
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    let cx = 6250;
+    world.insert_chunk(ChunkPos::new(cx, 0), ChunkColumn::new());
+    let bx = cx * 16 + 4;
+    let mut sim = Sim::new(Vec3::new(f64::from(bx) + 0.1, 10.0, 4.5), 207);
+    sim.step(
+        &mut world,
+        &reg,
+        &InputFrame {
+            forward: true,
+            ..InputFrame::default()
+        },
+    );
+    let f0 = sim.interpolated_feet(0.0);
+    let f1 = sim.interpolated_feet(1.0);
+    assert_eq!(f0.x.to_bits(), sim.prev_feet().x.to_bits());
+    assert_eq!(f0.y.to_bits(), sim.prev_feet().y.to_bits());
+    assert_eq!(f0.z.to_bits(), sim.prev_feet().z.to_bits());
+    assert_eq!(f1.x.to_bits(), sim.player().feet.x.to_bits());
+    assert_eq!(f1.y.to_bits(), sim.player().feet.y.to_bits());
+    assert_eq!(f1.z.to_bits(), sim.player().feet.z.to_bits());
+}

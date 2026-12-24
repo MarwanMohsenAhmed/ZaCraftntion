@@ -36,9 +36,9 @@ impl TickAccumulator {
     /// whole 20 TPS ticks to run this frame.
     ///
     /// Non-finite or non-positive `frame_dt` values are ignored and return `0`.
-    /// When the accumulated time exceeds `max_ticks_per_frame * TICK_DT`, the
-    /// returned count is capped at `max_ticks_per_frame` and the remaining backlog
-    /// is dropped (`accumulated = 0.0`).
+    /// When the number of whole ticks exceeds `max_ticks_per_frame` (including
+    /// overflow on huge finite `frame_dt`), the returned count is capped at
+    /// `max_ticks_per_frame` and the remaining backlog is dropped (`accumulated = 0.0`).
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     pub fn advance(&mut self, frame_dt: f64) -> u32 {
         if !frame_dt.is_finite() || frame_dt <= 0.0 {
@@ -47,12 +47,12 @@ impl TickAccumulator {
         self.accumulated += frame_dt;
         let cap_f64 = f64::from(self.max_ticks_per_frame);
         let raw_ticks = (self.accumulated / TICK_DT).floor();
-        if !raw_ticks.is_finite() || raw_ticks <= 0.0 {
-            return 0;
-        }
-        if raw_ticks > cap_f64 {
+        if !self.accumulated.is_finite() || !raw_ticks.is_finite() || raw_ticks > cap_f64 {
             self.accumulated = 0.0;
             return self.max_ticks_per_frame;
+        }
+        if raw_ticks <= 0.0 {
+            return 0;
         }
         let ticks = raw_ticks as u32;
         self.accumulated -= f64::from(ticks) * TICK_DT;

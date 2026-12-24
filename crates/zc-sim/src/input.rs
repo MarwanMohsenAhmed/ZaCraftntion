@@ -42,7 +42,7 @@ pub struct InputFrame {
     pub place_held: bool,
     /// Optional hotbar slot selection (`0..HOTBAR_SIZE`); out-of-range values are ignored.
     pub hotbar_select: Option<u8>,
-    /// Edge-triggered intent to toggle between [`crate::MoveMode::Walk`] and [`crate::MoveMode::Fly`].
+    /// Per-tick pulse to toggle between [`crate::MoveMode::Walk`] and [`crate::MoveMode::Fly`] (caller clears on subsequent ticks).
     pub toggle_fly: bool,
 }
 

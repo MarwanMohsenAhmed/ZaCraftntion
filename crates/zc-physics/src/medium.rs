@@ -86,7 +86,11 @@ pub fn query_point_medium(world: &World, registry: &Registry, point: Vec3) -> Me
 #[must_use]
 pub fn query_aabb_medium(world: &World, registry: &Registry, aabb: Aabb) -> MediumOverlap {
     let mut overlap = MediumOverlap::default();
-    if !aabb.is_finite() {
+    if !aabb.is_finite()
+        || aabb.min.x > aabb.max.x
+        || aabb.min.y > aabb.max.y
+        || aabb.min.z > aabb.max.z
+    {
         return overlap;
     }
     let min_x = floor_to_i32(aabb.min.x + CONTACT_EPS);
