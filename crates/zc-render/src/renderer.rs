@@ -241,8 +241,22 @@ pub struct Renderer {
 impl Renderer {
     /// Initializes `wgpu`, configures the surface (`PresentMode::Fifo`, no MSAA),
     /// generates and uploads the mipmapped procedural atlas, and compiles the 3 pipelines.
-    #[allow(clippy::too_many_lines)] // linear GPU setup sequence
+    /// Blocking wrapper around [`Renderer::new`] for native callers.
+    ///
+    /// Web callers must use [`Renderer::new`] and await it: blocking the
+    /// browser main thread would deadlock adapter/device requests.
     pub fn new_blocking(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+        config: RendererConfig,
+    ) -> Result<Self, RenderError> {
+        pollster::block_on(Self::new(target, width, height, config))
+    }
+
+    /// Initializes `wgpu` asynchronously; required on web, usable anywhere.
+    #[allow(clippy::too_many_lines)] // linear GPU setup sequence
+    pub async fn new(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         width: u32,
         height: u32,
@@ -253,26 +267,30 @@ impl Renderer {
             .create_surface(target)
             .map_err(|e| RenderError::CreateSurface(e.to_string()))?;
 
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        }))
-        .map_err(|_| RenderError::NoAdapter)?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+                apply_limit_buckets: false,
+            })
+            .await
+            .map_err(|_| RenderError::NoAdapter)?;
 
         let info = adapter.get_info();
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("zc-render-device"),
-            required_features: wgpu::Features::empty(),
-            required_limits:
-                wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
-            experimental_features: wgpu::ExperimentalFeatures::disabled(),
-            memory_hints: wgpu::MemoryHints::Performance,
-            trace: wgpu::Trace::Off,
-            ..Default::default()
-        }))
-        .map_err(|e| RenderError::RequestDevice(e.to_string()))?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("zc-render-device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                    .using_resolution(adapter.limits()),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                memory_hints: wgpu::MemoryHints::Performance,
+                trace: wgpu::Trace::Off,
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| RenderError::RequestDevice(e.to_string()))?;
 
         let caps = surface.get_capabilities(&adapter);
         let format = select_surface_format(&caps.formats).ok_or(RenderError::UnsupportedSurface)?;

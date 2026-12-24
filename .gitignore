@@ -3,3 +3,5 @@
 Cargo.lock.orig
 *.rs.bk
 .DS_Store
+
+/web-preview/pkg/
