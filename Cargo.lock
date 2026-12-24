@@ -2587,6 +2587,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
+name = "zc-behavior"
+version = "0.1.0"
+dependencies = [
+ "zc-registry",
+ "zc-world",
+]
+
+[[package]]
 name = "zc-lighting"
 version = "0.1.0"
 dependencies = [
@@ -2627,6 +2635,7 @@ dependencies = [
  "pollster",
  "wgpu",
  "winit",
+ "zc-behavior",
  "zc-lighting",
  "zc-meshing",
  "zc-physics",

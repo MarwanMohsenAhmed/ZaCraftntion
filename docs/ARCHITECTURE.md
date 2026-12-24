@@ -39,7 +39,7 @@ with the whole source tree.
 | 5 | `zc-render` | `wgpu` device, pipelines, chunk GPU buffers, sky, post-processing | `zc-meshing` output types |
 | 6 | `zc-physics` | AABB collision, entity/player movement constants | `zc-world`, `zc-registry` |
 | 6 | `zc-sim` | Fixed 20 TPS tick, scheduled/random update queues, tick order | `zc-world` |
-| 7 | `zc-behavior` | Fluids, redstone, falling blocks, TNT, pistons | `zc-sim`, `zc-world` |
+| 7 | `zc-behavior` | Fluids, redstone, falling blocks, TNT, pistons | `zc-registry`, `zc-world` (schedule requests into the sim queue; no sim dependency, locked R6a) |
 | 8 | `zc-entities` | Mobs, AI/pathfinding, combat, projectiles, drops, XP | `zc-physics`, `zc-sim` |
 | 9 | `zc-replay` | `.zcrep` format, recorder, checkpoints/deltas, seek reconstruction | `zc-world`, `zc-sim`, `zc-registry` |
 | 9 | `zc-save` | World/replay persistence, native files and browser storage adapters | `zc-world`, `zc-registry` |

@@ -28,6 +28,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{CursorGrabMode, Window, WindowId};
 
+use zc_behavior::BehaviorEngine;
 use zc_lighting::LightEngine;
 use zc_meshing::{tiles, Mesher};
 use zc_physics::Vec3 as PhysicsVec3;
@@ -36,7 +37,7 @@ use zc_render::{
     load_resource_pack, Camera, CameraInput, FrameStats, HudState, ProceduralAtlas, Renderer,
     RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
 };
-use zc_sim::{InputFrame, MoveMode, Sim, TickAccumulator};
+use zc_sim::{InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
 use zc_world::{ChunkPos, World, SECTION_COUNT};
 
@@ -73,6 +74,8 @@ struct ViewerApp {
     sim: Option<Sim>,
     accumulator: TickAccumulator,
     lighting: LightEngine,
+    behavior: BehaviorEngine,
+    due_updates: Vec<ScheduledUpdate>,
     mesher: Mesher,
     play_mode: bool,
     captured: bool,
@@ -120,6 +123,8 @@ impl ViewerApp {
             sim: None,
             accumulator: TickAccumulator::new(),
             lighting: LightEngine::new(),
+            behavior: BehaviorEngine::new(),
+            due_updates: Vec::new(),
             mesher: Mesher::with_capacity([2048, 256, 64, 256]),
             play_mode: true,
             captured: false,
@@ -359,14 +364,16 @@ impl ViewerApp {
         })
     }
 
-    /// Runs fixed 20 TPS sim ticks for this frame, then relights and
-    /// remeshes exactly the sections the edits dirtied.
+    /// Runs fixed 20 TPS sim ticks for this frame: player step, behavior
+    /// scheduled updates (fluid flow, falling blocks) drained from the sim
+    /// queue, then relight and remesh exactly the sections edits dirtied.
     fn step_play(&mut self, frame_dt: f64) {
         let ticks = self.accumulator.advance(frame_dt);
         if ticks == 0 {
             return;
         }
-        let mut edits = Vec::new();
+        // Unified (pos, old, new) edit list from sim + behavior.
+        let mut edits: Vec<(zc_world::BlockPos, BlockStateId, BlockStateId)> = Vec::new();
         for tick_index in 0..ticks {
             let input = InputFrame {
                 forward: self.play_keys.forward,
@@ -391,7 +398,43 @@ impl ViewerApp {
                 return;
             };
             let report = sim.step(world, &self.registry, &input);
-            edits.extend(report.edits);
+            for edit in &report.edits {
+                edits.push((edit.pos, edit.old_state, edit.new_state));
+                for req in self.behavior.neighbor_changed(world, edit.pos) {
+                    let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                }
+            }
+            // Drain due behavior updates; cap per tick so a huge fluid
+            // cascade cannot spiral the frame (leftovers stay queued).
+            let mut budget = 8192_usize;
+            loop {
+                self.due_updates.clear();
+                sim.take_due_updates(&mut self.due_updates);
+                if self.due_updates.is_empty() || budget == 0 {
+                    break;
+                }
+                let due = std::mem::take(&mut self.due_updates);
+                for update in due {
+                    if budget == 0 {
+                        // Re-queue the remainder for the next tick.
+                        let _ = sim.schedule_update(update.pos, 1, update.priority);
+                        continue;
+                    }
+                    budget -= 1;
+                    let outcome = self.behavior.scheduled_update(
+                        world,
+                        &self.registry,
+                        update.pos,
+                        sim.tick(),
+                    );
+                    for edit in outcome.edits {
+                        edits.push((edit.pos, edit.old_state, edit.new_state));
+                    }
+                    for req in outcome.schedule {
+                        let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                    }
+                }
+            }
         }
         if edits.is_empty() {
             return;
@@ -399,14 +442,9 @@ impl ViewerApp {
         let (Some(world), Some(renderer)) = (self.world.as_mut(), self.renderer.as_mut()) else {
             return;
         };
-        for edit in &edits {
-            self.lighting.on_block_changed(
-                world,
-                &self.registry,
-                edit.pos,
-                edit.old_state,
-                edit.new_state,
-            );
+        for &(pos, old_state, new_state) in &edits {
+            self.lighting
+                .on_block_changed(world, &self.registry, pos, old_state, new_state);
         }
         for spos in world.consume_dirty() {
             match world.build_section_snapshot(spos) {
