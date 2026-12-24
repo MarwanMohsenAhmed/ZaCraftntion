@@ -287,3 +287,23 @@ Unit tests in `crates/zc-registry/src/lib.rs` (5 tests, all passing):
 
 - **Breaking changes:** Reordering or removing any `builtin::*` ID, changing `BlockStateId::AIR` from `0`, changing `face_mask` bit positions, changing `is_motion_blocking` / `is_light_blocking` semantics, or adding required fields to `BlockDef`.
 - **On-disk/wire formats:** None defined by `zc-registry`. Persistence crates (`zc-save`, `zc-replay`) must serialize string keys (`BlockDef::key`) in a palette header rather than assuming `BlockStateId` numeric stability across engine versions.
+
+## R1 integration clarifications: builtin light properties
+
+Added after `zc-lighting` was built from this guide alone. Exact
+`opacity` / `emission` / `face_occlusion` for every builtin state:
+
+- Opaque cubes (`opacity 15, emission 0, face_occlusion ALL`): `zc:stone`,
+  `zc:dirt`, `zc:grass_block`, `zc:sand`, `zc:gravel`, `zc:bedrock`,
+  `zc:cobblestone`, `zc:oak_log`, `zc:oak_planks`, `zc:coal_ore`,
+  `zc:iron_ore`, `zc:gold_ore`, `zc:diamond_ore`, `zc:redstone_lamp`.
+- Full-cube emitters (`opacity 15, emission 15, face_occlusion ALL`):
+  `zc:glowstone`, `zc:redstone_lamp_lit`. Lighting must let a block's own
+  emission radiate from its surface despite `ALL` face occlusion; see the
+  `zc-lighting` guide transfer rule.
+- `zc:air`: `0 / 0 / NONE`. `zc:glass`: `0 / 0 / NONE`.
+  `zc:oak_leaves`: `1 / 0 / NONE`. `zc:water`: `1 / 0 / NONE`.
+  `zc:lava`: `15 / 15 / NONE`. `zc:torch`: `0 / 14 / NONE`.
+  `zc:lantern`: `0 / 15 / NONE`.
+  `zc:oak_slab_bottom`: `0 / 0 / NEG_Y`.
+  `zc:oak_slab_top`: `0 / 0 / POS_Y`.

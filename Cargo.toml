@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/zc-registry",
     "crates/zc-world",
+    "crates/zc-lighting",
 ]
 
 [workspace.package]

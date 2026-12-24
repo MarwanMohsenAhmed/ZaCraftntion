@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "zc-lighting"
+version = "0.1.0"
+dependencies = [
+ "zc-registry",
+ "zc-world",
+]
+
+[[package]]
 name = "zc-registry"
 version = "0.1.0"
 

@@ -349,3 +349,27 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 
 - **Breaking changes:** Changing `MIN_Y`/`MAX_Y`/`SECTION_COUNT`, changing `section_index` YZX layout or nibble bit order, changing `EMPTY_HEIGHTMAP_VALUE` (`-65`), changing `SectionPos::y` indexing (`0..16`), changing `UNLOADED_SKY_LIGHT`/`ABOVE_WORLD_SKY_LIGHT`/`BELOW_WORLD_SKY_LIGHT` defaults, or changing the `world_hash()` FNV-1a byte stream layout.
 - **On-disk/wire formats:** None in `zc-world`. `world_hash()` is a deterministic session/replay verification checksum (64-bit FNV-1a, little-endian canonical stream); any change to its byte layout is a breaking replay-checksum change.
+
+## R1 integration clarifications
+
+Added after `zc-lighting` was built from this guide alone; these pin down
+points the R1 report flagged as ambiguous:
+
+- `BlockPos::checked_offset` returns `None` only on `i32` overflow. It does
+  **not** check world height; callers must also check `is_in_bounds()`
+  before using the result as a world position.
+- `Direction` axis mapping and `Direction::ALL` order are:
+  `Up (+Y), Down (-Y), South (+Z), North (-Z), East (+X), West (-X)`.
+  `Direction::index()` follows the same order.
+- `World::set_sky_light` / `set_block_light` (and the column/section
+  equivalents) return `Ok(previous_level)` on success.
+- **Unloaded-neighbour warning:** `get_sky_light` returns
+  `UNLOADED_SKY_LIGHT = 15` for unloaded horizontal neighbours. That default
+  exists for meshing snapshot padding. Lighting (or any propagation) code
+  must gate neighbour reads on `contains_chunk`, or unloaded chunks will
+  leak sky light into cave borders.
+- Mutating a section through `get_chunk_mut` + `ChunkSection::fill_*_light`
+  bypasses `World`'s dirty set. Callers doing bulk fills must call
+  `mark_chunk_dirty` (and mark loaded neighbours whose snapshots include
+  the changed border) themselves. There is no `World::fill_section_*`
+  method in R0/R1.
