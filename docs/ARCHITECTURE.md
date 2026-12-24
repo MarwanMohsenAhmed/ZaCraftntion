@@ -87,3 +87,36 @@ registration order changes. `zc-entities` reads world/registry directly for
 pathfinding, line-of-sight, and spawning. World mutators take `&Registry`
 as a parameter instead of owning it, avoiding lifetime infection and
 `Arc` overhead while validating block IDs and maintaining heightmaps.
+
+## Minecraft world import compatibility
+
+Registering our own blocks (`zc:*` keys, session `u16` state IDs) does not
+block importing Minecraft worlds, as long as import/export is a translation
+layer in `zc-save`, never a shared identity:
+
+- Minecraft (Java, 1.13+) stores chunks as Anvil region files with NBT
+  section palettes of block states: a namespaced `Name`
+  (`minecraft:stone`) plus a `Properties` map (`facing`, `half`,
+  `waterlogged`, ...), a `DataVersion`, block entities, entities,
+  heightmaps, and light arrays. It does not store the numeric IDs our
+  registry assigns, and we never store raw session IDs on disk either
+  (see the palette rule above).
+- Import maps each palette entry through a data-driven table:
+  `minecraft:<name>` + properties → our `zc:*` state. Export applies the
+  reverse table. The mapping lives in the import adapter (`zc-save`), so
+  core crates stay free of Minecraft-version specifics.
+- Unknown or modded blocks are never silently turned into air. They import
+  as a placeholder state with the original name and properties preserved
+  in a per-chunk sidecar, render as an obvious placeholder, and export
+  back byte-faithful at the palette level.
+- Known hard parts, owned by the import stage, not R0: combinatorial
+  property states (stairs/slabs/fences/redstone), block entities (chest
+  contents, sign text), entities/items, biome palettes, pre-1.13 numeric
+  ID + metadata worlds (DataVersion upgrades), and whether imported light
+  arrays are trusted or recomputed by `zc-lighting`.
+- Acceptance for that stage: import a real Minecraft world fixture,
+  verify block/property counts per palette entry, export it, and reopen
+  the export in Minecraft (or an independent parser) with no lost or
+  renamed states. Until then, no Minecraft-world compatibility is claimed:
+  R0's 25-state registry would map most real-world blocks to the
+  placeholder path.
