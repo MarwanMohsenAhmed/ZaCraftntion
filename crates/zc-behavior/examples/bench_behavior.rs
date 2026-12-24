@@ -1,5 +1,5 @@
 //! Sandbox micro-benchmark for `zc-behavior` (fluid step, falling step, redstone wire-line
-//! settle, TNT radius-4 explosion, and 12-block piston push).
+//! settle, TNT radius-4 explosion, 12-block piston push, and repeat command-block trigger tick).
 //!
 //! Run with: `cargo run --release -p zc-behavior --example bench_behavior`
 //! Note: measurements are sandbox-VM numbers, NOT target owner-hardware numbers.
@@ -218,8 +218,29 @@ fn main() {
     }
     let elapsed_piston = start_piston.elapsed();
 
+    // 7. One repeat command-block trigger tick (steady-state powered: 0 edits, 1 trigger, 1 self-reschedule).
+    let mut cmd_world = World::new();
+    cmd_world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    let cmd_pos = BlockPos::new(8, 1, 8);
+    let repeat_powered = builtin::command_block_state(2, true, east).unwrap();
+    cmd_world
+        .set_block(BlockPos::new(8, 1, 7), builtin::LEVER_ON, &registry)
+        .unwrap();
+    cmd_world
+        .set_block(cmd_pos, repeat_powered, &registry)
+        .unwrap();
+
+    let mut cmd_triggers: usize = 0;
+    let start_cmd = Instant::now();
+    for iter in 0..ops {
+        let outcome = engine.scheduled_update(&mut cmd_world, &registry, cmd_pos, iter);
+        cmd_triggers = cmd_triggers.wrapping_add(outcome.triggers.len());
+        black_box(&outcome);
+    }
+    let elapsed_cmd = start_cmd.elapsed();
+
     println!(
-        "zc-behavior sandbox benchmark ({ops} fluid/falling, {wire_ops} redstone, {tnt_ops} TNT, {piston_ops} piston; includes per-iter world reset)"
+        "zc-behavior sandbox benchmark ({ops} fluid/falling/repeat-cmd, {wire_ops} redstone, {tnt_ops} TNT, {piston_ops} piston; mutating benches include per-iter world reset)"
     );
     println!(
         "  fluid_step (4-way spread + reset): total={:.3} ms | {:.2} ns/op | edits={}",
@@ -256,5 +277,11 @@ fn main() {
         elapsed_piston.as_secs_f64() * 1000.0,
         elapsed_piston.as_nanos() as f64 / piston_ops as f64,
         piston_edits
+    );
+    println!(
+        "  repeat_command_block_tick (powered trigger + resched): total={:.3} ms | {:.2} ns/op | triggers={}",
+        elapsed_cmd.as_secs_f64() * 1000.0,
+        elapsed_cmd.as_nanos() as f64 / ops as f64,
+        cmd_triggers
     );
 }

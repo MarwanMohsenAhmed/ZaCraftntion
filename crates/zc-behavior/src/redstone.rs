@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// Returns `true` if `state` is a block that reacts to redstone power updates
-/// (wire, redstone torch, redstone lamp, unprimed TNT, or piston base).
+/// (wire, redstone torch, redstone lamp, unprimed TNT, piston base, or command block).
 /// Levers are excluded because levers never change state inside `zc-behavior`.
 pub(crate) const fn is_redstone_reactive(state: BlockStateId) -> bool {
     builtin::is_redstone_wire(state)
@@ -15,6 +15,7 @@ pub(crate) const fn is_redstone_reactive(state: BlockStateId) -> bool {
         || is_redstone_lamp(state)
         || is_tnt(state)
         || builtin::is_piston_base(state)
+        || builtin::is_command_block(state)
 }
 
 /// Returns `true` if `source_state` emits strong power (`15`) in
@@ -40,8 +41,8 @@ pub(crate) const fn source_powers_direction(
 /// redstone model.
 ///
 /// Redstone lamps (`REDSTONE_LAMP` and `REDSTONE_LAMP_LIT`), piston bases,
-/// piston heads, and primed TNT are explicitly non-conductors so devices never
-/// relay power to adjacent components as solid conductors.
+/// piston heads, primed TNT, and command blocks are explicitly non-conductors
+/// so devices never relay power to adjacent components as solid conductors.
 #[must_use]
 pub fn is_redstone_conductor(state: BlockStateId, registry: &Registry) -> bool {
     if state.is_air()
@@ -49,6 +50,7 @@ pub fn is_redstone_conductor(state: BlockStateId, registry: &Registry) -> bool {
         || is_tnt_primed(state)
         || builtin::is_piston_base(state)
         || builtin::is_piston_head(state)
+        || builtin::is_command_block(state)
     {
         return false;
     }

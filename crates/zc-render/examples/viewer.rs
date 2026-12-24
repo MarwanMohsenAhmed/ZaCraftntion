@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // spawn coords, MiB stats, and mouse pixel deltas are small
 
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -92,6 +93,11 @@ struct ViewerApp {
     look_pitch: f64,
     /// Some(buffer) while typing a `/` command in-window.
     command_input: Option<String>,
+    /// Command-block position being edited with U, if any.
+    command_edit_target: Option<zc_world::BlockPos>,
+    /// Stored command text per command block (block-entity stand-in
+    /// until zc-save; not persisted yet).
+    command_store: HashMap<zc_world::BlockPos, String>,
     /// Day-time ticks for `/time` (0..24000; 1000 = morning).
     day_ticks: u64,
 
@@ -142,6 +148,8 @@ impl ViewerApp {
             pending_toggle_fly: false,
             pending_hotbar: None,
             command_input: None,
+            command_edit_target: None,
+            command_store: HashMap::new(),
             day_ticks: 1000,
             look_yaw: 0.35,
             look_pitch: -0.30,
@@ -332,6 +340,7 @@ impl ViewerApp {
         println!("  G               : Type a custom seed in-window (Enter=apply, Esc=cancel)");
         println!("  T day/night | P screenshot.ppm | F3 stats | Esc release mouse / quit");
         println!("  / command (help, tp, time, gamemode, give, setblock, fill, seed, say)");
+        println!("  U edit targeted command block (slot 7; lever slot 5, wire slot 6)");
     }
 
     fn set_captured(&mut self, capture: bool) {
@@ -392,6 +401,7 @@ impl ViewerApp {
         }
         // Unified (pos, old, new) edit list from sim + behavior.
         let mut edits: Vec<(zc_world::BlockPos, BlockStateId, BlockStateId)> = Vec::new();
+        let mut triggers: Vec<zc_world::BlockPos> = Vec::new();
         for tick_index in 0..ticks {
             let input = InputFrame {
                 forward: self.play_keys.forward,
@@ -451,12 +461,71 @@ impl ViewerApp {
                     for req in outcome.schedule {
                         let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                     }
+                    triggers.extend(outcome.triggers);
                 }
                 // Keep the allocation for the next drain (roast D4).
                 self.due_updates = due;
             }
         }
         self.apply_world_edits(&edits);
+        // Command block triggers execute after the tick's edits land;
+        // cap per frame so repeat blocks cannot spiral the frame.
+        for pos in triggers.into_iter().take(256) {
+            self.fire_command_block(pos);
+        }
+    }
+
+    /// Executes the stored command of the command block at `pos`, then
+    /// walks facing chain command blocks (cap 64, cycle-guarded).
+    fn fire_command_block(&mut self, pos: zc_world::BlockPos) {
+        let mut current = pos;
+        let mut visited: HashSet<zc_world::BlockPos> = HashSet::new();
+        for _ in 0..64 {
+            if !visited.insert(current) {
+                println!("[cmd] chain cycle stopped at {current}");
+                return;
+            }
+            let Some(state) = self.world.as_ref().map(|w| w.get_block(current)) else {
+                return;
+            };
+            if !builtin::is_command_block(state) {
+                return;
+            }
+            let facing = builtin::command_block_facing(state).unwrap_or(3);
+            let text = self
+                .command_store
+                .get(&current)
+                .cloned()
+                .unwrap_or_else(|| "say command block".to_owned());
+            let (yaw, pitch) = facing_look_angles(facing);
+            let ctx = ViewerCaller {
+                name: "@",
+                permission: PermissionLevel::GAMEMASTER,
+                self_target: false,
+                pos: Pos3::new(
+                    f64::from(current.x) + 0.5,
+                    f64::from(current.y) + 0.5,
+                    f64::from(current.z) + 0.5,
+                ),
+                yaw,
+                pitch,
+                seed: self.seeds.current(),
+                day_ticks: self.day_ticks,
+            };
+            println!("[cmd] {current} runs: {text}");
+            self.execute_command_text(&text, &ctx);
+            // Chain: next cell along facing must be a chain block.
+            let (dx, dy, dz) = facing_offset(facing);
+            let next = zc_world::BlockPos::new(current.x + dx, current.y + dy, current.z + dz);
+            let next_is_chain = self.world.as_ref().is_some_and(|w| {
+                builtin::command_block_kind(w.get_block(next)) == Some(builtin::COMMAND_KIND_CHAIN)
+            });
+            if !next_is_chain {
+                return;
+            }
+            current = next;
+        }
+        println!("[cmd] chain length cap (64) reached");
     }
 
     /// Relights and remeshes after committed world edits (sim ticks,
@@ -487,6 +556,38 @@ impl ViewerApp {
         }
     }
 
+    /// Opens the command editor for the command block under the
+    /// crosshair (U key); Enter saves, Esc cancels.
+    fn open_command_block_editor(&mut self) {
+        let Some(sim) = self.sim.as_ref() else {
+            return;
+        };
+        let eye = sim.player().eye_position();
+        let dir = sim.player().look_direction();
+        let Some(world) = self.world.as_ref() else {
+            return;
+        };
+        let hit = zc_physics::raycast(world, &self.registry, eye, dir, 5.0);
+        match hit {
+            Some(hit) if builtin::is_command_block(hit.block_state) => {
+                let existing = self
+                    .command_store
+                    .get(&hit.block_pos)
+                    .cloned()
+                    .unwrap_or_else(|| "say hello".to_owned());
+                self.play_keys = PlayKeys::default();
+                self.command_edit_target = Some(hit.block_pos);
+                self.command_input = Some(existing);
+                println!(
+                    "[cmd] Editing command block at {} (Enter=save, Esc=cancel)",
+                    hit.block_pos
+                );
+                self.update_window_title();
+            }
+            _ => println!("[cmd] Look at a command block and press U to edit it."),
+        }
+    }
+
     /// Runs one typed `/` command through zc-commands and applies its
     /// messages, effects, and world edits (behavior wake-ups included).
     fn run_command(&mut self, text: &str) {
@@ -509,16 +610,30 @@ impl ViewerApp {
                     )
                 });
         let ctx = ViewerCaller {
+            name: "mark",
+            permission: PermissionLevel::OWNER,
+            self_target: true,
             pos,
             yaw,
             pitch,
             seed: self.seeds.current(),
             day_ticks: self.day_ticks,
         };
+        self.execute_parsed(&command, &ctx);
+    }
+
+    fn execute_command_text(&mut self, text: &str, ctx: &ViewerCaller) {
+        match parse(text) {
+            Ok(command) => self.execute_parsed(&command, ctx),
+            Err(err) => println!("[cmd] {err}"),
+        }
+    }
+
+    fn execute_parsed(&mut self, command: &zc_commands::Command, ctx: &ViewerCaller) {
         let Some(world) = self.world.as_mut() else {
             return;
         };
-        let outcome = match execute(&command, &ctx, world, &self.registry) {
+        let outcome = match execute(command, ctx, world, &self.registry) {
             Ok(outcome) => outcome,
             Err(err) => {
                 println!("[cmd] {err}");
@@ -771,6 +886,7 @@ impl ApplicationHandler for ViewerApp {
                     match event.physical_key {
                         PhysicalKey::Code(KeyCode::Escape) => {
                             self.command_input = None;
+                            self.command_edit_target = None;
                             println!("[cmd] Command entry cancelled.");
                         }
                         PhysicalKey::Code(KeyCode::Backspace) => {
@@ -793,7 +909,16 @@ impl ApplicationHandler for ViewerApp {
                         }
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             let text = self.command_input.take().unwrap_or_default();
-                            if !text.trim().is_empty() {
+                            let text = text.trim().trim_start_matches('/').to_owned();
+                            if let Some(target) = self.command_edit_target.take() {
+                                if text.is_empty() {
+                                    self.command_store.remove(&target);
+                                    println!("[cmd] Cleared command at {target}");
+                                } else {
+                                    println!("[cmd] Saved at {target}: {text}");
+                                    self.command_store.insert(target, text);
+                                }
+                            } else if !text.is_empty() {
                                 println!("[cmd] /{text}");
                                 self.run_command(&format!("/{text}"));
                             }
@@ -1000,8 +1125,12 @@ impl ApplicationHandler for ViewerApp {
                                 }
                             }
                         }
+                        KeyCode::KeyU if pressed && !event.repeat && self.play_mode => {
+                            self.open_command_block_editor();
+                        }
                         KeyCode::Slash if pressed && !event.repeat && self.play_mode => {
                             self.play_keys = PlayKeys::default();
+                            self.command_edit_target = None;
                             self.command_input = Some(String::new());
                             println!("[cmd] Type a command (try: help), Enter=run, Tab=complete, Esc=cancel.");
                             self.update_window_title();
@@ -1103,8 +1232,36 @@ impl ApplicationHandler for ViewerApp {
     }
 }
 
+/// Facing index (0=Up..5=West) to cell offset.
+fn facing_offset(facing: u8) -> (i32, i32, i32) {
+    match facing {
+        0 => (0, 1, 0),
+        1 => (0, -1, 0),
+        2 => (0, 0, 1),
+        4 => (1, 0, 0),
+        5 => (-1, 0, 0),
+        _ => (0, 0, -1),
+    }
+}
+
+/// Facing index to (yaw, pitch) radians in the zc-sim look convention
+/// (yaw 0 = North/-Z, +yaw toward East/+X, +pitch up).
+fn facing_look_angles(facing: u8) -> (f64, f64) {
+    match facing {
+        0 => (0.0, std::f64::consts::FRAC_PI_2),
+        1 => (0.0, -std::f64::consts::FRAC_PI_2),
+        2 => (std::f64::consts::PI, 0.0),
+        4 => (std::f64::consts::FRAC_PI_2, 0.0),
+        5 => (-std::f64::consts::FRAC_PI_2, 0.0),
+        _ => (0.0, 0.0),
+    }
+}
+
 /// `zc-commands` caller context for the single local player (owner level).
 struct ViewerCaller {
+    name: &'static str,
+    permission: PermissionLevel,
+    self_target: bool,
     pos: Pos3,
     yaw: f64,
     pitch: f64,
@@ -1115,7 +1272,11 @@ struct ViewerCaller {
 impl CallerContext for ViewerCaller {
     #[allow(clippy::unnecessary_literal_bound)] // trait signature fixes the lifetime
     fn caller_name(&self) -> &str {
-        "mark"
+        self.name
+    }
+
+    fn self_target(&self) -> Option<TargetId> {
+        self.self_target.then(|| TargetId::new("mark"))
     }
 
     fn caller_position(&self) -> Pos3 {
@@ -1127,7 +1288,7 @@ impl CallerContext for ViewerCaller {
     }
 
     fn permission_level(&self) -> PermissionLevel {
-        PermissionLevel::OWNER
+        self.permission
     }
 
     fn world_seed(&self) -> u64 {

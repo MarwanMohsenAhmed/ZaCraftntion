@@ -65,8 +65,8 @@ enum PistonBlockClass {
     /// Full cubes and props with hardness in `[0.0, 50.0)` (including retracted pistons
     /// and unprimed TNT): shifted by 1 cell on push, pulled by sticky piston on retract.
     Movable,
-    /// Bedrock, obsidian, extended piston base, piston head, primed TNT, hardness
-    /// outside `[0.0, 50.0)`, or unknown block states: blocks push and cannot be pulled.
+    /// Bedrock, obsidian, command blocks, extended piston base, piston head, primed TNT,
+    /// hardness outside `[0.0, 50.0)`, or unknown block states: blocks push and cannot be pulled.
     Immovable,
 }
 
@@ -77,6 +77,7 @@ fn classify_piston_block(state: BlockStateId, registry: &Registry) -> PistonBloc
     // Immovable special states first.
     if is_tnt_primed(state)
         || builtin::is_piston_head(state)
+        || builtin::is_command_block(state)
         || (builtin::is_piston_base(state) && builtin::piston_is_extended(state))
     {
         return PistonBlockClass::Immovable;
