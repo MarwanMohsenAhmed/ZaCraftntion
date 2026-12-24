@@ -2635,6 +2635,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zc-sim"
+version = "0.1.0"
+dependencies = [
+ "zc-physics",
+ "zc-registry",
+ "zc-world",
+]
+
+[[package]]
 name = "zc-terrain"
 version = "0.1.0"
 dependencies = [

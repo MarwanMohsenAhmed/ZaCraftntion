@@ -1,0 +1,137 @@
+//! Creative instant block break and place with raycast, overlap check, and repeat cooldown.
+
+use crate::input::InputFrame;
+use crate::player::PlayerState;
+use crate::{ActionOutcome, ActionRefusal, BlockEdit, ACTION_COOLDOWN_TICKS, INTERACT_REACH};
+use zc_physics::{is_targetable, raycast, would_block_overlap_aabb};
+use zc_registry::{BlockStateId, Registry, RenderLayer};
+use zc_world::World;
+
+#[derive(Copy, Clone, Debug, Default)]
+pub(crate) struct InteractionTrackers {
+    pub break_cooldown: u8,
+    pub place_cooldown: u8,
+    pub prev_break_held: bool,
+    pub prev_place_held: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct InteractionOutcome {
+    pub edits: Vec<BlockEdit>,
+    pub break_result: Option<ActionOutcome>,
+    pub place_result: Option<ActionOutcome>,
+}
+
+fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
+    let eye = player.eye_position();
+    let dir = player.look_direction();
+    let Some(hit) = raycast(world, registry, eye, dir, INTERACT_REACH) else {
+        return ActionOutcome::Refused(ActionRefusal::NoTarget);
+    };
+    let Some(def) = registry.get(hit.block_state) else {
+        return ActionOutcome::Refused(ActionRefusal::NoTarget);
+    };
+    if !is_targetable(def) || !def.is_breakable() {
+        return ActionOutcome::Refused(ActionRefusal::Unbreakable);
+    }
+    match world.set_block(hit.block_pos, BlockStateId::AIR, registry) {
+        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+            pos: hit.block_pos,
+            old_state,
+            new_state: BlockStateId::AIR,
+        }),
+        Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+    }
+}
+
+fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
+    let place_id = player.selected_block();
+    if place_id.is_air() || !registry.contains_id(place_id) {
+        return ActionOutcome::Refused(ActionRefusal::InvalidHotbarState);
+    }
+
+    let eye = player.eye_position();
+    let dir = player.look_direction();
+    let Some(hit) = raycast(world, registry, eye, dir, INTERACT_REACH) else {
+        return ActionOutcome::Refused(ActionRefusal::NoTarget);
+    };
+
+    let Some(place_pos) = hit.block_pos.checked_offset(hit.face) else {
+        return ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded);
+    };
+    if !place_pos.is_in_bounds() || !world.contains_chunk(place_pos.chunk_pos()) {
+        return ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded);
+    }
+
+    let existing = world.get_block(place_pos);
+    let replaceable = existing.is_air()
+        || registry
+            .get(existing)
+            .is_some_and(|def| matches!(def.render_layer, RenderLayer::Fluid));
+    if !replaceable {
+        return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
+    }
+
+    if would_block_overlap_aabb(place_pos, place_id, registry, player.aabb()) {
+        return ActionOutcome::Refused(ActionRefusal::OverlapsPlayer);
+    }
+
+    match world.set_block(place_pos, place_id, registry) {
+        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+            pos: place_pos,
+            old_state,
+            new_state: place_id,
+        }),
+        Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+    }
+}
+
+pub(crate) fn step_interaction(
+    world: &mut World,
+    registry: &Registry,
+    player: &PlayerState,
+    trackers: &mut InteractionTrackers,
+    input: &InputFrame,
+) -> InteractionOutcome {
+    if input.break_held {
+        trackers.break_cooldown = trackers.break_cooldown.saturating_sub(1);
+    } else {
+        trackers.break_cooldown = 0;
+    }
+
+    if input.place_held {
+        trackers.place_cooldown = trackers.place_cooldown.saturating_sub(1);
+    } else {
+        trackers.place_cooldown = 0;
+    }
+
+    let break_edge = input.break_held && !trackers.prev_break_held;
+    let place_edge = input.place_held && !trackers.prev_place_held;
+
+    let want_break = break_edge || (input.break_held && trackers.break_cooldown == 0);
+    let want_place = place_edge || (input.place_held && trackers.place_cooldown == 0);
+
+    let mut outcome = InteractionOutcome::default();
+
+    if want_break {
+        let res = try_break(world, registry, player);
+        if let ActionOutcome::Succeeded(edit) = res {
+            outcome.edits.push(edit);
+            trackers.break_cooldown = ACTION_COOLDOWN_TICKS;
+        }
+        outcome.break_result = Some(res);
+    }
+
+    if want_place {
+        let res = try_place(world, registry, player);
+        if let ActionOutcome::Succeeded(edit) = res {
+            outcome.edits.push(edit);
+            trackers.place_cooldown = ACTION_COOLDOWN_TICKS;
+        }
+        outcome.place_result = Some(res);
+    }
+
+    trackers.prev_break_held = input.break_held;
+    trackers.prev_place_held = input.place_held;
+    outcome
+}

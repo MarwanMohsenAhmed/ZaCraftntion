@@ -1,0 +1,14 @@
+[package]
+name = "zc-sim"
+description = "Fixed-tick (20 TPS) deterministic player simulation and update queue skeletons for ZaCraftntion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+zc-physics = { path = "../zc-physics" }
+zc-registry = { path = "../zc-registry" }
+zc-world = { path = "../zc-world" }
+
+[lints]
+workspace = true
