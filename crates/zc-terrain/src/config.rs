@@ -21,6 +21,7 @@ pub enum Biome {
 
 impl Biome {
     /// Returns a compact single-character symbol suitable for ASCII biome maps.
+    #[must_use]
     pub const fn ascii_char(self) -> char {
         match self {
             Self::Ocean => '~',
@@ -57,7 +58,8 @@ pub struct TerrainConfig {
     pub base_height: i32,
     /// Vertical relief amplitude for hills and mountains. Default: `30.0`, valid range `0.0..=64.0`.
     pub height_amplitude: f64,
-    /// Dual-field cave carving threshold (`a^2 + b^2 < threshold`). Default: `0.0085`, valid range `0.0..=0.25`.
+    /// Cave carving intensity threshold (scales spaghetti tunnels and deep caverns).
+    /// Default: `0.0085`, valid range `0.0..=0.25`. Setting `0.0` disables caves.
     pub cave_threshold: f64,
     /// Multiplier on biome tree spawn probabilities. Default: `1.0`, valid range `0.0..=4.0`.
     pub tree_density_scale: f64,
@@ -165,7 +167,7 @@ pub struct TerrainStats {
     pub stone_blocks: u64,
     /// Water blocks placed below sea level.
     pub water_blocks: u64,
-    /// Deep lava blocks placed on cave floors.
+    /// Deep lava blocks placed in open cave floor pools.
     pub lava_blocks: u64,
     /// Underground cells carved into air by the cave model.
     pub carved_cave_air: u64,

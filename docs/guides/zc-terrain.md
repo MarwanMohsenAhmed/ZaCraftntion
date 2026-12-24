@@ -5,10 +5,10 @@
 `zc-terrain` owns deterministic, pure-function procedural voxel terrain generation for ZaCraftntion:
 - Self-contained 2D and 3D gradient noise (`f64`, zero transcendentals) and SplitMix64 coordinate hashing.
 - Continental/hills/ridge heightfield and 5-biome classification (`Ocean`, `Plains`, `Forest`, `Desert`, `RockyHills`) within the 25-state `zc-registry` builtin palette.
-- Column layering (bedrock floor + roughness, stone body, underground gravel pockets, biome-appropriate surface/subsoil, water fill to sea level, deep cave-floor lava).
-- Pure world-space 3D dual-field cave carving with bedrock and ocean-floor guards.
+- Column layering (bedrock floor + roughness, stone body, underground gravel pockets, biome-appropriate surface/subsoil with coastal beaches, water fill to sea level, localized open-air deep lava pools).
+- Pure world-space 3D dual-mode cave carving (spaghetti tunnels + vaulted deep caverns) evaluated on a world-aligned `4×4×4` trilinear sliding slab with bedrock, mountain, and ocean-floor guards.
 - Border-seamless ore veins (`coal`, `iron`, `gold`, `diamond`) and oak trees via neighbourhood lattice evaluation.
-- Deterministic spawn-column search (`TerrainGenerator::find_spawn`).
+- Deterministic spawn-column search (`TerrainGenerator::find_spawn`) and offline `ChunkColumn` generation (`TerrainGenerator::generate_column`) for worker-thread chunk streaming.
 
 `zc-terrain` deliberately does **not** own:
 - Sky or block light propagation (`zc-lighting` — callers invoke `LightEngine::relight_chunks` after generation).
@@ -25,23 +25,26 @@
   - `zc-lighting` — used solely by one integration test (`fixture_07_caves_guards_and_lighting_integration`) to verify deep cave sky light `0` and open surface sky light `15`.
 - External crate dependencies: **none** (`std` only, including tests and benchmark example).
 - Platform portability: no window, GPU, DOM, filesystem, thread, or OS APIs; compiles on native targets and `wasm32`.
-- Safety & lints: `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]`.
+- Safety & lints: `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]` (enforced directly in `src/lib.rs`), clean under `cargo clippy --all-targets -- -D warnings -W clippy::pedantic`.
 
 ## 3. Concepts and Invariants
 
 - **Pure world-space functions:** Every height, biome, cave, bedrock, ore vein, and tree placement decision is a pure function of `(seed, config, world_x, world_y, world_z)`. No per-chunk sequential RNG stream, `HashMap` iteration order, wall clock, or thread scheduling affects output.
-- **Single-chunk equals region:** Generating any chunk `P` alone produces byte-identical blocks and heightmaps to generating `P` inside any larger region in any order. Border-spanning features (ore veins up to radius 3, oak canopies up to radius 2) are evaluated from deterministic lattice cells in the neighbourhood around `P` and clipped to `P`'s bounds.
+- **Single-chunk equals region:** Generating any chunk `P` alone (via `generate_column` or `generate_chunk`) produces byte-identical blocks and heightmaps to generating `P` inside any larger region in any order. Border-spanning features (ore veins and oak canopies) are evaluated from deterministic lattice cells in the neighbourhood around `P` and clipped to `P`'s bounds; 3D caves and underground gravel use a world-aligned `4×4×4` lattice whose boundary vertices are shared identically across adjacent chunks.
 - **Cross-platform determinism:** Zero transcendental math functions (`sin`, `cos`, `exp`, `powf`, `sqrt`) are called anywhere in `zc-terrain`. Floating-point operations are limited to IEEE-754 binary64 `+`, `-`, `*`, `/`, `floor` (no FMA `mul_add`) and compile-time constants `std::f64::consts::{FRAC_1_SQRT_2, SQRT_2}`. Integer hashes use SplitMix64 with explicit wrapping arithmetic (`wrapping_add`, `wrapping_mul`).
 - **Coordinate overflow safety:** Chunk origins are computed in `i64` (`i64::from(pos.x) * 16 + lx`), avoiding `i32` overflow at extreme `ChunkPos` values near `i32::MIN`/`i32::MAX`. Because `|wx| <= 3.44e10 < 2^53`, `wx as f64` is exact.
-- **Bedrock, water, lava, and cave invariants:**
+- **Bedrock, water, lava, cave, and gravity invariants:**
   - `y == MIN_Y` (`-64`) is always `builtin::BEDROCK` and never carved by caves.
-  - `builtin::WATER` fills air strictly for `surface_y < y <= sea_level` and never appears above `sea_level`.
-  - `builtin::LAVA` appears only inside carved caves at `y <= -48` (strictly below `y = -45`), never on the surface.
-  - Caves never carve `y <= -56`, never carve `BEDROCK`, and never open ocean/lake floors into air pockets under water (minimum 5-block solid cap under ocean floors and coastal guard within 2 blocks of ocean).
-  - Ores replace subterranean `builtin::STONE` (`y < surface_y`) after cave carving, so ores never float in caves, air, or water. `DIAMOND_ORE` appears strictly below `y = 0`.
+  - `builtin::WATER` fills air strictly for `surface_y < y <= sea_level` and never appears above `sea_level`. `base_height < sea_level` is honored honestly (flooded waterworlds).
+  - `builtin::LAVA` appears only inside carved deep cave basins at `y ∈ -54..=-52` (strictly below `y = -45`, max depth 3 blocks) and **only when open cave air sits directly above (`y = -51`)**, guaranteeing zero buried lava under solid stone and walkable deep caves alongside lava pools.
+  - Dual-mode caves combine spaghetti tunnels (damped above `y = 48` so mountains are not hollowed out) with vaulted deep caverns (`y ∈ -54..-12`). Caves never carve `y <= -56`, never carve `BEDROCK`, and never expose ocean/lake water to cave air or lava (minimum 5-block solid cap under ocean floors and coastal halo guard).
+  - Gravity blocks (`SAND`, `GRAVEL`) are stabilized against cave cavities so zero floating sand or gravel spawns above air or lava.
+  - Coastal land (`h <= sea_level + 2` bordering ocean) forms sandy beaches; inland `Plains`/`Forest` never spawn stray sand, and `RockyHills` never borders `Ocean` directly.
+  - Ores replace subterranean `builtin::STONE` (`y < surface_y`) after cave carving, so ores never float in caves, air, or water. `DIAMOND_ORE` appears strictly in the deep band `y ∈ -58..=-16`.
   - Oak trees spawn only on `GRASS_BLOCK`/`DIRT` above `sea_level + 1` in `Forest` and `Plains` (zero in `Desert`, `Ocean`, `RockyHills`). Leaves replace `AIR` only; logs replace `AIR` or `OAK_LEAVES`.
 - **Caller contract:**
-  - `generate_chunk` builds a `ChunkColumn` offline, calls `column.recompute_heightmaps(registry)`, inserts it via `world.insert_chunk(pos, column)` (replacing any existing column at `pos`), and marks all 16 sections dirty via `world.mark_chunk_dirty(pos)`.
+  - `generate_column` builds a `ChunkColumn` offline and calls `column.recompute_heightmaps(registry)` without requiring `&mut World` (safe to run in parallel on worker threads).
+  - `generate_chunk` calls `generate_column`, inserts the column via `world.insert_chunk(pos, column)` (replacing any existing column at `pos`), and marks all 16 sections dirty via `world.mark_chunk_dirty(pos)`.
   - `zc-terrain` does **not** run lighting. Callers must call `LightEngine::relight_chunks` on newly generated chunks (and include loaded border neighbours when cross-chunk light seams matter).
   - `registry` must contain all 25 `zc_registry::builtin::*` block states (e.g. `Registry::builtin()` or a superset).
 
@@ -60,6 +63,7 @@ pub enum Biome {
 }
 
 impl Biome {
+    #[must_use]
     pub const fn ascii_char(self) -> char;
 }
 impl fmt::Display for Biome { ... }
@@ -71,12 +75,12 @@ impl fmt::Display for Biome { ... }
 ```rust
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct TerrainConfig {
-    pub sea_level: i32,           // default: 63,   clamped: -32..=140
-    pub base_height: i32,         // default: 68,   clamped: -24..=150
-    pub height_amplitude: f64,    // default: 30.0, clamped: 0.0..=64.0
+    pub sea_level: i32,           // default: 63,     clamped: -32..=140
+    pub base_height: i32,         // default: 68,     clamped: -24..=150
+    pub height_amplitude: f64,    // default: 30.0,   clamped: 0.0..=64.0
     pub cave_threshold: f64,      // default: 0.0085, clamped: 0.0..=0.25
-    pub tree_density_scale: f64,  // default: 1.0,  clamped: 0.0..=4.0
-    pub ore_abundance_scale: f64, // default: 1.0,  clamped: 0.0..=4.0
+    pub tree_density_scale: f64,  // default: 1.0,    clamped: 0.0..=4.0
+    pub ore_abundance_scale: f64, // default: 1.0,    clamped: 0.0..=4.0
 }
 
 impl Default for TerrainConfig { ... }
@@ -95,6 +99,7 @@ impl TerrainConfig {
     pub const MIN_ORE_ABUNDANCE_SCALE: f64 = 0.0;
     pub const MAX_ORE_ABUNDANCE_SCALE: f64 = 4.0;
 
+    #[must_use]
     pub fn sanitized(self) -> Self;
 }
 ```
@@ -130,16 +135,28 @@ impl TerrainStats {
 ### `TerrainGenerator`
 
 ```rust
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TerrainGenerator { /* private */ }
 
 impl TerrainGenerator {
+    #[must_use]
     pub fn new(seed: u64, config: TerrainConfig) -> Self;
+    #[must_use]
     pub const fn seed(&self) -> u64;
+    #[must_use]
     pub const fn config(&self) -> TerrainConfig;
+    #[must_use]
     pub fn height_at(&self, x: i32, z: i32) -> i32;
+    #[must_use]
     pub fn biome_at(&self, x: i32, z: i32) -> Biome;
+    #[must_use]
     pub fn find_spawn(&self) -> BlockPos;
+    #[must_use]
+    pub fn generate_column(
+        &self,
+        registry: &Registry,
+        pos: ChunkPos,
+    ) -> (ChunkColumn, TerrainStats);
     pub fn generate_chunk(
         &self,
         world: &mut World,
@@ -156,8 +173,9 @@ impl TerrainGenerator {
 ```
 - `new`: O(1), zero heap allocations, sanitizes `config`. Never panics.
 - `height_at` / `biome_at`: O(1) pure 2D noise queries (surface height before trees/cave mouths). Never panics.
-- `find_spawn`: deterministic outward spiral search from `(0, 0)` returning the air `BlockPos` directly above a solid, dry, gentle-slope surface with no cave mouth and no overhanging tree canopy. Never panics.
-- `generate_chunk`: O(column volume), builds `ChunkColumn` offline, recomputes heightmaps, inserts (replacing any existing column at `pos`), marks `pos` dirty. Never panics on any `ChunkPos`.
+- `find_spawn`: deterministic outward spiral search from `(0, 0)` returning the air `BlockPos` directly above a solid, dry, gentle-slope surface with no cave mouth and no overhanging tree canopy (falls back to `(0, sea_level + 1, 0)` in all-water worlds). Never panics.
+- `generate_column`: O(column volume), builds a `ChunkColumn` offline and recomputes its heightmaps without touching any `World`. Ideal for background worker threads. Never panics on any `ChunkPos`.
+- `generate_chunk`: calls `generate_column`, inserts (replacing any existing column at `pos`), and marks `pos` dirty. Never panics on any `ChunkPos`.
 - `generate_region`: sorts and deduplicates `chunks` into canonical order, then calls `generate_chunk` for each unique position and merges stats. Result is strictly independent of slice order.
 
 ### Usage Example
@@ -175,6 +193,12 @@ let mut world = World::new();
 let chunks = [ChunkPos::new(0, 0), ChunkPos::new(1, 0)];
 let stats = gen.generate_region(&mut world, &registry, &chunks);
 assert_eq!(stats.chunks_generated, 2);
+
+// Offline generation for background chunk streaming:
+let (column, col_stats) = gen.generate_column(&registry, ChunkPos::new(2, 0));
+assert_eq!(col_stats.chunks_generated, 1);
+world.insert_chunk(ChunkPos::new(2, 0), column);
+world.mark_chunk_dirty(ChunkPos::new(2, 0));
 // Next step in engine: lighting.relight_chunks(&mut world, &registry, &chunks);
 ```
 
@@ -183,12 +207,12 @@ assert_eq!(stats.chunks_generated, 2);
 - `Biome`: **1 byte** (`Copy`).
 - `TerrainConfig`: **40 bytes** (`Copy`, 0 heap).
 - `TerrainStats`: **104 bytes** (`Copy`, 0 heap).
-- `TerrainGenerator`: **48 bytes** (`Clone`, 0 heap; holds only `seed: u64` + `config: TerrainConfig`).
+- `TerrainGenerator`: **48 bytes** (`Clone`, `PartialEq`, 0 heap; holds only `seed: u64` + `config: TerrainConfig`).
 - **Allocation behaviour:**
   - `height_at`, `biome_at`, and `find_spawn` perform **zero heap allocations**.
-  - `generate_chunk` allocates only the `zc-world` `ChunkColumn` sections that receive non-air blocks (upper air sections above `max(surface_y, sea_level)` and trees remain `None`, costing 0 heap bytes).
+  - `generate_column` / `generate_chunk` uses fixed-size stack buffers (`20×20` padded height/biome halo, `5×5×2` sliding 3D noise slab) and allocates only the `zc-world` `ChunkColumn` sections that receive non-air blocks (upper air sections above `max(surface_y, sea_level)` and trees remain `None`, costing 0 heap bytes).
   - `generate_region` allocates one temporary `Vec<ChunkPos>` to sort/dedup the input slice.
-- **Hot-path rule:** Prefer `generate_chunk` / `generate_region` over calling `World::set_block` per block; offline `ChunkSection::set_block` + single `recompute_heightmaps` avoids per-block `HashMap` lookups and heightmap rescans.
+- **Hot-path rule:** Prefer `generate_column` (off-thread) or `generate_chunk` / `generate_region` over calling `World::set_block` per block; offline `ChunkSection::set_block` + single `recompute_heightmaps` avoids per-block `HashMap` lookups and heightmap rescans.
 
 ## 6. Errors and Edge Cases
 
@@ -200,9 +224,9 @@ assert_eq!(stats.chunks_generated, 2);
 
 ## 7. Testing
 
-Integration and property test suite in `crates/zc-terrain/tests/terrain_tests.rs` (**11 tests, all passing**):
+Test suite in `crates/zc-terrain/tests/terrain_tests.rs` plus crate doc-test (**22 tests total: 21 integration + 1 doc-test, all passing**):
 - `fixture_01_determinism_order_and_seed` — 5×5 chunks in forward vs. reverse order yield identical `world_hash()` and `TerrainStats`; different seed yields different hash.
-- `fixture_02_chunk_alone_equals_region` — chunk `(2, -3)` and `(-4, -2)` generated alone vs. inside a 7×7 reverse-order region across two seeds produce byte-identical blocks and heightmaps (including border-crossing trees and ore veins).
+- `fixture_02_chunk_alone_equals_region` — chunk `(2, -3)` and `(-4, -2)` generated alone vs. inside a 7×7 reverse-order region across two seeds produce byte-identical blocks and heightmaps.
 - `fixture_03_height_continuity_and_distribution` — 16×16-chunk sample checks `|Δh| <= 8` cap, `|Δh| > 3` fraction `<= 1%`, min/mean/max heights, and ocean share.
 - `fixture_04_layers_water_and_lava` — bedrock at `y = -64`, water strictly `surface_y < y <= sea_level`, lava strictly below `y = -45`, surface blocks match biome.
 - `fixture_05_biomes_and_tree_density` — 32×32-chunk pure biome sample verifies all 5 biomes `>= 5%` share; desert chunks have sand surface and 0 trees; forest tree density exceeds plains by `> 4×`.
@@ -212,24 +236,39 @@ Integration and property test suite in `crates/zc-terrain/tests/terrain_tests.rs
 - `fixture_09_spawn_helper` — deterministic, above sea level, solid dry ground, open air at feet and head across 5 seeds.
 - `fixture_10_extreme_coordinates_no_panic` — `±1_000_000`, `i32::MAX / 2`, `i32::MAX`, `i32::MIN` generate cleanly with valid bedrock and heightmaps.
 - `contract_config_sanitization_dirty_and_replace` — config clamping/NaN fallback, 16 dirty sections marked, clean replacement semantics.
+- `regression_c1_zero_buried_lava_and_capped_depth` — verifies zero buried lava columns, lava capped at `y <= -52` with max depth 3, and walkable cave air in `y = -55..=-52`.
+- `regression_c2_dual_mode_caves_caverns_and_mountain_damping` — verifies deep cavern volume (`>= 10%`), vaulted cavern headroom (`height >= 6`), and mountain damping (`y >= 72` carved `<= 8%`).
+- `regression_m1_zero_floating_sand_and_gravel` — verifies zero `SAND` or `GRAVEL` blocks directly above `AIR` or `LAVA`.
+- `regression_m2_no_water_adjacent_caves_at_max_amplitude` — verifies zero `WATER` blocks 6-connected to cave air or lava in both default config and extreme `height_amplitude = 64.0, sea_level = 90`.
+- `regression_m3_ore_border_seam_and_deep_diamond_band` — verifies `DIAMOND_ORE` strictly in `y ∈ -58..=-16` and exercises chunk-border ore veins.
+- `regression_m4_coastal_beaches_and_elevated_rocky_hills` — verifies `>= 70%` coastal sand beaches, zero inland `SAND` in `Plains`/`Forest`, and zero `RockyHills` touching `Ocean`.
+- `regression_m5_base_height_below_sea_level_honored` — verifies waterworld configs (`base_height < sea_level`) actually flood and `find_spawn()` falls back cleanly.
+- `regression_m6_generate_column_offline_and_stats_exactness` — verifies `generate_column` matches `generate_chunk` byte-for-byte, `blocks_placed` equals the exact sum of categories, and zero-scale configs disable features cleanly.
+- `regression_m7_stronger_chunk_alone_equals_region_matrix` — verifies `generate_column`, `generate_chunk`, and reverse-order `generate_region` produce byte-identical chunks across origin/quadrant seams, negative/positive borders, extreme coords (`100_000, -100_000`), and high-density configs.
+- `regression_m8_documented_type_sizes_and_equality` — pins documented `size_of` values (`1 / 40 / 104 / 48` bytes) and `TerrainGenerator: PartialEq`.
 
 ### Benchmark (`crates/zc-terrain/examples/bench_terrain.rs`)
 
 Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linux `6.12.105+`, `rustc 1.100.1`; **not** the target Ryzen 5 3400G / Vega machine), fixed seed `0x5a43523220260001`:
-- `5×5` (25 chunks): `124.049 ms` (`4.962 ms/chunk`), `1,975,464` bytes (`1.88 MiB`).
-  - `terrain_blocks_hash`: `0x4ae178d89f8b0698`
-  - `world_hash()` (test-double `zc-world` layout): `0x4527c2ba4106d25e`
-- `9×9` (81 chunks): `402.222 ms` (`4.966 ms/chunk`), `6,366,024` bytes (`6.07 MiB`).
-- `16×16` (256 chunks): `1,245.686 ms` (`4.866 ms/chunk`).
+- `5×5` (25 chunks): `22.009 ms` (`0.880 ms/chunk`), `1,922,632` bytes (`1.83 MiB`).
+  - `terrain_blocks_hash`: `0xd16282174e7ec524`
+  - `world_hash()` (test-double `zc-world` layout): `0x185bc9358b046724`
+- `9×9` (81 chunks): `72.375 ms` (`0.894 ms/chunk`), `6,161,992` bytes (`5.88 MiB`).
+- `16×16` (256 chunks): `226.719 ms` (`0.886 ms/chunk`).
+  - Heights: `min=44, mean=63.97, max=99, below_sea=27.83%`, `max |Δh|=3` (`0.0000%` `|Δh|>3`).
+  - Biomes: `Ocean 27.8%, Plains 23.1%, Forest 24.6%, Desert 17.4%, RockyHills 7.1%`.
+  - Caves & Lava: `carved_air=958,614` (`11.60%`), `lava=7,666` (`29.95/chunk`, `0%` buried).
+  - Ores: `coal 58.10/chunk`, `iron 32.02/chunk`, `gold 7.00/chunk`, `diamond 2.82/chunk`.
+  - Trees: `279` trunks (`1.09/chunk`), `15,799` tree blocks.
 
 ## 8. Known Limits and Extension Points
 
 - **Palette limits:** Restricted to the 25 builtin `zc-registry` states; no snow/ice tundras, sandstone under desert sand, terracotta/badlands, birch/spruce trees, tall grass, flowers, clay, cactus, or deepslate.
-- **No structures or rivers:** Villages, dungeons, mineshafts, and carved river channels are intentionally out of scope for R2.
-- **Single-threaded synchronous API:** `TerrainGenerator` is `Clone` and pure (no interior mutability), so a future chunk-streaming scheduler in `zc-game` can build `ChunkColumn`s on worker threads in parallel and insert them on the main thread once an offline `build_column` helper is exposed if desired.
+- **No structures or rivers:** Villages, dungeons, mineshafts, and carved river channels are intentionally out of scope.
+- **Parallel chunk streaming:** `TerrainGenerator` is `Clone`, `Send`, `Sync`, and pure (zero interior mutability). Callers in `zc-game` can invoke `generate_column(&registry, pos)` on worker threads in parallel and insert the returned `ChunkColumn` on the main thread.
 - **Contracts for downstream stages:**
   - **`zc-meshing`:** `generate_chunk` leaves heightmaps valid and all 16 sections marked dirty; consume dirty sections after `LightEngine::relight_chunks` finishes.
-  - **`zc-game`:** Call `find_spawn()` to pick initial player spawn, `generate_region()` for initial spawn chunks, then `LightEngine::relight_chunks()` before initial meshing.
+  - **`zc-game`:** Call `find_spawn()` to pick initial player spawn, `generate_region()` (or parallel `generate_column()`) for initial spawn chunks, then `LightEngine::relight_chunks()` before initial meshing.
 
 ## 9. Versioning
 

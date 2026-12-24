@@ -19,8 +19,10 @@ const GRADIENTS_2D: [(f64, f64); 8] = [
     (-INV_SQRT2, -INV_SQRT2),
 ];
 
-/// Twelve classic Perlin 3D cube-edge gradient vectors (all length `sqrt(2)`).
-const GRADIENTS_3D: [(f64, f64, f64); 12] = [
+/// Sixteen Perlin 3D cube-edge gradient vectors (12 unique cube edges + 4 regular
+/// tetrahedron repeats, Perlin 2002) so gradient selection is a power-of-two mask `& 15`
+/// with zero integer division.
+const GRADIENTS_3D: [(f64, f64, f64); 16] = [
     (1.0, 1.0, 0.0),
     (-1.0, 1.0, 0.0),
     (1.0, -1.0, 0.0),
@@ -32,6 +34,10 @@ const GRADIENTS_3D: [(f64, f64, f64); 12] = [
     (0.0, 1.0, 1.0),
     (0.0, -1.0, 1.0),
     (0.0, 1.0, -1.0),
+    (0.0, -1.0, -1.0),
+    (1.0, 1.0, 0.0),
+    (-1.0, 1.0, 0.0),
+    (0.0, -1.0, 1.0),
     (0.0, -1.0, -1.0),
 ];
 
@@ -47,17 +53,17 @@ pub(crate) const fn mix64(mut z: u64) -> u64 {
 #[inline]
 pub(crate) const fn hash2(seed: u64, salt: u64, x: i64, z: i64) -> u64 {
     let mut h = seed ^ salt;
-    h = mix64(h.wrapping_add((x as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)));
-    mix64(h.wrapping_add((z as u64).wrapping_mul(0xc2b2_ae3d_27d4_eb4f)))
+    h = mix64(h.wrapping_add(x.cast_unsigned().wrapping_mul(0x9e37_79b9_7f4a_7c15)));
+    mix64(h.wrapping_add(z.cast_unsigned().wrapping_mul(0xc2b2_ae3d_27d4_eb4f)))
 }
 
 /// Deterministic 3D coordinate hash.
 #[inline]
 pub(crate) const fn hash3(seed: u64, salt: u64, x: i64, y: i64, z: i64) -> u64 {
     let mut h = seed ^ salt;
-    h = mix64(h.wrapping_add((x as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)));
-    h = mix64(h.wrapping_add((y as u64).wrapping_mul(0x94d0_49bb_1331_11eb)));
-    mix64(h.wrapping_add((z as u64).wrapping_mul(0xc2b2_ae3d_27d4_eb4f)))
+    h = mix64(h.wrapping_add(x.cast_unsigned().wrapping_mul(0x9e37_79b9_7f4a_7c15)));
+    h = mix64(h.wrapping_add(y.cast_unsigned().wrapping_mul(0x94d0_49bb_1331_11eb)));
+    mix64(h.wrapping_add(z.cast_unsigned().wrapping_mul(0xc2b2_ae3d_27d4_eb4f)))
 }
 
 /// Maps a `u64` hash uniformly to `[0.0, 1.0)` using exact power-of-two scaling.
@@ -87,6 +93,7 @@ pub(crate) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
 }
 
 /// Single-octave 2D gradient noise in roughly `[-1.0, 1.0]`.
+#[allow(clippy::cast_possible_truncation)] // world coordinates scaled by frequency fit well within i64
 pub(crate) fn grad_noise_2d(seed: u64, salt: u64, x: f64, z: f64) -> f64 {
     let xi = x.floor() as i64;
     let zi = z.floor() as i64;
@@ -107,10 +114,10 @@ pub(crate) fn grad_noise_2d(seed: u64, salt: u64, x: f64, z: f64) -> f64 {
     let n01 = g01.0 * xf + g01.1 * (zf - 1.0);
     let n11 = g11.0 * (xf - 1.0) + g11.1 * (zf - 1.0);
 
-    let nx0 = lerp(n00, n10, u);
-    let nx1 = lerp(n01, n11, u);
+    let interp_x0 = lerp(n00, n10, u);
+    let interp_x1 = lerp(n01, n11, u);
     // Scale slightly so 2D gradient noise spans roughly [-1.0, 1.0].
-    lerp(nx0, nx1, v) * std::f64::consts::SQRT_2
+    lerp(interp_x0, interp_x1, v) * std::f64::consts::SQRT_2
 }
 
 /// Multi-octave fBm parameters (lacunarity `2.0`, persistence `0.5`).
@@ -156,6 +163,7 @@ pub(crate) fn fbm_2d(seed: u64, salt: u64, x: f64, z: f64, params: FbmParams) ->
 }
 
 /// Single-octave 3D gradient noise in roughly `[-1.0, 1.0]`.
+#[allow(clippy::cast_possible_truncation)] // world coordinates scaled by frequency fit well within i64
 pub(crate) fn grad_noise_3d(seed: u64, salt: u64, x: f64, y: f64, z: f64) -> f64 {
     let xi = x.floor() as i64;
     let yi = y.floor() as i64;
@@ -176,28 +184,28 @@ pub(crate) fn grad_noise_3d(seed: u64, salt: u64, x: f64, y: f64, z: f64) -> f64
             yi.wrapping_add(dy),
             zi.wrapping_add(dz),
         );
-        let g = GRADIENTS_3D[((h >> 32) % 12) as usize];
+        let g = GRADIENTS_3D[((h >> 32) & 15) as usize];
         g.0 * fx + g.1 * fy + g.2 * fz
     };
 
-    let n000 = dot(0, 0, 0, xf, yf, zf);
-    let n100 = dot(1, 0, 0, xf - 1.0, yf, zf);
-    let n010 = dot(0, 1, 0, xf, yf - 1.0, zf);
-    let n110 = dot(1, 1, 0, xf - 1.0, yf - 1.0, zf);
-    let n001 = dot(0, 0, 1, xf, yf, zf - 1.0);
-    let n101 = dot(1, 0, 1, xf - 1.0, yf, zf - 1.0);
-    let n011 = dot(0, 1, 1, xf, yf - 1.0, zf - 1.0);
-    let n111 = dot(1, 1, 1, xf - 1.0, yf - 1.0, zf - 1.0);
+    let c000 = dot(0, 0, 0, xf, yf, zf);
+    let c100 = dot(1, 0, 0, xf - 1.0, yf, zf);
+    let c010 = dot(0, 1, 0, xf, yf - 1.0, zf);
+    let c110 = dot(1, 1, 0, xf - 1.0, yf - 1.0, zf);
+    let c001 = dot(0, 0, 1, xf, yf, zf - 1.0);
+    let c101 = dot(1, 0, 1, xf - 1.0, yf, zf - 1.0);
+    let c011 = dot(0, 1, 1, xf, yf - 1.0, zf - 1.0);
+    let c111 = dot(1, 1, 1, xf - 1.0, yf - 1.0, zf - 1.0);
 
-    let nx00 = lerp(n000, n100, u);
-    let nx10 = lerp(n010, n110, u);
-    let nx01 = lerp(n001, n101, u);
-    let nx11 = lerp(n011, n111, u);
+    let row00 = lerp(c000, c100, u);
+    let row10 = lerp(c010, c110, u);
+    let row01 = lerp(c001, c101, u);
+    let row11 = lerp(c011, c111, u);
 
-    let nxy0 = lerp(nx00, nx10, v);
-    let nxy1 = lerp(nx01, nx11, v);
+    let plane0 = lerp(row00, row10, v);
+    let plane1 = lerp(row01, row11, v);
 
-    lerp(nxy0, nxy1, w)
+    lerp(plane0, plane1, w)
 }
 
 /// Normalized multi-octave 3D fBm gradient noise in roughly `[-1.0, 1.0]`.

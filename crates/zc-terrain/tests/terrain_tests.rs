@@ -372,8 +372,8 @@ fn fixture_06_ores_depth_ordering_and_bounds() {
         let col = world.get_chunk(cpos).expect("loaded");
         for lz in 0..16 {
             for lx in 0..16 {
-                let wx = cpos.x * 16 + lx as i32;
-                let wz = cpos.z * 16 + lz as i32;
+                let wx = cpos.x * 16 + i32::try_from(lx).expect("local x fits i32");
+                let wz = cpos.z * 16 + i32::try_from(lz).expect("local z fits i32");
                 let h = gen.height_at(wx, wz);
                 for y in MIN_Y..=MAX_Y {
                     let id = col.get_block(lx, y, lz);
@@ -667,4 +667,521 @@ fn contract_config_sanitization_dirty_and_replace() {
     gen_default.generate_chunk(&mut world, &reg, pos);
     assert_eq!(world.dirty_section_count(), SECTION_COUNT);
     assert_eq!(world.world_hash(), hash1);
+}
+
+/// Regression C1: Zero buried lava under solid rock, lava depth capped at 3, and
+/// walkable deep cave air exists alongside open lava pools in y = -55..=-52.
+#[test]
+fn regression_c1_zero_buried_lava_and_capped_depth() {
+    let reg = Registry::builtin();
+    let gen = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+    let mut world = World::new();
+
+    let mut chunks = Vec::new();
+    for cz in -4..=4 {
+        for cx in -4..=4 {
+            chunks.push(ChunkPos::new(cx, cz));
+        }
+    }
+    gen.generate_region(&mut world, &reg, &chunks);
+
+    let mut open_lava_cols = 0u64;
+    let mut buried_lava_cols = 0u64;
+    let mut deep_walkable_air = 0u64;
+    let mut max_lava_run = 0u32;
+
+    for z in -64..64 {
+        for x in -64..64 {
+            let mut y = MIN_Y;
+            while y <= -45 {
+                let id = world.get_block(BlockPos::new(x, y, z));
+                if id == builtin::LAVA {
+                    assert!(y <= -52, "lava above -52 at ({x},{y},{z})");
+                    let mut run = 0u32;
+                    while y <= -45 && world.get_block(BlockPos::new(x, y, z)) == builtin::LAVA {
+                        run += 1;
+                        y += 1;
+                    }
+                    max_lava_run = max_lava_run.max(run);
+                    assert!(
+                        run <= 3,
+                        "lava column exceeded depth cap 3 at ({x},{z}): depth={run}"
+                    );
+                    let above = world.get_block(BlockPos::new(x, y, z));
+                    if above.is_air() {
+                        open_lava_cols += 1;
+                    } else {
+                        buried_lava_cols += 1;
+                    }
+                } else {
+                    if (-55..=-52).contains(&y) && id.is_air() {
+                        deep_walkable_air += 1;
+                    }
+                    y += 1;
+                }
+            }
+        }
+    }
+
+    assert_eq!(
+        buried_lava_cols, 0,
+        "found {buried_lava_cols} buried lava columns"
+    );
+    assert!(open_lava_cols > 50, "expected open deep lava pools");
+    assert!(
+        deep_walkable_air > 500,
+        "expected walkable deep cave air in y=-55..=-52, got {deep_walkable_air}"
+    );
+    assert!(max_lava_run <= 3);
+}
+
+/// Regression C2: Dual-mode caves produce vaulted deep caverns (`height >= 6`) while
+/// damping high-altitude mountain rock (`y >= 72`) so peaks are not Swiss-cheesed.
+#[test]
+fn regression_c2_dual_mode_caves_caverns_and_mountain_damping() {
+    let reg = Registry::builtin();
+    let gen = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+    let mut world = World::new();
+
+    let mut chunks = Vec::new();
+    for cz in -4..=4 {
+        for cx in -4..=4 {
+            chunks.push(ChunkPos::new(cx, cz));
+        }
+    }
+    gen.generate_region(&mut world, &reg, &chunks);
+
+    let mut deep_air = 0u64;
+    let mut deep_total = 0u64;
+    let mut mtn_air = 0u64;
+    let mut mtn_total = 0u64;
+    let mut vaulted_runs = 0u64;
+
+    for z in -64..64 {
+        for x in -64..64 {
+            let h = gen.height_at(x, z);
+            let mut run = 0u32;
+            for y in -55..h {
+                let is_air = world.get_block(BlockPos::new(x, y, z)).is_air();
+                if (-48..=-25).contains(&y) {
+                    deep_total += 1;
+                    if is_air {
+                        deep_air += 1;
+                    }
+                }
+                if y >= 72 && y <= h - 4 {
+                    mtn_total += 1;
+                    if is_air {
+                        mtn_air += 1;
+                    }
+                }
+                if is_air {
+                    run += 1;
+                } else {
+                    if run >= 6 {
+                        vaulted_runs += 1;
+                    }
+                    run = 0;
+                }
+            }
+            if run >= 6 {
+                vaulted_runs += 1;
+            }
+        }
+    }
+
+    let deep_frac = deep_air as f64 / deep_total.max(1) as f64;
+    let mtn_frac = mtn_air as f64 / mtn_total.max(1) as f64;
+    assert!(
+        deep_frac >= 0.10,
+        "expected deep cavern band >= 10% air, got {:.2}%",
+        deep_frac * 100.0
+    );
+    assert!(
+        vaulted_runs >= 100,
+        "expected vaulted cavern columns (height >= 6), got {vaulted_runs}"
+    );
+    if mtn_total > 0 {
+        assert!(
+            mtn_frac <= 0.08,
+            "mountain rock y>=72 over-carved: {:.2}%",
+            mtn_frac * 100.0
+        );
+    }
+}
+
+/// Regression M1: Zero floating gravity blocks (`SAND` or `GRAVEL` directly over `AIR` or `LAVA`).
+#[test]
+fn regression_m1_zero_floating_sand_and_gravel() {
+    let reg = Registry::builtin();
+    let gen = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+    let mut world = World::new();
+
+    for cz in -4..=4 {
+        for cx in -4..=4 {
+            gen.generate_chunk(&mut world, &reg, ChunkPos::new(cx, cz));
+        }
+    }
+
+    let mut floating = 0u64;
+    for z in -64..64 {
+        for x in -64..64 {
+            let h = gen.height_at(x, z);
+            for y in (MIN_Y + 1)..=h {
+                let id = world.get_block(BlockPos::new(x, y, z));
+                if id == builtin::SAND || id == builtin::GRAVEL {
+                    let below = world.get_block(BlockPos::new(x, y - 1, z));
+                    if below.is_air() || below == builtin::LAVA {
+                        floating += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(floating, 0, "found {floating} floating sand/gravel blocks");
+}
+
+/// Regression M2: Zero water blocks 6-connected to carved cave air or lava, even at max amplitude.
+#[test]
+fn regression_m2_no_water_adjacent_caves_at_max_amplitude() {
+    let reg = Registry::builtin();
+    let configs = [
+        TerrainConfig::default(),
+        TerrainConfig {
+            sea_level: 90,
+            base_height: 92,
+            height_amplitude: TerrainConfig::MAX_HEIGHT_AMPLITUDE,
+            cave_threshold: 0.015,
+            ..TerrainConfig::default()
+        },
+    ];
+
+    for cfg in configs {
+        let gen = TerrainGenerator::new(SEED_A, cfg);
+        let mut world = World::new();
+        for cz in -3..=3 {
+            for cx in -3..=3 {
+                gen.generate_chunk(&mut world, &reg, ChunkPos::new(cx, cz));
+            }
+        }
+
+        for z in -40..40 {
+            for x in -40..40 {
+                let h = gen.height_at(x, z);
+                if h >= cfg.sea_level {
+                    continue;
+                }
+                for y in (h + 1)..=cfg.sea_level {
+                    if world.get_block(BlockPos::new(x, y, z)) != builtin::WATER {
+                        continue;
+                    }
+                    for (dx, dy, dz) in [(-1, 0, 0), (1, 0, 0), (0, -1, 0), (0, 0, -1), (0, 0, 1)] {
+                        let nx = x + dx;
+                        let ny = y + dy;
+                        let nz = z + dz;
+                        if ny <= gen.height_at(nx, nz) {
+                            let nb = world.get_block(BlockPos::new(nx, ny, nz));
+                            assert!(
+                                !nb.is_air() && nb != builtin::LAVA,
+                                "water at ({x},{y},{z}) touches cave/lava {nb} at ({nx},{ny},{nz})"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Regression M3: Diamond ore is strictly in deep band (`-58..=-16`), and border-spanning
+/// ore veins match across single-chunk vs region generation.
+#[test]
+fn regression_m3_ore_border_seam_and_deep_diamond_band() {
+    let reg = Registry::builtin();
+    let gen = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+    let mut world = World::new();
+
+    let mut chunks = Vec::new();
+    for cz in -4..=4 {
+        for cx in -4..=4 {
+            chunks.push(ChunkPos::new(cx, cz));
+        }
+    }
+    let stats = gen.generate_region(&mut world, &reg, &chunks);
+    assert!(stats.diamond_ore_blocks > 0, "expected diamond ore blocks");
+
+    let mut border_ores = 0u64;
+    for &cpos in &chunks {
+        let col = world.get_chunk(cpos).expect("loaded");
+        for lz in 0..SECTION_SIZE {
+            for lx in 0..SECTION_SIZE {
+                for y in MIN_Y..=MAX_Y {
+                    let id = col.get_block(lx, y, lz);
+                    if id == builtin::DIAMOND_ORE {
+                        assert!(
+                            (-58..=-16).contains(&y),
+                            "diamond ore outside deep band -58..=-16 at y={y}"
+                        );
+                    }
+                    if (lx == 0 || lx == 15 || lz == 0 || lz == 15)
+                        && matches!(
+                            id,
+                            builtin::COAL_ORE
+                                | builtin::IRON_ORE
+                                | builtin::GOLD_ORE
+                                | builtin::DIAMOND_ORE
+                        )
+                    {
+                        border_ores += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        border_ores > 50,
+        "expected border ore blocks to exercise seams"
+    );
+}
+
+/// Regression M4: Coastal beaches are predominantly sand, zero inland sand in Plains/Forest,
+/// and `RockyHills` never touches `Ocean` directly.
+#[test]
+fn regression_m4_coastal_beaches_and_elevated_rocky_hills() {
+    let reg = Registry::builtin();
+    let cfg = TerrainConfig::default();
+    let gen = TerrainGenerator::new(SEED_A, cfg);
+    let mut world = World::new();
+
+    for cz in -4..=4 {
+        for cx in -4..=4 {
+            gen.generate_chunk(&mut world, &reg, ChunkPos::new(cx, cz));
+        }
+    }
+
+    let mut rocky_touching_ocean = 0u64;
+    let mut inland_pf_sand = 0u64;
+    let mut coastal_cols = 0u64;
+    let mut coastal_sand = 0u64;
+
+    for z in -60..60 {
+        for x in -60..60 {
+            let b = gen.biome_at(x, z);
+            let h = gen.height_at(x, z);
+            let touches_ocean = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                .iter()
+                .any(|&(dx, dz)| gen.biome_at(x + dx, z + dz) == Biome::Ocean);
+
+            if b == Biome::RockyHills && touches_ocean {
+                rocky_touching_ocean += 1;
+            }
+
+            if b != Biome::Ocean && h <= cfg.sea_level + 2 && touches_ocean {
+                coastal_cols += 1;
+                if world.get_block(BlockPos::new(x, h, z)) == builtin::SAND {
+                    coastal_sand += 1;
+                }
+            }
+
+            if matches!(b, Biome::Plains | Biome::Forest)
+                && world.get_block(BlockPos::new(x, h, z)) == builtin::SAND
+            {
+                let mut near_ocean = false;
+                for dz in -3..=3 {
+                    for dx in -3..=3 {
+                        if gen.biome_at(x + dx, z + dz) == Biome::Ocean {
+                            near_ocean = true;
+                        }
+                    }
+                }
+                if !near_ocean {
+                    inland_pf_sand += 1;
+                }
+            }
+        }
+    }
+
+    assert_eq!(
+        rocky_touching_ocean, 0,
+        "RockyHills should not border Ocean directly"
+    );
+    assert_eq!(
+        inland_pf_sand, 0,
+        "found {inland_pf_sand} inland sand blocks in Plains/Forest"
+    );
+    if coastal_cols > 0 {
+        let sand_frac = coastal_sand as f64 / coastal_cols as f64;
+        assert!(
+            sand_frac >= 0.70,
+            "expected >= 70% coastal sand beaches, got {:.1}%",
+            sand_frac * 100.0
+        );
+    }
+}
+
+/// Regression M5: `base_height < sea_level` is honored (waterworld floods instead of clamping
+/// land above sea level), and `find_spawn` safely falls back without panicking.
+#[test]
+fn regression_m5_base_height_below_sea_level_honored() {
+    let cfg = TerrainConfig {
+        sea_level: 120,
+        base_height: 60,
+        height_amplitude: 10.0,
+        ..TerrainConfig::default()
+    };
+    let gen = TerrainGenerator::new(SEED_A, cfg);
+
+    for z in (-64..64).step_by(4) {
+        for x in (-64..64).step_by(4) {
+            let h = gen.height_at(x, z);
+            assert!(
+                h < cfg.sea_level,
+                "expected flooded height < {} at ({x},{z}), got {h}",
+                cfg.sea_level
+            );
+            assert_eq!(gen.biome_at(x, z), Biome::Ocean);
+        }
+    }
+
+    let spawn = gen.find_spawn();
+    assert_eq!(spawn, BlockPos::new(0, cfg.sea_level + 1, 0));
+}
+
+/// Regression M6: `generate_column` builds an offline `ChunkColumn` byte-identical to
+/// `generate_chunk`, and `TerrainStats::blocks_placed` equals the exact sum of categories.
+#[test]
+fn regression_m6_generate_column_offline_and_stats_exactness() {
+    let reg = Registry::builtin();
+    let gen = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+
+    let mut total_stats = zc_terrain::TerrainStats::default();
+    let mut world = World::new();
+    for cz in -2..=2 {
+        for cx in -2..=2 {
+            let pos = ChunkPos::new(cx, cz);
+            let (offline_col, offline_stats) = gen.generate_column(&reg, pos);
+            let world_stats = gen.generate_chunk(&mut world, &reg, pos);
+            assert_eq!(offline_stats, world_stats);
+
+            let in_world = world.get_chunk(pos).expect("inserted");
+            assert_eq!(
+                offline_col.motion_blocking_map(),
+                in_world.motion_blocking_map()
+            );
+            assert_eq!(
+                offline_col.light_blocking_map(),
+                in_world.light_blocking_map()
+            );
+            for sy in 0..SECTION_COUNT {
+                let s1 = offline_col.section(sy).expect("sec");
+                let s2 = in_world.section(sy).expect("sec");
+                for y in 0..SECTION_SIZE {
+                    for z in 0..SECTION_SIZE {
+                        for x in 0..SECTION_SIZE {
+                            assert_eq!(s1.get_block(x, y, z), s2.get_block(x, y, z));
+                        }
+                    }
+                }
+            }
+            total_stats.merge(offline_stats);
+        }
+    }
+
+    let summed = total_stats.surface_blocks
+        + total_stats.stone_blocks
+        + total_stats.water_blocks
+        + total_stats.lava_blocks
+        + total_stats.coal_ore_blocks
+        + total_stats.iron_ore_blocks
+        + total_stats.gold_ore_blocks
+        + total_stats.diamond_ore_blocks
+        + total_stats.tree_blocks;
+    assert_eq!(total_stats.blocks_placed, summed);
+    assert_eq!(total_stats.chunks_generated, 25);
+
+    // Zero-scale config toggles disable trees and ores cleanly.
+    let bare_gen = TerrainGenerator::new(
+        SEED_A,
+        TerrainConfig {
+            tree_density_scale: 0.0,
+            ore_abundance_scale: 0.0,
+            cave_threshold: 0.0,
+            ..TerrainConfig::default()
+        },
+    );
+    let (_, bare_stats) = bare_gen.generate_column(&reg, ChunkPos::new(0, 0));
+    assert_eq!(bare_stats.trees_placed, 0);
+    assert_eq!(bare_stats.tree_blocks, 0);
+    assert_eq!(bare_stats.coal_ore_blocks, 0);
+    assert_eq!(bare_stats.iron_ore_blocks, 0);
+    assert_eq!(bare_stats.gold_ore_blocks, 0);
+    assert_eq!(bare_stats.diamond_ore_blocks, 0);
+    assert_eq!(bare_stats.carved_cave_air, 0);
+    assert_eq!(bare_stats.lava_blocks, 0);
+}
+
+/// Regression M7: Stronger chunk-alone-equals-region determinism matrix across origin seams,
+/// negative/positive boundaries, extreme coordinates, and high-density custom configs.
+#[test]
+fn regression_m7_stronger_chunk_alone_equals_region_matrix() {
+    let reg = Registry::builtin();
+    let configs = [
+        TerrainConfig::default(),
+        TerrainConfig {
+            cave_threshold: 0.02,
+            tree_density_scale: 3.0,
+            ore_abundance_scale: 3.0,
+            ..TerrainConfig::default()
+        },
+    ];
+    let targets = [
+        ChunkPos::new(0, 0),
+        ChunkPos::new(-1, -1),
+        ChunkPos::new(-1, 0),
+        ChunkPos::new(0, -1),
+        ChunkPos::new(100_000, -100_000),
+    ];
+
+    for cfg in configs {
+        let gen = TerrainGenerator::new(SEED_A, cfg);
+        for target in targets {
+            let mut solo = World::new();
+            let solo_stats = gen.generate_chunk(&mut solo, &reg, target);
+
+            let (offline_col, offline_stats) = gen.generate_column(&reg, target);
+            assert_eq!(solo_stats, offline_stats);
+
+            let mut region = World::new();
+            let mut ring = Vec::new();
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    ring.push(ChunkPos::new(target.x + dx, target.z + dz));
+                }
+            }
+            ring.reverse();
+            gen.generate_region(&mut region, &reg, &ring);
+
+            assert_chunk_blocks_identical(&solo, &region, target);
+
+            // Offline column also matches region column byte-for-byte.
+            let mut offline_world = World::new();
+            offline_world.insert_chunk(target, offline_col);
+            assert_chunk_blocks_identical(&offline_world, &region, target);
+        }
+    }
+}
+
+/// Regression M8: Documented type sizes and `TerrainGenerator` equality contract.
+#[test]
+fn regression_m8_documented_type_sizes_and_equality() {
+    assert_eq!(std::mem::size_of::<Biome>(), 1);
+    assert_eq!(std::mem::size_of::<TerrainConfig>(), 40);
+    assert_eq!(std::mem::size_of::<zc_terrain::TerrainStats>(), 104);
+    assert_eq!(std::mem::size_of::<TerrainGenerator>(), 48);
+
+    let g1 = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+    let g2 = TerrainGenerator::new(SEED_A, TerrainConfig::default());
+    let g3 = TerrainGenerator::new(SEED_B, TerrainConfig::default());
+    assert_eq!(g1, g2);
+    assert_ne!(g1, g3);
 }

@@ -1,24 +1,34 @@
-//! Pure world-space cave, ore vein, oak tree, and spawn-search helpers.
+//! Pure world-space cave, lava-basin, ore vein, oak tree, and spawn-search helpers.
 //!
 //! Every feature decision is a pure function of `(seed, config, world coords)`
 //! so border-crossing veins and tree canopies are byte-identical regardless of
 //! whether a chunk is generated alone or inside a region in any order.
 
 use crate::config::{Biome, TerrainStats};
-use crate::noise::{fbm_3d, hash2, hash3, hash_to_unit_f64, mix64, FbmParams};
+use crate::noise::{
+    fbm_2d, fbm_3d, grad_noise_3d, hash2, hash3, hash_to_unit_f64, lerp, mix64, smoothstep,
+    FbmParams,
+};
 use crate::TerrainGenerator;
 use zc_registry::{builtin, BlockStateId};
 use zc_world::{ChunkColumn, COLUMN_AREA, MAX_Y, MIN_Y, SECTION_SIZE};
 
 /// Lowest Y coordinate that caves may carve (leaves bedrock layer untouched).
 pub(crate) const CAVE_MIN_Y: i32 = -55;
-/// Deep lava fill ceiling inside carved caves (strictly below `y = -45`).
-pub(crate) const LAVA_MAX_Y: i32 = -48;
+/// Deep lava fill ceiling inside open carved caves (`-55..=-53`, max 3 blocks deep).
+pub(crate) const LAVA_MAX_Y: i32 = -53;
 
 const SALT_CAVE_A: u64 = 0x4341_5645_415f_0001;
 const SALT_CAVE_B: u64 = 0x4341_5645_425f_0002;
+const SALT_CAVERN: u64 = 0x4341_5645_524e_0005;
+const SALT_LAVA_BASIN: u64 = 0x4c41_5641_4253_0006;
 const SALT_TREE_CELL: u64 = 0x5452_4545_4345_0003;
 const SALT_TREE_SHAPE: u64 = 0x5452_4545_5348_0004;
+
+/// Independent mixing salts for decorrelated sub-draws from a cell hash.
+const MIX_POS: u64 = 0x243f_6a88_85a3_08d3;
+const MIX_SIZE: u64 = 0x1319_8a2e_0370_7344;
+const MIX_WALK: u64 = 0x9e37_79b9_7f4a_7c15;
 
 /// Size of each 3D ore-vein lattice cell in blocks.
 const ORE_CELL_SIZE: i64 = 8;
@@ -26,7 +36,220 @@ const ORE_CELL_SIZE: i64 = 8;
 /// Size of each 2D tree jittered-grid cell in blocks.
 const TREE_CELL_SIZE: i64 = 5;
 /// Maximum jitter inside a `5x5` tree cell (`0..=2`), guaranteeing `>= 3` block trunk spacing.
-const TREE_JITTER_RANGE: i64 = 3;
+const TREE_JITTER_RANGE: u64 = 3;
+
+/// Neighbor offsets (8 at distance 1 + 8 cardinal/diagonal at distance 2) used for
+/// coastal ocean-cave guards and beach detection.
+pub(crate) const COAST_OFFSETS: [(i64, i64); 16] = [
+    (0, -1),
+    (0, 1),
+    (-1, 0),
+    (1, 0),
+    (-1, -1),
+    (1, -1),
+    (-1, 1),
+    (1, 1),
+    (0, -2),
+    (0, 2),
+    (-2, 0),
+    (2, 0),
+    (-2, -2),
+    (2, -2),
+    (-2, 2),
+    (2, 2),
+];
+
+/// Sampled 3D cave fields at a world-aligned 4-block lattice corner.
+#[derive(Copy, Clone, Default)]
+pub(crate) struct CaveFields {
+    pub(crate) a: f64,
+    pub(crate) b: f64,
+    pub(crate) cavern: f64,
+}
+
+/// Evaluates the 3D cave noise fields at an exact world-space corner `(wx, wy, wz)`.
+#[inline]
+pub(crate) fn eval_cave_fields_corner(seed: u64, wx: i64, wy: i32, wz: i64) -> CaveFields {
+    let fx = wx as f64;
+    let fy = f64::from(wy) * 1.15;
+    let fz = wz as f64;
+    let a = fbm_3d(
+        seed,
+        SALT_CAVE_A,
+        fx,
+        fy,
+        fz,
+        FbmParams::standard(1.0 / 38.0, 2),
+    );
+    let b = fbm_3d(
+        seed,
+        SALT_CAVE_B,
+        fx,
+        fy,
+        fz,
+        FbmParams::standard(1.0 / 38.0, 2),
+    );
+    // Single-octave low-frequency cavern field for smooth vaulted chambers without micro-pinholes.
+    let cavern = if wy <= 16 {
+        grad_noise_3d(
+            seed,
+            SALT_CAVERN,
+            fx * (1.0 / 46.0),
+            f64::from(wy) * (1.65 / 46.0),
+            fz * (1.0 / 46.0),
+        )
+    } else {
+        -1.0
+    };
+    CaveFields { a, b, cavern }
+}
+
+/// Trilinearly interpolates 8 corner `CaveFields` using exact binary fractions `tx, ty, tz in {0, 0.25, 0.5, 0.75}`.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn trilerp_cave_fields(
+    c000: CaveFields,
+    c100: CaveFields,
+    c010: CaveFields,
+    c110: CaveFields,
+    c001: CaveFields,
+    c101: CaveFields,
+    c011: CaveFields,
+    c111: CaveFields,
+    tx: f64,
+    ty: f64,
+    tz: f64,
+) -> CaveFields {
+    let tri = |v000, v100, v010, v110, v001, v101, v011, v111| {
+        let x00 = lerp(v000, v100, tx);
+        let x10 = lerp(v010, v110, tx);
+        let x01 = lerp(v001, v101, tx);
+        let x11 = lerp(v011, v111, tx);
+        let xy0 = lerp(x00, x10, ty);
+        let xy1 = lerp(x01, x11, ty);
+        lerp(xy0, xy1, tz)
+    };
+    CaveFields {
+        a: tri(
+            c000.a, c100.a, c010.a, c110.a, c001.a, c101.a, c011.a, c111.a,
+        ),
+        b: tri(
+            c000.b, c100.b, c010.b, c110.b, c001.b, c101.b, c011.b, c111.b,
+        ),
+        cavern: tri(
+            c000.cavern,
+            c100.cavern,
+            c010.cavern,
+            c110.cavern,
+            c001.cavern,
+            c101.cavern,
+            c011.cavern,
+            c111.cavern,
+        ),
+    }
+}
+
+/// Evaluates whether a cell with pre-interpolated `fields` is carved by the dual-mode cave model.
+#[inline]
+pub(crate) fn is_cave_carved_from_fields(
+    threshold: f64,
+    sea: i32,
+    wy: i32,
+    surface_y: i32,
+    ocean_guard_y: i32,
+    fields: CaveFields,
+) -> bool {
+    if threshold <= 0.0 || wy < CAVE_MIN_Y || wy > surface_y || wy > ocean_guard_y {
+        return false;
+    }
+
+    let depth = surface_y - wy;
+
+    // 1. Deep vaulted cheese caverns in [-54..=10] (smooth envelope peaking in [-46..-18]).
+    if depth >= 10 && wy <= 10 {
+        let low_env = smoothstep(-56.0, -47.0, f64::from(wy));
+        let high_env = 1.0 - smoothstep(-16.0, 10.0, f64::from(wy));
+        let env = low_env * high_env;
+        if env > 0.05 {
+            let rel = (threshold / 0.0085).clamp(0.0, 4.0);
+            let cavern_cutoff = (0.52 - 0.10 * rel.min(2.5)).max(0.24) / env.max(0.25);
+            if fields.cavern > cavern_cutoff {
+                return true;
+            }
+        }
+    }
+
+    // 2. Winding spaghetti tunnels via dual-field zero-set intersection `a^2 + b^2 < thresh`.
+    let mut effective_threshold = threshold;
+    if depth < 10 {
+        let t = f64::from(depth.max(0)) / 10.0;
+        effective_threshold *= 0.20 + 0.80 * t * t;
+    } else if wy > sea + 4 {
+        effective_threshold *= 0.50;
+    } else if wy <= -12 {
+        effective_threshold *= 1.08;
+    }
+
+    (fields.a * fields.a + fields.b * fields.b) < effective_threshold
+}
+
+/// Evaluates whether world cell `(wx, wy, wz)` is carved by the pure 3D dual-mode cave model.
+///
+/// Uses the exact same world-aligned 4x4x4 trilinear lattice as chunk generation so
+/// point queries (`find_spawn`, `tree_in_cell`) agree bit-for-bit with `generate_column`.
+pub(crate) fn is_cave_carved(
+    gen: &TerrainGenerator,
+    wx: i64,
+    wy: i32,
+    wz: i64,
+    surface_y: i32,
+    ocean_guard_y: i32,
+) -> bool {
+    let threshold = gen.config().cave_threshold;
+    if threshold <= 0.0 || wy < CAVE_MIN_Y || wy > surface_y || wy > ocean_guard_y {
+        return false;
+    }
+
+    let x0 = wx.div_euclid(4) * 4;
+    let y0 = wy.div_euclid(4) * 4;
+    let z0 = wz.div_euclid(4) * 4;
+    let tx = (wx.rem_euclid(4) as f64) * 0.25;
+    let ty = f64::from(wy.rem_euclid(4)) * 0.25;
+    let tz = (wz.rem_euclid(4) as f64) * 0.25;
+
+    let seed = gen.seed();
+    let c000 = eval_cave_fields_corner(seed, x0, y0, z0);
+    let c100 = eval_cave_fields_corner(seed, x0 + 4, y0, z0);
+    let c010 = eval_cave_fields_corner(seed, x0, y0 + 4, z0);
+    let c110 = eval_cave_fields_corner(seed, x0 + 4, y0 + 4, z0);
+    let c001 = eval_cave_fields_corner(seed, x0, y0, z0 + 4);
+    let c101 = eval_cave_fields_corner(seed, x0 + 4, y0, z0 + 4);
+    let c011 = eval_cave_fields_corner(seed, x0, y0 + 4, z0 + 4);
+    let c111 = eval_cave_fields_corner(seed, x0 + 4, y0 + 4, z0 + 4);
+
+    let fields = trilerp_cave_fields(c000, c100, c010, c110, c001, c101, c011, c111, tx, ty, tz);
+    is_cave_carved_from_fields(
+        threshold,
+        gen.config().sea_level,
+        wy,
+        surface_y,
+        ocean_guard_y,
+        fields,
+    )
+}
+
+/// Pure 2D magma-basin mask controlling where open deep caves (`y <= LAVA_MAX_Y`)
+/// hold glowing floor lava pools versus dry deep stone floors.
+#[inline]
+pub(crate) fn is_lava_basin(seed: u64, wx: i64, wz: i64) -> bool {
+    fbm_2d(
+        seed,
+        SALT_LAVA_BASIN,
+        wx as f64,
+        wz as f64,
+        FbmParams::standard(1.0 / 64.0, 2),
+    ) > -0.05
+}
 
 struct OreSpec {
     block: BlockStateId,
@@ -43,112 +266,52 @@ const ORE_SPECS: [OreSpec; 4] = [
     OreSpec {
         block: builtin::COAL_ORE,
         salt: 0x4f52_455f_434f_414c,
-        min_y: -32,
+        min_y: -24,
         max_y: 120,
-        peak_y: 40,
-        base_prob: 0.42,
+        peak_y: 44,
+        base_prob: 0.36,
         min_size: 6,
-        max_size: 12,
+        max_size: 11,
     },
     OreSpec {
         block: builtin::IRON_ORE,
         salt: 0x4f52_455f_4952_4f4e,
         min_y: -56,
         max_y: 64,
-        peak_y: 8,
-        base_prob: 0.30,
+        peak_y: 12,
+        base_prob: 0.25,
         min_size: 4,
-        max_size: 8,
+        max_size: 7,
     },
     OreSpec {
         block: builtin::GOLD_ORE,
         salt: 0x4f52_455f_474f_4c44,
         min_y: -58,
-        max_y: 24,
-        peak_y: -24,
-        base_prob: 0.14,
+        max_y: 20,
+        peak_y: -28,
+        base_prob: 0.11,
         min_size: 3,
-        max_size: 6,
+        max_size: 5,
     },
     OreSpec {
         block: builtin::DIAMOND_ORE,
         salt: 0x4f52_455f_4449_414d,
         min_y: -58,
-        max_y: -1,
-        peak_y: -48,
-        base_prob: 0.085,
+        max_y: -16,
+        peak_y: -50,
+        base_prob: 0.105,
         min_size: 2,
-        max_size: 5,
+        max_size: 4,
     },
 ];
 
-/// Evaluates whether world cell `(wx, wy, wz)` is carved by the pure 3D cave model.
+/// Computes the ocean cave ceiling from a precomputed minimum neighbor height `min_nb`.
 #[inline]
-pub(crate) fn is_cave_carved(
-    gen: &TerrainGenerator,
-    wx: i64,
-    wy: i32,
-    wz: i64,
-    surface_y: i32,
-    ocean_guard_y: i32,
-) -> bool {
-    let threshold = gen.config().cave_threshold;
-    if threshold <= 0.0 || wy < CAVE_MIN_Y || wy > surface_y || wy > ocean_guard_y {
-        return false;
-    }
-
-    // Taper threshold near the surface so only strong tunnels break through as rare cave mouths.
-    let depth = surface_y - wy;
-    let effective_threshold = if depth < 8 {
-        let t = f64::from(depth.max(0)) / 8.0;
-        threshold * (0.28 + 0.72 * t * t)
-    } else {
-        threshold
-    };
-
-    let fx = wx as f64;
-    let fy = f64::from(wy) * 1.25; // Slight vertical squeeze for walkable tunnel heights.
-    let fz = wz as f64;
-
-    let a = fbm_3d(
-        gen.seed(),
-        SALT_CAVE_A,
-        fx,
-        fy,
-        fz,
-        FbmParams::standard(1.0 / 34.0, 2),
-    );
-    let a2 = a * a;
-    // Exact short-circuit: since b^2 >= 0, a^2 >= threshold guarantees a^2 + b^2 >= threshold.
-    if a2 >= effective_threshold {
-        return false;
-    }
-    let b = fbm_3d(
-        gen.seed(),
-        SALT_CAVE_B,
-        fx,
-        fy,
-        fz,
-        FbmParams::standard(1.0 / 34.0, 2),
-    );
-
-    (a2 + b * b) < effective_threshold
-}
-
-/// Computes the maximum Y coordinate allowed to be carved in column `(wx, wz)`
-/// without ever opening an ocean/lake floor into an air pocket under water.
-pub(crate) fn ocean_cave_ceiling(gen: &TerrainGenerator, wx: i64, wz: i64, surface_y: i32) -> i32 {
-    let sea = gen.config().sea_level;
+pub(crate) fn ocean_cave_ceiling_from_min_nb(sea: i32, surface_y: i32, min_nb: i32) -> i32 {
     if surface_y < sea {
         // Keep at least a 5-block solid cap under ocean/lake floors.
         return surface_y - 5;
     }
-    // Check nearby cardinal points at distance 2 to stop sideways cave breaches into oceans.
-    let h_n = gen.height_at_i64(wx, wz.wrapping_sub(2));
-    let h_s = gen.height_at_i64(wx, wz.wrapping_add(2));
-    let h_w = gen.height_at_i64(wx.wrapping_sub(2), wz);
-    let h_e = gen.height_at_i64(wx.wrapping_add(2), wz);
-    let min_nb = h_n.min(h_s).min(h_w).min(h_e);
     if min_nb < sea {
         (min_nb - 5).min(sea - 6)
     } else {
@@ -156,10 +319,32 @@ pub(crate) fn ocean_cave_ceiling(gen: &TerrainGenerator, wx: i64, wz: i64, surfa
     }
 }
 
+/// Computes the maximum Y coordinate allowed to be carved in column `(wx, wz)`
+/// without ever opening an ocean/lake floor or coastal wall into water.
+pub(crate) fn ocean_cave_ceiling(gen: &TerrainGenerator, wx: i64, wz: i64, surface_y: i32) -> i32 {
+    let sea = gen.config().sea_level;
+    if surface_y < sea {
+        return surface_y - 5;
+    }
+    let mut min_nb = surface_y;
+    for &(dx, dz) in &COAST_OFFSETS {
+        let h = gen.height_at_i64(wx.wrapping_add(dx), wz.wrapping_add(dz));
+        if h < min_nb {
+            min_nb = h;
+        }
+    }
+    ocean_cave_ceiling_from_min_nb(sea, surface_y, min_nb)
+}
+
 /// Places all ore veins whose neighbourhood cells intersect chunk `(chunk_min_x, chunk_min_z)`.
 ///
 /// Only replaces subterranean `builtin::STONE` (`y < surface_y`), so ores never
 /// float in caves, air, or water and never alter surface biome blocks.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::similar_names
+)]
 pub(crate) fn place_ores_in_column(
     gen: &TerrainGenerator,
     column: &mut ChunkColumn,
@@ -174,13 +359,13 @@ pub(crate) fn place_ores_in_column(
         return;
     }
 
-    let chunk_max_x = chunk_min_x + (SECTION_SIZE as i64) - 1;
-    let chunk_max_z = chunk_min_z + (SECTION_SIZE as i64) - 1;
+    let chunk_max_x = chunk_min_x + i64::try_from(SECTION_SIZE).unwrap_or(16) - 1;
+    let chunk_max_z = chunk_min_z + i64::try_from(SECTION_SIZE).unwrap_or(16) - 1;
 
-    let min_cx = (chunk_min_x - 3).div_euclid(ORE_CELL_SIZE);
-    let max_cx = (chunk_max_x + 3).div_euclid(ORE_CELL_SIZE);
-    let min_cz = (chunk_min_z - 3).div_euclid(ORE_CELL_SIZE);
-    let max_cz = (chunk_max_z + 3).div_euclid(ORE_CELL_SIZE);
+    let cell_x_lo = (chunk_min_x - 3).div_euclid(ORE_CELL_SIZE);
+    let cell_x_hi = (chunk_max_x + 3).div_euclid(ORE_CELL_SIZE);
+    let cell_z_lo = (chunk_min_z - 3).div_euclid(ORE_CELL_SIZE);
+    let cell_z_hi = (chunk_max_z + 3).div_euclid(ORE_CELL_SIZE);
 
     let seed = gen.seed();
 
@@ -189,14 +374,17 @@ pub(crate) fn place_ores_in_column(
         if top_y < spec.min_y {
             continue;
         }
-        let min_cy = i64::from(spec.min_y).div_euclid(ORE_CELL_SIZE);
-        let max_cy = i64::from(top_y).div_euclid(ORE_CELL_SIZE);
+        // Include ±3 vertical padding so veins centered slightly above `top_y`
+        // (up to `spec.max_y`) that walk downward into this chunk are never clipped at chunk borders.
+        let cell_y_lo = i64::from(spec.min_y).div_euclid(ORE_CELL_SIZE);
+        let cell_y_hi = i64::from((top_y + 3).min(spec.max_y)).div_euclid(ORE_CELL_SIZE);
 
-        for cy in min_cy..=max_cy {
-            for cz in min_cz..=max_cz {
-                for cx in min_cx..=max_cx {
-                    let h = hash3(seed, spec.salt, cx, cy, cz);
-                    let vy = (cy * ORE_CELL_SIZE + ((h >> 8) & 7) as i64) as i32;
+        for cy in cell_y_lo..=cell_y_hi {
+            for cz in cell_z_lo..=cell_z_hi {
+                for cx in cell_x_lo..=cell_x_hi {
+                    let h_prob = hash3(seed, spec.salt, cx, cy, cz);
+                    let h_pos = mix64(h_prob ^ MIX_POS);
+                    let vy = (cy * ORE_CELL_SIZE + (h_pos & 7).cast_signed()) as i32;
                     if vy < spec.min_y || vy > spec.max_y {
                         continue;
                     }
@@ -204,20 +392,21 @@ pub(crate) fn place_ores_in_column(
                     // Triangular depth-band weight peaking at `spec.peak_y`.
                     let weight = depth_band_weight(vy, spec.min_y, spec.max_y, spec.peak_y);
                     let prob = (spec.base_prob * weight * scale).min(0.95);
-                    if hash_to_unit_f64(h) >= prob {
+                    if hash_to_unit_f64(h_prob) >= prob {
                         continue;
                     }
 
-                    let vx = cx * ORE_CELL_SIZE + ((h >> 16) & 7) as i64;
-                    let vz = cz * ORE_CELL_SIZE + ((h >> 24) & 7) as i64;
+                    let vx = cx * ORE_CELL_SIZE + ((h_pos >> 8) & 7).cast_signed();
+                    let vz = cz * ORE_CELL_SIZE + ((h_pos >> 16) & 7).cast_signed();
+                    let h_size = mix64(h_prob ^ MIX_SIZE);
                     let span = spec.max_size - spec.min_size + 1;
-                    let vein_len = spec.min_size + (((h >> 32) as u32) % span);
+                    let vein_len = spec.min_size + ((h_size as u32) % span);
 
-                    // Deterministic compact random walk bounded within ±3 of (vx, vy, vz).
+                    // Deterministic isotropic 6-way random walk bounded within ±3 of (vx, vy, vz).
                     let mut bx = vx;
                     let mut by = vy;
                     let mut bz = vz;
-                    let mut step_h = mix64(h ^ 0x9e37_79b9_7f4a_7c15);
+                    let mut step_h = mix64(h_size ^ MIX_WALK);
 
                     for _ in 0..vein_len {
                         if bx >= chunk_min_x
@@ -250,16 +439,13 @@ pub(crate) fn place_ores_in_column(
                         }
 
                         step_h = mix64(step_h);
-                        let dir = (step_h & 7) as u8;
-                        let (dx, dy, dz) = match dir {
+                        let (dx, dy, dz) = match step_h % 6 {
                             0 => (1, 0, 0),
                             1 => (-1, 0, 0),
                             2 => (0, 1, 0),
                             3 => (0, -1, 0),
                             4 => (0, 0, 1),
-                            5 => (0, 0, -1),
-                            6 => (1, 0, 1),
-                            _ => (-1, 0, -1),
+                            _ => (0, 0, -1),
                         };
                         bx = (bx + dx).clamp(vx - 3, vx + 3);
                         by = (by + dy).clamp(vy - 3, vy + 3);
@@ -283,7 +469,7 @@ fn depth_band_weight(y: i32, min_y: i32, max_y: i32, peak_y: i32) -> f64 {
     } else {
         f64::from(max_y - y) / f64::from((max_y - peak_y).max(1))
     };
-    0.25 + 0.75 * frac.clamp(0.0, 1.0)
+    0.05 + 0.95 * frac.clamp(0.0, 1.0)
 }
 
 /// Tree candidate metadata returned by pure evaluation of a `5x5` grid cell.
@@ -298,19 +484,21 @@ pub(crate) struct TreeCandidate {
 /// Evaluates whether tree grid cell `(gx, gz)` spawns an oak tree.
 ///
 /// Pure function of `(seed, config, gx, gz)` — independent of loaded chunks.
+#[allow(clippy::cast_possible_truncation)]
 pub(crate) fn tree_in_cell(gen: &TerrainGenerator, gx: i64, gz: i64) -> Option<TreeCandidate> {
     let scale = gen.config().tree_density_scale;
     if scale <= 0.0 {
         return None;
     }
 
-    let h = hash2(gen.seed(), SALT_TREE_CELL, gx, gz);
-    let jx = ((h >> 8) as i64).rem_euclid(TREE_JITTER_RANGE);
-    let jz = ((h >> 16) as i64).rem_euclid(TREE_JITTER_RANGE);
+    let h_prob = hash2(gen.seed(), SALT_TREE_CELL, gx, gz);
+    let h_geom = mix64(h_prob ^ MIX_POS);
+    let jx = (h_geom % TREE_JITTER_RANGE).cast_signed();
+    let jz = ((h_geom >> 16) % TREE_JITTER_RANGE).cast_signed();
     let tx = gx * TREE_CELL_SIZE + jx;
     let tz = gz * TREE_CELL_SIZE + jz;
 
-    let biome = gen.biome_at_i64(tx, tz);
+    let (sy, biome) = gen.height_and_biome_i64(tx, tz);
     let base_prob = match biome {
         Biome::Forest => 0.45,
         Biome::Plains => 0.045,
@@ -318,16 +506,15 @@ pub(crate) fn tree_in_cell(gen: &TerrainGenerator, gx: i64, gz: i64) -> Option<T
     };
 
     let prob = (base_prob * scale).min(0.95);
-    if hash_to_unit_f64(h) >= prob {
+    if hash_to_unit_f64(h_prob) >= prob {
         return None;
     }
 
-    let sy = gen.height_at_i64(tx, tz);
     if sy <= gen.config().sea_level + 1 {
         return None;
     }
 
-    let trunk_height = 4 + (((h >> 24) % 3) as i32); // 4, 5, or 6 blocks
+    let trunk_height = 4 + (((h_geom >> 32) % 3) as i32); // 4, 5, or 6 blocks
     if sy + trunk_height + 2 > MAX_Y {
         return None;
     }
@@ -353,13 +540,14 @@ pub(crate) fn tree_in_cell(gen: &TerrainGenerator, gx: i64, gz: i64) -> Option<T
 }
 
 /// Returns `true` if any tree trunk or canopy (within +-2 blocks) covers `(wx, wz)`.
+#[allow(clippy::similar_names)]
 pub(crate) fn has_tree_overhang_at(gen: &TerrainGenerator, wx: i64, wz: i64) -> bool {
-    let min_gx = (wx - 2).div_euclid(TREE_CELL_SIZE);
-    let max_gx = (wx + 2).div_euclid(TREE_CELL_SIZE);
-    let min_gz = (wz - 2).div_euclid(TREE_CELL_SIZE);
-    let max_gz = (wz + 2).div_euclid(TREE_CELL_SIZE);
-    for gz in min_gz..=max_gz {
-        for gx in min_gx..=max_gx {
+    let grid_x_lo = (wx - 2).div_euclid(TREE_CELL_SIZE);
+    let grid_x_hi = (wx + 2).div_euclid(TREE_CELL_SIZE);
+    let grid_z_lo = (wz - 2).div_euclid(TREE_CELL_SIZE);
+    let grid_z_hi = (wz + 2).div_euclid(TREE_CELL_SIZE);
+    for gz in grid_z_lo..=grid_z_hi {
+        for gx in grid_x_lo..=grid_x_hi {
             if let Some(tree) = tree_in_cell(gen, gx, gz) {
                 if (tree.tx - wx).abs() <= 2 && (tree.tz - wz).abs() <= 2 {
                     return true;
@@ -371,7 +559,12 @@ pub(crate) fn has_tree_overhang_at(gen: &TerrainGenerator, wx: i64, wz: i64) -> 
 }
 
 /// Places all oak trees whose canopy or trunk overlaps chunk `(chunk_min_x, chunk_min_z)`.
-#[allow(clippy::too_many_lines)] // one cohesive tree-placement pass
+#[allow(
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::similar_names
+)]
 pub(crate) fn place_trees_in_column(
     gen: &TerrainGenerator,
     column: &mut ChunkColumn,
@@ -383,17 +576,17 @@ pub(crate) fn place_trees_in_column(
         return;
     }
 
-    let chunk_max_x = chunk_min_x + (SECTION_SIZE as i64) - 1;
-    let chunk_max_z = chunk_min_z + (SECTION_SIZE as i64) - 1;
+    let chunk_max_x = chunk_min_x + i64::try_from(SECTION_SIZE).unwrap_or(16) - 1;
+    let chunk_max_z = chunk_min_z + i64::try_from(SECTION_SIZE).unwrap_or(16) - 1;
 
     // Max oak canopy radius is 2 blocks, so evaluate all grid cells within ±2 blocks.
-    let min_gx = (chunk_min_x - 2).div_euclid(TREE_CELL_SIZE);
-    let max_gx = (chunk_max_x + 2).div_euclid(TREE_CELL_SIZE);
-    let min_gz = (chunk_min_z - 2).div_euclid(TREE_CELL_SIZE);
-    let max_gz = (chunk_max_z + 2).div_euclid(TREE_CELL_SIZE);
+    let grid_x_lo = (chunk_min_x - 2).div_euclid(TREE_CELL_SIZE);
+    let grid_x_hi = (chunk_max_x + 2).div_euclid(TREE_CELL_SIZE);
+    let grid_z_lo = (chunk_min_z - 2).div_euclid(TREE_CELL_SIZE);
+    let grid_z_hi = (chunk_max_z + 2).div_euclid(TREE_CELL_SIZE);
 
-    for gz in min_gz..=max_gz {
-        for gx in min_gx..=max_gx {
+    for gz in grid_z_lo..=grid_z_hi {
+        for gx in grid_x_lo..=grid_x_hi {
             let Some(tree) = tree_in_cell(gen, gx, gz) else {
                 continue;
             };
@@ -448,15 +641,15 @@ pub(crate) fn place_trees_in_column(
                             continue;
                         }
                         if radius == 2 && dx.abs() == 2 && dz.abs() == 2 {
-                            let bit = ((dx + 2) * 5 + (dz + 2) + i64::from(dy + 2) * 17) as u32;
-                            let trim_hash = mix64(tree.shape_hash ^ u64::from(bit));
+                            let bit = ((dx + 2) * 5 + (dz + 2) + i64::from(dy + 2) * 17) as u64;
+                            let trim_hash = mix64(tree.shape_hash ^ bit);
                             let trim_threshold = if dy == -1 { 3 } else { 2 }; // out of 4
                             if (trim_hash & 3) < trim_threshold {
                                 continue;
                             }
                         } else if dy == 0 && dx.abs() == 1 && dz.abs() == 1 {
-                            let bit = ((dx + 1) * 3 + (dz + 1)) as u32;
-                            let trim_hash = mix64(tree.shape_hash ^ u64::from(bit + 31));
+                            let bit = ((dx + 1) * 3 + (dz + 1)) as u64;
+                            let trim_hash = mix64(tree.shape_hash ^ (bit + 31));
                             if (trim_hash & 1) == 0 {
                                 continue;
                             }
