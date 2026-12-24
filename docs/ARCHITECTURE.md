@@ -70,6 +70,9 @@ unrelated stage.
 | Seed control (numeric/hex/text, random, history, typed entry) | Base plan had seeded generation; full UX added in the `zc-render` roast | Done in `zc-render` viewer; launcher/game reuse `parse_seed` |
 | Villages and villagers (structures, professions, trading) | Explicitly out of scope in FINAL-PLAN-V2; owner asked 2026-12-24 | Future `zc-structures` for village generation, villager AI/trading in `zc-entities` expansion |
 | GPUI launcher | Owner proposal 2026-12-24; GPUI is Apache-2.0, pre-1.0 | Separate `zc-launcher` binary after save/settings contracts exist; never a dependency of the game core |
+| Open-source resource pack + loader | Owner order 2026-12-24, R4b before physics; no Mojang assets | `zc-render` loader + bundled licence-safe pack; user packs loaded locally |
+| Commands (`/tp`, `/setblock`, `/fill`, `/time`, selectors) | Owner asked 2026-12-24; not in base crate map | Future `zc-commands` engine: parser, dispatcher, permissions, target selectors; chat, CLI, scripts, and command blocks are clients |
+| Command block | Owner asked 2026-12-24 | Block + block entity in `zc-behavior`/`zc-game` after redstone and block entities; impulse/chain/repeat and conditional modes staged |
 
 ## World invariants (locked)
 
