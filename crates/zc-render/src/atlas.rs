@@ -78,6 +78,29 @@ impl ProceduralAtlas {
     /// deterministically on the CPU.
     #[must_use]
     pub fn generate() -> Self {
+        let tiles: Vec<[[u8; 4]; 256]> = (0..BUILTIN_TILE_COUNT)
+            .map(|idx| {
+                let id = u16::try_from(idx).unwrap_or(0);
+                generate_tile(id)
+            })
+            .collect();
+        Self::from_tiles(&tiles)
+    }
+
+    /// Loads a folder resource pack (with per-tile procedural fallback) and
+    /// builds the complete mipmapped atlas.
+    pub fn from_resource_pack(
+        dir: &std::path::Path,
+    ) -> Result<
+        (Self, crate::resource_pack::ResourcePackSummary),
+        crate::resource_pack::ResourcePackError,
+    > {
+        crate::resource_pack::load_resource_pack(dir)
+    }
+
+    /// Builds a complete 28-tile mipmapped atlas from 28 `16×16` RGBA8 tile buffers.
+    #[must_use]
+    pub(crate) fn from_tiles(tiles: &[[[u8; 4]; 256]]) -> Self {
         let mut mip_levels: Vec<AtlasMipLevel> = (0..ATLAS_MIP_LEVELS)
             .map(|level| {
                 let width = ATLAS_WIDTH >> level;
@@ -91,12 +114,12 @@ impl ProceduralAtlas {
             })
             .collect();
 
-        for tile_idx in 0..BUILTIN_TILE_COUNT {
+        for (tile_idx, src_tile) in tiles.iter().enumerate().take(BUILTIN_TILE_COUNT) {
             let Ok(tile_id) = u16::try_from(tile_idx) else {
                 break;
             };
             let tile_u32 = u32::from(tile_id);
-            let mut base_tile = generate_tile(tile_id);
+            let mut base_tile = *src_tile;
 
             let is_cutout = tile_id == tiles::OAK_LEAVES;
             if is_cutout {
@@ -253,7 +276,7 @@ fn alpha_f32_to_u8(a: f32) -> u8 {
 }
 
 /// Fraction of pixels in `tile` that pass the `alpha >= 0.5` (`>= 128`) cutout test.
-fn cutout_coverage(tile: &[[u8; 4]]) -> f32 {
+pub(crate) fn cutout_coverage(tile: &[[u8; 4]]) -> f32 {
     if tile.is_empty() {
         return 0.0;
     }
@@ -328,7 +351,7 @@ fn dilate_transparent_rgb(tile: &mut [[u8; 4]], dim: usize) {
 
 /// Downsamples a square `dim×dim` tile by 2×2 in linear RGB space with
 /// alpha-weighted colour averaging and optional cutout alpha-coverage preservation.
-fn downsample_tile_2x2(
+pub(crate) fn downsample_tile_2x2(
     src: &[[u8; 4]],
     dim: usize,
     target_cutout_coverage: Option<f32>,
@@ -456,6 +479,11 @@ fn shade(base: [u8; 3], delta: i16, alpha: u8) -> [u8; 4] {
 }
 
 #[allow(clippy::too_many_lines)] // one match arm per tile pattern, kept together
+pub(crate) fn generate_tile_pixels(tile_id: u16) -> [[u8; 4]; 256] {
+    generate_tile(tile_id)
+}
+
+#[allow(clippy::too_many_lines)]
 fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
     let mut out = [[255u8, 0, 255, 255]; 256];
 

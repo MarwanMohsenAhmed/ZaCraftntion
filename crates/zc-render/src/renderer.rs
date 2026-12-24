@@ -239,8 +239,6 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// Initializes `wgpu`, configures the surface (`PresentMode::Fifo`, no MSAA),
-    /// generates and uploads the mipmapped procedural atlas, and compiles the 3 pipelines.
     /// Blocking wrapper around [`Renderer::new`] for native callers.
     ///
     /// Web callers must use [`Renderer::new`] and await it: blocking the
@@ -254,13 +252,39 @@ impl Renderer {
         pollster::block_on(Self::new(target, width, height, config))
     }
 
-    /// Initializes `wgpu` asynchronously; required on web, usable anywhere.
-    #[allow(clippy::too_many_lines)] // linear GPU setup sequence
+    /// Blocking native constructor with a caller-supplied atlas
+    /// (procedural or resource-pack, see `resource_pack`).
+    pub fn new_blocking_with_atlas(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+        config: RendererConfig,
+        atlas: &ProceduralAtlas,
+    ) -> Result<Self, RenderError> {
+        pollster::block_on(Self::new_with_atlas(target, width, height, config, atlas))
+    }
+
+    /// Initializes `wgpu` asynchronously with the procedural atlas;
+    /// required on web, usable anywhere.
     pub async fn new(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         width: u32,
         height: u32,
         config: RendererConfig,
+    ) -> Result<Self, RenderError> {
+        let atlas = ProceduralAtlas::generate();
+        Self::new_with_atlas(target, width, height, config, &atlas).await
+    }
+
+    /// Initializes `wgpu` asynchronously, uploads the supplied mipmapped
+    /// `atlas` (procedural or resource-pack), and compiles the 3 pipelines.
+    #[allow(clippy::too_many_lines)] // linear GPU setup sequence
+    pub async fn new_with_atlas(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+        config: RendererConfig,
+        atlas: &ProceduralAtlas,
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let surface = instance
@@ -358,8 +382,8 @@ impl Renderer {
             }],
         });
 
-        // Group 1: Mipmapped Procedural Atlas texture + crisp-near / trilinear-far sampler
-        let atlas = ProceduralAtlas::generate();
+        // Group 1: Mipmapped atlas texture (procedural or resource-pack)
+        // + crisp-near / trilinear-far sampler.
         let mip_count = atlas.mip_level_count();
         let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("procedural-atlas"),

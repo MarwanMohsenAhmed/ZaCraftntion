@@ -1,8 +1,9 @@
-//! `zc-render` — `wgpu` voxel renderer for the `ZaCraftntion` engine (R4a first picture).
+//! `zc-render` — `wgpu` voxel renderer for the `ZaCraftntion` engine (R4a + R4b).
 //!
 //! Consumes [`zc_meshing::SectionMesh`] geometry and renders opaque, cutout,
-//! translucent, and fluid passes with a CPU-mipmapped procedural 28-tile
-//! texture atlas (with alpha-coverage preservation for leaves), WGSL day/night
+//! translucent, and fluid passes with a CPU-mipmapped 28-tile texture atlas
+//! (procedural default or folder resource pack with per-tile procedural
+//! fallback and alpha-coverage preservation for leaves), WGSL day/night
 //! sky+block lighting, AO shading, distance fog, CPU frustum culling, fly
 //! camera, seed control, and binary P6 PPM screenshot capture.
 //!
@@ -35,6 +36,7 @@ pub mod atlas;
 pub mod camera;
 pub mod cli;
 pub mod renderer;
+pub mod resource_pack;
 pub mod screenshot;
 pub mod sections;
 
@@ -53,6 +55,10 @@ pub use cli::{
 pub use renderer::{
     sky_color_for_day_factor, vertex_buffer_layout, AdapterSummary, FrameStats, RenderError,
     Renderer, RendererConfig, DEPTH_FORMAT, SHADER_SOURCE, VERTEX_ATTRIBUTES,
+};
+pub use resource_pack::{
+    load_resource_pack, tile_id_by_name, tile_name, ResourcePackError, ResourcePackManifest,
+    ResourcePackSummary, MANIFEST_FILENAME, MAX_TILE_SIZE, TILE_NAMES,
 };
 pub use screenshot::{encode_ppm_p6, padded_bytes_per_row, try_encode_ppm_p6, write_ppm_p6};
 pub use sections::{SectionBookkeeping, SectionMeta, VisiblePlan, WorldGeometryStats};

@@ -2,10 +2,10 @@
 
 ## 1. Purpose and Non-Goals
 
-`zc-render` is the `wgpu`-based voxel renderer for ZaCraftntion (R4a: first picture). It owns:
+`zc-render` is the `wgpu`-based voxel renderer for ZaCraftntion (R4a: first picture + R4b: resource-pack loader). It owns:
 - `wgpu` instance/surface/adapter/device setup, depth buffer (`Depth32Float`), and resize/suboptimal/surface-loss recovery (`Renderer`, `RendererConfig`, `AdapterSummary`, `RenderError`).
 - Exact 28-byte vertex layout matching `zc-meshing`'s `Vertex` contract (`VERTEX_ATTRIBUTES`, `vertex_buffer_layout`).
-- Procedural in-code 28-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×4` grid of `32×32` cells = `256×128` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`).
+- 28-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×4` grid of `32×32` cells = `256×128` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`), populated either procedurally (default) or from a folder resource pack (`load_resource_pack`, `ProceduralAtlas::from_resource_pack`) with per-tile procedural fallback.
 - Three render pipelines executed in a single render pass: `Opaque` (depth write on), `Cutout` (alpha-test `discard`, depth write on), and `Translucent` + `Fluid` (depth write off, alpha blend, back-to-front sorted).
 - WGSL shader (`SHADER_SOURCE`) with directional face shading, AO curve, day/night sky light + warm block light (clamped to `1.0`), emissive boost, linearized tint channels, dynamic atlas padding, and sky-matched distance fog.
 - Right-handed Y-up fly camera (`Camera`, `CameraInput`) with `NaN`/`Inf` resilience, Gribb-Hartmann 6-plane frustum culling (`Frustum`, `SectionAabb`), and CPU-side section bookkeeping (`SectionBookkeeping`, `VisiblePlan`, `WorldGeometryStats`, `FrameStats`).
@@ -16,7 +16,7 @@
 - World truth, chunk storage, or dirty tracking (`zc-world`).
 - Terrain generation (`zc-terrain`) or light propagation (`zc-lighting`) — those are dev-dependencies of `examples/viewer.rs` only, never runtime dependencies of `zc-render`.
 - Physics, collision, block breaking/placing, HUD text rendering, entities, audio, or Replay Studio (`zc-physics`, `zc-sim`, `zc-game`, `zc-replay`).
-- Shadow maps, animated water UVs, resource-pack loading, biome tint palettes, or post-processing bloom/tone-mapping (deferred to later stages).
+- Shadow maps, animated water/lava UVs, biome tint palettes, or post-processing bloom/tone-mapping (deferred to later stages).
 
 ## 2. Dependencies
 
@@ -32,6 +32,7 @@
 | `glam` | `=0.34.4` | MIT OR Apache-2.0 | `Vec3`, `Vec4`, `Mat4` math for camera and frustum culling (locked by `ARCHITECTURE.md`). |
 | `bytemuck` | `=1.25.2` (`derive`) | Zlib OR Apache-2.0 OR MIT | Zero-copy `&[u8]` uniform and `u32` index slice casting under `#![forbid(unsafe_code)]`. |
 | `pollster` | `=1.0.3` | MIT OR Apache-2.0 | Minimal single-thread `block_on` for adapter/device creation and screenshot map readback. |
+| `png` | `=0.18.1` | MIT OR Apache-2.0 | Pure-Rust PNG decoder (`image-rs`) for R4b resource-pack tile loading; smallest justified dependency with no image-processing framework. |
 
 ### Dev-Dependencies (Tests & `examples/viewer.rs` Only)
 - `winit = "=0.30.13"` (Apache-2.0) — windowing and input loop for `examples/viewer.rs` (`raw-window-handle` 0.6 unified with `wgpu 31.0.1`).
@@ -66,6 +67,27 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
 - **4 CPU-generated mip levels** (`ATLAS_MIP_LEVELS = 4`): `256×128` (pad 8), `128×64` (pad 4), `64×32` (pad 2), `32×16` (pad 1). Every mip maintains an integer cell size and at least `1px` extruded gutter for zero cross-tile bleed.
 - **Sampler:** `mag_filter: Nearest` (crisp up-close voxel pixels), `min_filter: Linear`, `mipmap_filter: Linear`, `AddressMode::ClampToEdge`.
 - **Leaf cutout quality:** Transparent holes in `OAK_LEAVES` are RGB-dilated from opaque leaf neighbors before downsampling (preventing black fringes under linear filtering), and each mip level applies binary-search alpha scaling (`[0.5, 4.0]`) to preserve base-level `alpha >= 128` cutout coverage.
+
+### Resource-Pack Format, Resize Policy & Bundled CC0 Pack (R4b)
+- **Folder layout:** A resource pack is a directory containing `pack.toml` and relative PNG tile files (no external TOML/serde crate; parsed directly by `ResourcePackManifest::parse`).
+  ```toml
+  [pack]
+  name = "Kenney Voxel Pack (CC0)"
+  license = "CC0-1.0"
+  author = "Kenney Vleugels (Kenney, https://kenney.nl)"
+  source = "https://kenney.nl/assets/voxel-pack"
+
+  [tiles]
+  stone = "tiles/stone.png"
+  oak_leaves = "tiles/leaves_transparent.png"
+  ```
+- **Per-tile procedural fallback:** Any of the 28 canonical tile names (`TILE_NAMES`: `missing`, `stone`, `dirt`, `grass_top`, `grass_side`, `sand`, `gravel`, `bedrock`, `cobblestone`, `oak_log_end`, `oak_log_side`, `oak_leaves`, `oak_planks`, `glass`, `water`, `lava`, `coal_ore`, `iron_ore`, `gold_ore`, `diamond_ore`, `torch_top`, `torch_side`, `torch_bottom`, `lantern_cap`, `lantern_side`, `glowstone`, `redstone_lamp_off`, `redstone_lamp_on`) omitted from `[tiles]` falls back seamlessly to `ProceduralAtlas::generate()`.
+- **Resize / downscale policy:**
+  - `16×16` native PNGs are loaded verbatim (exact 1:1 pixel fidelity).
+  - Larger square power-of-two PNGs (`32×32`, `64×64`, `128×128`, `256×256` up to `MAX_TILE_SIZE = 256`) are iteratively 2×2 box-downsampled in linear RGB space with alpha-weighted colour averaging (and cutout alpha-coverage preservation for `oak_leaves`).
+  - Non-square PNGs, dimensions `< 16×16`, non-power-of-two sizes, and dimensions `> 256×256` are rejected with `ResourcePackError::UnsupportedTileSize`.
+  - Path traversal (`..`, absolute paths, backslashes) is rejected with `ResourcePackError::InvalidTilePath`.
+- **Bundled default pack:** `crates/zc-render/assets/packs/kenney-voxel-cc0/` bundles 17 unmodified `128×128` CC0-1.0 PNG tiles from **Kenney Voxel Pack** by Kenney Vleugels (`https://kenney.nl/assets/voxel-pack`, licence `https://creativecommons.org/publicdomain/zero/1.0/`) alongside verbatim `LICENSE` and `CREDITS.md` (11 unmapped tiles fall back procedurally). The viewer still defaults to the procedural atlas unless `--resource-pack <dir>` is passed.
 
 ### WGSL Lighting, Tints & Fog Formula
 - `face_shade`: `Up = 1.00`, `Down = 0.50`, `South/North = 0.80`, `East/West = 0.65`.
@@ -131,6 +153,7 @@ pub struct AtlasMipLevel { pub level: u32, pub width: u32, pub height: u32, pub 
 pub struct ProceduralAtlas { pub width: u32, pub height: u32, pub tile_count: usize, pub pixels: Vec<u8> /* + private mips */ }
 impl ProceduralAtlas {
     pub fn generate() -> Self;
+    pub fn from_resource_pack(dir: &Path) -> Result<(Self, ResourcePackSummary), ResourcePackError>;
     pub fn mip_levels(&self) -> &[AtlasMipLevel];
     pub fn mip_level_count(&self) -> u32;
     pub fn tile_pixel(&self, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
@@ -185,6 +208,7 @@ pub enum RenderError { CreateSurface(String), NoAdapter, RequestDevice(String), 
 pub struct Renderer { /* private */ }
 impl Renderer {
     pub fn new_blocking(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig) -> Result<Self, RenderError>;
+    pub fn new_blocking_with_atlas(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig, atlas: &ProceduralAtlas) -> Result<Self, RenderError>;
     pub fn adapter_summary(&self) -> &AdapterSummary;
     pub const fn config(&self) -> RendererConfig;
     pub fn set_config(&mut self, config: RendererConfig);
@@ -199,7 +223,17 @@ impl Renderer {
     pub fn save_screenshot_ppm(&mut self, path: &Path, camera: &Camera, day_factor: f32) -> Result<(), RenderError>;
 }
 
-pub struct ViewerArgs { pub seed: u64, pub seed_label: Option<String>, pub radius: u32, pub width: u32, pub height: u32, pub show_help: bool }
+pub const MANIFEST_FILENAME: &str = "pack.toml";
+pub const MAX_TILE_SIZE: u32 = 256;
+pub const TILE_NAMES: [&str; 28];
+pub fn tile_id_by_name(name: &str) -> Option<u16>;
+pub fn tile_name(tile_id: u16) -> Option<&'static str>;
+pub fn load_resource_pack(dir: &Path) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError>;
+pub struct ResourcePackManifest { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub tiles: BTreeMap<u16, String> }
+pub struct ResourcePackSummary { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub replaced_count: usize, pub fallback_count: usize, pub replaced_tiles: [bool; 28] }
+pub enum ResourcePackError { Io { .. }, ManifestSyntax { .. }, MissingManifestField(&'static str), UnknownTileName { .. }, DuplicateTile { .. }, InvalidTilePath { .. }, PngDecode { .. }, UnsupportedTileSize { .. } }
+
+pub struct ViewerArgs { pub seed: u64, pub radius: u32, pub width: u32, pub height: u32, pub resource_pack: Option<PathBuf>, pub show_help: bool }
 pub struct CliError { pub message: String }
 pub struct SeedController { /* private: current, label, history, editing, edit_buffer, status */ }
 impl SeedController {
@@ -236,11 +270,14 @@ cargo run --release -p zc-render --example viewer -- --seed 0xDEADBEEF --radius 
 # Deterministic text seed (FNV-1a 64-bit hashed to u64)
 cargo run --release -p zc-render --example viewer -- --seed "alpine-lake"
 
+# Load bundled Kenney CC0 resource pack
+cargo run --release -p zc-render --example viewer -- --resource-pack crates/zc-render/assets/packs/kenney-voxel-cc0
+
 # Equals syntax and help
 cargo run --release -p zc-render --example viewer -- --seed=forest-valley --radius=2
 cargo run --release -p zc-render --example viewer -- --help
 ```
-Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <1..=6>` (default `3` = 7×7 chunks; try `--radius 2` if FPS is low), `--width <320..=7680>` (default `1280`), `--height <240..=4320>` (default `720`), `-h`/`--help`.
+Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <1..=6>` (default `3` = 7×7 chunks; try `--radius 2` if FPS is low), `--width <320..=7680>` (default `1280`), `--height <240..=4320>` (default `720`), `--resource-pack <dir>` (folder pack with `pack.toml`; default remains procedural), `-h`/`--help`. Startup logs print the active pack name, licence, and replaced vs procedural fallback tile counts.
 
 ### In-Window Controls
 - **Left-drag mouse:** Look around (pitch clamped to `±89°`, HiDPI-normalized)
@@ -275,7 +312,7 @@ Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <
 
 ## 7. Testing
 
-CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-test (**16 integration tests + 1 doc-test = 17 tests, all passing** without a GPU):
+CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-test (**23 integration tests + 1 doc-test = 24 tests, all passing** without a GPU):
 1. `test_01_vertex_layout_matches_meshing_contract` — verifies 28-byte stride, offsets `0/12/20/24`, formats, and little-endian byte packing.
 2. `test_02_camera_movement_pitch_clamp_and_matrices` — verifies forward/right basis, `±89°` pitch clamp, sprint movement, and finite matrices (including degenerate aspect).
 3. `test_03_frustum_culling_front_back_and_edges` — verifies in-front drawn, containing kept, behind/side culled, near-plane straddling kept conservatively.
@@ -292,10 +329,17 @@ CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-t
 14. `test_14_camera_nan_inf_resilience_and_speed_clamping` — verifies `NaN`/`Inf` resilience in `Camera::new`, `rotate`, `adjust_speed`, and `projection_matrix`.
 15. `test_15_screenshot_try_encode_bounds_and_rgba_path` — verifies `try_encode_ppm_p6` error paths, RGBA pass-through, and saturating `padded_bytes_per_row`.
 16. `test_16_section_bookkeeping_clear_tie_breaking_and_config_bounds` — verifies `clear`, deterministic distance tie-breaking, and `RendererConfig` fog defaults.
+17. `test_17_resource_pack_manifest_parse_and_errors` — verifies `pack.toml` parsing, comments, optional fields, missing required fields, unknown/duplicate tiles, and path-traversal rejection.
+18. `test_18_resource_pack_fallback_and_native_16x16_exactness` — verifies native `16×16` byte-exact loading and bit-identical procedural fallback for all 27 unmapped tiles across all mips.
+19. `test_19_resource_pack_bad_png_and_wrong_size_errors` — verifies typed `PngDecode` error on corrupt PNGs and `UnsupportedTileSize` on `1×1`, `16×32`, `24×24`, and `512×512` tiles.
+20. `test_20_resource_pack_downsampling_and_alpha_preservation_leaves_glass` — verifies `32×32 -> 16×16` linear-RGB box downsampling, leaf cutout alpha preservation, neighbor RGB dilation, mip coverage preservation, and glass translucency.
+21. `test_21_resource_pack_mip_chain_padding_and_zero_bleed` — verifies all 4 mip levels (`8/4/2/1` pads) remain bleed-free with contrasting loaded tiles.
+22. `test_22_bundled_kenney_cc0_pack_loads_cleanly` — verifies the bundled `kenney-voxel-cc0` pack (`17` replaced, `11` fallback, leaf cutout + glass transparency, fallback equality).
+23. `test_23_cli_resource_pack_flag_parsing_and_help` — verifies `--resource-pack <dir>`, `--resource-pack=<dir>`, empty/missing value errors, and `--help` text.
 
 ## 8. Known Limits and Extension Points
 
-- **Known limits (R4a):** No shadows, no animated water, no resource-pack loader, no per-quad translucent sorting within a section (section-level back-to-front only), no block interaction or collision, no HUD text overlay (seed & stats live in window title + console).
+- **Known limits (R4a/R4b):** No shadows, no animated water/lava strips, no per-tile untinted flag for pre-tinted third-party grass/leaves, no per-quad translucent sorting within a section (section-level back-to-front only), no block interaction or collision, no HUD text overlay (seed & stats live in window title + console).
 - **What `zc-game` may rely on:**
   - `Renderer` is decoupled from `winit` (accepts any `wgpu::SurfaceTarget<'static>`).
   - `upload_section` / `remove_section` / `clear_sections` / `contains_section` support incremental dirty-section streaming from `World::consume_dirty()` with in-place GPU buffer reuse.

@@ -1,6 +1,6 @@
 [package]
 name = "zc-render"
-description = "wgpu voxel renderer for ZaCraftntion (R4a first picture)"
+description = "wgpu voxel renderer for ZaCraftntion (R4a first picture + R4b resource-pack loader)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,6 +14,8 @@ wgpu = "=31.0.1"
 glam = "=0.34.4"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
 pollster = "=1.0.3"
+# Pure-Rust PNG decoder (MIT OR Apache-2.0) for R4b resource-pack tile loading.
+png = "=0.18.1"
 
 [dev-dependencies]
 zc-lighting = { path = "../zc-lighting" }

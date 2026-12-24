@@ -27,13 +27,16 @@ use zc_lighting::LightEngine;
 use zc_meshing::Mesher;
 use zc_registry::Registry;
 use zc_render::{
-    Camera, CameraInput, FrameStats, Renderer, RendererConfig, SeedController, ViewerArgs,
+    load_resource_pack, Camera, CameraInput, FrameStats, ProceduralAtlas, Renderer, RendererConfig,
+    ResourcePackSummary, SeedController, ViewerArgs,
 };
 use zc_terrain::{TerrainConfig, TerrainGenerator};
 use zc_world::{ChunkPos, World, SECTION_COUNT};
 
 struct ViewerApp {
     args: ViewerArgs,
+    atlas: ProceduralAtlas,
+    pack_summary: Option<ResourcePackSummary>,
     registry: Registry,
     seeds: SeedController,
     window: Option<Arc<Window>>,
@@ -57,11 +60,17 @@ struct ViewerApp {
 }
 
 impl ViewerApp {
-    fn new(args: ViewerArgs) -> Self {
+    fn new(
+        args: ViewerArgs,
+        atlas: ProceduralAtlas,
+        pack_summary: Option<ResourcePackSummary>,
+    ) -> Self {
         let now = Instant::now();
         Self {
             seeds: SeedController::new(args.seed),
             args,
+            atlas,
+            pack_summary,
             registry: Registry::builtin(),
             window: None,
             renderer: None,
@@ -250,13 +259,30 @@ impl ApplicationHandler for ViewerApp {
 
         let phys = window.inner_size();
         let cfg = RendererConfig::for_chunk_radius(self.args.radius);
-        match Renderer::new_blocking(Arc::clone(&window), phys.width, phys.height, cfg) {
+        match Renderer::new_blocking_with_atlas(
+            Arc::clone(&window),
+            phys.width,
+            phys.height,
+            cfg,
+            &self.atlas,
+        ) {
             Ok(renderer) => {
                 let info = renderer.adapter_summary();
                 println!(
-                    "ZaCraftntion R4a Viewer | Adapter: {} | Backend: {} | Type: {} | Format: {}",
+                    "ZaCraftntion R4b Viewer | Adapter: {} | Backend: {} | Type: {} | Format: {}",
                     info.name, info.backend, info.device_type, info.surface_format
                 );
+                if let Some(pack) = &self.pack_summary {
+                    println!(
+                        "Resource pack: {} | Licence: {} | Tiles: {} replaced, {} procedural fallback",
+                        pack.name, pack.license, pack.replaced_count, pack.fallback_count
+                    );
+                } else {
+                    println!(
+                        "Resource pack: procedural default (0 replaced, {} procedural)",
+                        self.atlas.tile_count
+                    );
+                }
                 Self::print_controls();
                 self.renderer = Some(renderer);
                 self.window = Some(window);
@@ -537,7 +563,22 @@ fn main() -> ExitCode {
     };
     event_loop.set_control_flow(ControlFlow::Poll);
 
-    let mut app = ViewerApp::new(args);
+    let (atlas, pack_summary) = if let Some(ref pack_dir) = args.resource_pack {
+        match load_resource_pack(pack_dir) {
+            Ok((loaded, summary)) => (loaded, Some(summary)),
+            Err(err) => {
+                eprintln!(
+                    "Error: failed to load resource pack '{}': {err}",
+                    pack_dir.display()
+                );
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        (ProceduralAtlas::generate(), None)
+    };
+
+    let mut app = ViewerApp::new(args, atlas, pack_summary);
     if let Err(e) = event_loop.run_app(&mut app) {
         eprintln!("Error: event loop terminated with error: {e}");
         return ExitCode::FAILURE;

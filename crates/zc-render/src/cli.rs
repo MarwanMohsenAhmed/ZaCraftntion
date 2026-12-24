@@ -8,6 +8,7 @@
 //!   hashed with 64-bit FNV-1a (`offset = 0xcbf29ce484222325`, `prime = 0x0100000001b3`).
 
 use std::fmt;
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Default world seed matching the terrain/meshing benchmark seed.
@@ -76,7 +77,7 @@ pub fn parse_seed(input: &str) -> Result<u64, CliError> {
 }
 
 /// Parsed CLI configuration for `examples/viewer.rs`.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewerArgs {
     /// World generation seed.
     pub seed: u64,
@@ -86,6 +87,8 @@ pub struct ViewerArgs {
     pub width: u32,
     /// Initial window height in pixels.
     pub height: u32,
+    /// Optional folder resource-pack directory (`--resource-pack <dir>`).
+    pub resource_pack: Option<PathBuf>,
     /// If true, `--help` / `-h` was requested.
     pub show_help: bool,
 }
@@ -97,6 +100,7 @@ impl Default for ViewerArgs {
             radius: DEFAULT_RADIUS,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
+            resource_pack: None,
             show_help: false,
         }
     }
@@ -130,6 +134,8 @@ Options:
   --radius <u32>     Chunk radius around spawn, clamped to 1..=6 (default 3 = 7x7)
   --width <u32>      Window width in pixels (default 1280, range 320..=7680)
   --height <u32>     Window height in pixels (default 720, range 240..=4320)
+  --resource-pack <dir>
+                     Folder resource pack with pack.toml (default: procedural)
   -h, --help         Show this help message
 
 Seed examples:
@@ -146,6 +152,7 @@ In-window seed controls:
     /// Parses CLI arguments (excluding `argv[0]`).
     ///
     /// Supports both `--flag value` and `--flag=value` forms.
+    #[allow(clippy::too_many_lines)] // single flat CLI flag dispatch match
     pub fn parse<I, S>(args: I) -> Result<Self, CliError>
     where
         I: IntoIterator<Item = S>,
@@ -230,6 +237,23 @@ In-window seed controls:
                         });
                     }
                     out.height = parsed;
+                }
+                "--resource-pack" => {
+                    let owned_val;
+                    let val = if let Some(v) = inline_val {
+                        v
+                    } else {
+                        owned_val = iter.next().ok_or_else(|| CliError {
+                            message: "missing value for --resource-pack".to_owned(),
+                        })?;
+                        owned_val.as_ref()
+                    };
+                    if val.trim().is_empty() {
+                        return Err(CliError {
+                            message: "--resource-pack directory path cannot be empty".to_owned(),
+                        });
+                    }
+                    out.resource_pack = Some(PathBuf::from(val));
                 }
                 other => {
                     return Err(CliError {

@@ -804,3 +804,470 @@ fn test_16_section_bookkeeping_clear_tie_breaking_and_config_bounds() {
         sky_color_for_day_factor(1.0)
     );
 }
+
+// --- R4b Resource-Pack Loader Tests ---
+
+struct TempPackDir {
+    path: std::path::PathBuf,
+}
+
+impl TempPackDir {
+    fn new(label: &str) -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        let path = std::env::temp_dir().join(format!("zc_render_r4b_{label}_{pid}_{id}"));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("create temp pack dir");
+        Self { path }
+    }
+
+    fn write_file(&self, rel: &str, bytes: &[u8]) {
+        let full = self.path.join(rel);
+        if let Some(parent) = full.parent() {
+            std::fs::create_dir_all(parent).expect("create parent dirs");
+        }
+        std::fs::write(&full, bytes).expect("write test file");
+    }
+
+    fn write_rgba_png(&self, rel: &str, width: u32, height: u32, rgba: &[u8]) {
+        let mut out = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut out, width, height);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header().expect("write PNG header");
+            writer.write_image_data(rgba).expect("write PNG data");
+        }
+        self.write_file(rel, &out);
+    }
+}
+
+impl Drop for TempPackDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+// 17. Manifest parsing: valid pack.toml, comments, optional fields, and typed error paths.
+#[test]
+fn test_17_resource_pack_manifest_parse_and_errors() {
+    use zc_render::{
+        tile_id_by_name, tile_name, ResourcePackError, ResourcePackManifest, TILE_NAMES,
+    };
+
+    assert_eq!(TILE_NAMES.len(), BUILTIN_TILE_COUNT);
+    for idx in 0..BUILTIN_TILE_COUNT {
+        let id = u16::try_from(idx).expect("small index");
+        let name = tile_name(id).expect("every builtin tile has a name");
+        assert_eq!(tile_id_by_name(name), Some(id));
+    }
+
+    let valid = r#"
+        # Comment line
+        [pack]
+        name = "Test Pack" # inline comment
+        license = "CC0-1.0"
+        author = "Alice"
+        source = "https://example.org/pack"
+
+        [tiles]
+        stone = "tiles/stone.png"
+        oak_leaves = "tiles/leaves.png"
+    "#;
+    let parsed = ResourcePackManifest::parse(valid).expect("valid manifest parses");
+    assert_eq!(parsed.name, "Test Pack");
+    assert_eq!(parsed.license, "CC0-1.0");
+    assert_eq!(parsed.author.as_deref(), Some("Alice"));
+    assert_eq!(parsed.source.as_deref(), Some("https://example.org/pack"));
+    assert_eq!(parsed.tiles.len(), 2);
+    assert_eq!(
+        parsed.tiles.get(&tiles::STONE).map(String::as_str),
+        Some("tiles/stone.png")
+    );
+
+    // Missing required fields.
+    assert!(matches!(
+        ResourcePackManifest::parse("[pack]\nlicense = \"CC0-1.0\"\n"),
+        Err(ResourcePackError::MissingManifestField("name"))
+    ));
+    assert!(matches!(
+        ResourcePackManifest::parse("[pack]\nname = \"NoLic\"\n"),
+        Err(ResourcePackError::MissingManifestField("license"))
+    ));
+
+    // Unknown tile name.
+    assert!(matches!(
+        ResourcePackManifest::parse(
+            "[pack]\nname = \"A\"\nlicense = \"CC0\"\n[tiles]\nnot_a_tile = \"a.png\"\n"
+        ),
+        Err(ResourcePackError::UnknownTileName { .. })
+    ));
+
+    // Duplicate tile entry.
+    assert!(matches!(
+        ResourcePackManifest::parse(
+            "[pack]\nname = \"A\"\nlicense = \"CC0\"\n[tiles]\nstone = \"a.png\"\nstone = \"b.png\"\n"
+        ),
+        Err(ResourcePackError::DuplicateTile { .. })
+    ));
+
+    // Path traversal / absolute path / backslash rejected.
+    for bad_path in ["../outside.png", "/etc/passwd", "tiles\\\\stone.png", ""] {
+        let src =
+            format!("[pack]\nname = \"A\"\nlicense = \"CC0\"\n[tiles]\nstone = \"{bad_path}\"\n");
+        let res = ResourcePackManifest::parse(&src);
+        assert!(
+            matches!(res, Err(ResourcePackError::InvalidTilePath { .. })),
+            "expected InvalidTilePath for '{bad_path}', got {res:?}"
+        );
+    }
+}
+
+// 18. Per-tile procedural fallback & native 16x16 exact RGBA loading.
+#[test]
+fn test_18_resource_pack_fallback_and_native_16x16_exactness() {
+    use zc_render::load_resource_pack;
+
+    let dir = TempPackDir::new("fallback");
+    dir.write_file(
+        "pack.toml",
+        b"[pack]\nname = \"Single Tile\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"tiles/stone.png\"\n",
+    );
+
+    let mut stone_rgba = Vec::with_capacity(16 * 16 * 4);
+    for y in 0..16u8 {
+        for x in 0..16u8 {
+            stone_rgba.extend_from_slice(&[x * 16, y * 16, 42, 255]);
+        }
+    }
+    dir.write_rgba_png("tiles/stone.png", 16, 16, &stone_rgba);
+
+    let (atlas, summary) = load_resource_pack(&dir.path).expect("pack loads");
+    assert_eq!(summary.name, "Single Tile");
+    assert_eq!(summary.license, "CC0-1.0");
+    assert_eq!(summary.replaced_count, 1);
+    assert_eq!(summary.fallback_count, BUILTIN_TILE_COUNT - 1);
+    assert!(summary.is_tile_replaced(tiles::STONE));
+    assert!(!summary.is_tile_replaced(tiles::DIRT));
+
+    // Replaced stone tile matches byte-for-byte.
+    for y in 0..16u32 {
+        for x in 0..16u32 {
+            let expected = [
+                u8::try_from(x * 16).unwrap(),
+                u8::try_from(y * 16).unwrap(),
+                42,
+                255,
+            ];
+            assert_eq!(atlas.tile_pixel(tiles::STONE, x, y), expected);
+        }
+    }
+
+    // All other 27 tiles match ProceduralAtlas::generate() bit-for-bit across all mips.
+    let baseline = ProceduralAtlas::generate();
+    for tile_idx in 0..BUILTIN_TILE_COUNT {
+        let tile_id = u16::try_from(tile_idx).unwrap();
+        if tile_id == tiles::STONE {
+            continue;
+        }
+        for level in 0..ATLAS_MIP_LEVELS {
+            let dim = TILE_SIZE >> level;
+            for y in 0..dim {
+                for x in 0..dim {
+                    assert_eq!(
+                        atlas.tile_mip_pixel(level, tile_id, x, y),
+                        baseline.tile_mip_pixel(level, tile_id, x, y),
+                        "fallback mismatch on tile {tile_id} mip {level} ({x},{y})"
+                    );
+                }
+            }
+        }
+    }
+}
+
+// 19. Bad PNG & unsupported tile size errors.
+#[test]
+fn test_19_resource_pack_bad_png_and_wrong_size_errors() {
+    use zc_render::{load_resource_pack, ResourcePackError};
+
+    // Corrupt PNG bytes.
+    let bad_png_dir = TempPackDir::new("bad_png");
+    bad_png_dir.write_file(
+        "pack.toml",
+        b"[pack]\nname = \"BadPng\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"corrupt.png\"\n",
+    );
+    bad_png_dir.write_file("corrupt.png", b"not a valid png header at all");
+    let err = load_resource_pack(&bad_png_dir.path).unwrap_err();
+    assert!(
+        matches!(err, ResourcePackError::PngDecode { .. }),
+        "expected PngDecode, got {err:?}"
+    );
+
+    // Unsupported sizes: 1x1 (too small), 16x32 (non-square), 24x24 (non-PoT), 512x512 (too large).
+    for (w, h) in [(1u32, 1u32), (16, 32), (24, 24), (512, 512)] {
+        let sz_dir = TempPackDir::new(&format!("size_{w}x{h}"));
+        sz_dir.write_file(
+            "pack.toml",
+            b"[pack]\nname = \"BadSize\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"tile.png\"\n",
+        );
+        let rgba = vec![128u8; (w * h * 4) as usize];
+        sz_dir.write_rgba_png("tile.png", w, h, &rgba);
+        let res = load_resource_pack(&sz_dir.path);
+        assert!(
+            matches!(
+                res,
+                Err(ResourcePackError::UnsupportedTileSize {
+                    width,
+                    height,
+                    ..
+                }) if width == w && height == h
+            ),
+            "expected UnsupportedTileSize({w}x{h}), got {res:?}"
+        );
+    }
+}
+
+// 20. Power-of-two downsampling & alpha preservation for leaves (cutout + dilation + mips) and glass.
+#[test]
+fn test_20_resource_pack_downsampling_and_alpha_preservation_leaves_glass() {
+    use zc_render::load_resource_pack;
+
+    let dir = TempPackDir::new("alpha_downsample");
+    dir.write_file(
+        "pack.toml",
+        b"[pack]\nname = \"AlphaTest\"\nlicense = \"CC0-1.0\"\n[tiles]\noak_leaves = \"leaves32.png\"\nglass = \"glass32.png\"\n",
+    );
+
+    // 32x32 leaves: 4x4 block checkerboard of opaque green (40, 180, 60, 255) and transparent black (0, 0, 0, 0).
+    let mut leaves32 = vec![0u8; 32 * 32 * 4];
+    for y in 0..32usize {
+        for x in 0..32usize {
+            let idx = (y * 32 + x) * 4;
+            let hole = ((x / 4) + (y / 4)).is_multiple_of(2) && (x % 4) < 2 && (y % 4) < 2;
+            if hole {
+                leaves32[idx..idx + 4].copy_from_slice(&[0, 0, 0, 0]);
+            } else {
+                leaves32[idx..idx + 4].copy_from_slice(&[40, 180, 60, 255]);
+            }
+        }
+    }
+    dir.write_rgba_png("leaves32.png", 32, 32, &leaves32);
+
+    // 32x32 glass: opaque cyan frame (2px wide at 32x32 -> 1px at 16x16), translucent interior (alpha=48).
+    let mut glass32 = vec![0u8; 32 * 32 * 4];
+    for y in 0..32usize {
+        for x in 0..32usize {
+            let idx = (y * 32 + x) * 4;
+            let border = x < 2 || y < 2 || x >= 30 || y >= 30;
+            if border {
+                glass32[idx..idx + 4].copy_from_slice(&[200, 230, 245, 240]);
+            } else {
+                glass32[idx..idx + 4].copy_from_slice(&[200, 230, 245, 48]);
+            }
+        }
+    }
+    dir.write_rgba_png("glass32.png", 32, 32, &glass32);
+
+    let (atlas, _) = load_resource_pack(&dir.path).expect("32x32 alpha pack loads");
+
+    // Leaves: must retain cutout holes (alpha == 0) AND opaque pixels, AND dilate RGB into holes (no black halo).
+    let mut leaf_holes = 0usize;
+    let mut leaf_opaque = 0usize;
+    for y in 0..16 {
+        for x in 0..16 {
+            let px = atlas.tile_pixel(tiles::OAK_LEAVES, x, y);
+            if px[3] == 0 {
+                leaf_holes += 1;
+                assert!(
+                    px[1] > 100,
+                    "transparent leaf hole at ({x},{y}) should have dilated green RGB, got {px:?}"
+                );
+            } else if px[3] >= 128 {
+                leaf_opaque += 1;
+            }
+        }
+    }
+    assert!(leaf_holes > 0, "downsampled leaves must keep cutout holes");
+    assert!(
+        leaf_opaque > 100,
+        "downsampled leaves must keep solid pixels"
+    );
+
+    // Cutout coverage stays reasonable across all 4 mip levels.
+    let base_cov = leaf_opaque as f32 / 256.0;
+    for level in 1..ATLAS_MIP_LEVELS {
+        let dim = TILE_SIZE >> level;
+        let mut passing = 0usize;
+        for y in 0..dim {
+            for x in 0..dim {
+                if atlas.tile_mip_pixel(level, tiles::OAK_LEAVES, x, y)[3] >= 128 {
+                    passing += 1;
+                }
+            }
+        }
+        let cov = passing as f32 / (dim * dim) as f32;
+        assert!(
+            (cov - base_cov).abs() <= 0.25,
+            "mip {level} leaf coverage drifted too far: {cov} vs base {base_cov}"
+        );
+    }
+
+    // Glass: border high alpha, interior low alpha (~48).
+    assert!(atlas.tile_pixel(tiles::GLASS, 0, 0)[3] >= 220);
+    assert!(atlas.tile_pixel(tiles::GLASS, 8, 8)[3] <= 64);
+}
+
+// 21. Mip chain & extruded border padding remain bleed-free with loaded resource-pack tiles.
+#[test]
+fn test_21_resource_pack_mip_chain_padding_and_zero_bleed() {
+    use zc_render::load_resource_pack;
+
+    let dir = TempPackDir::new("mips");
+    dir.write_file(
+        "pack.toml",
+        b"[pack]\nname = \"MipCheck\"\nlicense = \"CC0-1.0\"\n[tiles]\nstone = \"stone.png\"\ndirt = \"dirt.png\"\n",
+    );
+    // Solid bright red stone and solid bright blue dirt right next to each other.
+    let red = [240u8, 20, 20, 255].repeat(16 * 16);
+    let blue = [20u8, 20, 240, 255].repeat(16 * 16);
+    dir.write_rgba_png("stone.png", 16, 16, &red);
+    dir.write_rgba_png("dirt.png", 16, 16, &blue);
+
+    let (atlas, _) = load_resource_pack(&dir.path).expect("mip pack loads");
+    assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
+
+    for mip in atlas.mip_levels() {
+        assert_eq!(mip.width, ATLAS_WIDTH >> mip.level);
+        assert_eq!(mip.height, ATLAS_HEIGHT >> mip.level);
+        let tile_dim = TILE_SIZE >> mip.level;
+        let pad = TILE_PAD >> mip.level;
+        let cell_dim = CELL_SIZE >> mip.level;
+
+        for (tile_id, expected_rgb) in [
+            (tiles::STONE, [240u8, 20, 20]),
+            (tiles::DIRT, [20, 20, 240]),
+        ] {
+            let col = u32::from(tile_id) % ATLAS_COLS;
+            let row = u32::from(tile_id) / ATLAS_COLS;
+            let base_x = col * cell_dim;
+            let base_y = row * cell_dim;
+            // Every pixel in the padded cell (including extruded borders) must match without neighbor bleed.
+            for cy in 0..cell_dim {
+                for cx in 0..cell_dim {
+                    let idx = (((base_y + cy) * mip.width + (base_x + cx)) * 4) as usize;
+                    let px = &mip.pixels[idx..idx + 4];
+                    assert_eq!(
+                        &px[..3],
+                        &expected_rgb,
+                        "bleed detected in tile {tile_id} mip {} pad {pad} tile_dim {tile_dim} at ({cx},{cy})",
+                        mip.level
+                    );
+                }
+            }
+        }
+    }
+}
+
+// 22. Bundled Kenney Voxel Pack (CC0-1.0) loads cleanly, preserves leaves/glass alpha, and falls back for 11 tiles.
+#[test]
+fn test_22_bundled_kenney_cc0_pack_loads_cleanly() {
+    use std::path::PathBuf;
+    use zc_render::ProceduralAtlas;
+
+    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("assets")
+        .join("packs")
+        .join("kenney-voxel-cc0");
+
+    let (atlas, summary) =
+        ProceduralAtlas::from_resource_pack(&pack_dir).expect("bundled Kenney CC0 pack must load");
+    assert_eq!(summary.name, "Kenney Voxel Pack (CC0)");
+    assert_eq!(summary.license, "CC0-1.0");
+    assert_eq!(summary.replaced_count, 17);
+    assert_eq!(summary.fallback_count, 11);
+    assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
+
+    // Leaves must retain cutout holes and solid pixels after 128->16 downsampling.
+    let mut leaf_transparent = 0usize;
+    let mut leaf_opaque = 0usize;
+    for y in 0..16 {
+        for x in 0..16 {
+            let a = atlas.tile_pixel(tiles::OAK_LEAVES, x, y)[3];
+            if a == 0 {
+                leaf_transparent += 1;
+            } else if a >= 128 {
+                leaf_opaque += 1;
+            }
+        }
+    }
+    assert!(
+        leaf_transparent > 10,
+        "Kenney leaves should have cutout holes"
+    );
+    assert!(leaf_opaque > 100, "Kenney leaves should have solid foliage");
+
+    // Glass interior must be mostly transparent.
+    let mut glass_low = 0usize;
+    for y in 2..14 {
+        for x in 2..14 {
+            if atlas.tile_pixel(tiles::GLASS, x, y)[3] < 64 {
+                glass_low += 1;
+            }
+        }
+    }
+    assert!(
+        glass_low > 100,
+        "Kenney glass interior should be transparent"
+    );
+
+    // Unmapped tiles (e.g. bedrock, cobblestone, glowstone, torch_side) must match procedural fallback.
+    let procedural = ProceduralAtlas::generate();
+    for fallback_id in [
+        tiles::MISSING,
+        tiles::BEDROCK,
+        tiles::COBBLESTONE,
+        tiles::TORCH_TOP,
+        tiles::TORCH_SIDE,
+        tiles::TORCH_BOTTOM,
+        tiles::LANTERN_CAP,
+        tiles::LANTERN_SIDE,
+        tiles::GLOWSTONE,
+        tiles::REDSTONE_LAMP_OFF,
+        tiles::REDSTONE_LAMP_ON,
+    ] {
+        assert!(!summary.is_tile_replaced(fallback_id));
+        for y in 0..16 {
+            for x in 0..16 {
+                assert_eq!(
+                    atlas.tile_pixel(fallback_id, x, y),
+                    procedural.tile_pixel(fallback_id, x, y)
+                );
+            }
+        }
+    }
+}
+
+// 23. CLI --resource-pack flag parsing, equals syntax, validation, and help text.
+#[test]
+fn test_23_cli_resource_pack_flag_parsing_and_help() {
+    use std::path::PathBuf;
+
+    let default_args = ViewerArgs::parse::<[&str; 0], &str>([]).unwrap();
+    assert_eq!(default_args.resource_pack, None);
+
+    let space_args = ViewerArgs::parse(["--resource-pack", "packs/kenney"]).unwrap();
+    assert_eq!(
+        space_args.resource_pack,
+        Some(PathBuf::from("packs/kenney"))
+    );
+
+    let eq_args = ViewerArgs::parse(["--resource-pack=packs/kenney", "--radius=2"]).unwrap();
+    assert_eq!(eq_args.resource_pack, Some(PathBuf::from("packs/kenney")));
+    assert_eq!(eq_args.radius, 2);
+
+    assert!(ViewerArgs::parse(["--resource-pack"]).is_err());
+    assert!(ViewerArgs::parse(["--resource-pack="]).is_err());
+    assert!(ViewerArgs::USAGE.contains("--resource-pack"));
+}
