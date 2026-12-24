@@ -40,14 +40,15 @@ use zc_meshing::{tiles, Mesher};
 use zc_physics::Vec3 as PhysicsVec3;
 use zc_registry::{builtin, BlockStateId, Registry};
 use zc_render::{
-    load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, ProceduralAtlas,
-    Renderer, RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
+    load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, HudVertex,
+    ProceduralAtlas, Renderer, RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
 };
 use zc_replay::{BlockEditFrame, EntityFrame, PlayerFrame, Recorder, Replay, ReplayFrame};
 use zc_save::{CommandBlockSave, EntitySave, PlayerSave, SaveMetadata};
 use zc_sim::{InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
-use zc_world::{ChunkPos, World, SECTION_COUNT};
+use zc_ui::{DrawCmd, Screen, UiAction, UiCtx, UiEvent, UiKey, UiSettings, UiState};
+use zc_world::{ChunkPos, Direction, World, SECTION_COUNT};
 
 #[derive(Default)]
 #[allow(clippy::struct_excessive_bools)] // held-key state, one bool per key by design
@@ -127,6 +128,16 @@ struct ViewerApp {
     pending_replay_edits: Vec<BlockEditFrame>,
     /// Playback time accumulator (20 TPS advance).
     playback_accum: f64,
+    /// Menu/inventory/settings UI state (zc-ui).
+    ui: UiState,
+    /// UI settings values (FOV/sensitivity/day length).
+    ui_settings: UiSettings,
+    /// Debug HUD line visibility (F3 toggles print + line).
+    show_debug: bool,
+    /// Set by `UiAction::Quit`; event handlers exit the loop.
+    quit_requested: bool,
+    /// Last cursor position in physical pixels (UI clicks).
+    cursor_pos: (f64, f64),
 
     day_factor: f32,
     target_day_factor: f32,
@@ -190,6 +201,11 @@ impl ViewerApp {
             pre_playback_save: None,
             pending_replay_edits: Vec::new(),
             playback_accum: 0.0,
+            ui: UiState::new(),
+            ui_settings: UiSettings::default(),
+            show_debug: false,
+            quit_requested: false,
+            cursor_pos: (0.0, 0.0),
             look_yaw: 0.35,
             look_pitch: -0.30,
             day_factor: 1.0,
@@ -408,6 +424,7 @@ impl ViewerApp {
         println!("  Mobs spawn around you; left-click hits them; /summon pig|zombie|villager");
         println!("  F5 save world to saves/world.zcsave, F9 load it");
         println!("  F6 start/stop recording to saves/replay.zcrep, F7 playback (Space play/pause, arrows scrub)");
+        println!("  Esc pause menu, E creative inventory (search + click to pick), F3 debug line");
     }
 
     fn set_captured(&mut self, capture: bool) {
@@ -472,6 +489,14 @@ impl ViewerApp {
         let mut triggers: Vec<zc_world::BlockPos> = Vec::new();
         for tick_index in 0..ticks {
             let edits_start = edits.len();
+            // Day cycle advances with sim time; day length from settings.
+            let day_len = self.ui_settings.day_length_ticks.max(1);
+            self.day_ticks = (self.day_ticks + 1) % day_len;
+            self.target_day_factor = if self.day_ticks < day_len / 2 {
+                1.0
+            } else {
+                0.0
+            };
             let input = InputFrame {
                 forward: self.play_keys.forward,
                 back: self.play_keys.back,
@@ -519,11 +544,10 @@ impl ViewerApp {
                                 "[entities] Zombie hit you for {damage} (health {:.0}/20)",
                                 self.player_health.max(0.0)
                             );
-                            if self.player_health <= 0.0 {
-                                println!(
-                                    "[entities] You died! Health restored (no respawn screen yet)."
-                                );
-                                self.player_health = 20.0;
+                            if self.player_health <= 0.0 && self.ui.screen != Screen::Death {
+                                println!("[entities] You died!");
+                                self.player_health = 0.0;
+                                self.ui.screen = Screen::Death;
                             }
                         }
                         EntityEvent::Died { kind, pos, .. } => {
@@ -1191,6 +1215,207 @@ impl ViewerApp {
         }
     }
 
+    /// Current window size in physical pixels.
+    fn viewport_size(&self) -> (u32, u32) {
+        self.window.as_ref().map_or((1280, 720), |w| {
+            let size = w.inner_size();
+            (size.width.max(1), size.height.max(1))
+        })
+    }
+
+    /// Builds a zc-ui context from live viewer state and runs `f`.
+    fn with_ui_ctx<R>(&self, f: impl FnOnce(&UiCtx<'_>) -> R) -> R {
+        let (w, h) = self.viewport_size();
+        let tile_for_state = |id: BlockStateId| tiles::tile_for_face(id, Direction::South);
+        let (hotbar, selected_slot, position) =
+            self.sim
+                .as_ref()
+                .map_or(([BlockStateId::AIR; 9], 0_u8, [0.0, 0.0, 0.0]), |sim| {
+                    let player = sim.player();
+                    (
+                        player.hotbar,
+                        player.selected_slot,
+                        [player.feet.x, player.feet.y, player.feet.z],
+                    )
+                });
+        let ctx = UiCtx {
+            viewport_width: w,
+            viewport_height: h,
+            registry: &self.registry,
+            tile_for_state: &tile_for_state,
+            hotbar,
+            selected_slot,
+            health: self.player_health,
+            settings: self.ui_settings,
+            show_debug: self.show_debug,
+            recording: self.recorder.is_some(),
+            record_ticks: self.record_tick,
+            playback: self.playback.is_some(),
+            playback_tick: self.playback_tick,
+            playback_duration: self.playback.as_ref().map_or(0, Replay::duration_ticks),
+            fps: self.last_fps as f32,
+            position,
+            seed: self.seeds.current(),
+            day_ticks: self.day_ticks,
+            command_input: self.command_input.as_deref(),
+            toast: None,
+        };
+        f(&ctx)
+    }
+
+    /// Feeds one event to zc-ui and applies the returned action.
+    /// Keeps mouse capture in sync with screen openness.
+    fn handle_ui_event(&mut self, event: UiEvent) {
+        // Build ctx parts first (immutable borrows), then mutate ui,
+        // then apply the action with full &mut self again.
+        let (w, h) = self.viewport_size();
+        let tile_for_state = |id: BlockStateId| tiles::tile_for_face(id, Direction::South);
+        let (hotbar, selected_slot, position) =
+            self.sim
+                .as_ref()
+                .map_or(([BlockStateId::AIR; 9], 0_u8, [0.0, 0.0, 0.0]), |sim| {
+                    let player = sim.player();
+                    (
+                        player.hotbar,
+                        player.selected_slot,
+                        [player.feet.x, player.feet.y, player.feet.z],
+                    )
+                });
+        let ctx = UiCtx {
+            viewport_width: w,
+            viewport_height: h,
+            registry: &self.registry,
+            tile_for_state: &tile_for_state,
+            hotbar,
+            selected_slot,
+            health: self.player_health,
+            settings: self.ui_settings,
+            show_debug: self.show_debug,
+            recording: self.recorder.is_some(),
+            record_ticks: self.record_tick,
+            playback: self.playback.is_some(),
+            playback_tick: self.playback_tick,
+            playback_duration: self.playback.as_ref().map_or(0, Replay::duration_ticks),
+            fps: self.last_fps as f32,
+            position,
+            seed: self.seeds.current(),
+            day_ticks: self.day_ticks,
+            command_input: self.command_input.as_deref(),
+            toast: None,
+        };
+        let action = self.ui.handle(event, &ctx);
+        self.apply_ui_action(action);
+        // Capture sync: menus need the cursor, gameplay captures it.
+        if self.ui.screen != Screen::None && self.captured {
+            self.set_captured(false);
+        }
+    }
+
+    /// Executes one typed action from zc-ui.
+    fn apply_ui_action(&mut self, action: UiAction) {
+        match action {
+            UiAction::None | UiAction::Resume | UiAction::OpenScreen(_) => {}
+            UiAction::Save => self.save_to_disk(),
+            UiAction::Load => self.load_from_disk(),
+            UiAction::ToggleRecord => self.toggle_recording(),
+            UiAction::TogglePlayback => self.toggle_playback(),
+            UiAction::Quit => self.quit_requested = true,
+            UiAction::Respawn => {
+                self.player_health = 20.0;
+                let gen = TerrainGenerator::new(self.seeds.current(), TerrainConfig::default());
+                let spawn = gen.find_spawn();
+                if let Some(sim) = self.sim.as_mut() {
+                    let player = sim.player_mut();
+                    player.feet = PhysicsVec3::new(
+                        f64::from(spawn.x) + 0.5,
+                        f64::from(spawn.y),
+                        f64::from(spawn.z) + 0.5,
+                    );
+                    player.velocity = PhysicsVec3::ZERO;
+                }
+                println!("[ui] Respawned at spawn.");
+            }
+            UiAction::PickBlock { state } => {
+                if let Some(sim) = self.sim.as_mut() {
+                    let slot = usize::from(sim.player().selected_slot.min(8));
+                    sim.player_mut().hotbar[slot] = state;
+                }
+                if let Some(def) = self.registry.get(state) {
+                    println!("[ui] Hotbar slot now {}", def.key);
+                }
+            }
+            UiAction::SelectSlot(slot) => {
+                self.pending_hotbar = Some(slot.min(8));
+            }
+            UiAction::SetFov(fov) => {
+                self.ui_settings.fov_deg = fov;
+                self.camera.fov_y = fov.to_radians();
+            }
+            UiAction::SetSensitivity(sens) => {
+                self.ui_settings.sensitivity = sens;
+            }
+            UiAction::SetDayLength(ticks) => {
+                self.ui_settings.day_length_ticks = ticks.max(1);
+                self.day_ticks %= self.ui_settings.day_length_ticks;
+            }
+        }
+    }
+
+    /// Converts the zc-ui draw list into HUD vertices for this frame.
+    fn build_ui_vertices(&self) -> Vec<HudVertex> {
+        let (w, h) = self.viewport_size();
+        let mut cmds: Vec<DrawCmd> = Vec::new();
+        self.with_ui_ctx(|ctx| self.ui.draw(ctx, &mut cmds));
+        let expanded = zc_ui::expand_text(&cmds);
+        let (wf, hf) = (w as f32, h as f32);
+        let mut out: Vec<HudVertex> = Vec::with_capacity(expanded.len() * 6);
+        let mut quad = |x: f32, y: f32, qw: f32, qh: f32, uv: [f32; 4], color: [f32; 4]| {
+            let ndc = |px: f32, py: f32| [px / wf * 2.0 - 1.0, 1.0 - py / hf * 2.0];
+            let corners = [
+                (ndc(x, y), [uv[0], uv[1]]),
+                (ndc(x + qw, y), [uv[2], uv[1]]),
+                (ndc(x + qw, y + qh), [uv[2], uv[3]]),
+                (ndc(x, y), [uv[0], uv[1]]),
+                (ndc(x + qw, y + qh), [uv[2], uv[3]]),
+                (ndc(x, y + qh), [uv[0], uv[3]]),
+            ];
+            for (pos, uv) in corners {
+                out.push(HudVertex { pos, uv, color });
+            }
+        };
+        for cmd in &expanded {
+            match *cmd {
+                DrawCmd::Rect {
+                    x,
+                    y,
+                    w: qw,
+                    h: qh,
+                    color,
+                } => {
+                    quad(x, y, qw, qh, [-1.0, -1.0, -1.0, -1.0], color);
+                }
+                DrawCmd::Tile {
+                    x,
+                    y,
+                    size,
+                    tile_id,
+                } => {
+                    // Atlas: 8x8 grid, 32px cells, 8px pad, 16px tile.
+                    let tile = u32::from(tile_id).min(63);
+                    let col = (tile % 8) as f32;
+                    let row = (tile / 8) as f32;
+                    let u0 = (col * 32.0 + 8.0) / 256.0;
+                    let v0 = (row * 32.0 + 8.0) / 256.0;
+                    let u1 = u0 + 16.0 / 256.0;
+                    let v1 = v0 + 16.0 / 256.0;
+                    quad(x, y, size, size, [u0, v0, u1, v1], [1.0, 1.0, 1.0, 1.0]);
+                }
+                DrawCmd::Text { .. } => {}
+            }
+        }
+        out
+    }
+
     /// Opens the command editor for the command block under the
     /// crosshair (U key); Enter saves, Esc cancels.
     fn open_command_block_editor(&mut self) {
@@ -1495,6 +1720,19 @@ impl ApplicationHandler for ViewerApp {
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let pressed = state == ElementState::Pressed;
+                if self.ui.screen != Screen::None {
+                    if pressed && button == MouseButton::Left {
+                        let (x, y) = self.cursor_pos;
+                        self.handle_ui_event(UiEvent::Click {
+                            x: x as f32,
+                            y: y as f32,
+                        });
+                        if self.quit_requested {
+                            event_loop.exit();
+                        }
+                    }
+                    return;
+                }
                 if self.play_mode && !self.captured {
                     if pressed && button == MouseButton::Left {
                         self.set_captured(true);
@@ -1518,6 +1756,13 @@ impl ApplicationHandler for ViewerApp {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_pos = (position.x, position.y);
+                if self.ui.screen != Screen::None {
+                    self.handle_ui_event(UiEvent::MouseMove {
+                        x: position.x as f32,
+                        y: position.y as f32,
+                    });
+                }
                 if self.dragging && !self.play_mode {
                     if let Some((lx, ly)) = self.last_cursor {
                         let scale = self
@@ -1654,14 +1899,57 @@ impl ApplicationHandler for ViewerApp {
                     return;
                 }
 
+                // UI screens consume keyboard input first.
+                if self.ui.screen != Screen::None {
+                    if pressed {
+                        let ui_key = match event.physical_key {
+                            PhysicalKey::Code(KeyCode::ArrowUp) => Some(UiKey::Up),
+                            PhysicalKey::Code(KeyCode::ArrowDown) => Some(UiKey::Down),
+                            PhysicalKey::Code(KeyCode::ArrowLeft) => Some(UiKey::Left),
+                            PhysicalKey::Code(KeyCode::ArrowRight) => Some(UiKey::Right),
+                            PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                                Some(UiKey::Enter)
+                            }
+                            PhysicalKey::Code(KeyCode::Escape) => Some(UiKey::Escape),
+                            PhysicalKey::Code(KeyCode::Tab) => Some(UiKey::Tab),
+                            PhysicalKey::Code(KeyCode::Backspace) => Some(UiKey::Backspace),
+                            _ => match &event.logical_key {
+                                Key::Character(text) => text.chars().next().map(UiKey::Char),
+                                _ => None,
+                            },
+                        };
+                        if let Some(key) = ui_key {
+                            self.handle_ui_event(UiEvent::Key(key));
+                        }
+                        if self.quit_requested {
+                            event_loop.exit();
+                        }
+                    }
+                    return;
+                }
+
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match code {
                         KeyCode::Escape if pressed => {
-                            if self.captured {
+                            if self.play_mode && self.captured {
+                                // Esc opens the pause menu (zc-ui).
+                                self.ui.screen = Screen::Pause;
+                                self.set_captured(false);
+                                self.break_held = false;
+                                self.place_held = false;
+                            } else if self.captured {
                                 self.set_captured(false);
                             } else {
                                 event_loop.exit();
                             }
+                        }
+                        KeyCode::KeyE if pressed && !event.repeat && self.play_mode => {
+                            self.ui.screen = Screen::Inventory;
+                            if self.captured {
+                                self.set_captured(false);
+                            }
+                            self.break_held = false;
+                            self.place_held = false;
                         }
                         KeyCode::KeyW => {
                             self.input.forward = pressed;
@@ -1752,6 +2040,12 @@ impl ApplicationHandler for ViewerApp {
                             self.pending_hotbar = Some(slot);
                         }
                         KeyCode::KeyT if pressed && !event.repeat => {
+                            let day_len = self.ui_settings.day_length_ticks.max(1);
+                            self.day_ticks = if self.target_day_factor > 0.5 {
+                                day_len * 3 / 4
+                            } else {
+                                day_len / 4
+                            };
                             self.target_day_factor = if self.target_day_factor > 0.5 {
                                 0.0
                             } else {
@@ -1848,6 +2142,7 @@ impl ApplicationHandler for ViewerApp {
                             self.playback_seek(next);
                         }
                         KeyCode::F3 if pressed && !event.repeat => {
+                            self.show_debug = !self.show_debug;
                             let fps = if self.fps_accum_time > 0.0 {
                                 f64::from(self.fps_accum_frames) / self.fps_accum_time
                             } else {
@@ -1864,7 +2159,10 @@ impl ApplicationHandler for ViewerApp {
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.0, 0.1);
                 self.last_frame = now;
 
-                if self.play_mode {
+                if self.ui.screen != Screen::None && self.captured {
+                    self.set_captured(false);
+                }
+                if self.play_mode && self.ui.screen == Screen::None {
                     if self.playback.is_some() {
                         if self.playback_playing {
                             self.playback_accum += f64::from(dt);
@@ -1896,12 +2194,18 @@ impl ApplicationHandler for ViewerApp {
 
                 let hud = self.hotbar_hud();
                 let entity_boxes = self.entity_boxes();
+                let ui_vertices = if self.play_mode {
+                    self.build_ui_vertices()
+                } else {
+                    Vec::new()
+                };
                 if let Some(renderer) = self.renderer.as_mut() {
-                    match renderer.render_frame_full(
+                    match renderer.render_frame_ui(
                         &self.camera,
                         self.day_factor,
                         hud.as_ref(),
                         &entity_boxes,
+                        &ui_vertices,
                     ) {
                         Ok(stats) => self.last_stats = stats,
                         Err(e) => {
@@ -1940,7 +2244,7 @@ impl ApplicationHandler for ViewerApp {
     ) {
         if let DeviceEvent::MouseMotion { delta } = event {
             if self.play_mode && self.captured {
-                let sens = 0.0025_f64;
+                let sens = 0.0025_f64 * f64::from(self.ui_settings.sensitivity);
                 self.look_yaw += delta.0 * sens;
                 self.look_pitch = (self.look_pitch - delta.1 * sens).clamp(-1.569, 1.569);
             }

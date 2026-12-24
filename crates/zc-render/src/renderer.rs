@@ -898,7 +898,7 @@ impl Renderer {
         });
         let hud_vertex_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("hud-vertex-buf"),
-            size: (512 * std::mem::size_of::<HudVertex>()) as wgpu::BufferAddress,
+            size: (65_536 * std::mem::size_of::<HudVertex>()) as wgpu::BufferAddress,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1157,6 +1157,19 @@ impl Renderer {
         hud: Option<&HudState>,
         entities: &[EntityBox],
     ) -> Result<FrameStats, RenderError> {
+        self.render_frame_ui(camera, day_factor, hud, entities, &[])
+    }
+
+    /// Renders world + entities + HUD + caller-built UI vertices
+    /// (menus/inventory/text from `zc-ui`, converted by the host).
+    pub fn render_frame_ui(
+        &mut self,
+        camera: &Camera,
+        day_factor: f32,
+        hud: Option<&HudState>,
+        entities: &[EntityBox],
+        ui_vertices: &[HudVertex],
+    ) -> Result<FrameStats, RenderError> {
         if self.surface_config.width == 0 || self.surface_config.height == 0 {
             return Ok(FrameStats::default());
         }
@@ -1186,8 +1199,15 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame-encoder"),
             });
-        let stats =
-            self.encode_scene_pass(&mut encoder, &color_view, camera, day_factor, hud, entities);
+        let stats = self.encode_scene_pass(
+            &mut encoder,
+            &color_view,
+            camera,
+            day_factor,
+            hud,
+            entities,
+            ui_vertices,
+        );
         self.queue.submit(std::iter::once(encoder.finish()));
         self.queue.present(output);
         if suboptimal {
@@ -1249,7 +1269,15 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("screenshot-encoder"),
             });
-        let _ = self.encode_scene_pass(&mut encoder, &target_view, camera, day_factor, None, &[]);
+        let _ = self.encode_scene_pass(
+            &mut encoder,
+            &target_view,
+            camera,
+            day_factor,
+            None,
+            &[],
+            &[],
+        );
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &target_tex,
@@ -1295,7 +1323,7 @@ impl Renderer {
         write_res.map_err(RenderError::ScreenshotIo)
     }
 
-    #[allow(clippy::too_many_lines)] // one render pass, three pipeline phases
+    #[allow(clippy::too_many_lines, clippy::too_many_arguments)] // one render pass, pipeline phases
     fn encode_scene_pass(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -1304,6 +1332,7 @@ impl Renderer {
         day_factor: f32,
         hud: Option<&HudState>,
         entities: &[EntityBox],
+        ui_vertices: &[HudVertex],
     ) -> FrameStats {
         let aspect = self.surface_config.width as f32 / self.surface_config.height as f32;
         let vp = camera.view_projection(aspect);
@@ -1487,14 +1516,22 @@ impl Renderer {
             }
         }
 
-        // Pass 4: HUD (crosshair + hotbar), depth always-pass, alpha blend.
-        if let Some(hud) = hud {
-            build_hud_vertices(
-                self.surface_config.width,
-                self.surface_config.height,
-                hud,
-                &mut self.hud_scratch,
-            );
+        // Pass 4: HUD (crosshair + hotbar) + UI overlay vertices,
+        // depth always-pass, alpha blend.
+        if hud.is_some() || !ui_vertices.is_empty() {
+            self.hud_scratch.clear();
+            if let Some(hud) = hud {
+                build_hud_vertices(
+                    self.surface_config.width,
+                    self.surface_config.height,
+                    hud,
+                    &mut self.hud_scratch,
+                );
+            }
+            let capacity = 65_536_usize;
+            let room = capacity.saturating_sub(self.hud_scratch.len());
+            self.hud_scratch
+                .extend_from_slice(&ui_vertices[..ui_vertices.len().min(room)]);
             if !self.hud_scratch.is_empty() {
                 let bytes = bytemuck::cast_slice(&self.hud_scratch);
                 self.queue.write_buffer(&self.hud_vertex_buf, 0, bytes);

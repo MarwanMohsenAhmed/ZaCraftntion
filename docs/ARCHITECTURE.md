@@ -41,9 +41,10 @@ with the whole source tree.
 | 6 | `zc-sim` | Fixed 20 TPS tick, scheduled/random update queues, tick order | `zc-world` |
 | 7 | `zc-behavior` | Fluids, redstone, falling blocks, TNT, pistons | `zc-registry`, `zc-world` (schedule requests into the sim queue; no sim dependency, locked R6a) |
 | 8 | `zc-entities` | Mobs, AI/pathfinding, combat, projectiles, drops, XP | `zc-physics`, `zc-sim` |
-| 9 | `zc-replay` | `.zcrep` format, recorder, checkpoints/deltas, seek reconstruction | `zc-world`, `zc-sim`, `zc-registry` |
-| 9 | `zc-save` | World/replay persistence, native files and browser storage adapters | `zc-world`, `zc-registry` |
-| 10 | `zc-game` | Window, input, audio, UI, editor, Replay Studio; composition root | all |
+| 9 | `zc-replay` | `.zcrep` format, recorder, checkpoints/deltas, seek reconstruction, camera spline, time remap — DONE R9b + roast | `zc-save`, `zc-world`, `zc-registry` |
+| 9 | `zc-save` | `ZCSAVE01` world persistence (key palettes, RLE, CRC sections) — DONE R9a + strict roast; storage adapters deferred | `zc-world`, `zc-registry` |
+| 10 | `zc-ui` | Pure UI logic: pause/inventory/settings/death/help, 5x7 font, draw list — DONE R10 | `zc-registry` |
+| 10 | `zc-game` | Window, input, audio, editor, Replay Studio; composition root (interim: `zc-render` viewer example wires everything) | all |
 
 Rules:
 

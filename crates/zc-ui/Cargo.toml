@@ -1,0 +1,13 @@
+[package]
+name = "zc-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure UI state machine, deterministic layout, embedded 5x7 bitmap font, and draw list for ZaCraftntion."
+publish = false
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+
+[lints]
+workspace = true
