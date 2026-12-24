@@ -62,6 +62,14 @@ fn facing_from_look(dir: zc_physics::Vec3) -> u8 {
 fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
     let mut place_id = player.selected_block();
     // Pistons are placed facing the player's look direction (R6b2).
+    if builtin::is_command_block(place_id) {
+        let kind = builtin::command_block_kind(place_id).unwrap_or(builtin::COMMAND_KIND_IMPULSE);
+        if let Some(oriented) =
+            builtin::command_block_state(kind, false, facing_from_look(player.look_direction()))
+        {
+            place_id = oriented;
+        }
+    }
     if builtin::is_piston_base(place_id) {
         let sticky = builtin::piston_is_sticky(place_id);
         if let Some(oriented) =

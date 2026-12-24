@@ -368,7 +368,7 @@ impl ViewerApp {
             builtin::STONE => tiles::STONE,
             builtin::WATER => tiles::WATER,
             builtin::LEVER_OFF | builtin::LEVER_ON => tiles::LEVER,
-            builtin::REDSTONE_LAMP => tiles::REDSTONE_LAMP_OFF,
+            id if builtin::is_command_block(id) => tiles::COMMAND_BLOCK,
             builtin::REDSTONE_LAMP_LIT => tiles::REDSTONE_LAMP_ON,
             id if builtin::is_redstone_wire(id) => tiles::REDSTONE_WIRE,
             id if builtin::is_piston_base(id) => tiles::PISTON_SIDE,

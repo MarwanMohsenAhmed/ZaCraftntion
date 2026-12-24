@@ -901,7 +901,39 @@ mod tests {
                 "zc:piston_head_west",
             ),
         ];
-        assert_eq!(checks.len(), builtin::BUILTIN_COUNT);
+        assert_eq!(checks.len() + 36, builtin::BUILTIN_COUNT);
+        // Command blocks: kind x powered x facing, keys follow the layout.
+        let facings = ["up", "down", "south", "north", "east", "west"];
+        let bases = [
+            "command_block",
+            "chain_command_block",
+            "repeating_command_block",
+        ];
+        for (kind, base) in bases.iter().enumerate() {
+            for powered in [false, true] {
+                for (facing, fname) in facings.iter().enumerate() {
+                    let id = builtin::command_block_state(
+                        u8::try_from(kind).unwrap(),
+                        powered,
+                        u8::try_from(facing).unwrap(),
+                    )
+                    .unwrap();
+                    let suffix = if powered { "_powered" } else { "" };
+                    let key = format!("zc:{base}_{fname}{suffix}");
+                    assert_eq!(reg.id_by_key(&key), Some(id), "mismatch for {key}");
+                    assert_eq!(
+                        builtin::command_block_kind(id),
+                        Some(u8::try_from(kind).unwrap())
+                    );
+                    assert_eq!(builtin::command_block_powered(id), powered);
+                    assert_eq!(
+                        builtin::command_block_facing(id),
+                        Some(u8::try_from(facing).unwrap())
+                    );
+                    assert_eq!(reg.get(id).unwrap().hardness, -1.0);
+                }
+            }
+        }
         for (id, key) in checks {
             assert_eq!(reg.id_by_key(key), Some(id), "mismatch for {key}");
             assert_eq!(reg.get(id).map(|d| d.key), Some(key));
@@ -1137,9 +1169,9 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        assert!(!reg.contains_id(BlockStateId::new(88)));
+        assert!(!reg.contains_id(BlockStateId::new(124)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(88)).is_none());
+        assert!(reg.get(BlockStateId::new(124)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

@@ -6,7 +6,7 @@
 - `BlockStateId` (`u16` newtype with `AIR = 0`).
 - Static block metadata (`BlockDef`, `RenderLayer`, `BlockShape`, `ToolTag`, `face_mask`).
 - Build-once, read-many `Registry` construction (`RegistryBuilder` -> `Registry`) with validation and O(1) ID/key lookups.
-- The built-in 88-state seed set (`Registry::builtin()` and `builtin::*` constants).
+- The built-in 124-state seed set (`Registry::builtin()` and `builtin::*` constants).
 
 `zc-registry` deliberately does **not** own:
 - World storage, coordinates, chunks, or light arrays (`zc-world`).
@@ -194,7 +194,7 @@ impl Registry {
 
 ```rust
 pub mod builtin {
-    pub const BUILTIN_COUNT: usize = 88;
+    pub const BUILTIN_COUNT: usize = 124;
     pub const AIR: BlockStateId;             // 0  "zc:air"
     pub const STONE: BlockStateId;           // 1  "zc:stone"
     pub const DIRT: BlockStateId;            // 2  "zc:dirt"
@@ -302,7 +302,7 @@ Measured and test-enforced sizes on `x86_64` Linux (`rustc 1.100.1`):
 - `BlockStateId`: **2 bytes** (`#[repr(transparent)]` over `u16`).
 - `RenderLayer`, `BlockShape`, `ToolTag`: **1 byte** each.
 - `BlockDef`: **32 bytes** (`&'static str` = 16 B, `f32` = 4 B, seven 1-byte fields + 5 B padding).
-- `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (88 states), `defs` is 2816 bytes and fits in L1 cache.
+- `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (124 states), `defs` is 3968 bytes and fits in L1 cache.
 - Hot-path rule: downstream loops (`zc-lighting`, `zc-meshing`, `zc-world`) must look up properties by `BlockStateId` via `Registry::get` (single bounds-checked slice index, zero hashing or allocation), never by string key.
 
 ## 6. Errors and Edge Cases

@@ -1186,7 +1186,7 @@ fn test_22_bundled_kenney_cc0_pack_loads_cleanly() {
     assert_eq!(summary.name, "Kenney Voxel Pack (CC0)");
     assert_eq!(summary.license, "CC0-1.0");
     assert_eq!(summary.replaced_count, 17);
-    assert_eq!(summary.fallback_count, 20); // + tnt/piston procedural tiles (R6b2)
+    assert_eq!(summary.fallback_count, 23); // + tnt/piston/command-block procedural tiles
     assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
 
     // Leaves must retain cutout holes and solid pixels after 128->16 downsampling.

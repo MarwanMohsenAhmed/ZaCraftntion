@@ -76,7 +76,7 @@ pub struct ProceduralAtlas {
 }
 
 impl ProceduralAtlas {
-    /// Generates the complete 37-tile procedural atlas and its 4-level mip chain
+    /// Generates the complete 40-tile procedural atlas and its 4-level mip chain
     /// deterministically on the CPU.
     #[must_use]
     pub fn generate() -> Self {
@@ -100,14 +100,14 @@ impl ProceduralAtlas {
         crate::resource_pack::load_resource_pack(dir)
     }
 
-    /// Builds a complete 37-tile mipmapped atlas from 37 `16×16` RGBA8 tile buffers
+    /// Builds a complete 40-tile mipmapped atlas from 40 `16×16` RGBA8 tile buffers
     /// with default shader tinting enabled on all tiles.
     #[must_use]
     pub(crate) fn from_tiles(tiles: &[[[u8; 4]; 256]]) -> Self {
         Self::from_tiles_with_tint_mask(tiles, 0)
     }
 
-    /// Builds a complete 37-tile mipmapped atlas from 37 `16×16` RGBA8 tile buffers
+    /// Builds a complete 40-tile mipmapped atlas from 40 `16×16` RGBA8 tile buffers
     /// and a per-tile `untinted_tile_mask` (`bit i == 1` disables vertex tinting for tile `i`).
     #[must_use]
     pub(crate) fn from_tiles_with_tint_mask(
@@ -773,6 +773,27 @@ fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
                     }
                 }
                 tiles::PISTON_TOP => shade([176, 148, 102], n / 2, 255),
+                tiles::COMMAND_BLOCK => {
+                    if (4..12).contains(&x) && (4..12).contains(&y) {
+                        shade([240, 200, 120], n / 2, 255)
+                    } else {
+                        shade([214, 116, 32], n / 2, 255)
+                    }
+                }
+                tiles::CHAIN_COMMAND_BLOCK => {
+                    if (4..12).contains(&x) && (4..12).contains(&y) {
+                        shade([170, 230, 170], n / 2, 255)
+                    } else {
+                        shade([52, 140, 72], n / 2, 255)
+                    }
+                }
+                tiles::REPEAT_COMMAND_BLOCK => {
+                    if (4..12).contains(&x) && (4..12).contains(&y) {
+                        shade([210, 180, 240], n / 2, 255)
+                    } else {
+                        shade([116, 72, 170], n / 2, 255)
+                    }
+                }
                 tiles::PISTON_HEAD => shade([188, 158, 110], n / 2, 255),
                 _ => [255, 0, 255, 255],
             };

@@ -119,12 +119,15 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "piston_side",
     "piston_top",
     "piston_head",
+    "command_block",
+    "chain_command_block",
+    "repeat_command_block",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 32-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 37);
+    assert!(BUILTIN_TILE_COUNT == 40);
     assert!(BUILTIN_TILE_COUNT <= 64);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

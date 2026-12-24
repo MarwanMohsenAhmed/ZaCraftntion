@@ -6,7 +6,7 @@ use crate::{
 
 /// Total number of block states in [`Registry::builtin`] (air + 87 blocks,
 /// including fluid levels, redstone wire powers, and piston orientations).
-pub const BUILTIN_COUNT: usize = 88;
+pub const BUILTIN_COUNT: usize = 124;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -167,6 +167,63 @@ pub const fn is_piston_head(id: BlockStateId) -> bool {
     id.get() >= PISTON_HEAD_FIRST.get() && id.get() < PISTON_HEAD_FIRST.get() + 6
 }
 
+/// First command-block state id. Layout: `88 + kind*12 + powered*6 + facing`
+/// where kind 0=impulse, 1=chain, 2=repeat; facing 0..=5 matches
+/// `Direction::index`. Hardness -1: blast-immune and piston-immovable.
+pub const COMMAND_BLOCK_FIRST: BlockStateId = BlockStateId::new(88);
+
+/// Command block kind: impulse (rising edge).
+pub const COMMAND_KIND_IMPULSE: u8 = 0;
+/// Command block kind: chain (fires after the block behind it).
+pub const COMMAND_KIND_CHAIN: u8 = 1;
+/// Command block kind: repeat (every tick while powered).
+pub const COMMAND_KIND_REPEAT: u8 = 2;
+
+/// Returns the command-block state for `kind`/`powered`/`facing`.
+#[must_use]
+pub const fn command_block_state(kind: u8, powered: bool, facing: u8) -> Option<BlockStateId> {
+    if kind > 2 || facing > 5 {
+        return None;
+    }
+    Some(BlockStateId::new(
+        COMMAND_BLOCK_FIRST.get() + (kind as u16) * 12 + (powered as u16) * 6 + facing as u16,
+    ))
+}
+
+/// Returns `true` for any command-block state.
+#[must_use]
+pub const fn is_command_block(id: BlockStateId) -> bool {
+    id.get() >= COMMAND_BLOCK_FIRST.get() && id.get() < COMMAND_BLOCK_FIRST.get() + 36
+}
+
+/// Returns the kind (0 impulse, 1 chain, 2 repeat) of a command block.
+#[must_use]
+pub const fn command_block_kind(id: BlockStateId) -> Option<u8> {
+    if is_command_block(id) {
+        #[allow(clippy::cast_possible_truncation)]
+        Some(((id.get() - COMMAND_BLOCK_FIRST.get()) / 12) as u8)
+    } else {
+        None
+    }
+}
+
+/// Returns `true` when a command block's powered bit is set.
+#[must_use]
+pub const fn command_block_powered(id: BlockStateId) -> bool {
+    is_command_block(id) && ((id.get() - COMMAND_BLOCK_FIRST.get()) % 12) >= 6
+}
+
+/// Returns the facing (0..=5) of a command block.
+#[must_use]
+pub const fn command_block_facing(id: BlockStateId) -> Option<u8> {
+    if is_command_block(id) {
+        #[allow(clippy::cast_possible_truncation)]
+        Some(((id.get() - COMMAND_BLOCK_FIRST.get()) % 6) as u8)
+    } else {
+        None
+    }
+}
+
 /// Returns the power level `0..=15` of a redstone wire state, or `None`
 /// for any other state.
 #[must_use]
@@ -300,7 +357,7 @@ const fn prop(key: &'static str, emission: u8) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 87] = [
+const BUILTIN_DEFS: [BlockDef; 123] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -505,6 +562,69 @@ const BUILTIN_DEFS: [BlockDef; 87] = [
     opaque_cube("zc:piston_head_north", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:piston_head_east", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:piston_head_west", 1.5, ToolTag::Pickaxe),
+    // 88..=123 command blocks: kind (impulse/chain/repeat) x powered x facing.
+    // command_block by facing.
+    opaque_cube("zc:command_block_up", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_down", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_south", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_north", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_east", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_west", -1.0, ToolTag::None),
+    // command_block_powered by facing.
+    opaque_cube("zc:command_block_up_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_down_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_south_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_north_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_east_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:command_block_west_powered", -1.0, ToolTag::None),
+    // chain_command_block by facing.
+    opaque_cube("zc:chain_command_block_up", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_down", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_south", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_north", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_east", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_west", -1.0, ToolTag::None),
+    // chain_command_block_powered by facing.
+    opaque_cube("zc:chain_command_block_up_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_down_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_south_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_north_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_east_powered", -1.0, ToolTag::None),
+    opaque_cube("zc:chain_command_block_west_powered", -1.0, ToolTag::None),
+    // repeating_command_block by facing.
+    opaque_cube("zc:repeating_command_block_up", -1.0, ToolTag::None),
+    opaque_cube("zc:repeating_command_block_down", -1.0, ToolTag::None),
+    opaque_cube("zc:repeating_command_block_south", -1.0, ToolTag::None),
+    opaque_cube("zc:repeating_command_block_north", -1.0, ToolTag::None),
+    opaque_cube("zc:repeating_command_block_east", -1.0, ToolTag::None),
+    opaque_cube("zc:repeating_command_block_west", -1.0, ToolTag::None),
+    // repeating_command_block_powered by facing.
+    opaque_cube("zc:repeating_command_block_up_powered", -1.0, ToolTag::None),
+    opaque_cube(
+        "zc:repeating_command_block_down_powered",
+        -1.0,
+        ToolTag::None,
+    ),
+    opaque_cube(
+        "zc:repeating_command_block_south_powered",
+        -1.0,
+        ToolTag::None,
+    ),
+    opaque_cube(
+        "zc:repeating_command_block_north_powered",
+        -1.0,
+        ToolTag::None,
+    ),
+    opaque_cube(
+        "zc:repeating_command_block_east_powered",
+        -1.0,
+        ToolTag::None,
+    ),
+    opaque_cube(
+        "zc:repeating_command_block_west_powered",
+        -1.0,
+        ToolTag::None,
+    ),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the

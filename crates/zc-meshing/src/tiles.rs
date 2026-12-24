@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=36`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 37;
+pub const BUILTIN_TILE_COUNT: usize = 40;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -82,6 +82,12 @@ pub const PISTON_SIDE: u16 = 34;
 pub const PISTON_TOP: u16 = 35;
 /// Piston head.
 pub const PISTON_HEAD: u16 = 36;
+/// Impulse command block tile.
+pub const COMMAND_BLOCK: u16 = 37;
+/// Chain command block tile.
+pub const CHAIN_COMMAND_BLOCK: u16 = 38;
+/// Repeat command block tile.
+pub const REPEAT_COMMAND_BLOCK: u16 = 39;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -157,6 +163,11 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             }
         }
         id if builtin::is_piston_head(id) => PISTON_HEAD,
+        id if builtin::is_command_block(id) => match builtin::command_block_kind(id) {
+            Some(builtin::COMMAND_KIND_CHAIN) => CHAIN_COMMAND_BLOCK,
+            Some(builtin::COMMAND_KIND_REPEAT) => REPEAT_COMMAND_BLOCK,
+            _ => COMMAND_BLOCK,
+        },
         _ => MISSING,
     }
 }
