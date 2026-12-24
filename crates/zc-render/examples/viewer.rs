@@ -547,7 +547,11 @@ impl ViewerApp {
                             if self.player_health <= 0.0 && self.ui.screen != Screen::Death {
                                 println!("[entities] You died!");
                                 self.player_health = 0.0;
-                                self.ui.screen = Screen::Death;
+                                self.ui.open_screen(Screen::Death);
+                                // Inline clear: sim/world are borrowed here.
+                                self.play_keys = PlayKeys::default();
+                                self.break_held = false;
+                                self.place_held = false;
                             }
                         }
                         EntityEvent::Died { kind, pos, .. } => {
@@ -1215,6 +1219,16 @@ impl ViewerApp {
         }
     }
 
+    /// Clears all held movement/mouse state so keys released while
+    /// a menu was open cannot stick when gameplay resumes.
+    fn clear_held_input(&mut self) {
+        self.play_keys = PlayKeys::default();
+        self.input = CameraInput::default();
+        self.break_held = false;
+        self.place_held = false;
+        self.dragging = false;
+    }
+
     /// Current window size in physical pixels.
     fn viewport_size(&self) -> (u32, u32) {
         self.window.as_ref().map_or((1280, 720), |w| {
@@ -1345,7 +1359,9 @@ impl ViewerApp {
                 }
             }
             UiAction::SelectSlot(slot) => {
-                self.pending_hotbar = Some(slot.min(8));
+                if let Some(sim) = self.sim.as_mut() {
+                    sim.player_mut().selected_slot = slot.min(8);
+                }
             }
             UiAction::SetFov(fov) => {
                 self.ui_settings.fov_deg = fov;
@@ -1780,6 +1796,9 @@ impl ApplicationHandler for ViewerApp {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                if self.ui.screen != Screen::None {
+                    return;
+                }
                 let steps = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => (p.y / 32.0) as f32,
@@ -1931,12 +1950,12 @@ impl ApplicationHandler for ViewerApp {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match code {
                         KeyCode::Escape if pressed => {
-                            if self.play_mode && self.captured {
-                                // Esc opens the pause menu (zc-ui).
-                                self.ui.screen = Screen::Pause;
+                            if self.play_mode {
+                                // Esc opens the pause menu (zc-ui),
+                                // captured or not; quit lives there.
+                                self.ui.open_screen(Screen::Pause);
                                 self.set_captured(false);
-                                self.break_held = false;
-                                self.place_held = false;
+                                self.clear_held_input();
                             } else if self.captured {
                                 self.set_captured(false);
                             } else {
@@ -1944,12 +1963,11 @@ impl ApplicationHandler for ViewerApp {
                             }
                         }
                         KeyCode::KeyE if pressed && !event.repeat && self.play_mode => {
-                            self.ui.screen = Screen::Inventory;
+                            self.ui.open_screen(Screen::Inventory);
                             if self.captured {
                                 self.set_captured(false);
                             }
-                            self.break_held = false;
-                            self.place_held = false;
+                            self.clear_held_input();
                         }
                         KeyCode::KeyW => {
                             self.input.forward = pressed;

@@ -235,8 +235,8 @@ pub const fn glyph_bitmap(ch: char) -> [u8; 7] {
 /// For a single line of `n > 0` characters, width is `(n * 6 - 1) as f32 * scale`
 /// (5 px per glyph plus 1 px inter-glyph gap, with no trailing gap). For
 /// multi-line text separated by `'\n'`, returns the maximum line width (`'\r'`
-/// is ignored). Returns `0.0` for empty text or non-positive / non-finite
-/// `scale`.
+/// is ignored). Returns `0.0` for empty text, non-positive / non-finite
+/// `scale`, or if the scaled width overflows `f32`.
 #[must_use]
 #[allow(clippy::cast_precision_loss)]
 pub fn text_width(text: &str, scale: f32) -> f32 {
@@ -247,25 +247,37 @@ pub fn text_width(text: &str, scale: f32) -> f32 {
     for line in text.split('\n') {
         let count = line.chars().filter(|&c| c != '\r').count();
         if count > 0 {
-            let cols = count * (FONT_CHAR_ADVANCE as usize) - 1;
+            let cols = count
+                .saturating_mul(FONT_CHAR_ADVANCE as usize)
+                .saturating_sub(1);
             if cols > max_cols {
                 max_cols = cols;
             }
         }
     }
-    (max_cols as f32) * scale
+    let width = (max_cols as f32) * scale;
+    if width.is_finite() {
+        width
+    } else {
+        0.0
+    }
 }
 
 /// Computes the exact pixel height of a single line of text rendered at `scale`.
 ///
-/// Returns `0.0` for non-positive or non-finite `scale`.
+/// Returns `0.0` for non-positive, non-finite, or overflowing `scale`.
 #[must_use]
 #[allow(clippy::cast_precision_loss)]
 pub fn text_height(scale: f32) -> f32 {
     if !scale.is_finite() || scale <= 0.0 {
         return 0.0;
     }
-    (FONT_GLYPH_HEIGHT as f32) * scale
+    let height = (FONT_GLYPH_HEIGHT as f32) * scale;
+    if height.is_finite() {
+        height
+    } else {
+        0.0
+    }
 }
 
 /// Rasterizes `text` at `(x, y)` and `scale` into run-merged [`DrawCmd::Rect`]
@@ -273,8 +285,8 @@ pub fn text_height(scale: f32) -> f32 {
 ///
 /// Consecutive lit pixels within each glyph row are merged into a single
 /// horizontal rectangle so a typical line emits tens of rectangles rather than
-/// hundreds or thousands. Non-finite coordinates or non-positive/non-finite
-/// `scale` emit nothing.
+/// hundreds or thousands. Non-finite coordinates, non-positive/non-finite
+/// `scale`, or scales that overflow `f32` emit nothing.
 #[allow(clippy::cast_precision_loss)]
 pub fn rasterize_text(
     x: f32,
@@ -290,14 +302,23 @@ pub fn rasterize_text(
 
     let advance_x = (FONT_CHAR_ADVANCE as f32) * scale;
     let line_step = (FONT_LINE_HEIGHT as f32) * scale;
+    if !advance_x.is_finite() || !line_step.is_finite() {
+        return;
+    }
 
     for (line_idx, line) in text.split('\n').enumerate() {
         let line_y = y + (line_idx as f32) * line_step;
+        if !line_y.is_finite() {
+            break;
+        }
         let mut cursor_x = x;
 
         for ch in line.chars() {
             if ch == '\r' {
                 continue;
+            }
+            if !cursor_x.is_finite() {
+                break;
             }
             let rows = glyph_bitmap(ch);
             for (row_idx, &bits) in rows.iter().enumerate() {
@@ -305,6 +326,9 @@ pub fn rasterize_text(
                     continue;
                 }
                 let py = line_y + (row_idx as f32) * scale;
+                if !py.is_finite() {
+                    continue;
+                }
                 let mut col: u32 = 0;
                 while col < FONT_GLYPH_WIDTH {
                     let mask = 1u8 << (FONT_GLYPH_WIDTH - 1 - col);
@@ -319,13 +343,17 @@ pub fn rasterize_text(
                             col += 1;
                         }
                         let run_len = col - start_col;
-                        out.push(DrawCmd::Rect {
-                            x: cursor_x + (start_col as f32) * scale,
-                            y: py,
-                            w: (run_len as f32) * scale,
-                            h: scale,
-                            color,
-                        });
+                        let rx = cursor_x + (start_col as f32) * scale;
+                        let rw = (run_len as f32) * scale;
+                        if rx.is_finite() && rw.is_finite() {
+                            out.push(DrawCmd::Rect {
+                                x: rx,
+                                y: py,
+                                w: rw,
+                                h: scale,
+                                color,
+                            });
+                        }
                     } else {
                         col += 1;
                     }

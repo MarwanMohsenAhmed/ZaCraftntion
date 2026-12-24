@@ -56,34 +56,36 @@ pub fn compute_pause_layout(viewport_width: u32, viewport_height: u32) -> PauseL
     let vw = viewport_width as f32;
     let vh = viewport_height as f32;
     let count = PauseItem::ALL.len();
-    let pad = (10.0 * scale).min(vh * 0.04);
-    let title_h = text_height(scale);
+    let pad = (10.0 * scale).min(vw * 0.04).min(vh * 0.04);
+    let title_h = text_height(scale).min(vh);
     let title_gap = (8.0 * scale).min(vh * 0.03);
-    let avail_for_items = (vh - pad * 4.0 - title_h - title_gap).max(count as f32 * 10.0);
+    let avail_for_items = (vh - pad * 4.0 - title_h - title_gap).max(0.0);
 
     let gap = (4.0 * scale).min((avail_for_items / (count as f32)) * 0.2);
-    let raw_btn_h = (avail_for_items - gap * ((count - 1) as f32)) / (count as f32);
-    let btn_h = raw_btn_h.clamp(10.0, 22.0 * scale);
-    let btn_w = (180.0 * scale).min((vw - pad * 4.0).max(40.0));
+    let raw_btn_h = ((avail_for_items - gap * ((count - 1) as f32)) / (count as f32)).max(0.0);
+    let btn_h = raw_btn_h.min(22.0 * scale);
+    let max_btn_w = (vw - pad * 4.0).max(0.0);
+    let btn_w = (180.0 * scale).min(max_btn_w);
 
     let items_total_h = btn_h * (count as f32) + gap * ((count - 1) as f32);
     let panel_w = (btn_w + pad * 2.0).min(vw);
     let panel_h = (title_h + title_gap + items_total_h + pad * 2.0).min(vh);
     let panel_x = ((vw - panel_w) * 0.5).max(0.0);
     let panel_y = ((vh - panel_h) * 0.5).max(0.0);
-    let title_y = panel_y + pad;
-    let first_y = title_y + title_h + title_gap;
-    let btn_x = panel_x + (panel_w - btn_w) * 0.5;
+    let title_y = (panel_y + pad).min(vh);
+    let first_y = (title_y + title_h + title_gap).min(vh);
+    let btn_x = (panel_x + (panel_w - btn_w) * 0.5).clamp(0.0, (vw - btn_w).max(0.0));
 
     let mut items = [LayoutRect::default(); PauseItem::ALL.len()];
     for (i, slot) in items.iter_mut().enumerate() {
-        *slot = LayoutRect::new(btn_x, first_y + (i as f32) * (btn_h + gap), btn_w, btn_h);
+        let raw = LayoutRect::new(btn_x, first_y + (i as f32) * (btn_h + gap), btn_w, btn_h);
+        *slot = clamp_rect_to_viewport(raw, vw, vh);
     }
 
     PauseLayout {
         valid: true,
         scale,
-        panel: LayoutRect::new(panel_x, panel_y, panel_w, panel_h),
+        panel: clamp_rect_to_viewport(LayoutRect::new(panel_x, panel_y, panel_w, panel_h), vw, vh),
         title_y,
         items,
     }
@@ -155,7 +157,8 @@ impl InventoryLayout {
         }
         let row = filtered_index / self.cols;
         let col = filtered_index % self.cols;
-        if row < self.scroll_row || row >= self.scroll_row + self.visible_rows {
+        let end_row = self.scroll_row.saturating_add(self.visible_rows);
+        if row < self.scroll_row || row >= end_row {
             return None;
         }
         self.cell_rect(row - self.scroll_row, col)
@@ -169,9 +172,10 @@ impl InventoryLayout {
             return None;
         }
         for vrow in 0..self.visible_rows {
-            let abs_row = self.scroll_row + vrow;
+            let abs_row = self.scroll_row.checked_add(vrow)?;
+            let row_base = abs_row.checked_mul(self.cols)?;
             for col in 0..self.cols {
-                let idx = abs_row * self.cols + col;
+                let idx = row_base.checked_add(col)?;
                 if idx >= filtered_count {
                     return None;
                 }
@@ -233,41 +237,50 @@ pub fn compute_inventory_layout(
     );
     let panel_x = ((vw - panel_w) * 0.5).max(0.0);
     let panel_y = ((vh - panel_h) * 0.5).max(0.0);
-    let panel = LayoutRect::new(panel_x, panel_y, panel_w, panel_h);
+    let panel = clamp_rect_to_viewport(LayoutRect::new(panel_x, panel_y, panel_w, panel_h), vw, vh);
+    let inner_w = (panel.w - pad * 2.0).max(0.0);
 
-    let title_h = text_height(scale);
-    let title_y = panel_y + pad;
+    let title_h = text_height(scale).min(panel.h);
+    let title_y = (panel.y + pad).min(vh);
 
-    let search_h = safe_clamp(14.0 * scale, 12.0, panel_h * 0.14);
-    let search_y = title_y + title_h + pad * 0.6;
-    let search_box = LayoutRect::new(
-        panel_x + pad,
-        search_y,
-        (panel_w - pad * 2.0).max(16.0),
-        search_h,
+    let search_h = safe_clamp(14.0 * scale, 12.0_f32.min(panel.h * 0.14), panel.h * 0.14);
+    let search_y = (title_y + title_h + pad * 0.6).min(panel.y + panel.h);
+    let search_box = clamp_rect_to_viewport(
+        LayoutRect::new(panel.x + pad, search_y, inner_w, search_h),
+        vw,
+        vh,
     );
 
-    let footer_h = safe_clamp(13.0 * scale, 11.0, panel_h * 0.12);
-    let slot_h = safe_clamp(14.0 * scale, 12.0, panel_h * 0.12);
-    let footer_y = panel_y + panel_h - pad - footer_h;
-    let hotbar_y = footer_y - pad * 0.5 - slot_h;
+    let footer_h = safe_clamp(13.0 * scale, 11.0_f32.min(panel.h * 0.12), panel.h * 0.12);
+    let slot_h = safe_clamp(14.0 * scale, 12.0_f32.min(panel.h * 0.12), panel.h * 0.12);
+    let footer_y = (panel.y + panel.h - pad - footer_h).max(panel.y);
+    let hotbar_y = (footer_y - pad * 0.5 - slot_h).max(panel.y);
 
-    let grid_top = search_y + search_h + pad * 0.6;
-    let grid_bottom = (hotbar_y - pad * 0.5).max(grid_top + 16.0);
-    let grid_avail_h = (grid_bottom - grid_top).max(16.0);
-    let scroll_w = (6.0 * scale).min(16.0);
-    let grid_avail_w = (panel_w - pad * 2.0 - scroll_w - pad * 0.5).max(16.0);
+    let grid_top = (search_box.y + search_box.h + pad * 0.6).min(hotbar_y);
+    let grid_bottom = (hotbar_y - pad * 0.5).max(grid_top);
+    let grid_avail_h = (grid_bottom - grid_top).max(0.0);
+    let scroll_w = (6.0 * scale).min(16.0).min(inner_w * 0.25);
+    let grid_avail_w = (inner_w - scroll_w - pad * 0.5).max(0.0);
 
     let cell_gap = (4.0 * scale).min(8.0);
-    let desired_cell = safe_clamp(24.0 * scale, 16.0, grid_avail_w.min(grid_avail_h));
-    let step = desired_cell + cell_gap;
-    let cols = (((grid_avail_w + cell_gap) / step).floor() as usize).clamp(1, 12);
-    let visible_rows = (((grid_avail_h + cell_gap) / step).floor() as usize).clamp(1, 10);
-
-    let used_grid_w = (cols as f32) * desired_cell + ((cols - 1) as f32) * cell_gap;
-    let used_grid_h = (visible_rows as f32) * desired_cell + ((visible_rows - 1) as f32) * cell_gap;
-    let grid_x = panel_x + pad + ((grid_avail_w - used_grid_w) * 0.5).max(0.0);
-    let grid_area = LayoutRect::new(grid_x, grid_top, used_grid_w, used_grid_h);
+    let max_cell = grid_avail_w.min(grid_avail_h);
+    let desired_cell = safe_clamp(24.0 * scale, 16.0_f32.min(max_cell), max_cell);
+    let (cols, visible_rows, used_grid_w, used_grid_h) = if desired_cell > 0.0 {
+        let step = desired_cell + cell_gap;
+        let c = (((grid_avail_w + cell_gap) / step).floor() as usize).clamp(1, 12);
+        let r = (((grid_avail_h + cell_gap) / step).floor() as usize).clamp(1, 10);
+        let uw = ((c as f32) * desired_cell + ((c - 1) as f32) * cell_gap).min(grid_avail_w);
+        let uh = ((r as f32) * desired_cell + ((r - 1) as f32) * cell_gap).min(grid_avail_h);
+        (c, r, uw, uh)
+    } else {
+        (1, 1, 0.0, 0.0)
+    };
+    let grid_x = panel.x + pad + ((grid_avail_w - used_grid_w) * 0.5).max(0.0);
+    let grid_area = clamp_rect_to_viewport(
+        LayoutRect::new(grid_x, grid_top, used_grid_w, used_grid_h),
+        vw,
+        vh,
+    );
 
     let total_rows = if filtered_count == 0 {
         0
@@ -278,22 +291,21 @@ pub fn compute_inventory_layout(
     let clamped_scroll = scroll_row.min(max_scroll_row);
 
     let (scrollbar_track, scrollbar_thumb) = compute_scrollbar(
-        panel_x + panel_w - pad - scroll_w,
-        grid_top,
+        (panel.x + panel.w - pad - scroll_w).clamp(0.0, vw),
+        grid_area.y,
         scroll_w,
-        used_grid_h,
+        grid_area.h,
         visible_rows,
         total_rows,
         clamped_scroll,
         max_scroll_row,
     );
-    let footer_rect = LayoutRect::new(
-        panel_x + pad,
-        footer_y,
-        (panel_w - pad * 2.0).max(16.0),
-        footer_h,
+    let footer_rect = clamp_rect_to_viewport(
+        LayoutRect::new(panel.x + pad, footer_y, inner_w, footer_h),
+        vw,
+        vh,
     );
-    let hotbar_slots = compute_hotbar_strip(panel_x, panel_w, pad, hotbar_y, slot_h, scale);
+    let hotbar_slots = compute_hotbar_strip(panel.x, panel.w, pad, hotbar_y, slot_h, scale, vw, vh);
 
     InventoryLayout {
         valid: true,
@@ -309,8 +321,8 @@ pub fn compute_inventory_layout(
         max_scroll_row,
         cell_size: desired_cell,
         cell_gap,
-        scrollbar_track,
-        scrollbar_thumb,
+        scrollbar_track: scrollbar_track.map(|r| clamp_rect_to_viewport(r, vw, vh)),
+        scrollbar_thumb: scrollbar_thumb.map(|r| clamp_rect_to_viewport(r, vw, vh)),
         footer_rect,
         hotbar_slots,
     }
@@ -356,44 +368,46 @@ pub fn compute_settings_layout(viewport_width: u32, viewport_height: u32) -> Set
     let vh = viewport_height as f32;
     let pad = (10.0 * scale).min(vw * 0.04).min(vh * 0.04);
     let row_count = SettingsRow::ALL.len();
-    let title_h = text_height(scale);
-    let row_h = safe_clamp(
-        22.0 * scale,
-        16.0,
-        (vh - pad * 4.0 - title_h) / (row_count as f32 + 1.0),
-    );
-    let gap = (6.0 * scale).min(14.0);
-    let row_w = (240.0 * scale).min((vw - pad * 4.0).max(80.0));
+    let title_h = text_height(scale).min(vh);
+    let gap = (6.0 * scale).min(14.0).min(vh * 0.03);
+    let max_row_h =
+        ((vh - pad * 4.0 - title_h - gap * ((row_count - 1) as f32)) / (row_count as f32)).max(0.0);
+    let row_h = safe_clamp(22.0 * scale, 16.0_f32.min(max_row_h), max_row_h);
+    let row_w = (240.0 * scale).min((vw - pad * 4.0).max(0.0));
 
     let rows_total_h = row_h * (row_count as f32) + gap * ((row_count - 1) as f32);
     let panel_w = (row_w + pad * 2.0).min(vw);
     let panel_h = (title_h + pad + rows_total_h + pad * 2.0).min(vh);
     let panel_x = ((vw - panel_w) * 0.5).max(0.0);
     let panel_y = ((vh - panel_h) * 0.5).max(0.0);
-    let title_y = panel_y + pad;
-    let first_y = title_y + title_h + pad;
-    let row_x = panel_x + (panel_w - row_w) * 0.5;
+    let title_y = (panel_y + pad).min(vh);
+    let first_y = (title_y + title_h + pad).min(vh);
+    let row_x = (panel_x + (panel_w - row_w) * 0.5).clamp(0.0, (vw - row_w).max(0.0));
 
     let mut rows = [LayoutRect::default(); SettingsRow::ALL.len()];
     let mut minus_buttons = [LayoutRect::default(); 3];
     let mut plus_buttons = [LayoutRect::default(); 3];
     let step_btn_w = (row_h * 0.9).min(row_w * 0.2);
+    let step_gap = (4.0 * scale).min((row_w - step_btn_w * 2.0).max(0.0));
 
     for (i, row_rect) in rows.iter_mut().enumerate() {
         let ry = first_y + (i as f32) * (row_h + gap);
-        *row_rect = LayoutRect::new(row_x, ry, row_w, row_h);
+        let r = clamp_rect_to_viewport(LayoutRect::new(row_x, ry, row_w, row_h), vw, vh);
+        *row_rect = r;
         if i < 3 {
-            let plus_x = row_x + row_w - step_btn_w;
-            let minus_x = (plus_x - step_btn_w - 4.0 * scale).max(row_x);
-            minus_buttons[i] = LayoutRect::new(minus_x, ry, step_btn_w, row_h);
-            plus_buttons[i] = LayoutRect::new(plus_x, ry, step_btn_w, row_h);
+            let plus_x = (r.x + r.w - step_btn_w).max(r.x);
+            let minus_x = (plus_x - step_btn_w - step_gap).max(r.x);
+            minus_buttons[i] =
+                clamp_rect_to_viewport(LayoutRect::new(minus_x, r.y, step_btn_w, r.h), vw, vh);
+            plus_buttons[i] =
+                clamp_rect_to_viewport(LayoutRect::new(plus_x, r.y, step_btn_w, r.h), vw, vh);
         }
     }
 
     SettingsLayout {
         valid: true,
         scale,
-        panel: LayoutRect::new(panel_x, panel_y, panel_w, panel_h),
+        panel: clamp_rect_to_viewport(LayoutRect::new(panel_x, panel_y, panel_w, panel_h), vw, vh),
         title_y,
         rows,
         minus_buttons,
@@ -434,21 +448,21 @@ pub fn compute_death_layout(viewport_width: u32, viewport_height: u32) -> DeathL
     let vw = viewport_width as f32;
     let vh = viewport_height as f32;
     let title_scale = (scale * 2.0).min(8.0);
-    let title_h = text_height(title_scale);
-    let btn_w = (160.0 * scale).min((vw * 0.7).max(40.0));
-    let btn_h = safe_clamp(24.0 * scale, 18.0, vh * 0.25);
+    let title_h = text_height(title_scale).min(vh);
+    let btn_w = (160.0 * scale).min(vw * 0.7);
+    let btn_h = safe_clamp(24.0 * scale, 18.0_f32.min(vh * 0.25), vh * 0.25);
     let gap = (18.0 * scale).min(vh * 0.12);
     let total_h = title_h + gap + btn_h;
     let title_y = ((vh - total_h) * 0.5).max(0.0);
     let btn_x = ((vw - btn_w) * 0.5).max(0.0);
-    let btn_y = title_y + title_h + gap;
+    let btn_y = (title_y + title_h + gap).min((vh - btn_h).max(0.0));
 
     DeathLayout {
         valid: true,
         scale,
         title_scale,
         title_y,
-        respawn_button: LayoutRect::new(btn_x, btn_y, btn_w, btn_h),
+        respawn_button: clamp_rect_to_viewport(LayoutRect::new(btn_x, btn_y, btn_w, btn_h), vw, vh),
     }
 }
 
@@ -494,32 +508,33 @@ pub fn compute_help_layout(viewport_width: u32, viewport_height: u32) -> HelpLay
     let vw = viewport_width as f32;
     let vh = viewport_height as f32;
     let pad = (10.0 * scale).min(vw * 0.04).min(vh * 0.04);
-    let title_h = text_height(scale);
+    let title_h = text_height(scale).min(vh);
     let line_step = ((FONT_LINE_HEIGHT as f32) + 2.0) * scale;
-    let btn_h = safe_clamp(20.0 * scale, 16.0, vh * 0.14);
+    let btn_h = safe_clamp(20.0 * scale, 16.0_f32.min(vh * 0.14), vh * 0.14);
     let lines_h = line_step * (HELP_LINES.len() as f32);
 
-    let panel_w = (260.0 * scale).min((vw - pad * 2.0).max(80.0));
+    let panel_w = (260.0 * scale).min((vw - pad * 2.0).max(0.0));
     let panel_h = (title_h + pad + lines_h + pad + btn_h + pad * 2.0).min(vh);
     let panel_x = ((vw - panel_w) * 0.5).max(0.0);
     let panel_y = ((vh - panel_h) * 0.5).max(0.0);
+    let panel = clamp_rect_to_viewport(LayoutRect::new(panel_x, panel_y, panel_w, panel_h), vw, vh);
 
-    let title_y = panel_y + pad;
-    let lines_x = panel_x + pad;
-    let lines_y = title_y + title_h + pad * 0.8;
-    let btn_w = (100.0 * scale).min((panel_w - pad * 2.0).max(40.0));
-    let btn_x = panel_x + (panel_w - btn_w) * 0.5;
-    let btn_y = (panel_y + panel_h - pad - btn_h).max(lines_y);
+    let title_y = (panel.y + pad).min(vh);
+    let lines_x = (panel.x + pad).min(vw);
+    let lines_y = (title_y + title_h + pad * 0.8).min(vh);
+    let btn_w = (100.0 * scale).min((panel.w - pad * 2.0).max(0.0));
+    let btn_x = (panel.x + (panel.w - btn_w) * 0.5).clamp(0.0, (vw - btn_w).max(0.0));
+    let btn_y = (panel.y + panel.h - pad - btn_h).clamp(panel.y, (vh - btn_h).max(0.0));
 
     HelpLayout {
         valid: true,
         scale,
-        panel: LayoutRect::new(panel_x, panel_y, panel_w, panel_h),
+        panel,
         title_y,
         lines_x,
         lines_y,
         line_step,
-        back_button: LayoutRect::new(btn_x, btn_y, btn_w, btn_h),
+        back_button: clamp_rect_to_viewport(LayoutRect::new(btn_x, btn_y, btn_w, btn_h), vw, vh),
     }
 }
 
@@ -571,38 +586,45 @@ pub fn compute_hud_layout(viewport_width: u32, viewport_height: u32) -> HudLayou
 
     // Reserve bottom 36*scale px for the viewer's own hotbar.
     let hotbar_reserve = (36.0 * scale).min(vh * 0.25);
-    let heart_size = (8.0 * scale).min((vw * 0.4) / (HEART_COUNT as f32));
-    let heart_gap = (2.0 * scale).min(4.0);
+    let heart_size = (8.0 * scale).min((vw * 0.4) / (HEART_COUNT as f32)).min(vh);
+    let heart_gap = (2.0 * scale)
+        .min(4.0)
+        .min((vw * 0.4) / (HEART_COUNT as f32));
     let hearts_total_w = heart_size * (HEART_COUNT as f32) + heart_gap * ((HEART_COUNT - 1) as f32);
-    // Align hearts with the left half of the bottom-center hotbar band.
-    let hearts_x = ((vw - hearts_total_w) * 0.5).max(margin);
-    let hearts_y = (vh - hotbar_reserve - heart_size - margin * 0.5).max(margin);
+    // Center hearts above the bottom-center hotbar band.
+    let hearts_x = ((vw - hearts_total_w) * 0.5).clamp(0.0, (vw - hearts_total_w).max(0.0));
+    let hearts_y =
+        (vh - hotbar_reserve - heart_size - margin * 0.5).clamp(0.0, (vh - heart_size).max(0.0));
 
     let mut hearts = [LayoutRect::default(); HEART_COUNT];
     for (i, rect) in hearts.iter_mut().enumerate() {
-        *rect = LayoutRect::new(
-            hearts_x + (i as f32) * (heart_size + heart_gap),
-            hearts_y,
-            heart_size,
-            heart_size,
+        *rect = clamp_rect_to_viewport(
+            LayoutRect::new(
+                hearts_x + (i as f32) * (heart_size + heart_gap),
+                hearts_y,
+                heart_size,
+                heart_size,
+            ),
+            vw,
+            vh,
         );
     }
 
     let debug_pos = (margin, margin);
-    let rec_right_top = (vw - margin, margin);
+    let rec_right_top = ((vw - margin).max(0.0), margin);
 
-    let pb_w = (220.0 * scale).min((vw - margin * 2.0).max(40.0));
-    let pb_h = (8.0 * scale).clamp(6.0, 20.0);
+    let pb_w = (220.0 * scale).min((vw - margin * 2.0).max(0.0));
+    let pb_h = safe_clamp(8.0 * scale, 6.0_f32.min(vh), 20.0_f32.min(vh));
     let pb_x = ((vw - pb_w) * 0.5).max(0.0);
-    let pb_y = margin + text_height(scale) + margin * 1.2;
-    let playback_track = LayoutRect::new(pb_x, pb_y, pb_w, pb_h);
+    let pb_y = (margin + text_height(scale) + margin * 1.2).min((vh - pb_h).max(0.0));
+    let playback_track = clamp_rect_to_viewport(LayoutRect::new(pb_x, pb_y, pb_w, pb_h), vw, vh);
 
-    let cmd_h = safe_clamp(14.0 * scale, 12.0, vh * 0.12);
-    let cmd_w = (vw - margin * 2.0).max(40.0);
+    let cmd_h = safe_clamp(14.0 * scale, 12.0_f32.min(vh * 0.12), vh * 0.12);
+    let cmd_w = (vw - margin * 2.0).max(0.0);
     let cmd_y = (vh - cmd_h - margin).max(0.0);
-    let command_bar = LayoutRect::new(margin, cmd_y, cmd_w, cmd_h);
+    let command_bar = clamp_rect_to_viewport(LayoutRect::new(margin, cmd_y, cmd_w, cmd_h), vw, vh);
 
-    let toast_y = (pb_y + pb_h + margin * 2.0).min(vh * 0.35);
+    let toast_y = (playback_track.y + playback_track.h + margin * 2.0).min(vh * 0.35);
 
     HudLayout {
         valid: true,
@@ -627,12 +649,12 @@ fn compute_scrollbar(
     clamped_scroll: usize,
     max_scroll_row: usize,
 ) -> (Option<LayoutRect>, Option<LayoutRect>) {
-    if total_rows <= visible_rows {
+    if total_rows <= visible_rows || used_grid_h <= 0.0 || scroll_w <= 0.0 {
         return (None, None);
     }
     let track = LayoutRect::new(track_x, grid_top, scroll_w, used_grid_h);
     let frac = (visible_rows as f32) / (total_rows as f32);
-    let thumb_h = safe_clamp(used_grid_h * frac, 10.0, used_grid_h);
+    let thumb_h = safe_clamp(used_grid_h * frac, 10.0_f32.min(used_grid_h), used_grid_h);
     let travel = (used_grid_h - thumb_h).max(0.0);
     let ratio = if max_scroll_row == 0 {
         0.0
@@ -643,7 +665,7 @@ fn compute_scrollbar(
     (Some(track), Some(thumb))
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss, clippy::too_many_arguments)]
 fn compute_hotbar_strip(
     panel_x: f32,
     panel_w: f32,
@@ -651,21 +673,29 @@ fn compute_hotbar_strip(
     hotbar_y: f32,
     slot_h: f32,
     scale: f32,
+    vw: f32,
+    vh: f32,
 ) -> [LayoutRect; HOTBAR_SLOTS] {
-    let slot_gap = (3.0 * scale).min(6.0);
-    let max_slot_w = ((panel_w - pad * 2.0 - slot_gap * ((HOTBAR_SLOTS - 1) as f32))
-        / (HOTBAR_SLOTS as f32))
-        .max(8.0);
+    let avail_w = (panel_w - pad * 2.0).max(0.0);
+    let slot_gap = (3.0 * scale)
+        .min(6.0)
+        .min(avail_w / ((HOTBAR_SLOTS * 2) as f32));
+    let max_slot_w =
+        ((avail_w - slot_gap * ((HOTBAR_SLOTS - 1) as f32)) / (HOTBAR_SLOTS as f32)).max(0.0);
     let slot_w = slot_h.min(max_slot_w);
     let hotbar_total_w = slot_w * (HOTBAR_SLOTS as f32) + slot_gap * ((HOTBAR_SLOTS - 1) as f32);
-    let hotbar_x = panel_x + (panel_w - hotbar_total_w) * 0.5;
+    let hotbar_x = (panel_x + (panel_w - hotbar_total_w) * 0.5).clamp(0.0, vw);
     let mut hotbar_slots = [LayoutRect::default(); HOTBAR_SLOTS];
     for (i, rect) in hotbar_slots.iter_mut().enumerate() {
-        *rect = LayoutRect::new(
-            hotbar_x + (i as f32) * (slot_w + slot_gap),
-            hotbar_y,
-            slot_w,
-            slot_h,
+        *rect = clamp_rect_to_viewport(
+            LayoutRect::new(
+                hotbar_x + (i as f32) * (slot_w + slot_gap),
+                hotbar_y,
+                slot_w,
+                slot_h,
+            ),
+            vw,
+            vh,
         );
     }
     hotbar_slots
@@ -691,6 +721,14 @@ fn empty_inventory_layout() -> InventoryLayout {
         footer_rect: LayoutRect::default(),
         hotbar_slots: [LayoutRect::default(); HOTBAR_SLOTS],
     }
+}
+
+fn clamp_rect_to_viewport(rect: LayoutRect, vw: f32, vh: f32) -> LayoutRect {
+    let x = rect.x.clamp(0.0, vw);
+    let y = rect.y.clamp(0.0, vh);
+    let w = rect.w.max(0.0).min((vw - x).max(0.0));
+    let h = rect.h.max(0.0).min((vh - y).max(0.0));
+    LayoutRect::new(x, y, w, h)
 }
 
 fn safe_clamp(val: f32, lo: f32, hi: f32) -> f32 {

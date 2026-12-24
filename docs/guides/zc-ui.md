@@ -216,14 +216,16 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 ## 6. Errors and Edge Cases
 
 - **No runtime errors or panics:** No public function returns `Result` or panics on runtime input.
-- **Degenerate & extreme viewports:** `0×0` emits zero draw commands and rejects all hit-tests (`valid == false`). `1×1`, `320×240`, `1280×720`, and `7680×4320` (8K) all clamp dimensions via `safe_clamp` so no `f32::clamp(min > max)` panic can occur and every emitted coordinate is finite and non-negative in width/height.
-- **Non-finite floats:** `NaN` / `±Inf` in pointer coordinates return `false` from `LayoutRect::contains`; non-finite `health` renders 0 hearts; non-finite `settings` fall back to defaults before stepping; non-finite `fps` / `position` sanitize to `0.0`; non-finite or `<= 0.0` text scale emits zero quads.
+- **Degenerate & extreme viewports:** `0×0` emits zero draw commands and rejects all hit-tests (`valid == false`). All viewports from `1×1` through `320×240`, `1280×720`, ultrawide (`2560×1080`, `3440×1440`, `5120×1440`), and `7680×4320` (8K) clamp layout rectangles and drawn quads strictly within `[0, vw] × [0, vh]` with finite, non-negative widths and heights.
+- **Non-finite & extreme floats:** `NaN` / `±Inf` in pointer coordinates return `false` from `LayoutRect::contains`; non-finite `health` renders 0 hearts; non-finite `settings` fall back to defaults before stepping; non-finite `fps` / `position` sanitize to `0` / `0.0` and extreme finite values (`>= 1e9`) format compactly in scientific notation; non-finite, `<= 0.0`, or `f32`-overflowing text scales (`f32::MAX`) return `0.0` width/height and emit zero quads.
+- **Single-line text clamping & sanitization:** `DrawCmd::Text` emitted by `UiState::draw` (HUD debug/recording/playback/command/toast, inventory search/footer, settings labels, help lines, buttons, and titles) sanitizes embedded `\r`/`\n` into single-line text and truncates with `...` whenever rendered width would exceed its container or viewport bounds (tail-preserving for search and command input so typed characters remain visible).
+- **Inventory target slot sync:** `UiState::open_screen(Screen::Inventory)` resets the transient target-slot override so reopening Inventory always syncs to `ctx.selected_slot.min(8)`, while preserving slot selection across searches and picks within an open Inventory session.
 - **Empty inventory filter:** Arrow keys, `Enter`, clicks, mouse moves, and `draw` are safe no-ops when zero blocks match the search query.
 - **Playback duration 0:** `playback_fraction(tick, 0)` returns `0.0` (no division by zero); `tick > duration` clamps to `1.0`.
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-ui/tests/ui_tests.rs` (13 integration tests + 1 crate doc-test = **14 tests**, all passing against the labelled discardable `zc-registry` test double):
+Integration test suites in `crates/zc-ui/tests/ui_tests.rs` (13 tests) and `crates/zc-ui/tests/roast_r10_tests.rs` (7 hostile-review regression tests) plus 1 crate doc-test = **21 tests**, all passing against the real `zc-registry` (124 built-in block states, 123 non-air):
 1. `font_width_exact_and_edge_cases` — verifies exact `(n * 6 - 1) * scale` width, multi-line max width, height, and zero/negative/NaN scale.
 2. `font_unknown_char_maps_to_question_mark_and_all_ascii_valid` — verifies non-ASCII and control chars map to `'?'`, space is blank, and all 95 ASCII `32..=126` glyphs fit within 5 columns.
 3. `font_run_merge_count_bound_and_determinism` — verifies horizontal run-merging strictly beats naive per-pixel counts (`< 250` rects for a 25-char line), merges `"-----"` to 5 rects, and `expand_text` is deterministic while preserving `Rect`/`Tile` order.
@@ -238,13 +240,20 @@ Integration test suite in `crates/zc-ui/tests/ui_tests.rs` (13 integration tests
 12. `no_panics_on_zero_tiny_and_8k_viewports` — verifies all 6 screens across `0×0`, `1×1`, `320×240`, `1280×720`, and `7680×4320` with NaN/out-of-bounds pointer events and key presses.
 13. `expand_text_into_reuses_buffer_and_type_sizes_pinned` — verifies zero-reallocation buffer reuse in `expand_text_into` and pins `size_of` for public types.
 14. Crate doc-test in `crates/zc-ui/src/lib.rs` — verifies Pause open, `draw`, and `expand_text`.
+15. `roast_r10_tests::state_machine_full_screen_by_event_matrix` — full screen × event matrix, all `Esc` paths, Death non-escapability, and Settings/Help return targets.
+16. `roast_r10_tests::layout_vs_drawn_geometry_hit_test_zero_drift_across_viewports` — verifies drawn `DrawCmd::Rect` geometry matches layout and clicks every button/stepper/cell/hotbar centre across `320×240`, `640×480`, `1280×720`, `1920×1080`, `2560×1080`, `3440×1440`, `5120×1440`, and `7680×4320`.
+17. `roast_r10_tests::inventory_edge_cases_filter_unicode_cap_shrink_scroll_air_target_slot` — air-only registry, unicode/control rejection, 64-char cap, filter shrink clamping, in-session target-slot persistence, and `open_screen(Inventory)` slot resync.
+18. `roast_r10_tests::settings_clamp_step_exactness_float_drift_and_action_only_on_change` — 1,000+ round-trip FOV/sensitivity steps with zero float drift and `UiAction::None` at bounds.
+19. `roast_r10_tests::font_all_95_glyphs_distinct_run_merge_exact_vs_naive_and_overflow_safe` — pairwise distinctness of all 95 glyphs, pixel-exact equivalence of run-merged vs naive rasterization, and `f32::MAX` overflow safety.
+20. `roast_r10_tests::hud_boundary_values_and_hostile_ctx_strict_viewport_bounds` — health/playback boundaries and strict `[0, vw] × [0, vh]` bounds across `1×1`..`7680×4320` under hostile `UiCtx`.
+21. `roast_r10_tests::performance_1080p_draw_list_counts_bounded` — pins bounded raw and expanded draw-list command counts at `1920×1080` across all 6 screens (full 96-tile creative inventory = 231 raw / 645 expanded).
 
 ## 8. Known Limits and Extension Points
 
 - **ASCII-only 5×7 font:** Non-ASCII characters render as `'?'`. Future localization can swap or extend `font.rs` without changing `DrawCmd::Text`.
 - **No mouse-wheel or drag-scrollbar events:** `UiEvent` currently carries `Key`, `Click`, and `MouseMove`; inventory scrolling is driven by arrow-key navigation across rows. Adding `UiEvent::Scroll { delta_y: f32 }` is a clean future extension.
-- **Single-line text clipping:** Very long custom block keys or toast strings on tiny viewports (`320×240`) are not truncated with ellipses.
-- **Viewer integration seam (`zc-render` / `zc-game`):** The host translates `winit` keys/clicks to `UiEvent`, applies returned `UiAction` values to `Sim` / `Camera` / `Renderer` / `Replay`, calls `UiState::draw`, expands text via `expand_text_into`, and batches solid `DrawCmd::Rect` quads + `DrawCmd::Tile` atlas quads in a 2D overlay pass after the 3D world pass (alongside its existing crosshair and hotbar).
+- **Single-line text truncation:** Long block keys, search queries, debug lines, command buffers, and toasts are sanitized to a single line and truncated with `...` to fit their container and viewport bounds (no multi-line word wrapping).
+- **Viewer integration seam (`zc-render` / `zc-game`):** The host translates `winit` keys/clicks (in physical pixels matching `viewport_width`/`viewport_height`) to `UiEvent`, applies returned `UiAction` values to `Sim` / `Camera` / `Renderer` / `Replay`, calls `UiState::draw`, expands text via `expand_text_into`, and batches solid `DrawCmd::Rect` quads + `DrawCmd::Tile` atlas quads in a 2D overlay pass after the 3D world pass. Host callers MUST: (1) transition screens via `UiState::open_screen(...)` rather than mutating `ui.screen` directly, (2) clear held movement keys and block `MouseWheel` / camera updates while `ui.screen != Screen::None`, (3) apply `UiAction::SelectSlot(slot)` immediately to the player's `selected_slot` so subsequent `UiAction::PickBlock` actions write to the highlighted slot, and (4) keep cursor capture synchronized when opening and closing menus.
 
 ## 9. Versioning
 

@@ -4,7 +4,7 @@
 use zc_registry::{BlockStateId, Registry};
 
 use crate::draw::{DrawCmd, LayoutRect};
-use crate::font::{text_height, text_width};
+use crate::font::{text_height, text_width, FONT_CHAR_ADVANCE};
 use crate::layout::{
     compute_death_layout, compute_help_layout, compute_hud_layout, compute_inventory_layout,
     compute_pause_layout, compute_settings_layout, HudLayout, InventoryLayout,
@@ -103,6 +103,7 @@ impl UiState {
             Screen::Inventory => {
                 self.inventory_selected = 0;
                 self.inventory_scroll_row = 0;
+                self.inventory_target_slot = None;
                 self.inventory_search_digits = false;
             }
             Screen::Settings => {
@@ -566,21 +567,24 @@ impl UiState {
         });
         draw_panel(layout.panel, layout.scale, out);
 
-        let title = "PAUSED";
-        let tw = text_width(title, layout.scale);
-        out.push(DrawCmd::Text {
-            x: layout.panel.x + (layout.panel.w - tw) * 0.5,
-            y: layout.title_y,
-            scale: layout.scale,
-            text: title.to_string(),
-            color: COLOR_TEXT,
-        });
+        push_bounded_text(
+            layout.panel.x,
+            layout.title_y,
+            layout.panel.w,
+            vh,
+            layout.scale,
+            "PAUSED",
+            COLOR_TEXT,
+            true,
+            false,
+            out,
+        );
 
         for (i, &item) in PauseItem::ALL.iter().enumerate() {
             let rect = layout.items[i];
             let selected = i == self.pause_selected;
             let label = item.label(ctx.recording, ctx.playback);
-            draw_button(rect, label, layout.scale, selected, out);
+            draw_button(rect, label, layout.scale, selected, vh, out);
         }
     }
 
@@ -597,25 +601,30 @@ impl UiState {
         if !layout.valid {
             return;
         }
+        let vw = ctx.viewport_width as f32;
+        let vh = ctx.viewport_height as f32;
 
         out.push(DrawCmd::Rect {
             x: 0.0,
             y: 0.0,
-            w: ctx.viewport_width as f32,
-            h: ctx.viewport_height as f32,
+            w: vw,
+            h: vh,
             color: COLOR_DIM_BG,
         });
         draw_panel(layout.panel, layout.scale, out);
 
-        let title = "CREATIVE INVENTORY";
-        let tw = text_width(title, layout.scale);
-        out.push(DrawCmd::Text {
-            x: layout.panel.x + (layout.panel.w - tw) * 0.5,
-            y: layout.title_y,
-            scale: layout.scale,
-            text: title.to_string(),
-            color: COLOR_TEXT,
-        });
+        push_bounded_text(
+            layout.panel.x,
+            layout.title_y,
+            layout.panel.w,
+            vh,
+            layout.scale,
+            "CREATIVE INVENTORY",
+            COLOR_TEXT,
+            true,
+            false,
+            out,
+        );
 
         // Search box.
         out.push(layout.search_box.to_draw_cmd(COLOR_SEARCH_BG));
@@ -625,22 +634,29 @@ impl UiState {
             ""
         };
         let search_label = format!("Search: {}_{mode_hint}", self.inventory_search);
-        let text_pad = (4.0 * layout.scale).min(8.0);
+        let text_pad = (4.0 * layout.scale)
+            .min(8.0)
+            .min(layout.search_box.w * 0.25);
         let sy = layout.search_box.y + (layout.search_box.h - text_height(layout.scale)) * 0.5;
-        out.push(DrawCmd::Text {
-            x: layout.search_box.x + text_pad,
-            y: sy,
-            scale: layout.scale,
-            text: search_label,
-            color: COLOR_TEXT,
-        });
+        push_bounded_text(
+            layout.search_box.x + text_pad,
+            sy,
+            (layout.search_box.w - text_pad * 2.0).max(0.0),
+            vh,
+            layout.scale,
+            &search_label,
+            COLOR_TEXT,
+            false,
+            true,
+            out,
+        );
 
         let sel_idx = if filtered_count == 0 {
             None
         } else {
             Some(self.inventory_selected.min(filtered_count - 1))
         };
-        draw_inventory_grid(&layout, &entries, sel_idx, ctx.tile_for_state, out);
+        draw_inventory_grid(&layout, &entries, sel_idx, ctx.tile_for_state, vh, out);
 
         if let (Some(track), Some(thumb)) = (layout.scrollbar_track, layout.scrollbar_thumb) {
             out.push(track.to_draw_cmd(COLOR_SCROLL_TRACK));
@@ -648,7 +664,7 @@ impl UiState {
         }
 
         let target_slot = usize::from(self.inventory_target_slot(ctx));
-        draw_inventory_footer(&layout, &entries, sel_idx, target_slot, text_pad, out);
+        draw_inventory_footer(&layout, &entries, sel_idx, target_slot, text_pad, vh, out);
     }
 
     #[allow(clippy::cast_precision_loss)]
@@ -657,26 +673,31 @@ impl UiState {
         if !layout.valid {
             return;
         }
+        let vw = ctx.viewport_width as f32;
+        let vh = ctx.viewport_height as f32;
         let clamped = ctx.settings.clamped();
 
         out.push(DrawCmd::Rect {
             x: 0.0,
             y: 0.0,
-            w: ctx.viewport_width as f32,
-            h: ctx.viewport_height as f32,
+            w: vw,
+            h: vh,
             color: COLOR_DIM_BG,
         });
         draw_panel(layout.panel, layout.scale, out);
 
-        let title = "SETTINGS";
-        let tw = text_width(title, layout.scale);
-        out.push(DrawCmd::Text {
-            x: layout.panel.x + (layout.panel.w - tw) * 0.5,
-            y: layout.title_y,
-            scale: layout.scale,
-            text: title.to_string(),
-            color: COLOR_TEXT,
-        });
+        push_bounded_text(
+            layout.panel.x,
+            layout.title_y,
+            layout.panel.w,
+            vh,
+            layout.scale,
+            "SETTINGS",
+            COLOR_TEXT,
+            true,
+            false,
+            out,
+        );
 
         let labels = [
             format!("FOV: {:.0} deg", clamped.fov_deg),
@@ -684,7 +705,6 @@ impl UiState {
             format!("Day Length: {}t", clamped.day_length_ticks),
             "Back".to_string(),
         ];
-        let text_pad = (6.0 * layout.scale).min(12.0);
         let th = text_height(layout.scale);
 
         for (i, label) in labels.iter().enumerate() {
@@ -699,17 +719,24 @@ impl UiState {
                 if selected {
                     draw_border(rect, layout.scale.min(2.0), COLOR_BTN_BORDER, out);
                 }
-                out.push(DrawCmd::Text {
-                    x: rect.x + text_pad,
-                    y: rect.y + (rect.h - th) * 0.5,
-                    scale: layout.scale,
-                    text: label.clone(),
-                    color: COLOR_TEXT,
-                });
-                draw_button(layout.minus_buttons[i], "-", layout.scale, false, out);
-                draw_button(layout.plus_buttons[i], "+", layout.scale, false, out);
+                let text_pad = (6.0 * layout.scale).min(12.0).min(rect.w * 0.15);
+                let label_max_w = (layout.minus_buttons[i].x - rect.x - text_pad * 1.5).max(0.0);
+                push_bounded_text(
+                    rect.x + text_pad,
+                    rect.y + (rect.h - th) * 0.5,
+                    label_max_w,
+                    vh,
+                    layout.scale,
+                    label,
+                    COLOR_TEXT,
+                    false,
+                    false,
+                    out,
+                );
+                draw_button(layout.minus_buttons[i], "-", layout.scale, false, vh, out);
+                draw_button(layout.plus_buttons[i], "+", layout.scale, false, vh, out);
             } else {
-                draw_button(rect, label, layout.scale, selected, out);
+                draw_button(rect, label, layout.scale, selected, vh, out);
             }
         }
     }
@@ -731,21 +758,25 @@ impl UiState {
             color: COLOR_DEATH_BG,
         });
 
-        let title = "You died";
-        let tw = text_width(title, layout.title_scale);
-        out.push(DrawCmd::Text {
-            x: (vw - tw) * 0.5,
-            y: layout.title_y,
-            scale: layout.title_scale,
-            text: title.to_string(),
-            color: COLOR_DEATH_TITLE,
-        });
+        push_bounded_text(
+            0.0,
+            layout.title_y,
+            vw,
+            vh,
+            layout.title_scale,
+            "You died",
+            COLOR_DEATH_TITLE,
+            true,
+            false,
+            out,
+        );
 
         draw_button(
             layout.respawn_button,
             "Respawn",
             layout.scale,
             self.death_hovered,
+            vh,
             out,
         );
     }
@@ -756,38 +787,51 @@ impl UiState {
         if !layout.valid {
             return;
         }
+        let vw = ctx.viewport_width as f32;
+        let vh = ctx.viewport_height as f32;
 
         out.push(DrawCmd::Rect {
             x: 0.0,
             y: 0.0,
-            w: ctx.viewport_width as f32,
-            h: ctx.viewport_height as f32,
+            w: vw,
+            h: vh,
             color: COLOR_DIM_BG,
         });
         draw_panel(layout.panel, layout.scale, out);
 
-        let title = "CONTROLS";
-        let tw = text_width(title, layout.scale);
-        out.push(DrawCmd::Text {
-            x: layout.panel.x + (layout.panel.w - tw) * 0.5,
-            y: layout.title_y,
-            scale: layout.scale,
-            text: title.to_string(),
-            color: COLOR_TEXT,
-        });
+        push_bounded_text(
+            layout.panel.x,
+            layout.title_y,
+            layout.panel.w,
+            vh,
+            layout.scale,
+            "CONTROLS",
+            COLOR_TEXT,
+            true,
+            false,
+            out,
+        );
 
+        let pad_right = (layout.lines_x - layout.panel.x).max(0.0);
+        let line_max_w = (layout.panel.x + layout.panel.w - pad_right - layout.lines_x).max(0.0);
+        let th = text_height(layout.scale);
         for (i, &line) in HELP_LINES.iter().enumerate() {
             let y = layout.lines_y + (i as f32) * layout.line_step;
-            if y + text_height(layout.scale) > layout.back_button.y {
+            if y + th > layout.back_button.y || y + th > vh {
                 break;
             }
-            out.push(DrawCmd::Text {
-                x: layout.lines_x,
+            push_bounded_text(
+                layout.lines_x,
                 y,
-                scale: layout.scale,
-                text: line.to_string(),
-                color: COLOR_TEXT_MUTED,
-            });
+                line_max_w,
+                vh,
+                layout.scale,
+                line,
+                COLOR_TEXT_MUTED,
+                false,
+                false,
+                out,
+            );
         }
 
         draw_button(
@@ -795,6 +839,7 @@ impl UiState {
             "Back",
             layout.scale,
             self.help_hovered,
+            vh,
             out,
         );
     }
@@ -843,18 +888,22 @@ fn draw_inventory_grid(
     entries: &[(BlockStateId, &str)],
     sel_idx: Option<usize>,
     tile_for_state: &dyn Fn(BlockStateId) -> u16,
+    vh: f32,
     out: &mut Vec<DrawCmd>,
 ) {
     if entries.is_empty() {
-        let msg = "No matching blocks";
-        let mw = text_width(msg, layout.scale);
-        out.push(DrawCmd::Text {
-            x: layout.grid_area.x + (layout.grid_area.w - mw) * 0.5,
-            y: layout.grid_area.y + (layout.grid_area.h - text_height(layout.scale)) * 0.5,
-            scale: layout.scale,
-            text: msg.to_string(),
-            color: COLOR_TEXT_MUTED,
-        });
+        push_bounded_text(
+            layout.grid_area.x,
+            layout.grid_area.y + (layout.grid_area.h - text_height(layout.scale)) * 0.5,
+            layout.grid_area.w,
+            vh,
+            layout.scale,
+            "No matching blocks",
+            COLOR_TEXT_MUTED,
+            true,
+            false,
+            out,
+        );
         return;
     }
 
@@ -867,6 +916,9 @@ fn draw_inventory_grid(
                 break;
             }
             if let Some(cell) = layout.cell_rect(vrow, col) {
+                if cell.w <= 0.0 || cell.h <= 0.0 {
+                    continue;
+                }
                 let is_sel = sel_idx == Some(idx);
                 out.push(cell.to_draw_cmd(if is_sel {
                     COLOR_CELL_SELECTED
@@ -878,24 +930,28 @@ fn draw_inventory_grid(
                 }
                 let (state_id, _) = entries[idx];
                 let tile_id = tile_for_state(state_id);
-                let tile_size = (cell.w - inset * 2.0).max(1.0);
-                out.push(DrawCmd::Tile {
-                    x: cell.x + inset,
-                    y: cell.y + inset,
-                    size: tile_size,
-                    tile_id,
-                });
+                let tile_size = (cell.w - inset * 2.0).max(0.0);
+                if tile_size > 0.0 {
+                    out.push(DrawCmd::Tile {
+                        x: cell.x + inset,
+                        y: cell.y + inset,
+                        size: tile_size,
+                        tile_id,
+                    });
+                }
             }
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_inventory_footer(
     layout: &InventoryLayout,
     entries: &[(BlockStateId, &str)],
     sel_idx: Option<usize>,
     target_slot: usize,
     text_pad: f32,
+    vh: f32,
     out: &mut Vec<DrawCmd>,
 ) {
     for (i, &rect) in layout.hotbar_slots.iter().enumerate().take(HOTBAR_SLOTS) {
@@ -909,19 +965,23 @@ fn draw_inventory_footer(
             draw_border(rect, layout.scale.min(2.0), COLOR_BTN_BORDER, out);
         }
         let num = format!("{}", i + 1);
-        let nw = text_width(&num, layout.scale);
         let nh = text_height(layout.scale);
-        out.push(DrawCmd::Text {
-            x: rect.x + (rect.w - nw) * 0.5,
-            y: rect.y + (rect.h - nh) * 0.5,
-            scale: layout.scale,
-            text: num,
-            color: if is_target {
+        push_bounded_text(
+            rect.x,
+            rect.y + (rect.h - nh) * 0.5,
+            rect.w,
+            vh,
+            layout.scale,
+            &num,
+            if is_target {
                 COLOR_TEXT_ACCENT
             } else {
                 COLOR_TEXT_MUTED
             },
-        });
+            true,
+            false,
+            out,
+        );
     }
 
     out.push(layout.footer_rect.to_draw_cmd(COLOR_SEARCH_BG));
@@ -932,13 +992,18 @@ fn draw_inventory_footer(
         format!("0 matches | Slot {}", target_slot + 1)
     };
     let fy = layout.footer_rect.y + (layout.footer_rect.h - text_height(layout.scale)) * 0.5;
-    out.push(DrawCmd::Text {
-        x: layout.footer_rect.x + text_pad,
-        y: fy,
-        scale: layout.scale,
-        text: footer_text,
-        color: COLOR_TEXT_ACCENT,
-    });
+    push_bounded_text(
+        layout.footer_rect.x + text_pad,
+        fy,
+        (layout.footer_rect.w - text_pad * 2.0).max(0.0),
+        vh,
+        layout.scale,
+        &footer_text,
+        COLOR_TEXT_ACCENT,
+        false,
+        false,
+        out,
+    );
 }
 
 #[allow(clippy::cast_precision_loss)]
@@ -948,33 +1013,47 @@ fn draw_hud(ctx: &UiCtx<'_>, out: &mut Vec<DrawCmd>) {
         return;
     }
     let vw = ctx.viewport_width as f32;
+    let vh = ctx.viewport_height as f32;
     draw_hud_hearts(ctx.health, &layout, out);
     if ctx.show_debug {
-        draw_hud_debug(ctx, &layout, vw, out);
+        draw_hud_debug(ctx, &layout, vw, vh, out);
     }
     if ctx.recording {
-        draw_hud_recording(ctx.record_ticks, &layout, out);
+        draw_hud_recording(ctx.record_ticks, &layout, vw, vh, out);
     }
     if ctx.playback {
-        draw_hud_playback(ctx.playback_tick, ctx.playback_duration, &layout, out);
+        draw_hud_playback(
+            ctx.playback_tick,
+            ctx.playback_duration,
+            &layout,
+            vw,
+            vh,
+            out,
+        );
     }
     if let Some(cmd) = ctx.command_input {
-        draw_hud_command(cmd, &layout, out);
+        draw_hud_command(cmd, &layout, vh, out);
     }
     if let Some(toast) = ctx.toast {
         if !toast.is_empty() {
-            draw_hud_toast(toast, &layout, vw, out);
+            draw_hud_toast(toast, &layout, vw, vh, out);
         }
     }
 }
 
 fn draw_hud_hearts(health: f32, layout: &HudLayout, out: &mut Vec<DrawCmd>) {
     let half_hearts = health_to_half_hearts(health);
-    let inset = (1.0 * layout.scale).min(2.0);
     for (i, &rect) in layout.hearts.iter().enumerate() {
         out.push(rect.to_draw_cmd(COLOR_HEART_EMPTY));
-        let inner_w = (rect.w - inset * 2.0).max(1.0);
-        let inner_h = (rect.h - inset * 2.0).max(1.0);
+        let inset = (1.0 * layout.scale)
+            .min(2.0)
+            .min(rect.w * 0.25)
+            .min(rect.h * 0.25);
+        let inner_w = (rect.w - inset * 2.0).max(0.0);
+        let inner_h = (rect.h - inset * 2.0).max(0.0);
+        if inner_w <= 0.0 || inner_h <= 0.0 {
+            continue;
+        }
         #[allow(clippy::cast_possible_truncation)]
         let base = (i as u8) * 2;
         let rem = half_hearts.saturating_sub(base);
@@ -998,61 +1077,100 @@ fn draw_hud_hearts(health: f32, layout: &HudLayout, out: &mut Vec<DrawCmd>) {
     }
 }
 
-fn draw_hud_debug(ctx: &UiCtx<'_>, layout: &HudLayout, vw: f32, out: &mut Vec<DrawCmd>) {
-    let fps = if ctx.fps.is_finite() && ctx.fps >= 0.0 {
-        ctx.fps
+fn format_compact_f32(val: f32) -> String {
+    if !val.is_finite() || val < 0.0 {
+        return "0".to_string();
+    }
+    if val >= 1e9 {
+        format!("{val:.1e}")
     } else {
-        0.0
-    };
-    let px = if ctx.position[0].is_finite() {
-        ctx.position[0]
+        format!("{val:.0}")
+    }
+}
+
+fn format_compact_coord(val: f64) -> String {
+    if !val.is_finite() {
+        return "0.0".to_string();
+    }
+    if val.abs() >= 1e9 {
+        format!("{val:.1e}")
     } else {
-        0.0
-    };
-    let py = if ctx.position[1].is_finite() {
-        ctx.position[1]
-    } else {
-        0.0
-    };
-    let pz = if ctx.position[2].is_finite() {
-        ctx.position[2]
-    } else {
-        0.0
-    };
-    let line = format!(
-        "FPS:{fps:.0} XYZ:{px:.1},{py:.1},{pz:.1} Seed:{} Day:{}",
-        ctx.seed, ctx.day_ticks
+        format!("{val:.1}")
+    }
+}
+
+fn draw_hud_debug(ctx: &UiCtx<'_>, layout: &HudLayout, vw: f32, vh: f32, out: &mut Vec<DrawCmd>) {
+    let raw_line = format!(
+        "FPS:{} XYZ:{},{},{} Seed:{} Day:{}",
+        format_compact_f32(ctx.fps),
+        format_compact_coord(ctx.position[0]),
+        format_compact_coord(ctx.position[1]),
+        format_compact_coord(ctx.position[2]),
+        ctx.seed,
+        ctx.day_ticks
     );
-    let pad = (3.0 * layout.scale).min(6.0);
+    let (dx, dy) = layout.debug_pos;
+    let avail_w = (vw - dx).max(0.0);
+    let avail_h = (vh - dy).max(0.0);
+    let pad = (3.0 * layout.scale)
+        .min(6.0)
+        .min(avail_w * 0.25)
+        .min(avail_h * 0.25);
+    let max_text_w = (avail_w - pad * 2.0).max(0.0);
+    let line = fit_single_line(&raw_line, max_text_w, layout.scale, false);
     let lw = text_width(&line, layout.scale);
     let lh = text_height(layout.scale);
-    let (dx, dy) = layout.debug_pos;
+    let pill_w = (lw + pad * 2.0).min(avail_w);
+    let pill_h = (lh + pad * 2.0).min(avail_h);
     out.push(DrawCmd::Rect {
         x: dx,
         y: dy,
-        w: (lw + pad * 2.0).min(vw),
-        h: lh + pad * 2.0,
+        w: pill_w,
+        h: pill_h,
         color: COLOR_HUD_PILL,
     });
-    out.push(DrawCmd::Text {
-        x: dx + pad,
-        y: dy + pad,
-        scale: layout.scale,
-        text: line,
-        color: COLOR_TEXT,
-    });
+    if !line.is_empty() && dy + pad + lh <= vh {
+        out.push(DrawCmd::Text {
+            x: dx + pad,
+            y: dy + pad,
+            scale: layout.scale,
+            text: line,
+            color: COLOR_TEXT,
+        });
+    }
 }
 
-fn draw_hud_recording(record_ticks: u64, layout: &HudLayout, out: &mut Vec<DrawCmd>) {
-    let label = format!("REC {record_ticks}t");
-    let pad = (3.0 * layout.scale).min(6.0);
-    let dot_size = (6.0 * layout.scale).min(18.0);
+fn draw_hud_recording(
+    record_ticks: u64,
+    layout: &HudLayout,
+    vw: f32,
+    vh: f32,
+    out: &mut Vec<DrawCmd>,
+) {
+    let raw_label = format!("REC {record_ticks}t");
+    let (rx, ry) = layout.rec_right_top;
+    let max_pill_w = rx.min(vw).max(0.0);
+    let max_pill_h = (vh - ry).max(0.0);
+    let pad = (3.0 * layout.scale)
+        .min(6.0)
+        .min(max_pill_w * 0.2)
+        .min(max_pill_h * 0.2);
+    let dot_size = (6.0 * layout.scale)
+        .min(18.0)
+        .min((max_pill_w - pad * 2.0).max(0.0))
+        .min((max_pill_h - pad * 2.0).max(0.0));
     let gap = (4.0 * layout.scale).min(8.0);
+    let max_text_w = (max_pill_w - pad * 2.0 - dot_size - gap).max(0.0);
+    let label = fit_single_line(&raw_label, max_text_w, layout.scale, false);
     let lw = text_width(&label, layout.scale);
     let lh = text_height(layout.scale);
-    let pill_w = pad + dot_size + gap + lw + pad;
-    let pill_h = lh.max(dot_size) + pad * 2.0;
-    let (rx, ry) = layout.rec_right_top;
+    let content_w = if label.is_empty() {
+        dot_size
+    } else {
+        dot_size + gap + lw
+    };
+    let pill_w = (pad + content_w + pad).min(max_pill_w);
+    let pill_h = (lh.max(dot_size) + pad * 2.0).min(max_pill_h);
     let pill_x = (rx - pill_w).max(0.0);
     out.push(DrawCmd::Rect {
         x: pill_x,
@@ -1061,26 +1179,33 @@ fn draw_hud_recording(record_ticks: u64, layout: &HudLayout, out: &mut Vec<DrawC
         h: pill_h,
         color: COLOR_HUD_PILL,
     });
-    out.push(DrawCmd::Rect {
-        x: pill_x + pad,
-        y: ry + (pill_h - dot_size) * 0.5,
-        w: dot_size,
-        h: dot_size,
-        color: COLOR_REC_DOT,
-    });
-    out.push(DrawCmd::Text {
-        x: pill_x + pad + dot_size + gap,
-        y: ry + (pill_h - lh) * 0.5,
-        scale: layout.scale,
-        text: label,
-        color: COLOR_TEXT,
-    });
+    if dot_size > 0.0 {
+        out.push(DrawCmd::Rect {
+            x: pill_x + pad,
+            y: ry + (pill_h - dot_size) * 0.5,
+            w: dot_size,
+            h: dot_size,
+            color: COLOR_REC_DOT,
+        });
+    }
+    let text_y = ry + (pill_h - lh) * 0.5;
+    if !label.is_empty() && text_y >= 0.0 && text_y + lh <= vh {
+        out.push(DrawCmd::Text {
+            x: pill_x + pad + dot_size + gap,
+            y: text_y,
+            scale: layout.scale,
+            text: label,
+            color: COLOR_TEXT,
+        });
+    }
 }
 
 fn draw_hud_playback(
     playback_tick: u64,
     playback_duration: u64,
     layout: &HudLayout,
+    vw: f32,
+    vh: f32,
     out: &mut Vec<DrawCmd>,
 ) {
     let frac = playback_fraction(playback_tick, playback_duration);
@@ -1090,43 +1215,60 @@ fn draw_hud_playback(
         out.push(DrawCmd::Rect {
             x: track.x,
             y: track.y,
-            w: track.w * frac,
+            w: (track.w * frac).min(track.w),
             h: track.h,
             color: COLOR_PLAYBACK_FILL,
         });
     }
-    let label = format!("PLAY {playback_tick}/{playback_duration}");
+    let raw_label = format!("PLAY {playback_tick}/{playback_duration}");
+    let label = fit_single_line(&raw_label, vw, layout.scale, false);
     let lw = text_width(&label, layout.scale);
-    out.push(DrawCmd::Text {
-        x: track.x + (track.w - lw) * 0.5,
-        y: track.y + track.h + (2.0 * layout.scale).min(4.0),
-        scale: layout.scale,
-        text: label,
-        color: COLOR_TEXT,
-    });
+    let lh = text_height(layout.scale);
+    let label_y = track.y + track.h + (2.0 * layout.scale).min(4.0);
+    if !label.is_empty() && label_y + lh <= vh {
+        let ideal_x = track.x + (track.w - lw) * 0.5;
+        let clamped_x = ideal_x.clamp(0.0, (vw - lw).max(0.0));
+        out.push(DrawCmd::Text {
+            x: clamped_x,
+            y: label_y,
+            scale: layout.scale,
+            text: label,
+            color: COLOR_TEXT,
+        });
+    }
 }
 
-fn draw_hud_command(cmd: &str, layout: &HudLayout, out: &mut Vec<DrawCmd>) {
+fn draw_hud_command(cmd: &str, layout: &HudLayout, vh: f32, out: &mut Vec<DrawCmd>) {
     let bar = layout.command_bar;
     out.push(bar.to_draw_cmd(COLOR_HUD_PILL));
-    let pad = (4.0 * layout.scale).min(8.0);
-    let text = format!("> {cmd}_");
+    let pad = (4.0 * layout.scale).min(8.0).min(bar.w * 0.25);
+    let raw_text = format!("> {cmd}_");
     let lh = text_height(layout.scale);
-    out.push(DrawCmd::Text {
-        x: bar.x + pad,
-        y: bar.y + (bar.h - lh) * 0.5,
-        scale: layout.scale,
-        text,
-        color: COLOR_TEXT,
-    });
+    push_bounded_text(
+        bar.x + pad,
+        bar.y + (bar.h - lh) * 0.5,
+        (bar.w - pad * 2.0).max(0.0),
+        vh,
+        layout.scale,
+        &raw_text,
+        COLOR_TEXT,
+        false,
+        true,
+        out,
+    );
 }
 
-fn draw_hud_toast(toast: &str, layout: &HudLayout, vw: f32, out: &mut Vec<DrawCmd>) {
-    let pad = (4.0 * layout.scale).min(8.0);
-    let lw = text_width(toast, layout.scale);
+fn draw_hud_toast(toast: &str, layout: &HudLayout, vw: f32, vh: f32, out: &mut Vec<DrawCmd>) {
+    let avail_h = (vh - layout.toast_y).max(0.0);
+    let pad = (4.0 * layout.scale)
+        .min(8.0)
+        .min(vw * 0.25)
+        .min(avail_h * 0.25);
+    let fitted = fit_single_line(toast, (vw - pad * 2.0).max(0.0), layout.scale, false);
+    let lw = text_width(&fitted, layout.scale);
     let lh = text_height(layout.scale);
     let pill_w = (lw + pad * 2.0).min(vw);
-    let pill_h = lh + pad * 2.0;
+    let pill_h = (lh + pad * 2.0).min(avail_h);
     let pill_x = ((vw - pill_w) * 0.5).max(0.0);
     out.push(DrawCmd::Rect {
         x: pill_x,
@@ -1135,13 +1277,15 @@ fn draw_hud_toast(toast: &str, layout: &HudLayout, vw: f32, out: &mut Vec<DrawCm
         h: pill_h,
         color: COLOR_TOAST_BG,
     });
-    out.push(DrawCmd::Text {
-        x: pill_x + pad,
-        y: layout.toast_y + pad,
-        scale: layout.scale,
-        text: toast.to_string(),
-        color: COLOR_TEXT_ACCENT,
-    });
+    if !fitted.is_empty() && layout.toast_y + pad + lh <= vh {
+        out.push(DrawCmd::Text {
+            x: pill_x + pad,
+            y: layout.toast_y + pad,
+            scale: layout.scale,
+            text: fitted,
+            color: COLOR_TEXT_ACCENT,
+        });
+    }
 }
 
 fn step_day_length_preset(current: u64, dir: i32) -> u64 {
@@ -1173,7 +1317,10 @@ fn draw_panel(panel: LayoutRect, scale: f32, out: &mut Vec<DrawCmd>) {
 }
 
 fn draw_border(rect: LayoutRect, thickness: f32, color: [f32; 4], out: &mut Vec<DrawCmd>) {
-    let t = thickness.max(1.0);
+    if rect.w <= 0.0 || rect.h <= 0.0 {
+        return;
+    }
+    let t = thickness.max(1.0).min(rect.w).min(rect.h);
     out.push(DrawCmd::Rect {
         x: rect.x,
         y: rect.y,
@@ -1204,7 +1351,14 @@ fn draw_border(rect: LayoutRect, thickness: f32, color: [f32; 4], out: &mut Vec<
     });
 }
 
-fn draw_button(rect: LayoutRect, label: &str, scale: f32, selected: bool, out: &mut Vec<DrawCmd>) {
+fn draw_button(
+    rect: LayoutRect,
+    label: &str,
+    scale: f32,
+    selected: bool,
+    vh: f32,
+    out: &mut Vec<DrawCmd>,
+) {
     out.push(rect.to_draw_cmd(if selected {
         COLOR_BTN_SELECTED
     } else {
@@ -1213,13 +1367,119 @@ fn draw_button(rect: LayoutRect, label: &str, scale: f32, selected: bool, out: &
     if selected {
         draw_border(rect, scale.min(2.0), COLOR_BTN_BORDER, out);
     }
-    let lw = text_width(label, scale);
     let lh = text_height(scale);
-    out.push(DrawCmd::Text {
-        x: rect.x + (rect.w - lw) * 0.5,
-        y: rect.y + (rect.h - lh) * 0.5,
+    push_bounded_text(
+        rect.x,
+        rect.y + (rect.h - lh) * 0.5,
+        rect.w,
+        vh,
         scale,
-        text: label.to_string(),
-        color: COLOR_TEXT,
+        label,
+        COLOR_TEXT,
+        true,
+        false,
+        out,
+    );
+}
+
+/// Sanitizes `text` into a single line (`'\r'` dropped, `'\n'` replaced with
+/// `' '`) and truncates with `"..."` if its rendered width at `scale` exceeds
+/// `max_width`.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
+)]
+fn fit_single_line(text: &str, max_width: f32, scale: f32, keep_tail: bool) -> String {
+    if text.is_empty()
+        || !max_width.is_finite()
+        || max_width <= 0.0
+        || !scale.is_finite()
+        || scale <= 0.0
+    {
+        return String::new();
+    }
+    let sanitized: String = text
+        .chars()
+        .filter(|&c| c != '\r')
+        .map(|c| if c == '\n' { ' ' } else { c })
+        .collect();
+    if text_width(&sanitized, scale) <= max_width {
+        return sanitized;
+    }
+    let advance = FONT_CHAR_ADVANCE as f32;
+    let raw_max = (((max_width / scale) + 1.0) / advance).floor();
+    if !raw_max.is_finite() || raw_max < 1.0 {
+        return String::new();
+    }
+    let mut max_chars = raw_max as usize;
+    while max_chars > 0
+        && ((max_chars * (FONT_CHAR_ADVANCE as usize) - 1) as f32) * scale > max_width
+    {
+        max_chars -= 1;
+    }
+    if max_chars == 0 {
+        return String::new();
+    }
+    let chars: Vec<char> = sanitized.chars().collect();
+    if chars.len() <= max_chars {
+        return sanitized;
+    }
+    if max_chars <= 3 {
+        return if keep_tail {
+            chars[chars.len() - max_chars..].iter().collect()
+        } else {
+            chars[..max_chars].iter().collect()
+        };
+    }
+    let keep = max_chars - 3;
+    let mut out = String::with_capacity(max_chars);
+    if keep_tail {
+        out.push_str("...");
+        for &c in &chars[chars.len() - keep..] {
+            out.push(c);
+        }
+    } else {
+        for &c in &chars[..keep] {
+            out.push(c);
+        }
+        out.push_str("...");
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_bounded_text(
+    x: f32,
+    y: f32,
+    max_w: f32,
+    max_y_bottom: f32,
+    scale: f32,
+    text: &str,
+    color: [f32; 4],
+    centered: bool,
+    keep_tail: bool,
+    out: &mut Vec<DrawCmd>,
+) {
+    let th = text_height(scale);
+    if th <= 0.0 || y < 0.0 || y + th > max_y_bottom || max_w <= 0.0 {
+        return;
+    }
+    let fitted = fit_single_line(text, max_w, scale, keep_tail);
+    if fitted.is_empty() {
+        return;
+    }
+    let tw = text_width(&fitted, scale);
+    let tx = if centered {
+        x + ((max_w - tw) * 0.5).max(0.0)
+    } else {
+        x
+    };
+    out.push(DrawCmd::Text {
+        x: tx,
+        y,
+        scale,
+        text: fitted,
+        color,
     });
 }
