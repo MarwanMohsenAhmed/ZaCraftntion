@@ -1,8 +1,12 @@
 //! Integration test suite for `zc-lighting` covering all 12 R1 fixtures plus edge cases.
 
 use zc_lighting::{LightEngine, LightStats};
-use zc_registry::{builtin, BlockStateId, Registry};
-use zc_world::{BlockPos, ChunkColumn, ChunkPos, World, MAX_Y, MIN_Y, SECTION_COUNT, SECTION_SIZE};
+use zc_registry::{
+    builtin, face_mask, BlockDef, BlockShape, BlockStateId, Registry, RenderLayer, ToolTag,
+};
+use zc_world::{
+    BlockPos, ChunkColumn, ChunkPos, SectionPos, World, MAX_Y, MIN_Y, SECTION_COUNT, SECTION_SIZE,
+};
 
 fn new_world_with_chunks(chunks: &[ChunkPos]) -> World {
     let mut world = World::new();
@@ -27,13 +31,13 @@ fn assert_worlds_light_equal(a: &World, b: &World, chunks: &[ChunkPos], context:
     for &cpos in chunks {
         let base_x = cpos.min_block_x();
         let base_z = cpos.min_block_z();
-        for sy in 0..SECTION_COUNT {
-            let min_y = MIN_Y + (sy as i32) * (SECTION_SIZE as i32);
-            for ly in 0..SECTION_SIZE {
-                let y = min_y + ly as i32;
-                for lz in 0..SECTION_SIZE {
-                    for lx in 0..SECTION_SIZE {
-                        let pos = BlockPos::new(base_x + lx as i32, y, base_z + lz as i32);
+        for sy in 0..i32::try_from(SECTION_COUNT).unwrap() {
+            let min_y = MIN_Y + sy * i32::try_from(SECTION_SIZE).unwrap();
+            for ly in 0..i32::try_from(SECTION_SIZE).unwrap() {
+                let y = min_y + ly;
+                for lz in 0..i32::try_from(SECTION_SIZE).unwrap() {
+                    for lx in 0..i32::try_from(SECTION_SIZE).unwrap() {
+                        let pos = BlockPos::new(base_x + lx, y, base_z + lz);
                         let sky_a = a.get_sky_light(pos);
                         let sky_b = b.get_sky_light(pos);
                         assert_eq!(
@@ -123,7 +127,7 @@ fn fixture_02_torch_falloff() {
             for dx in -15..=15 {
                 let p = BlockPos::new(center.x + dx, center.y + dy, center.z + dz);
                 let dist = dx.abs() + dy.abs() + dz.abs();
-                let expected = 14i32.saturating_sub(dist).max(0) as u8;
+                let expected = u8::try_from(14i32.saturating_sub(dist).max(0)).unwrap();
                 assert_eq!(
                     world.get_block_light(p),
                     expected,
@@ -247,7 +251,7 @@ fn fixture_04_leaves_shaft() {
     assert_eq!(world.get_sky_light(BlockPos::new(8, 30, 8)), 14);
     for step in 1..=15 {
         let y = 30 - step;
-        let expected = 14i32.saturating_sub(step).max(0) as u8;
+        let expected = u8::try_from(14i32.saturating_sub(step).max(0)).unwrap();
         assert_eq!(
             world.get_sky_light(BlockPos::new(8, y, 8)),
             expected,
@@ -276,7 +280,7 @@ fn fixture_05_water_shaft() {
     assert_eq!(world.get_sky_light(BlockPos::new(8, 31, 8)), 15);
     for step in 0..=15 {
         let y = 30 - step;
-        let expected = 14i32.saturating_sub(step).max(0) as u8;
+        let expected = u8::try_from(14i32.saturating_sub(step).max(0)).unwrap();
         assert_eq!(
             world.get_sky_light(BlockPos::new(8, y, 8)),
             expected,
@@ -391,7 +395,7 @@ fn fixture_07_enclosed_cave() {
                 let p = BlockPos::new(x, y, z);
                 assert_eq!(world.get_sky_light(p), 0, "cave sky leak at {p}");
                 let d = (x - torch.x).abs() + (y - torch.y).abs() + (z - torch.z).abs();
-                let expected = 14i32.saturating_sub(d).max(0) as u8;
+                let expected = u8::try_from(14i32.saturating_sub(d).max(0)).unwrap();
                 assert_eq!(world.get_block_light(p), expected, "cave torch at {p}");
             }
         }
@@ -441,7 +445,7 @@ fn fixture_08_removal_beside_stronger_source() {
             for dx in -16..=16 {
                 let p = BlockPos::new(lantern.x + dx, lantern.y + dy, lantern.z + dz);
                 let dist = dx.abs() + dy.abs() + dz.abs();
-                let expected = 15i32.saturating_sub(dist).max(0) as u8;
+                let expected = u8::try_from(15i32.saturating_sub(dist).max(0)).unwrap();
                 assert_eq!(
                     world.get_block_light(p),
                     expected,
@@ -545,7 +549,7 @@ fn fixture_10_cross_chunk_positive_and_negative() {
 
     // Torch at x=15 lights x=16..=28 in chunk (1,0) at exact falloff values.
     for dx in 0..=15 {
-        let expected = 14i32.saturating_sub(dx).max(0) as u8;
+        let expected = u8::try_from(14i32.saturating_sub(dx).max(0)).unwrap();
         assert_eq!(
             world.get_block_light(BlockPos::new(15 + dx, 20, 8)),
             expected
@@ -600,8 +604,8 @@ impl XorShift64 {
     }
 
     fn range_i32(&mut self, lo: i32, hi_inclusive: i32) -> i32 {
-        let span = (hi_inclusive - lo + 1) as u64;
-        lo + (self.next_u64() % span) as i32
+        let span = u64::try_from(hi_inclusive - lo + 1).unwrap();
+        lo + i32::try_from(self.next_u64() % span).unwrap()
     }
 }
 
@@ -685,8 +689,23 @@ fn run_adversarial_incremental_equivalence(seed: u64, edit_count: usize) {
                 rng.range_i32(-16, 31),
             ),
         };
-        let block = palette[(rng.next_u64() as usize) % palette.len()];
+        let block = palette
+            [usize::try_from(rng.next_u64() % u64::try_from(palette.len()).unwrap()).unwrap()];
         edit_and_update(&mut world, &reg, &mut engine, BlockPos::new(x, y, z), block);
+
+        // Mid-stream checkpoints catch transient divergence that later edits could mask.
+        if (step + 1) % 70 == 0 && step + 1 < edit_count {
+            let mut mid_full = world.clone();
+            let mut mid_engine = LightEngine::new();
+            mid_engine.relight_chunks(&mut mid_full, &reg, &chunks);
+            assert_worlds_light_equal(
+                &world,
+                &mid_full,
+                &chunks,
+                &format!("seed=0x{seed:016x} mid-stream after {} edits", step + 1),
+            );
+            assert_eq!(world.world_hash(), mid_full.world_hash());
+        }
     }
 
     // Clone and run full relight_chunks from scratch.
@@ -709,6 +728,8 @@ fn fixture_11_incremental_equals_full_adversarial() {
     run_adversarial_incremental_equivalence(0xCAFE_BABE_1234_5678, 350);
     run_adversarial_incremental_equivalence(0xDEAD_BEEF_9E37_79B9, 350);
     run_adversarial_incremental_equivalence(0x0123_4567_89AB_CDEF, 350);
+    run_adversarial_incremental_equivalence(0xFACE_FEED_C0DE_0001, 350);
+    run_adversarial_incremental_equivalence(0x9E37_79B9_7F4A_7C15, 350);
 }
 
 /// Fixture 12: Determinism across chunk insertion orders and `relight_chunks` slice orders.
@@ -928,4 +949,306 @@ fn incremental_slab_swap_and_max_y_virtual_sky() {
     assert_eq!(world.get_sky_light(top), 0);
     edit_and_update(&mut world, &reg, &mut engine, top, builtin::AIR);
     assert_eq!(world.get_sky_light(top), 15);
+}
+
+/// Regression C-1: `relight_chunks` uses `World::fill_section_*_light`, marking diagonal corner
+/// neighbor chunks dirty on change and skipping dirtying on unchanged uniform sections.
+#[test]
+fn regression_c1_relight_dirties_diagonal_corners_and_skips_noop() {
+    let reg = Registry::builtin();
+    let chunks: Vec<ChunkPos> = (-1..=1)
+        .flat_map(|cz| (-1..=1).map(move |cx| ChunkPos::new(cx, cz)))
+        .collect();
+    let mut world = new_world_with_chunks(&chunks);
+    let mut engine = LightEngine::new();
+
+    // Fresh chunks start uniform sky=0. Relighting (0, 0) fills all 16 sections to uniform sky=15,
+    // which must dirty all 8 surrounding chunks including the 4 diagonal corners!
+    let _ = world.consume_dirty();
+    engine.relight_chunk(&mut world, &reg, ChunkPos::new(0, 0));
+    let dirty = world.consume_dirty();
+
+    for &(dx, dz) in &[(-1, -1), (1, -1), (-1, 1), (1, 1)] {
+        assert!(
+            dirty.contains(&SectionPos::new(dx, 5, dz)),
+            "diagonal corner chunk ({dx}, {dz}) must be marked dirty after relighting (0, 0)"
+        );
+    }
+
+    // Re-running relight_chunk on an unchanged uniform open-sky chunk must not re-dirty sections.
+    engine.relight_chunk(&mut world, &reg, ChunkPos::new(0, 0));
+    assert!(
+        world.consume_dirty().is_empty(),
+        "no-op uniform relight must not dirty any sections"
+    );
+
+    // Non-uniform corner emitter at (15, 16, 15) (lx=15, ly=0 of sec 5, lz=15) must dirty
+    // diagonal corner neighbor SectionPos(1, 4, 1) and SectionPos(1, 5, 1).
+    let corner = BlockPos::new(15, 16, 15);
+    world.set_block(corner, builtin::TORCH, &reg).unwrap();
+    let _ = world.consume_dirty();
+    engine.relight_chunk(&mut world, &reg, ChunkPos::new(0, 0));
+    let dirty = world.consume_dirty();
+    assert!(dirty.contains(&SectionPos::new(1, 5, 1)));
+    assert!(dirty.contains(&SectionPos::new(1, 4, 1)));
+}
+
+/// Regression C-2: `relight_chunks` and `on_block_changed` must never panic at extreme `i32`
+/// chunk or block coordinates.
+#[test]
+fn regression_c2_extreme_i32_coordinates_do_not_panic() {
+    let reg = Registry::builtin();
+    let extreme_chunks = [
+        ChunkPos::new(i32::MAX, 0),
+        ChunkPos::new(i32::MIN, 0),
+        ChunkPos::new(0, i32::MAX),
+        ChunkPos::new(0, i32::MIN),
+        ChunkPos::new(i32::MAX / 16 - 1, 0),
+        ChunkPos::new(i32::MAX / 16, 0),
+        ChunkPos::new(i32::MIN / 16, 0),
+    ];
+    let mut world = new_world_with_chunks(&extreme_chunks);
+    let mut engine = LightEngine::new();
+
+    // Place blocks right at x = i32::MAX and x = i32::MIN.
+    let max_x_pos = BlockPos::new(i32::MAX, 10, 0);
+    let min_x_pos = BlockPos::new(i32::MIN, 10, 0);
+    world.set_block(max_x_pos, builtin::STONE, &reg).unwrap();
+    world.set_block(min_x_pos, builtin::STONE, &reg).unwrap();
+    world
+        .set_block(BlockPos::new(i32::MAX, 11, 0), builtin::TORCH, &reg)
+        .unwrap();
+
+    // Must not panic during full relight or external-border seeding.
+    engine.relight_chunks(&mut world, &reg, &extreme_chunks);
+    engine.relight_chunk(&mut world, &reg, ChunkPos::new(i32::MAX / 16, 0));
+    assert_eq!(world.get_block_light(BlockPos::new(i32::MAX, 11, 0)), 14);
+    assert_eq!(
+        world.get_block_light(BlockPos::new(i32::MAX - 1, 11, 0)),
+        13
+    );
+
+    // Incremental edits at i32::MAX and i32::MIN must not panic.
+    edit_and_update(
+        &mut world,
+        &reg,
+        &mut engine,
+        BlockPos::new(i32::MAX, 11, 0),
+        builtin::AIR,
+    );
+    assert_eq!(world.get_block_light(BlockPos::new(i32::MAX, 11, 0)), 0);
+    edit_and_update(&mut world, &reg, &mut engine, min_x_pos, builtin::TORCH);
+    assert_eq!(world.get_block_light(min_x_pos), 14);
+}
+
+/// Regression M-1: Batched `DirtyTracker` in `on_block_changed` marks the exact 1/2/4/8
+/// face, edge, and corner neighbor sections matching `World`'s dirty contract.
+#[test]
+fn regression_m1_incremental_dirty_sections_match_world_contract() {
+    let reg = Registry::builtin();
+    let chunks: Vec<ChunkPos> = (0..=1)
+        .flat_map(|cz| (0..=1).map(move |cx| ChunkPos::new(cx, cz)))
+        .collect();
+    let mut world = new_world_with_chunks(&chunks);
+    let mut engine = LightEngine::new();
+    engine.relight_chunks(&mut world, &reg, &chunks);
+
+    // Place a dim custom emitter (emission 1, only lights its own cell!) right on an 8-section
+    // corner: (15, 16, 15) -> section (0, 5, 0), local (15, 0, 15).
+    let mut builder = Registry::builder();
+    let dim_id = builder
+        .register(BlockDef {
+            key: "zc:dim_bulb",
+            opacity: 0,
+            emission: 1,
+            face_occlusion: face_mask::NONE,
+            render_layer: RenderLayer::Cutout,
+            shape: BlockShape::NonFull,
+            has_collision: false,
+            hardness: 0.0,
+            tool: ToolTag::None,
+        })
+        .unwrap();
+    let custom_reg = builder.build();
+
+    let corner = BlockPos::new(15, 16, 15);
+    let old = world.set_block(corner, dim_id, &custom_reg).unwrap();
+    let _ = world.consume_dirty(); // isolate lighting's dirty marks from set_block's
+    engine.on_block_changed(&mut world, &custom_reg, corner, old, dim_id);
+    let dirty = world.consume_dirty();
+
+    let expected: Vec<SectionPos> = (0..=1)
+        .flat_map(|x| (4..=5).flat_map(move |y| (0..=1).map(move |z| SectionPos::new(x, y, z))))
+        .collect();
+    assert_eq!(
+        dirty, expected,
+        "corner cell light write must dirty all 8 adjacent loaded sections"
+    );
+}
+
+/// Regression M-2: Optically invariant channel edits skip redundant BFS work.
+#[test]
+fn regression_m2_channel_skip_on_optically_invariant_edits() {
+    let reg = Registry::builtin();
+    let cpos = ChunkPos::new(0, 0);
+    let mut world = new_world_with_chunks(&[cpos]);
+    let mut engine = LightEngine::new();
+
+    // Stone floor at y = 0, enclosed dark box at x=2..=12, y=10..=16, z=2..=12.
+    for y in 10..=16 {
+        for z in 2..=12 {
+            for x in 2..=12 {
+                if x == 2 || x == 12 || y == 10 || y == 16 || z == 2 || z == 12 {
+                    world
+                        .set_block(BlockPos::new(x, y, z), builtin::STONE, &reg)
+                        .unwrap();
+                }
+            }
+        }
+    }
+    world
+        .set_block(BlockPos::new(7, 12, 7), builtin::TORCH, &reg)
+        .unwrap();
+    engine.relight_chunk(&mut world, &reg, cpos);
+
+    // 1. Swapping STONE -> DIRT (identical opacity/occlusion/emission) must do zero work.
+    let wall = BlockPos::new(2, 12, 7);
+    let old = world.set_block(wall, builtin::DIRT, &reg).unwrap();
+    let stats = engine.on_block_changed(&mut world, &reg, wall, old, builtin::DIRT);
+    assert_eq!(stats, LightStats::default());
+
+    // 2. Placing WATER inside a torch-lit dark cave (opacity 0 -> 1) must NOT trigger a
+    //    block-light removal/relight storm (block cost max(1, 0) == max(1, 1) == 1).
+    let inside = BlockPos::new(8, 12, 7);
+    let old = world.set_block(inside, builtin::WATER, &reg).unwrap();
+    let stats = engine.on_block_changed(&mut world, &reg, inside, old, builtin::WATER);
+    assert_eq!(stats.block_cells_changed, 0);
+    assert_eq!(stats.sky_cells_changed, 0);
+    assert_eq!(
+        stats.cells_visited, 0,
+        "placing water in a dark cave should visit 0 cells (block invariant, sky=0)"
+    );
+    assert_eq!(world.get_block_light(inside), 13);
+
+    // 3. Placing a TORCH under open sky must skip the sky channel completely.
+    let open = BlockPos::new(8, 30, 8);
+    let old = world.set_block(open, builtin::TORCH, &reg).unwrap();
+    let stats = engine.on_block_changed(&mut world, &reg, open, old, builtin::TORCH);
+    assert_eq!(stats.sky_cells_changed, 0);
+    assert_eq!(world.get_sky_light(open), 15);
+    assert_eq!(world.get_block_light(open), 14);
+}
+
+/// Regression M-5: Custom blocks with partial opacity (2..=14), horizontal face occlusion,
+/// emission=1, and partial-occlusion emitters match full relight cell-for-cell.
+fn build_custom_test_registry() -> (Registry, [BlockStateId; 5]) {
+    let mut b = Registry::builder();
+    let mk = |key: &'static str, opacity: u8, emission: u8, face_occlusion: u8| BlockDef {
+        key,
+        opacity,
+        emission,
+        face_occlusion,
+        render_layer: RenderLayer::Opaque,
+        shape: BlockShape::FullCube,
+        has_collision: true,
+        hardness: 1.0,
+        tool: ToolTag::None,
+    };
+    let stone = b.register(mk("zc:stone", 15, 0, face_mask::ALL)).unwrap();
+    let tinted = b
+        .register(mk("zc:tinted_glass", 4, 0, face_mask::NONE))
+        .unwrap();
+    let east_wall = b
+        .register(mk("zc:east_wall", 0, 0, face_mask::POS_X))
+        .unwrap();
+    let dim_emit = b
+        .register(mk("zc:dim_emit", 0, 1, face_mask::NONE))
+        .unwrap();
+    let dir_lamp = b
+        .register(mk(
+            "zc:dir_lamp",
+            3,
+            12,
+            face_mask::POS_X | face_mask::NEG_X,
+        ))
+        .unwrap();
+    (b.build(), [stone, tinted, east_wall, dim_emit, dir_lamp])
+}
+
+#[test]
+fn regression_m5_custom_blocks_and_extremes_adversarial() {
+    let (reg, [stone, tinted, east_wall, dim_emit, dir_lamp]) = build_custom_test_registry();
+
+    let chunks = [ChunkPos::new(-1, 0), ChunkPos::new(0, 0)];
+    let mut world = new_world_with_chunks(&chunks);
+    let mut engine = LightEngine::new();
+    engine.relight_chunks(&mut world, &reg, &chunks);
+
+    // Verify exact transfer through opacity=4 tinted glass and east_wall occlusion.
+    let lamp_pos = BlockPos::new(0, 20, 8);
+    edit_and_update(&mut world, &reg, &mut engine, lamp_pos, dir_lamp);
+    edit_and_update(
+        &mut world,
+        &reg,
+        &mut engine,
+        BlockPos::new(1, 20, 8),
+        tinted,
+    );
+    // dir_lamp radiates emission=12 from its +X surface despite POS_X occlusion; tinted has cost 4 -> 8.
+    assert_eq!(world.get_block_light(BlockPos::new(1, 20, 8)), 8);
+
+    // Place east_wall at (-1, 20, 8): its +X face occludes entry from (0, 20, 8) moving West!
+    edit_and_update(
+        &mut world,
+        &reg,
+        &mut engine,
+        BlockPos::new(-1, 20, 8),
+        east_wall,
+    );
+    // Light can still wrap around (0,20,8)->(0,21,8)[11]->(-1,21,8)[10]->(-1,20,8)[9], not directly 11.
+    assert_eq!(world.get_block_light(BlockPos::new(-1, 20, 8)), 9);
+
+    // Adversarial edits across MIN_Y (-64), negative-Y section seams (-49/-48, -17/-16), and MAX_Y (191).
+    let palette = [
+        BlockStateId::AIR,
+        stone,
+        tinted,
+        east_wall,
+        dim_emit,
+        dir_lamp,
+    ];
+    let mut rng = XorShift64(0xA1B2_C3D4_E5F6_7788);
+    let y_bands = [
+        (MIN_Y, MIN_Y + 4),
+        (-50, -46),
+        (-18, -14),
+        (MAX_Y - 4, MAX_Y),
+    ];
+    for step in 0..300 {
+        let (ylo, yhi) = y_bands[step % y_bands.len()];
+        let x = rng.range_i32(-3, 3);
+        let y = rng.range_i32(ylo, yhi);
+        let z = rng.range_i32(6, 10);
+        let blk = palette
+            [usize::try_from(rng.next_u64() % u64::try_from(palette.len()).unwrap()).unwrap()];
+        edit_and_update(&mut world, &reg, &mut engine, BlockPos::new(x, y, z), blk);
+    }
+
+    let mut full_world = world.clone();
+    let mut full_engine = LightEngine::new();
+    full_engine.relight_chunks(&mut full_world, &reg, &chunks);
+    assert_worlds_light_equal(
+        &world,
+        &full_world,
+        &chunks,
+        "custom blocks + MIN_Y/MAX_Y adversarial",
+    );
+    assert_eq!(world.world_hash(), full_world.world_hash());
+}
+
+/// Pins documented inline struct sizes so guide and code stay in sync.
+#[test]
+fn documented_type_sizes() {
+    assert_eq!(std::mem::size_of::<LightStats>(), 40);
+    assert_eq!(std::mem::size_of::<LightEngine>(), 224);
 }

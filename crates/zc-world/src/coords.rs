@@ -193,9 +193,18 @@ impl BlockPos {
             "section-local coordinates must be in 0..16"
         );
         Self {
-            x: section.x * SECTION_SIZE_I32 + (lx as i32),
-            y: MIN_Y + section.y * SECTION_SIZE_I32 + (ly as i32),
-            z: section.z * SECTION_SIZE_I32 + (lz as i32),
+            // Saturating: extreme section coords have no exact block coords.
+            x: section
+                .x
+                .saturating_mul(SECTION_SIZE_I32)
+                .saturating_add(lx as i32),
+            y: MIN_Y
+                .saturating_add(section.y.saturating_mul(SECTION_SIZE_I32))
+                .saturating_add(ly as i32),
+            z: section
+                .z
+                .saturating_mul(SECTION_SIZE_I32)
+                .saturating_add(lz as i32),
         }
     }
 }
@@ -223,15 +232,21 @@ impl ChunkPos {
     }
 
     /// Minimum world block X coordinate contained in this chunk (`x * 16`).
+    ///
+    /// Saturates at `i32::MIN`/`i32::MAX` for chunk coordinates whose
+    /// block range is not representable in `i32` (|x| > 134,217,727);
+    /// such chunks exist in the store but have no exact block coords.
     #[must_use]
     pub const fn min_block_x(self) -> i32 {
-        self.x * SECTION_SIZE_I32
+        self.x.saturating_mul(SECTION_SIZE_I32)
     }
 
     /// Minimum world block Z coordinate contained in this chunk (`z * 16`).
+    ///
+    /// Saturates like [`ChunkPos::min_block_x`].
     #[must_use]
     pub const fn min_block_z(self) -> i32 {
-        self.z * SECTION_SIZE_I32
+        self.z.saturating_mul(SECTION_SIZE_I32)
     }
 
     /// Builds a [`SectionPos`] in this chunk column at section index `section_y`.
@@ -288,9 +303,9 @@ impl SectionPos {
     #[must_use]
     pub const fn min_block_pos(self) -> BlockPos {
         BlockPos {
-            x: self.x * SECTION_SIZE_I32,
-            y: MIN_Y + self.y * SECTION_SIZE_I32,
-            z: self.z * SECTION_SIZE_I32,
+            x: self.x.saturating_mul(SECTION_SIZE_I32),
+            y: MIN_Y.saturating_add(self.y.saturating_mul(SECTION_SIZE_I32)),
+            z: self.z.saturating_mul(SECTION_SIZE_I32),
         }
     }
 }
