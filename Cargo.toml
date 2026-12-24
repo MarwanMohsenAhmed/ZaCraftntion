@@ -7,6 +7,7 @@ members = [
     "crates/zc-terrain",
     "crates/zc-meshing",
     "crates/zc-render",
+    "crates/zc-physics",
     "crates/zc-web-preview",
 ]
 

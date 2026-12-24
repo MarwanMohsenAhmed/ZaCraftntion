@@ -1,0 +1,77 @@
+//! Collision and raycast shape mapping from `zc-registry` block definitions.
+
+use zc_registry::{BlockDef, BlockShape, Registry, RenderLayer};
+use zc_world::{BlockPos, World, MAX_Y, MIN_Y};
+
+use crate::math::{Aabb, Vec3};
+
+/// Maps a `BlockDef` to its optional local `[0, 1]^3` collision bounding box.
+///
+/// - `has_collision == false` or `BlockShape::Empty`: `None`.
+/// - `BlockShape::FullCube`: unit cube `[0, 1]^3`.
+/// - `BlockShape::SlabBottom`: `[0, 1] × [0, 0.5] × [0, 1]`.
+/// - `BlockShape::SlabTop`: `[0, 1] × [0.5, 1] × [0, 1]`.
+/// - `BlockShape::NonFull`: `None` in R5a (no per-block bounds descriptor in
+///   `zc-registry` yet; see `docs/guides/zc-physics.md` Section 8).
+#[inline]
+#[must_use]
+pub fn collision_shape(def: &BlockDef) -> Option<Aabb> {
+    if !def.has_collision {
+        return None;
+    }
+    match def.shape {
+        BlockShape::Empty | BlockShape::NonFull => None,
+        BlockShape::FullCube => Some(Aabb::new(Vec3::ZERO, Vec3::ONE)),
+        BlockShape::SlabBottom => Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0))),
+        BlockShape::SlabTop => Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE)),
+    }
+}
+
+/// Returns the world-space collision `Aabb` for a block cell, applying the
+/// unloaded-chunk and vertical-bounds policies:
+///
+/// 1. Unloaded horizontal chunk (`!world.contains_chunk(pos.chunk_pos())`):
+///    solid unit cube (blocks movement at any `y`).
+/// 2. Below `MIN_Y` (`pos.y < -64`): solid unit cube (world floor).
+/// 3. Above `MAX_Y` (`pos.y > 191`, in a loaded chunk): `None` (open air).
+/// 4. Loaded in-bounds cell: `collision_shape(def)` translated to `pos`.
+#[inline]
+#[must_use]
+pub fn block_collision_aabb(world: &World, registry: &Registry, pos: BlockPos) -> Option<Aabb> {
+    if !world.contains_chunk(pos.chunk_pos()) || pos.y < MIN_Y {
+        return Some(Aabb::unit_cube(pos));
+    }
+    if pos.y > MAX_Y {
+        return None;
+    }
+    let id = world.get_block(pos);
+    let def = registry.get(id)?;
+    let local = collision_shape(def)?;
+    Some(Aabb::from_block_local(pos, local))
+}
+
+/// Returns `true` iff a block definition can be targeted by a voxel raycast.
+///
+/// Targetable blocks are non-`Empty` and non-`Fluid` (solid cubes, slabs,
+/// torches, lanterns); air, water, and lava are not targetable.
+#[inline]
+#[must_use]
+pub const fn is_targetable(def: &BlockDef) -> bool {
+    !matches!(def.shape, BlockShape::Empty) && !matches!(def.render_layer, RenderLayer::Fluid)
+}
+
+/// Returns the local `[0, 1]^3` targeting box for raycast hit testing, or
+/// `None` if the block is not targetable.
+#[inline]
+#[must_use]
+pub fn targeting_shape(def: &BlockDef) -> Option<Aabb> {
+    if !is_targetable(def) {
+        return None;
+    }
+    match def.shape {
+        BlockShape::Empty => None,
+        BlockShape::FullCube | BlockShape::NonFull => Some(Aabb::new(Vec3::ZERO, Vec3::ONE)),
+        BlockShape::SlabBottom => Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0))),
+        BlockShape::SlabTop => Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE)),
+    }
+}
