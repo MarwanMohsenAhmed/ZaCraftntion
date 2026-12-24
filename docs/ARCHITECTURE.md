@@ -74,6 +74,28 @@ unrelated stage.
 | Commands (`/tp`, `/setblock`, `/fill`, `/time`, selectors) | Owner asked 2026-12-24; not in base crate map | Future `zc-commands` engine: parser, dispatcher, permissions, target selectors; chat, CLI, scripts, and command blocks are clients |
 | Command block | Owner asked 2026-12-24 | Block + block entity in `zc-behavior`/`zc-game` after redstone and block entities; impulse/chain/repeat and conditional modes staged |
 
+## Roast cadence (owner-approved, 2026-12-24)
+
+Roast at lock-in points, not after every small step and not only at the end:
+before another engine depends on an API or file format, after the owner can
+see/feel the result on his machine, and before hard-to-reverse decisions.
+Each roast is a fresh Neon chat on the real source; Muse verifies against the
+full workspace, integrates, commits, and pushes before the next stage. Every
+build brief also keeps the argue-the-design-first step, because preventing a
+flaw is cheaper than roasting it.
+
+| Stop point | Roast scope |
+|------------|-------------|
+| R4b resource pack, before R5 | Mini-roast: licence provenance per texture, fallback, alpha/mipmaps, pack-format extensibility |
+| R5 physics + sim playable slice, after owner test, before behavior | Paired roast: movement/collision feel, tick/input contract, interaction, API other engines will depend on |
+| Behavior fluids + falling blocks | Roast before redstone work builds on the update model |
+| Behavior redstone + TNT + pistons | Roast; command block reviewed here as a client of behavior and commands |
+| `zc-commands` engine | Roast parser, permissions, and selectors before the command block is built on it |
+| First village + animated villager slice | Roast structures determinism/performance, rigs/animation, pathfinding before combat/trading expansion |
+| `zc-save` format | Strict roast alone before replay: versioning, corruption, compatibility |
+| `zc-replay` seek/export slice | Roast reconstruction correctness, size, seek performance |
+| Full game loop (menu, create world, play, save, reopen) | Integration roast of `zc-game`; GPUI launcher roasted separately for version pinning, update path, and security |
+
 ## World invariants (locked)
 
 - Y-up, right-handed, 1 unit = 1 block.
