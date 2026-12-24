@@ -20,6 +20,8 @@ png = "=0.18.1"
 [dev-dependencies]
 zc-lighting = { path = "../zc-lighting" }
 zc-terrain = { path = "../zc-terrain" }
+zc-physics = { path = "../zc-physics" }
+zc-sim = { path = "../zc-sim" }
 winit = "=0.30.13"
 naga = { version = "=31.0.1", features = ["wgsl-in"] }
 

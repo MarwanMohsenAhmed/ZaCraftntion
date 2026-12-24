@@ -1795,3 +1795,38 @@ fn test_29_roast_bundled_kenney_pack_inventory_and_hash_guard() {
     assert_eq!(total_bytes, 71_240);
     assert_eq!(combined_hash, 0xefc6_b456_d463_732f);
 }
+
+#[test]
+fn test_30_hud_vertices_crosshair_hotbar_and_shader_validates() {
+    use zc_render::{build_hud_vertices, HudState, HudVertex, HUD_SHADER_SOURCE};
+
+    let hud = HudState {
+        selected_slot: 4,
+        hotbar_tiles: [4, 2, 1, 8, 12, 10, 13, 5, 21],
+    };
+    let mut verts: Vec<HudVertex> = Vec::new();
+    build_hud_vertices(1280, 720, &hud, &mut verts);
+    // 4 crosshair quads + hotbar background + selection border
+    // + 9 * (slot background + tile icon), 6 vertices per quad.
+    assert_eq!(verts.len(), (4 + 1 + 1 + 9 * 2) * 6);
+    for v in &verts {
+        assert!(v.pos[0] >= -1.0 && v.pos[0] <= 1.0, "x in NDC: {v:?}");
+        assert!(v.pos[1] >= -1.0 && v.pos[1] <= 1.0, "y in NDC: {v:?}");
+    }
+    // Tile icons carry real atlas UVs; solid quads carry the negative sentinel.
+    assert!(verts.iter().any(|v| v.uv[0] >= 0.0 && v.uv[1] >= 0.0));
+    assert!(verts.iter().any(|v| v.uv[0] < 0.0));
+    // Degenerate surface produces nothing instead of NaNs.
+    build_hud_vertices(0, 720, &hud, &mut verts);
+    assert!(verts.is_empty());
+
+    let module = naga::front::wgsl::parse_str(HUD_SHADER_SOURCE)
+        .expect("HUD shader must parse cleanly with naga");
+    let mut validator = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    );
+    validator
+        .validate(&module)
+        .expect("HUD shader must pass full naga validation");
+}

@@ -12,13 +12,194 @@ use wgpu::util::DeviceExt;
 use zc_meshing::{LayerMesh, SectionMesh, Vertex};
 use zc_world::SectionPos;
 
-use crate::atlas::{ProceduralAtlas, ATLAS_COLS, ATLAS_ROWS, TILE_PAD};
+use crate::atlas::{
+    ProceduralAtlas, ATLAS_COLS, ATLAS_HEIGHT, ATLAS_ROWS, ATLAS_WIDTH, CELL_SIZE, TILE_PAD,
+    TILE_SIZE,
+};
 use crate::camera::{Camera, Frustum};
 use crate::screenshot::{padded_bytes_per_row, write_ppm_p6};
 use crate::sections::{SectionBookkeeping, VisiblePlan, WorldGeometryStats};
 
 /// Embedded WGSL shader source for all three render passes.
 pub const SHADER_SOURCE: &str = include_str!("shader.wgsl");
+
+/// Screen-space HUD drawn after the world: centre crosshair plus a 9-slot
+/// hotbar whose icons sample the same atlas as the world passes.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct HudState {
+    /// Selected hotbar slot, `0..9` (clamped when drawn).
+    pub selected_slot: u8,
+    /// Atlas tile id shown in each of the 9 hotbar slots.
+    pub hotbar_tiles: [u16; 9],
+}
+
+/// Embedded WGSL for the HUD pass. Group 0 is the world atlas texture and
+/// sampler; vertices with negative UV are solid colour (crosshair, slot
+/// backgrounds, selection border).
+pub const HUD_SHADER_SOURCE: &str = r"
+@group(0) @binding(0) var atlas_tex: texture_2d<f32>;
+@group(0) @binding(1) var atlas_sampler: sampler;
+
+struct HudIn {
+    @location(0) pos: vec2<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+};
+
+struct HudOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+};
+
+@vertex
+fn vs_hud(in: HudIn) -> HudOut {
+    var out: HudOut;
+    out.clip = vec4<f32>(in.pos, 0.0, 1.0);
+    out.uv = in.uv;
+    out.color = in.color;
+    return out;
+}
+
+@fragment
+fn fs_hud(in: HudOut) -> @location(0) vec4<f32> {
+    if (in.uv.x < 0.0) {
+        return in.color;
+    }
+    let tex = textureSampleLevel(atlas_tex, atlas_sampler, in.uv, 0.0);
+    return vec4<f32>(tex.rgb * in.color.rgb, tex.a * in.color.a);
+}
+";
+
+/// One HUD triangle vertex: NDC position, atlas UV (negative = solid
+/// colour), and RGBA tint.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, Pod, Zeroable)]
+pub struct HudVertex {
+    /// Clip-space position, `-1..=1` on both axes.
+    pub pos: [f32; 2],
+    /// Atlas UV, or negative for solid-colour quads.
+    pub uv: [f32; 2],
+    /// RGBA tint multiplied with the atlas sample (or the solid colour).
+    pub color: [f32; 4],
+}
+
+/// Builds HUD triangles in NDC for a `width` x `height` surface.
+/// Pure and allocation-light: callers reuse the output buffer per frame.
+#[allow(clippy::too_many_lines)] // crosshair + hotbar layout in one place
+pub fn build_hud_vertices(width: u32, height: u32, hud: &HudState, out: &mut Vec<HudVertex>) {
+    out.clear();
+    if width == 0 || height == 0 {
+        return;
+    }
+    let width_f = width as f32;
+    let height_f = height as f32;
+    let mut quad = |x0: f32, y0: f32, x1: f32, y1: f32, uv: Option<[f32; 4]>, color: [f32; 4]| {
+        let ndc = |x: f32, y: f32| [x / width_f * 2.0 - 1.0, 1.0 - y / height_f * 2.0];
+        let (u0, v0, u1, v1) = match uv {
+            Some([a, b, c, d]) => (a, b, c, d),
+            None => (-1.0, -1.0, -1.0, -1.0),
+        };
+        let corners = [
+            (ndc(x0, y0), [u0, v0]),
+            (ndc(x1, y0), [u1, v0]),
+            (ndc(x1, y1), [u1, v1]),
+            (ndc(x0, y0), [u0, v0]),
+            (ndc(x1, y1), [u1, v1]),
+            (ndc(x0, y1), [u0, v1]),
+        ];
+        for (pos, uv) in corners {
+            out.push(HudVertex { pos, uv, color });
+        }
+    };
+
+    // Crosshair: two bars with a centre gap, white at 90% alpha.
+    let centre_x = width_f / 2.0;
+    let centre_y = height_f / 2.0;
+    let arm = 10.0;
+    let gap = 3.0;
+    let thick = 2.0;
+    let white = [1.0, 1.0, 1.0, 0.9];
+    quad(
+        centre_x - arm,
+        centre_y - thick / 2.0,
+        centre_x - gap,
+        centre_y + thick / 2.0,
+        None,
+        white,
+    );
+    quad(
+        centre_x + gap,
+        centre_y - thick / 2.0,
+        centre_x + arm,
+        centre_y + thick / 2.0,
+        None,
+        white,
+    );
+    quad(
+        centre_x - thick / 2.0,
+        centre_y - arm,
+        centre_x + thick / 2.0,
+        centre_y - gap,
+        None,
+        white,
+    );
+    quad(
+        centre_x - thick / 2.0,
+        centre_y + gap,
+        centre_x + thick / 2.0,
+        centre_y + arm,
+        None,
+        white,
+    );
+
+    // Hotbar: 9 slots centred at the bottom.
+    let slot = (height_f * 0.09).clamp(36.0, 64.0);
+    let gap_px = 4.0;
+    let total = slot * 9.0 + gap_px * 8.0;
+    let start_x = (width_f - total) / 2.0;
+    let bottom = height_f - 14.0;
+    let top = bottom - slot;
+    quad(
+        start_x - 6.0,
+        top - 6.0,
+        start_x + total + 6.0,
+        bottom + 6.0,
+        None,
+        [0.05, 0.07, 0.10, 0.55],
+    );
+    let selected = usize::from(hud.selected_slot.min(8));
+    for (i, &tile_id) in hud.hotbar_tiles.iter().enumerate() {
+        let x = start_x + i as f32 * (slot + gap_px);
+        if i == selected {
+            quad(
+                x - 2.0,
+                top - 2.0,
+                x + slot + 2.0,
+                bottom + 2.0,
+                None,
+                [1.0, 1.0, 1.0, 0.95],
+            );
+        }
+        quad(x, top, x + slot, bottom, None, [0.10, 0.12, 0.16, 0.65]);
+        let tile = u32::from(tile_id).min(ATLAS_COLS * ATLAS_ROWS - 1);
+        let col = (tile % ATLAS_COLS) as f32;
+        let row = (tile / ATLAS_COLS) as f32;
+        let u0 = (col * CELL_SIZE as f32 + TILE_PAD as f32) / ATLAS_WIDTH as f32;
+        let v0 = (row * CELL_SIZE as f32 + TILE_PAD as f32) / ATLAS_HEIGHT as f32;
+        let u1 = u0 + TILE_SIZE as f32 / ATLAS_WIDTH as f32;
+        let v1 = v0 + TILE_SIZE as f32 / ATLAS_HEIGHT as f32;
+        let inset = 6.0;
+        quad(
+            x + inset,
+            top + inset,
+            x + slot - inset,
+            bottom - inset,
+            Some([u0, v0, u1, v1]),
+            [1.0, 1.0, 1.0, 1.0],
+        );
+    }
+}
 
 /// Depth buffer texture format.
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -230,6 +411,9 @@ pub struct Renderer {
     section_staging: Vec<u8>,
     section_slots: HashMap<SectionPos, u32>,
 
+    hud_pipeline: wgpu::RenderPipeline,
+    hud_vertex_buf: wgpu::Buffer,
+    hud_scratch: Vec<HudVertex>,
     opaque_pipeline: wgpu::RenderPipeline,
     cutout_pipeline: wgpu::RenderPipeline,
     translucent_pipeline: wgpu::RenderPipeline,
@@ -545,6 +729,77 @@ impl Renderer {
             None,
         );
 
+        let hud_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("hud-pipeline-layout"),
+            bind_group_layouts: &[Some(&atlas_bgl)],
+            immediate_size: 0,
+        });
+        let hud_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("hud-shader"),
+            source: wgpu::ShaderSource::Wgsl(HUD_SHADER_SOURCE.into()),
+        });
+        let hud_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("hud-pipeline"),
+            layout: Some(&hud_layout),
+            vertex: wgpu::VertexState {
+                module: &hud_shader,
+                entry_point: Some("vs_hud"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<HudVertex>() as wgpu::BufferAddress,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &[
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32x2,
+                            offset: 0,
+                            shader_location: 0,
+                        },
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32x2,
+                            offset: 8,
+                            shader_location: 1,
+                        },
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32x4,
+                            offset: 16,
+                            shader_location: 2,
+                        },
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &hud_shader,
+                entry_point: Some("fs_hud"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::Always),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let hud_vertex_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("hud-vertex-buf"),
+            size: (512 * std::mem::size_of::<HudVertex>()) as wgpu::BufferAddress,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
         let adapter_summary = AdapterSummary {
             name: info.name,
             backend: format!("{:?}", info.backend),
@@ -571,6 +826,9 @@ impl Renderer {
             section_slot_capacity: initial_slots,
             section_staging: Vec::with_capacity(initial_slots * section_slot_stride),
             section_slots: HashMap::with_capacity(initial_slots),
+            hud_pipeline,
+            hud_vertex_buf,
+            hud_scratch: Vec::with_capacity(256),
             opaque_pipeline,
             cutout_pipeline,
             translucent_pipeline,
@@ -705,6 +963,17 @@ impl Renderer {
         camera: &Camera,
         day_factor: f32,
     ) -> Result<FrameStats, RenderError> {
+        self.render_frame_with_hud(camera, day_factor, None)
+    }
+
+    /// Renders one frame plus an optional screen-space HUD (crosshair and
+    /// hotbar) drawn after the world with depth testing disabled.
+    pub fn render_frame_with_hud(
+        &mut self,
+        camera: &Camera,
+        day_factor: f32,
+        hud: Option<&HudState>,
+    ) -> Result<FrameStats, RenderError> {
         if self.surface_config.width == 0 || self.surface_config.height == 0 {
             return Ok(FrameStats::default());
         }
@@ -734,7 +1003,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame-encoder"),
             });
-        let stats = self.encode_scene_pass(&mut encoder, &color_view, camera, day_factor);
+        let stats = self.encode_scene_pass(&mut encoder, &color_view, camera, day_factor, hud);
         self.queue.submit(std::iter::once(encoder.finish()));
         self.queue.present(output);
         if suboptimal {
@@ -796,7 +1065,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("screenshot-encoder"),
             });
-        let _ = self.encode_scene_pass(&mut encoder, &target_view, camera, day_factor);
+        let _ = self.encode_scene_pass(&mut encoder, &target_view, camera, day_factor, None);
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &target_tex,
@@ -849,6 +1118,7 @@ impl Renderer {
         color_view: &wgpu::TextureView,
         camera: &Camera,
         day_factor: f32,
+        hud: Option<&HudState>,
     ) -> FrameStats {
         let aspect = self.surface_config.width as f32 / self.surface_config.height as f32;
         let vp = camera.view_projection(aspect);
@@ -1004,6 +1274,27 @@ impl Renderer {
                 if let Some(layer) = &sec.fluid {
                     draw_layer(&mut pass, layer, &mut stats);
                 }
+            }
+        }
+
+        // Pass 4: HUD (crosshair + hotbar), depth always-pass, alpha blend.
+        if let Some(hud) = hud {
+            build_hud_vertices(
+                self.surface_config.width,
+                self.surface_config.height,
+                hud,
+                &mut self.hud_scratch,
+            );
+            if !self.hud_scratch.is_empty() {
+                let bytes = bytemuck::cast_slice(&self.hud_scratch);
+                self.queue.write_buffer(&self.hud_vertex_buf, 0, bytes);
+                pass.set_pipeline(&self.hud_pipeline);
+                pass.set_bind_group(0, &self.atlas_bind_group, &[]);
+                pass.set_vertex_buffer(0, self.hud_vertex_buf.slice(..));
+                let count = u32::try_from(self.hud_scratch.len()).unwrap_or(0);
+                pass.draw(0..count, 0..1);
+                stats.draw_calls_issued += 1;
+                stats.triangles += u64::from(count / 3);
             }
         }
 

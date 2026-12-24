@@ -2629,7 +2629,9 @@ dependencies = [
  "winit",
  "zc-lighting",
  "zc-meshing",
+ "zc-physics",
  "zc-registry",
+ "zc-sim",
  "zc-terrain",
  "zc-world",
 ]

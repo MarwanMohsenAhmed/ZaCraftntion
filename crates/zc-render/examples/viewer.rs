@@ -1,4 +1,7 @@
-//! `ZaCraftntion` R4a First-Picture Viewer.
+//! `ZaCraftntion` playable viewer (R5): walk/fly/swim, break/place, hotbar.
+//!
+//! Click the window to capture the mouse. `V` toggles the old free-fly
+//! camera, `F` toggles sim fly mode, `Esc` releases the mouse (again to quit).
 //!
 //! Run with:
 //! ```powershell
@@ -18,21 +21,38 @@ use std::time::Instant;
 use glam::Vec3;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{
+    DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent,
+};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::window::{CursorGrabMode, Window, WindowId};
 
 use zc_lighting::LightEngine;
-use zc_meshing::Mesher;
-use zc_registry::Registry;
+use zc_meshing::{tiles, Mesher};
+use zc_physics::Vec3 as PhysicsVec3;
+use zc_registry::{builtin, BlockStateId, Registry};
 use zc_render::{
-    load_resource_pack, Camera, CameraInput, FrameStats, ProceduralAtlas, Renderer, RendererConfig,
-    ResourcePackSummary, SeedController, ViewerArgs,
+    load_resource_pack, Camera, CameraInput, FrameStats, HudState, ProceduralAtlas, Renderer,
+    RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
 };
+use zc_sim::{InputFrame, MoveMode, Sim, TickAccumulator};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
 use zc_world::{ChunkPos, World, SECTION_COUNT};
 
+#[derive(Default)]
+#[allow(clippy::struct_excessive_bools)] // held-key state, one bool per key by design
+struct PlayKeys {
+    forward: bool,
+    back: bool,
+    left: bool,
+    right: bool,
+    jump: bool,
+    sprint: bool,
+    sneak: bool,
+}
+
+#[allow(clippy::struct_excessive_bools)] // app mode/input flags, not a state machine
 struct ViewerApp {
     args: ViewerArgs,
     atlas: ProceduralAtlas,
@@ -46,6 +66,23 @@ struct ViewerApp {
     modifiers: ModifiersState,
     dragging: bool,
     last_cursor: Option<(f64, f64)>,
+
+    // R5 playable state. The viewer owns the world; Sim borrows it per tick
+    // and reports edits, which are relit and remeshed here.
+    world: Option<World>,
+    sim: Option<Sim>,
+    accumulator: TickAccumulator,
+    lighting: LightEngine,
+    mesher: Mesher,
+    play_mode: bool,
+    captured: bool,
+    play_keys: PlayKeys,
+    break_held: bool,
+    place_held: bool,
+    pending_toggle_fly: bool,
+    pending_hotbar: Option<u8>,
+    look_yaw: f64,
+    look_pitch: f64,
 
     day_factor: f32,
     target_day_factor: f32,
@@ -79,6 +116,20 @@ impl ViewerApp {
             modifiers: ModifiersState::empty(),
             dragging: false,
             last_cursor: None,
+            world: None,
+            sim: None,
+            accumulator: TickAccumulator::new(),
+            lighting: LightEngine::new(),
+            mesher: Mesher::with_capacity([2048, 256, 64, 256]),
+            play_mode: true,
+            captured: false,
+            play_keys: PlayKeys::default(),
+            break_held: false,
+            place_held: false,
+            pending_toggle_fly: false,
+            pending_hotbar: None,
+            look_yaw: 0.35,
+            look_pitch: -0.30,
             day_factor: 1.0,
             target_day_factor: 1.0,
             last_frame: now,
@@ -108,15 +159,46 @@ impl ViewerApp {
         } else {
             "Night"
         };
+        let play = if self.play_mode {
+            match self.sim.as_ref() {
+                Some(sim) => {
+                    let player = sim.player();
+                    let block = self
+                        .registry
+                        .get(player.selected_block())
+                        .map_or("?", |def| def.key);
+                    let fly = if player.mode == MoveMode::Fly {
+                        " FLY"
+                    } else {
+                        ""
+                    };
+                    format!(
+                        "PLAY{fly} slot {} {block} pos ({:.0},{:.0},{:.0}){}",
+                        player.selected_slot + 1,
+                        player.feet.x,
+                        player.feet.y,
+                        player.feet.z,
+                        if self.captured {
+                            ""
+                        } else {
+                            " - click to capture mouse"
+                        }
+                    )
+                }
+                None => "PLAY".to_owned(),
+            }
+        } else {
+            "FREE CAMERA (V = play)".to_owned()
+        };
         if self.last_fps > 0.0 {
             let ms = 1000.0 / self.last_fps;
             window.set_title(&format!(
-                "ZaCraftntion R4 | seed 0x{seed:x} | {:.1} FPS ({ms:.1} ms) | {mode} | draws {}",
-                self.last_fps, self.last_stats.draw_calls_issued
+                "ZaCraftntion R5 | {play} | seed 0x{seed:x} | {:.1} FPS ({ms:.1} ms) | {mode}",
+                self.last_fps
             ));
         } else {
             window.set_title(&format!(
-                "ZaCraftntion R4 | seed 0x{seed:x} ({seed}) | {mode} | R/Shift+R/B/G seed"
+                "ZaCraftntion R5 | {play} | seed 0x{seed:x} ({seed}) | {mode}"
             ));
         }
     }
@@ -144,8 +226,11 @@ impl ViewerApp {
         let mut world = World::new();
         let _terrain_stats = gen.generate_region(&mut world, &self.registry, &chunks);
 
-        let mut lighting = LightEngine::new();
-        let _light_stats = lighting.relight_chunks(&mut world, &self.registry, &chunks);
+        self.lighting = LightEngine::new();
+        let _light_stats = self
+            .lighting
+            .relight_chunks(&mut world, &self.registry, &chunks);
+        let _ = world.consume_dirty();
 
         renderer.clear_sections();
         let mut mesher = Mesher::with_capacity([2048, 256, 64, 256]);
@@ -162,15 +247,32 @@ impl ViewerApp {
             }
         }
 
-        // Spawn camera 12 blocks above find_spawn looking slightly down at terrain.
+        // Player spawns standing on the surface; free camera starts above it.
+        self.look_yaw = 0.35;
+        self.look_pitch = -0.30;
+        self.sim = Some(Sim::new(
+            PhysicsVec3::new(
+                f64::from(spawn.x) + 0.5,
+                f64::from(spawn.y),
+                f64::from(spawn.z) + 0.5,
+            ),
+            seed,
+        ));
+        self.accumulator = TickAccumulator::new();
+        self.play_keys = PlayKeys::default();
+        self.break_held = false;
+        self.place_held = false;
+        self.pending_toggle_fly = false;
+        self.pending_hotbar = None;
+        self.world = Some(world);
         self.camera = Camera::new(
             Vec3::new(
                 spawn.x as f32 + 0.5,
-                spawn.y as f32 + 12.0,
+                spawn.y as f32 + 1.62,
                 spawn.z as f32 + 0.5,
             ),
-            0.35,
-            -0.30,
+            self.look_yaw as f32,
+            self.look_pitch as f32,
         );
 
         let geom = renderer.geometry_stats();
@@ -199,22 +301,126 @@ impl ViewerApp {
     }
 
     fn print_controls() {
+        println!("PLAY (default): click window to capture mouse, Esc releases it");
+        println!("  Mouse           : Look | Left click break | Right click place");
+        println!("  W / A / S / D   : Move | Space jump/swim | Shift sprint | Ctrl/C sneak");
+        println!("  F               : Toggle fly mode | 1-9 / wheel: hotbar slot");
+        println!("  V               : Toggle free-fly camera (drag look, wheel speed)");
         println!("Seed Controls (also pass --seed <decimal | 0xHEX | \"text\"> on CLI):");
-        println!("  R               : Next seed (seed + 1)");
-        println!("  Shift + R       : Random seed (system-time derived)");
-        println!("  Backspace / B   : Previous seed (seed history)");
+        println!("  R               : Next seed (seed + 1) | Shift+R random | B previous");
         println!("  G               : Type a custom seed in-window (Enter=apply, Esc=cancel)");
-        println!("Camera & Viewer Controls:");
-        println!("  Left-drag mouse : Look around (pitch clamped)");
-        println!("  W / A / S / D   : Fly horizontally");
-        println!("  Space / E       : Fly up");
-        println!("  Q / C / Ctrl    : Fly down");
-        println!("  Shift           : Sprint (2.5x speed)");
-        println!("  Mouse wheel     : Adjust fly speed");
-        println!("  T               : Toggle Day / Night");
-        println!("  P               : Save screenshot.ppm (binary P6)");
-        println!("  F               : Print live stats");
-        println!("  Esc             : Quit");
+        println!("  T day/night | P screenshot.ppm | F3 stats | Esc release mouse / quit");
+    }
+
+    fn set_captured(&mut self, capture: bool) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        if capture {
+            let grabbed = window
+                .set_cursor_grab(CursorGrabMode::Locked)
+                .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
+                .is_ok();
+            if grabbed {
+                window.set_cursor_visible(false);
+                self.captured = true;
+            }
+        } else {
+            let _ = window.set_cursor_grab(CursorGrabMode::None);
+            window.set_cursor_visible(true);
+            self.captured = false;
+            self.break_held = false;
+            self.place_held = false;
+        }
+        self.update_window_title();
+    }
+
+    fn hotbar_hud(&self) -> Option<HudState> {
+        if !self.play_mode {
+            return None;
+        }
+        let sim = self.sim.as_ref()?;
+        let tile_for = |state: BlockStateId| match state {
+            builtin::GRASS_BLOCK => tiles::GRASS_SIDE,
+            builtin::DIRT => tiles::DIRT,
+            builtin::STONE => tiles::STONE,
+            builtin::COBBLESTONE => tiles::COBBLESTONE,
+            builtin::OAK_PLANKS => tiles::OAK_PLANKS,
+            builtin::OAK_LOG => tiles::OAK_LOG_SIDE,
+            builtin::GLASS => tiles::GLASS,
+            builtin::SAND => tiles::SAND,
+            builtin::TORCH => tiles::TORCH_SIDE,
+            _ => tiles::MISSING,
+        };
+        let player = sim.player();
+        Some(HudState {
+            selected_slot: player.selected_slot,
+            hotbar_tiles: player.hotbar.map(tile_for),
+        })
+    }
+
+    /// Runs fixed 20 TPS sim ticks for this frame, then relights and
+    /// remeshes exactly the sections the edits dirtied.
+    fn step_play(&mut self, frame_dt: f64) {
+        let ticks = self.accumulator.advance(frame_dt);
+        if ticks == 0 {
+            return;
+        }
+        let mut edits = Vec::new();
+        for tick_index in 0..ticks {
+            let input = InputFrame {
+                forward: self.play_keys.forward,
+                back: self.play_keys.back,
+                left: self.play_keys.left,
+                right: self.play_keys.right,
+                jump: self.play_keys.jump,
+                sprint: self.play_keys.sprint,
+                sneak: self.play_keys.sneak,
+                yaw: self.look_yaw,
+                pitch: self.look_pitch,
+                break_held: self.break_held,
+                place_held: self.place_held,
+                hotbar_select: if tick_index == 0 {
+                    self.pending_hotbar.take()
+                } else {
+                    None
+                },
+                toggle_fly: tick_index == 0 && std::mem::take(&mut self.pending_toggle_fly),
+            };
+            let (Some(sim), Some(world)) = (self.sim.as_mut(), self.world.as_mut()) else {
+                return;
+            };
+            let report = sim.step(world, &self.registry, &input);
+            edits.extend(report.edits);
+        }
+        if edits.is_empty() {
+            return;
+        }
+        let (Some(world), Some(renderer)) = (self.world.as_mut(), self.renderer.as_mut()) else {
+            return;
+        };
+        for edit in &edits {
+            self.lighting.on_block_changed(
+                world,
+                &self.registry,
+                edit.pos,
+                edit.old_state,
+                edit.new_state,
+            );
+        }
+        for spos in world.consume_dirty() {
+            match world.build_section_snapshot(spos) {
+                Ok(snap) => {
+                    let mesh = self.mesher.mesh_section(&snap, &self.registry);
+                    if mesh.is_empty() {
+                        renderer.remove_section(spos);
+                    } else {
+                        renderer.upload_section(mesh);
+                    }
+                }
+                Err(_) => renderer.remove_section(spos),
+            }
+        }
     }
 
     fn print_stats_line(&self, fps: f64) {
@@ -245,7 +451,7 @@ impl ApplicationHandler for ViewerApp {
             return;
         }
         let attrs = Window::default_attributes()
-            .with_title("ZaCraftntion R4 | Initializing...")
+            .with_title("ZaCraftntion R5 | Initializing...")
             .with_inner_size(LogicalSize::new(self.args.width, self.args.height));
 
         let window = match event_loop.create_window(attrs) {
@@ -269,7 +475,7 @@ impl ApplicationHandler for ViewerApp {
             Ok(renderer) => {
                 let info = renderer.adapter_summary();
                 println!(
-                    "ZaCraftntion R4b Viewer | Adapter: {} | Backend: {} | Type: {} | Format: {}",
+                    "ZaCraftntion R5 Playable Viewer | Adapter: {} | Backend: {} | Type: {} | Format: {}",
                     info.name, info.backend, info.device_type, info.surface_format
                 );
                 if let Some(pack) = &self.pack_summary {
@@ -310,9 +516,13 @@ impl ApplicationHandler for ViewerApp {
             WindowEvent::Focused(false) => {
                 // Prevent stuck movement keys or mouse drag after Alt-Tab.
                 self.input = CameraInput::default();
+                self.play_keys = PlayKeys::default();
                 self.modifiers = ModifiersState::empty();
                 self.dragging = false;
                 self.last_cursor = None;
+                if self.captured {
+                    self.set_captured(false);
+                }
             }
             WindowEvent::ModifiersChanged(new_mods) => {
                 self.modifiers = new_mods.state();
@@ -323,18 +533,27 @@ impl ApplicationHandler for ViewerApp {
                     renderer.resize(new_size.width, new_size.height);
                 }
             }
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Left,
-                ..
-            } => {
-                self.dragging = state == ElementState::Pressed;
-                if !self.dragging {
-                    self.last_cursor = None;
+            WindowEvent::MouseInput { state, button, .. } => {
+                let pressed = state == ElementState::Pressed;
+                if self.play_mode && !self.captured {
+                    if pressed && button == MouseButton::Left {
+                        self.set_captured(true);
+                    }
+                } else if self.play_mode {
+                    match button {
+                        MouseButton::Left => self.break_held = pressed,
+                        MouseButton::Right => self.place_held = pressed,
+                        _ => {}
+                    }
+                } else if button == MouseButton::Left {
+                    self.dragging = pressed;
+                    if !self.dragging {
+                        self.last_cursor = None;
+                    }
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                if self.dragging {
+                if self.dragging && !self.play_mode {
                     if let Some((lx, ly)) = self.last_cursor {
                         let scale = self
                             .window
@@ -344,6 +563,8 @@ impl ApplicationHandler for ViewerApp {
                         let dy = ((position.y - ly) / scale) as f32;
                         let sens = 0.0045_f32;
                         self.camera.rotate(dx * sens, -dy * sens);
+                        self.look_yaw = f64::from(self.camera.yaw);
+                        self.look_pitch = f64::from(self.camera.pitch);
                     }
                     self.last_cursor = Some((position.x, position.y));
                 }
@@ -353,7 +574,17 @@ impl ApplicationHandler for ViewerApp {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => (p.y / 32.0) as f32,
                 };
-                self.camera.adjust_speed(steps);
+                if self.play_mode {
+                    if steps != 0.0 {
+                        if let Some(sim) = self.sim.as_ref() {
+                            let current = i32::from(sim.player().selected_slot);
+                            let dir = if steps > 0.0 { -1 } else { 1 };
+                            self.pending_hotbar = Some((current + dir).rem_euclid(9) as u8);
+                        }
+                    }
+                } else {
+                    self.camera.adjust_speed(steps);
+                }
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 let pressed = event.state == ElementState::Pressed;
@@ -403,16 +634,86 @@ impl ApplicationHandler for ViewerApp {
 
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match code {
-                        KeyCode::Escape if pressed => event_loop.exit(),
-                        KeyCode::KeyW => self.input.forward = pressed,
-                        KeyCode::KeyS => self.input.backward = pressed,
-                        KeyCode::KeyA => self.input.left = pressed,
-                        KeyCode::KeyD => self.input.right = pressed,
-                        KeyCode::Space | KeyCode::KeyE => self.input.up = pressed,
-                        KeyCode::KeyQ | KeyCode::KeyC | KeyCode::ControlLeft => {
-                            self.input.down = pressed;
+                        KeyCode::Escape if pressed => {
+                            if self.captured {
+                                self.set_captured(false);
+                            } else {
+                                event_loop.exit();
+                            }
                         }
-                        KeyCode::ShiftLeft | KeyCode::ShiftRight => self.input.sprint = pressed,
+                        KeyCode::KeyW => {
+                            self.input.forward = pressed;
+                            self.play_keys.forward = pressed;
+                        }
+                        KeyCode::KeyS => {
+                            self.input.backward = pressed;
+                            self.play_keys.back = pressed;
+                        }
+                        KeyCode::KeyA => {
+                            self.input.left = pressed;
+                            self.play_keys.left = pressed;
+                        }
+                        KeyCode::KeyD => {
+                            self.input.right = pressed;
+                            self.play_keys.right = pressed;
+                        }
+                        KeyCode::Space => {
+                            self.input.up = pressed;
+                            self.play_keys.jump = pressed;
+                        }
+                        KeyCode::KeyE => self.input.up = pressed,
+                        KeyCode::KeyQ => self.input.down = pressed,
+                        KeyCode::KeyC | KeyCode::ControlLeft => {
+                            self.input.down = pressed;
+                            self.play_keys.sneak = pressed;
+                        }
+                        KeyCode::ShiftLeft | KeyCode::ShiftRight => {
+                            self.input.sprint = pressed;
+                            self.play_keys.sprint = pressed;
+                        }
+                        KeyCode::KeyV if pressed && !event.repeat => {
+                            self.play_mode = !self.play_mode;
+                            if !self.play_mode && self.captured {
+                                self.set_captured(false);
+                            }
+                            if self.play_mode {
+                                self.look_yaw = f64::from(self.camera.yaw);
+                                self.look_pitch = f64::from(self.camera.pitch);
+                            }
+                            println!(
+                                "[mode] {}",
+                                if self.play_mode {
+                                    "PLAY (click to capture mouse)"
+                                } else {
+                                    "FREE CAMERA (V = play)"
+                                }
+                            );
+                            self.update_window_title();
+                        }
+                        KeyCode::Digit1
+                        | KeyCode::Digit2
+                        | KeyCode::Digit3
+                        | KeyCode::Digit4
+                        | KeyCode::Digit5
+                        | KeyCode::Digit6
+                        | KeyCode::Digit7
+                        | KeyCode::Digit8
+                        | KeyCode::Digit9
+                            if pressed =>
+                        {
+                            let slot = match code {
+                                KeyCode::Digit1 => 0,
+                                KeyCode::Digit2 => 1,
+                                KeyCode::Digit3 => 2,
+                                KeyCode::Digit4 => 3,
+                                KeyCode::Digit5 => 4,
+                                KeyCode::Digit6 => 5,
+                                KeyCode::Digit7 => 6,
+                                KeyCode::Digit8 => 7,
+                                _ => 8,
+                            };
+                            self.pending_hotbar = Some(slot);
+                        }
                         KeyCode::KeyT if pressed && !event.repeat => {
                             self.target_day_factor = if self.target_day_factor > 0.5 {
                                 0.0
@@ -476,7 +777,10 @@ impl ApplicationHandler for ViewerApp {
                                 }
                             }
                         }
-                        KeyCode::KeyF if pressed && !event.repeat => {
+                        KeyCode::KeyF if pressed && !event.repeat && self.play_mode => {
+                            self.pending_toggle_fly = true;
+                        }
+                        KeyCode::F3 if pressed && !event.repeat => {
                             let fps = if self.fps_accum_time > 0.0 {
                                 f64::from(self.fps_accum_frames) / self.fps_accum_time
                             } else {
@@ -493,7 +797,17 @@ impl ApplicationHandler for ViewerApp {
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.0, 0.1);
                 self.last_frame = now;
 
-                self.camera.apply_input(&self.input, dt);
+                if self.play_mode {
+                    self.step_play(f64::from(dt));
+                    if let Some(sim) = self.sim.as_ref() {
+                        let eye = sim.interpolated_eye(self.accumulator.alpha());
+                        self.camera.position = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
+                        self.camera.yaw = self.look_yaw as f32;
+                        self.camera.pitch = self.look_pitch as f32;
+                    }
+                } else {
+                    self.camera.apply_input(&self.input, dt);
+                }
 
                 // Smooth day/night transition (~1.2 seconds).
                 let diff = self.target_day_factor - self.day_factor;
@@ -502,8 +816,13 @@ impl ApplicationHandler for ViewerApp {
                     self.day_factor += diff.clamp(-step, step);
                 }
 
+                let hud = self.hotbar_hud();
                 if let Some(renderer) = self.renderer.as_mut() {
-                    match renderer.render_frame(&self.camera, self.day_factor) {
+                    match renderer.render_frame_with_hud(
+                        &self.camera,
+                        self.day_factor,
+                        hud.as_ref(),
+                    ) {
                         Ok(stats) => self.last_stats = stats,
                         Err(e) => {
                             self.fatal_error = Some(e.to_string());
@@ -530,6 +849,21 @@ impl ApplicationHandler for ViewerApp {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if let DeviceEvent::MouseMotion { delta } = event {
+            if self.play_mode && self.captured {
+                let sens = 0.0025_f64;
+                self.look_yaw += delta.0 * sens;
+                self.look_pitch = (self.look_pitch - delta.1 * sens).clamp(-1.569, 1.569);
+            }
         }
     }
 
