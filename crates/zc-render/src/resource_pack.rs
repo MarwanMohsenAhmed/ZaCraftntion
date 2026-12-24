@@ -80,7 +80,7 @@ pub const MAX_TILE_FILE_BYTES: usize = 2 * 1024 * 1024;
 /// Maximum memory budget granted to the PNG decoder per tile (`2 MiB`).
 pub const MAX_PNG_DECODE_BYTES: usize = 2 * 1024 * 1024;
 
-/// Canonical manifest tile names indexed by `zc_meshing::tiles::*` ID (`0..=27`).
+/// Canonical manifest tile names indexed by `zc_meshing::tiles::*` ID (`0..=28`).
 pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "missing",
     "stone",
@@ -110,12 +110,13 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "glowstone",
     "redstone_lamp_off",
     "redstone_lamp_on",
+    "obsidian",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 32-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 28);
+    assert!(BUILTIN_TILE_COUNT == 29);
     assert!(BUILTIN_TILE_COUNT <= 32);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
@@ -145,10 +146,11 @@ const _: () = {
     assert!(tiles::GLOWSTONE == 25);
     assert!(tiles::REDSTONE_LAMP_OFF == 26);
     assert!(tiles::REDSTONE_LAMP_ON == 27);
+    assert!(tiles::OBSIDIAN == 28);
 };
 
 /// Resolves a manifest tile name (e.g. `"stone"`, `"oak_leaves"`) to its
-/// `zc_meshing::tiles::*` ID (`0..28`).
+/// `zc_meshing::tiles::*` ID (`0..29`).
 #[must_use]
 pub fn tile_id_by_name(name: &str) -> Option<u16> {
     TILE_NAMES
@@ -157,7 +159,7 @@ pub fn tile_id_by_name(name: &str) -> Option<u16> {
         .and_then(|idx| u16::try_from(idx).ok())
 }
 
-/// Returns the canonical manifest name for a builtin tile ID (`0..28`).
+/// Returns the canonical manifest name for a builtin tile ID (`0..29`).
 #[must_use]
 pub fn tile_name(tile_id: u16) -> Option<&'static str> {
     TILE_NAMES.get(usize::from(tile_id)).copied()
@@ -335,7 +337,7 @@ pub struct ResourcePackManifest {
     pub author: Option<String>,
     /// Optional primary source URL.
     pub source: Option<String>,
-    /// Deterministic mapping of builtin tile ID (`0..28`) to relative PNG path.
+    /// Deterministic mapping of builtin tile ID (`0..29`) to relative PNG path.
     pub tiles: BTreeMap<u16, String>,
     /// Optional per-tile shader tint toggles (`false` disables vertex biome tint
     /// for pre-tinted third-party tiles such as grass, leaves, or water).

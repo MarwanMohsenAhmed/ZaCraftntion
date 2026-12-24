@@ -6,7 +6,7 @@
 - `BlockStateId` (`u16` newtype with `AIR = 0`).
 - Static block metadata (`BlockDef`, `RenderLayer`, `BlockShape`, `ToolTag`, `face_mask`).
 - Build-once, read-many `Registry` construction (`RegistryBuilder` -> `Registry`) with validation and O(1) ID/key lookups.
-- The built-in 35-state seed set (`Registry::builtin()` and `builtin::*` constants).
+- The built-in 36-state seed set (`Registry::builtin()` and `builtin::*` constants).
 
 `zc-registry` deliberately does **not** own:
 - World storage, coordinates, chunks, or light arrays (`zc-world`).
@@ -194,7 +194,7 @@ impl Registry {
 
 ```rust
 pub mod builtin {
-    pub const BUILTIN_COUNT: usize = 35;
+    pub const BUILTIN_COUNT: usize = 36;
     pub const AIR: BlockStateId;             // 0  "zc:air"
     pub const STONE: BlockStateId;           // 1  "zc:stone"
     pub const DIRT: BlockStateId;            // 2  "zc:dirt"
@@ -230,6 +230,7 @@ pub mod builtin {
     pub const LAVA_LEVEL_3: BlockStateId;    // 32 "zc:lava_level_3"
     pub const LAVA_LEVEL_2: BlockStateId;    // 33 "zc:lava_level_2"
     pub const LAVA_LEVEL_1: BlockStateId;    // 34 "zc:lava_level_1"
+    pub const OBSIDIAN: BlockStateId;        // 35 "zc:obsidian" (hardness 50, pickaxe)
 
     pub enum FluidKind { Water, Lava }
     pub const FLUID_SOURCE_LEVEL: u8 = 8;
@@ -281,7 +282,7 @@ Measured and test-enforced sizes on `x86_64` Linux (`rustc 1.100.1`):
 - `BlockStateId`: **2 bytes** (`#[repr(transparent)]` over `u16`).
 - `RenderLayer`, `BlockShape`, `ToolTag`: **1 byte** each.
 - `BlockDef`: **32 bytes** (`&'static str` = 16 B, `f32` = 4 B, seven 1-byte fields + 5 B padding).
-- `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (35 states), `defs` is 1120 bytes and fits in L1 cache.
+- `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (36 states), `defs` is 1152 bytes and fits in L1 cache.
 - Hot-path rule: downstream loops (`zc-lighting`, `zc-meshing`, `zc-world`) must look up properties by `BlockStateId` via `Registry::get` (single bounds-checked slice index, zero hashing or allocation), never by string key.
 
 ## 6. Errors and Edge Cases
@@ -298,7 +299,7 @@ Unit tests in `crates/zc-registry/src/lib.rs` (13 unit tests + 1 doc-test, all p
 - `sequential_ids_and_lookup_agreement` — verifies sequential ID assignment `1, 2, 3`, `iter()` order, and exact agreement between `get`, `id_by_key`, and `get_by_key`.
 - `rejects_duplicate_key_and_preserves_state` — verifies `"zc:air"` and user duplicate keys fail with `DuplicateKey` without mutating builder length.
 - `rejects_invalid_properties` — verifies `EmptyKey`, `OpacityOutOfRange`, `EmissionOutOfRange`, `InvalidFaceOcclusion`, and `InvalidHardness` (`-2.0`, `NaN`).
-- `builtin_covers_property_space_and_matches_constants` — verifies all 35 `builtin::*` constants match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
+- `builtin_covers_property_space_and_matches_constants` — verifies all 36 `builtin::*` constants match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
 - `rejects_malformed_keys_and_accepts_valid_namespaced_keys` — verifies `InvalidKey` for missing colon, empty parts, uppercase, whitespace, and control characters, while accepting valid `<namespace>:<name>` keys.
 - `hardness_edge_cases_and_negative_zero_canonicalization` — verifies `±inf` and negative values near `0.0` / `-1.0` are rejected, and `-0.0` is canonicalized to `+0.0`.
 - `face_occlusion_validation_and_predicate_edge_cases` — verifies invalid high bits (`0x80`, `0xC0`, `0xFF`) are rejected and tests `occludes_face` on `NONE`, `ALL`, multi-bit masks, and invalid masks.

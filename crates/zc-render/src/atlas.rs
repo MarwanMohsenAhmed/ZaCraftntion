@@ -712,6 +712,15 @@ fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
                         shade([255, 228, 154], n / 2, 255)
                     }
                 }
+                tiles::OBSIDIAN => {
+                    // Dark violet-black glassy rock with faint purple veins.
+                    let vein = (x * 3 + y * 5).is_multiple_of(11) && h < 140;
+                    if vein {
+                        shade([74, 48, 110], n / 2, 255)
+                    } else {
+                        shade([26, 18, 42], n / 2, 255)
+                    }
+                }
                 _ => [255, 0, 255, 255],
             };
             out[(y * 16 + x) as usize] = px;

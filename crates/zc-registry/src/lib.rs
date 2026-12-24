@@ -712,6 +712,7 @@ mod tests {
             (builtin::LAVA_LEVEL_3, "zc:lava_level_3"),
             (builtin::LAVA_LEVEL_2, "zc:lava_level_2"),
             (builtin::LAVA_LEVEL_1, "zc:lava_level_1"),
+            (builtin::OBSIDIAN, "zc:obsidian"),
         ];
         assert_eq!(checks.len(), builtin::BUILTIN_COUNT);
         for (id, key) in checks {
@@ -949,9 +950,9 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        assert!(!reg.contains_id(BlockStateId::new(35)));
+        assert!(!reg.contains_id(BlockStateId::new(36)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(35)).is_none());
+        assert!(reg.get(BlockStateId::new(36)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

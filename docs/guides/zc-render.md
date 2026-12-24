@@ -63,7 +63,7 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
 | 3 | `Translucent`, `Fluid` | `fs_translucent` | Off | `LessEqual` | `ALPHA_BLENDING` | `Ccw`, `None` | Back-to-front |
 
 ### Procedural Atlas, Mipmaps & UV Mapping
-- 28 tiles (`0..=27`) matching `zc_meshing::tiles::*`, `16×16` pixels each, packed into `8×4` cells (`32×32` with `8`-pixel extruded border padding → `256×128` `Rgba8UnormSrgb`).
+- 29 tiles (`0..=28`) matching `zc_meshing::tiles::*`, `16×16` pixels each, packed into `8×4` cells (`32×32` with `8`-pixel extruded border padding → `256×128` `Rgba8UnormSrgb`).
 - **4 CPU-generated mip levels** (`ATLAS_MIP_LEVELS = 4`): `256×128` (pad 8), `128×64` (pad 4), `64×32` (pad 2), `32×16` (pad 1). Every mip maintains an integer cell size and at least `1px` extruded gutter for zero cross-tile bleed.
 - **Sampler:** `mag_filter: Nearest` (crisp up-close voxel pixels), `min_filter: Linear`, `mipmap_filter: Linear`, `AddressMode::ClampToEdge`.
 - **Leaf cutout quality:** Transparent holes in `OAK_LEAVES` are RGB-dilated from opaque leaf neighbors before downsampling (preventing black fringes under linear filtering), and each mip level applies binary-search alpha scaling (`[0.5, 4.0]`) to preserve base-level `alpha >= 128` cutout coverage.
@@ -342,7 +342,7 @@ CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-t
 1. `test_01_vertex_layout_matches_meshing_contract` — verifies 28-byte stride, offsets `0/12/20/24`, formats, and little-endian byte packing.
 2. `test_02_camera_movement_pitch_clamp_and_matrices` — verifies forward/right basis, `±89°` pitch clamp, sprint movement, and finite matrices (including degenerate aspect).
 3. `test_03_frustum_culling_front_back_and_edges` — verifies in-front drawn, containing kept, behind/side culled, near-plane straddling kept conservatively.
-4. `test_04_procedural_atlas_dimensions_and_tile_patterns` — verifies `256×128` dimensions, 28 tiles, leaf alpha=0 cutout holes, mostly-transparent glass interior, bright glowstone, and green-over-dirt grass side.
+4. `test_04_procedural_atlas_dimensions_and_tile_patterns` — verifies `256×128` dimensions, 29 tiles, leaf alpha=0 cutout holes, mostly-transparent glass interior, bright glowstone, and green-over-dirt grass side.
 5. `test_05_wgsl_shader_parses_and_validates_with_naga` — checks documented WGSL bindings/attributes and runs full `naga 31.0.1` parse + validation.
 6. `test_06_cli_arg_parsing_and_clamping` — verifies defaults, hex/dec seed, radius clamping `1..=6`, `--help`, and error messages with usage text.
 7. `test_07_section_bookkeeping_and_visible_plan` — verifies empty skip, upload/replace/remove byte accounting, frustum culling counts, and front-to-back vs back-to-front ordering.

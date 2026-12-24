@@ -4,9 +4,9 @@ use crate::{
     face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
 };
 
-/// Total number of block states in [`Registry::builtin`] (air + 34 blocks,
-/// including flowing-fluid level states).
-pub const BUILTIN_COUNT: usize = 35;
+/// Total number of block states in [`Registry::builtin`] (air + 35 blocks,
+/// including flowing-fluid level states and obsidian).
+pub const BUILTIN_COUNT: usize = 36;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -79,6 +79,8 @@ pub const LAVA_LEVEL_3: BlockStateId = BlockStateId::new(32);
 pub const LAVA_LEVEL_2: BlockStateId = BlockStateId::new(33);
 /// Flowing lava, level 1 (weakest lava flow).
 pub const LAVA_LEVEL_1: BlockStateId = BlockStateId::new(34);
+/// Obsidian (`"zc:obsidian"`), formed by water meeting a lava source.
+pub const OBSIDIAN: BlockStateId = BlockStateId::new(35);
 
 /// Which fluid a builtin state belongs to. This is the discriminator the
 /// R5 physics guide recorded as missing: consumers must use this instead of
@@ -167,7 +169,7 @@ const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDe
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 34] = [
+const BUILTIN_DEFS: [BlockDef; 35] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -302,6 +304,18 @@ const BUILTIN_DEFS: [BlockDef; 34] = [
     lava_flow("zc:lava_level_3"),
     lava_flow("zc:lava_level_2"),
     lava_flow("zc:lava_level_1"),
+    // 35 zc:obsidian — formed when water meets a lava source (R6a owner fix).
+    BlockDef {
+        key: "zc:obsidian",
+        opacity: 15,
+        emission: 0,
+        face_occlusion: face_mask::ALL,
+        render_layer: RenderLayer::Opaque,
+        shape: BlockShape::FullCube,
+        has_collision: true,
+        hardness: 50.0,
+        tool: ToolTag::Pickaxe,
+    },
 ];
 
 /// Flowing-water definition: identical properties to source water; only the

@@ -5,8 +5,8 @@ use zc_world::Direction;
 
 use crate::vertex::TintChannel;
 
-/// Total number of builtin tile IDs (`0..=27`).
-pub const BUILTIN_TILE_COUNT: usize = 28;
+/// Total number of builtin tile IDs (`0..=28`).
+pub const BUILTIN_TILE_COUNT: usize = 29;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -64,6 +64,8 @@ pub const GLOWSTONE: u16 = 25;
 pub const REDSTONE_LAMP_OFF: u16 = 26;
 /// Lit redstone lamp (`zc:redstone_lamp_lit`).
 pub const REDSTONE_LAMP_ON: u16 = 27;
+/// Obsidian (`zc:obsidian`).
+pub const OBSIDIAN: u16 = 28;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -116,6 +118,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::GLOWSTONE => GLOWSTONE,
         builtin::REDSTONE_LAMP => REDSTONE_LAMP_OFF,
         builtin::REDSTONE_LAMP_LIT => REDSTONE_LAMP_ON,
+        builtin::OBSIDIAN => OBSIDIAN,
         _ => MISSING,
     }
 }
