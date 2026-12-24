@@ -49,8 +49,17 @@ pub(crate) fn step_fluid(
     }
 
     // Step 2: Spread (downward first; horizontal only when not falling through below).
-    let flow_down_blocked_horizontal =
-        try_flow_down(engine, world, registry, pos, kind, fall_lvl, &mut outcome);
+    let incoming_is_source = current_level == builtin::FLUID_SOURCE_LEVEL;
+    let flow_down_blocked_horizontal = try_flow_down(
+        engine,
+        world,
+        registry,
+        pos,
+        kind,
+        incoming_is_source,
+        fall_lvl,
+        &mut outcome,
+    );
     if !flow_down_blocked_horizontal {
         let spread_level = next_horizontal_level(kind, current_level);
         if spread_level > 0 {
@@ -65,6 +74,7 @@ pub(crate) fn step_fluid(
                     registry,
                     target,
                     kind,
+                    incoming_is_source,
                     spread_level,
                     &mut outcome,
                 );
@@ -166,12 +176,14 @@ fn has_infinite_water_support_below(world: &World, registry: &Registry, pos: Blo
 ///
 /// Returns `true` if downward flow occurred (or `below` is already a same-kind
 /// falling stream), suppressing horizontal spread for this step.
+#[allow(clippy::too_many_arguments)]
 fn try_flow_down(
     engine: &BehaviorEngine,
     world: &mut World,
     registry: &Registry,
     pos: BlockPos,
     kind: FluidKind,
+    incoming_is_source: bool,
     fall_lvl: u8,
     outcome: &mut BehaviorOutcome,
 ) -> bool {
@@ -212,7 +224,7 @@ fn try_flow_down(
             return true;
         }
         // Opposite fluid below: solidify and schedule neighbors of `below`.
-        let solid = interaction_result(kind, below_state);
+        let solid = interaction_result(kind, incoming_is_source, below_state, true);
         if commit_edit(world, registry, below, solid, outcome) {
             engine.schedule_eligible_neighbors(world, below, outcome);
         }
@@ -223,12 +235,14 @@ fn try_flow_down(
     false
 }
 
+#[allow(clippy::too_many_arguments)]
 fn try_flow_into_target(
     engine: &BehaviorEngine,
     world: &mut World,
     registry: &Registry,
     target: BlockPos,
     kind: FluidKind,
+    incoming_is_source: bool,
     spread_level: u8,
     outcome: &mut BehaviorOutcome,
 ) {
@@ -258,7 +272,7 @@ fn try_flow_into_target(
                 }
             }
         } else {
-            let solid = interaction_result(kind, target_state);
+            let solid = interaction_result(kind, incoming_is_source, target_state, false);
             if commit_edit(world, registry, target, solid, outcome) {
                 engine.schedule_eligible_neighbors(world, target, outcome);
             }
@@ -268,18 +282,33 @@ fn try_flow_into_target(
 
 /// Resolves water/lava solidification when `incoming_kind` flows into `target_state`.
 ///
-/// - Water into lava source -> `STONE`.
+/// - Water into lava source -> `OBSIDIAN`.
 /// - Water into flowing lava -> `COBBLESTONE`.
-/// - Lava into any water -> `STONE`.
-const fn interaction_result(incoming_kind: FluidKind, target_state: BlockStateId) -> BlockStateId {
+/// - Lava flowing down onto any water -> `STONE`.
+/// - Flowing lava into water horizontally -> `COBBLESTONE`.
+/// - Source lava into water horizontally -> `OBSIDIAN`.
+const fn interaction_result(
+    incoming_kind: FluidKind,
+    incoming_is_source: bool,
+    target_state: BlockStateId,
+    is_downward: bool,
+) -> BlockStateId {
     match incoming_kind {
         FluidKind::Water => {
             if builtin::is_fluid_source(target_state) {
-                builtin::STONE
+                builtin::OBSIDIAN
             } else {
                 builtin::COBBLESTONE
             }
         }
-        FluidKind::Lava => builtin::STONE,
+        FluidKind::Lava => {
+            if is_downward {
+                builtin::STONE
+            } else if incoming_is_source {
+                builtin::OBSIDIAN
+            } else {
+                builtin::COBBLESTONE
+            }
+        }
     }
 }

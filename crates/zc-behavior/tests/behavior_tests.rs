@@ -151,7 +151,7 @@ fn water_flat_floor_exact_level_map_and_7_cell_reach() {
             let expected = if dist == 0 {
                 builtin::WATER
             } else if dist <= 7 {
-                builtin::fluid_state(FluidKind::Water, (8 - dist) as u8).unwrap()
+                builtin::fluid_state(FluidKind::Water, u8::try_from(8 - dist).unwrap()).unwrap()
             } else {
                 builtin::AIR
             };
@@ -213,7 +213,8 @@ fn water_poured_off_ledge_falls_as_column_and_spreads_at_bottom() {
 
     // At the bottom floor (y=1), the falling column (level 7) spreads horizontally 6..=1.
     for d in 1..=6 {
-        let expected = builtin::fluid_state(FluidKind::Water, (7 - d) as u8).unwrap();
+        let expected =
+            builtin::fluid_state(FluidKind::Water, u8::try_from(7 - d).unwrap()).unwrap();
         assert_eq!(world.get_block(BlockPos::new(1 + d, 1, 0)), expected);
     }
     assert_eq!(world.get_block(BlockPos::new(8, 1, 0)), builtin::AIR);
@@ -394,7 +395,7 @@ fn water_lava_interactions_stone_and_cobblestone() {
     let registry = Registry::builtin();
     let mut engine = BehaviorEngine::new();
 
-    // 1. Water flowing into lava source -> STONE.
+    // 1. Water flowing into lava source -> OBSIDIAN.
     {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -404,11 +405,11 @@ fn water_lava_interactions_stone_and_cobblestone() {
             .set_block(BlockPos::new(5, 1, 4), builtin::LAVA, &registry)
             .unwrap();
         let outcome = engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 5);
-        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::STONE);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
         assert!(outcome.edits.iter().any(|e| {
             e.pos == BlockPos::new(5, 1, 4)
                 && e.old_state == builtin::LAVA
-                && e.new_state == builtin::STONE
+                && e.new_state == builtin::OBSIDIAN
         }));
     }
 
@@ -433,7 +434,7 @@ fn water_lava_interactions_stone_and_cobblestone() {
         }));
     }
 
-    // 3. Lava flowing into water source -> STONE.
+    // 3. Source lava flowing horizontally into water source -> OBSIDIAN.
     {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -443,10 +444,10 @@ fn water_lava_interactions_stone_and_cobblestone() {
             .set_block(BlockPos::new(5, 1, 4), builtin::WATER, &registry)
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
-        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::STONE);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
     }
 
-    // 4. Lava flowing into flowing water -> STONE.
+    // 4. Source lava flowing horizontally into flowing water -> OBSIDIAN.
     {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -456,10 +457,10 @@ fn water_lava_interactions_stone_and_cobblestone() {
             .set_block(BlockPos::new(5, 1, 4), builtin::WATER_LEVEL_5, &registry)
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
-        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::STONE);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
     }
 
-    // 5. Downward water into lava source -> STONE; downward water into flowing lava -> COBBLESTONE;
+    // 5. Downward water into lava source -> OBSIDIAN; downward water into flowing lava -> COBBLESTONE;
     //    downward lava into water -> STONE.
     {
         let mut world = make_flat_world(&registry, 0, 0);
@@ -470,7 +471,7 @@ fn water_lava_interactions_stone_and_cobblestone() {
             .set_block(BlockPos::new(2, 1, 2), builtin::LAVA, &registry)
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(2, 2, 2), 5);
-        assert_eq!(world.get_block(BlockPos::new(2, 1, 2)), builtin::STONE);
+        assert_eq!(world.get_block(BlockPos::new(2, 1, 2)), builtin::OBSIDIAN);
 
         world
             .set_block(BlockPos::new(6, 2, 2), builtin::WATER, &registry)
@@ -983,4 +984,764 @@ fn type_sizes_and_api_helpers() {
     assert_eq!(custom.update_delay(builtin::LAVA), Some(20));
     assert_eq!(custom.update_delay(builtin::SAND), Some(3));
     assert_eq!(custom.update_delay(builtin::STONE), None);
+}
+
+// ============================================================================
+// R6a Roast Regression & Adversarial Tests
+// ============================================================================
+
+#[test]
+fn water_channel_dries_completely_and_partial_decay_re_spreads() {
+    let registry = Registry::builtin();
+    let mut world = make_flat_world(&registry, 1, 0);
+    let mut engine = BehaviorEngine::new();
+    let mut queue = TestScheduleQueue::default();
+
+    // Build a 1-wide stone-walled channel along +X from x=0..=8 at y=1.
+    for x in -1..=9 {
+        world
+            .set_block(BlockPos::new(x, 1, -1), builtin::STONE, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(x, 1, 1), builtin::STONE, &registry)
+            .unwrap();
+    }
+    world
+        .set_block(BlockPos::new(-1, 1, 0), builtin::STONE, &registry)
+        .unwrap();
+
+    let source = BlockPos::new(0, 1, 0);
+    world.set_block(source, builtin::WATER, &registry).unwrap();
+    queue.enqueue_all(0, &engine.neighbor_changed(&world, source));
+    let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
+    assert!(queue.is_empty());
+    assert_eq!(
+        world.get_block(BlockPos::new(1, 1, 0)),
+        builtin::WATER_LEVEL_7
+    );
+    assert_eq!(
+        world.get_block(BlockPos::new(7, 1, 0)),
+        builtin::WATER_LEVEL_1
+    );
+
+    // Remove the source and verify the full 7-cell channel dries completely to AIR.
+    world.set_block(source, builtin::AIR, &registry).unwrap();
+    queue.enqueue_all(t1, &engine.neighbor_changed(&world, source));
+    let (_t2, dry_edits) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 400);
+    assert!(queue.is_empty());
+    assert!(!dry_edits.is_empty());
+    for x in 0..=8 {
+        assert_eq!(world.get_block(BlockPos::new(x, 1, 0)), builtin::AIR);
+    }
+
+    // Also verify partial decay still re-spreads when a second source remains at x=3.
+    world.set_block(source, builtin::WATER, &registry).unwrap();
+    world
+        .set_block(BlockPos::new(3, 1, 0), builtin::WATER, &registry)
+        .unwrap();
+    queue.enqueue_all(0, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(3, 1, 0)));
+    let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
+    assert!(queue.is_empty());
+
+    world.set_block(source, builtin::AIR, &registry).unwrap();
+    queue.enqueue_all(t3, &engine.neighbor_changed(&world, source));
+    run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 200);
+    assert!(queue.is_empty());
+    assert_eq!(
+        world.get_block(BlockPos::new(2, 1, 0)),
+        builtin::WATER_LEVEL_7
+    );
+    assert_eq!(
+        world.get_block(BlockPos::new(1, 1, 0)),
+        builtin::WATER_LEVEL_6
+    );
+    assert_eq!(
+        world.get_block(BlockPos::new(0, 1, 0)),
+        builtin::WATER_LEVEL_5
+    );
+}
+
+#[test]
+fn regression_falling_block_not_deleted_on_custom_registry_missing_state() {
+    let full_registry = Registry::builtin();
+    let minimal_registry = Registry::builder().build(); // Only AIR (0) is registered.
+    let mut world = World::new();
+    world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+
+    let pos = BlockPos::new(4, 5, 4);
+    let below = BlockPos::new(4, 4, 4);
+    world.set_block(pos, builtin::SAND, &full_registry).unwrap();
+
+    let mut engine = BehaviorEngine::new();
+    let outcome = engine.scheduled_update(&mut world, &minimal_registry, pos, 2);
+    assert!(outcome.is_empty());
+    assert_eq!(
+        world.get_block(pos),
+        builtin::SAND,
+        "SAND must not be cleared when destination write cannot succeed in custom registry"
+    );
+    assert_eq!(world.get_block(below), builtin::AIR);
+}
+
+#[test]
+fn regression_schedule_request_for_is_const_fn() {
+    const ENGINE: BehaviorEngine = BehaviorEngine::new();
+    const POS: BlockPos = BlockPos::new(1, 2, 3);
+    const WATER_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::WATER);
+    const LAVA_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::LAVA);
+    const SAND_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::SAND);
+    const STONE_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::STONE);
+
+    assert_eq!(
+        WATER_REQ,
+        Some(ScheduleRequest {
+            pos: POS,
+            delay_ticks: WATER_TICK_DELAY,
+            priority: PRIORITY_FLUID,
+        })
+    );
+    assert_eq!(
+        LAVA_REQ,
+        Some(ScheduleRequest {
+            pos: POS,
+            delay_ticks: LAVA_TICK_DELAY,
+            priority: PRIORITY_FLUID,
+        })
+    );
+    assert_eq!(
+        SAND_REQ,
+        Some(ScheduleRequest {
+            pos: POS,
+            delay_ticks: FALLING_TICK_DELAY,
+            priority: PRIORITY_FALLING,
+        })
+    );
+    assert_eq!(STONE_REQ, None);
+}
+
+#[test]
+fn regression_next_horizontal_level_out_of_range_returns_zero() {
+    // Valid water levels 8..=1 decay by 1.
+    for lvl in 1..=8u8 {
+        assert_eq!(next_horizontal_level(FluidKind::Water, lvl), lvl - 1);
+    }
+    // Out-of-range water levels return 0 consistently with lava.
+    for invalid in [0u8, 9, 10, 100, u8::MAX] {
+        assert_eq!(next_horizontal_level(FluidKind::Water, invalid), 0);
+    }
+    // Valid lava levels: 8->3, 3->2, 2->1, 1->0; all other values -> 0.
+    assert_eq!(next_horizontal_level(FluidKind::Lava, 8), 3);
+    assert_eq!(next_horizontal_level(FluidKind::Lava, 3), 2);
+    assert_eq!(next_horizontal_level(FluidKind::Lava, 2), 1);
+    assert_eq!(next_horizontal_level(FluidKind::Lava, 1), 0);
+    for invalid in [0u8, 4, 5, 6, 7, 9, 100, u8::MAX] {
+        assert_eq!(next_horizontal_level(FluidKind::Lava, invalid), 0);
+    }
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn exhaustive_water_lava_interaction_matrix_all_directions() {
+    let registry = Registry::builtin();
+    let mut engine = BehaviorEngine::new();
+
+    // Horizontal: every source/flowing combination in all 4 cardinal directions.
+    let cases = [
+        (builtin::WATER, builtin::LAVA, builtin::OBSIDIAN),
+        (builtin::WATER, builtin::LAVA_LEVEL_3, builtin::COBBLESTONE),
+        (builtin::WATER, builtin::LAVA_LEVEL_1, builtin::COBBLESTONE),
+        (builtin::WATER_LEVEL_7, builtin::LAVA, builtin::OBSIDIAN),
+        (
+            builtin::WATER_LEVEL_2,
+            builtin::LAVA_LEVEL_2,
+            builtin::COBBLESTONE,
+        ),
+        (builtin::LAVA, builtin::WATER, builtin::OBSIDIAN),
+        (builtin::LAVA, builtin::WATER_LEVEL_7, builtin::OBSIDIAN),
+        (builtin::LAVA, builtin::WATER_LEVEL_1, builtin::OBSIDIAN),
+        (builtin::LAVA_LEVEL_3, builtin::WATER, builtin::COBBLESTONE),
+        (
+            builtin::LAVA_LEVEL_2,
+            builtin::WATER_LEVEL_4,
+            builtin::COBBLESTONE,
+        ),
+    ];
+
+    for (incoming, target_fluid, expected_solid) in cases {
+        for dir in HORIZONTAL_DIRECTIONS {
+            let mut world = make_flat_world(&registry, 0, 0);
+            let src_pos = BlockPos::new(8, 1, 8);
+            let tgt_pos = src_pos.offset(dir);
+            // If incoming is flowing, place a same-kind source above so it does not decay.
+            if !builtin::is_fluid_source(incoming) {
+                let feeder = match builtin::fluid_kind(incoming).unwrap() {
+                    FluidKind::Water => builtin::WATER,
+                    FluidKind::Lava => builtin::LAVA,
+                };
+                // Place feeder horizontally opposite `dir` so downward-only does not interfere.
+                let back = match dir {
+                    zc_world::Direction::South => zc_world::Direction::North,
+                    zc_world::Direction::North => zc_world::Direction::South,
+                    zc_world::Direction::East => zc_world::Direction::West,
+                    _ => zc_world::Direction::East,
+                };
+                world
+                    .set_block(src_pos.offset(back), feeder, &registry)
+                    .unwrap();
+            }
+            world.set_block(src_pos, incoming, &registry).unwrap();
+            world.set_block(tgt_pos, target_fluid, &registry).unwrap();
+
+            let outcome = engine.scheduled_update(&mut world, &registry, src_pos, 15);
+            assert_eq!(
+                world.get_block(tgt_pos),
+                expected_solid,
+                "horizontal mismatch for incoming={incoming} into target={target_fluid} dir={dir:?}"
+            );
+            assert!(outcome
+                .edits
+                .iter()
+                .any(|e| e.pos == tgt_pos && e.new_state == expected_solid));
+        }
+    }
+
+    // Level-1 fluid has zero horizontal spread reach, so it does not horizontally solidify.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        let p = BlockPos::new(8, 1, 8);
+        world
+            .set_block(BlockPos::new(7, 1, 8), builtin::WATER_LEVEL_2, &registry)
+            .unwrap();
+        world
+            .set_block(p, builtin::WATER_LEVEL_1, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(9, 1, 8), builtin::LAVA, &registry)
+            .unwrap();
+        let outcome = engine.scheduled_update(&mut world, &registry, p, 5);
+        assert!(outcome.edits.is_empty());
+        assert_eq!(world.get_block(BlockPos::new(9, 1, 8)), builtin::LAVA);
+    }
+
+    // Downward: even level-1 flowing water/lava flows down into opposite fluid and solidifies.
+    let down_cases = [
+        (builtin::WATER_LEVEL_1, builtin::LAVA, builtin::OBSIDIAN),
+        (
+            builtin::WATER_LEVEL_1,
+            builtin::LAVA_LEVEL_1,
+            builtin::COBBLESTONE,
+        ),
+        (builtin::LAVA_LEVEL_1, builtin::WATER, builtin::STONE),
+        (
+            builtin::LAVA_LEVEL_1,
+            builtin::WATER_LEVEL_1,
+            builtin::STONE,
+        ),
+    ];
+    for (upper, lower, expected_solid) in down_cases {
+        let mut world = make_flat_world(&registry, 0, 0);
+        let top = BlockPos::new(8, 2, 8);
+        let bot = BlockPos::new(8, 1, 8);
+        // Feed `top` horizontally so level 1 stays at level 1 during recompute.
+        let feeder = match builtin::fluid_kind(upper).unwrap() {
+            FluidKind::Water => builtin::WATER_LEVEL_2,
+            FluidKind::Lava => builtin::LAVA_LEVEL_2,
+        };
+        world
+            .set_block(BlockPos::new(7, 2, 8), feeder, &registry)
+            .unwrap();
+        world.set_block(top, upper, &registry).unwrap();
+        world.set_block(bot, lower, &registry).unwrap();
+
+        engine.scheduled_update(&mut world, &registry, top, 15);
+        assert_eq!(world.get_block(bot), expected_solid);
+    }
+
+    // Upward placement: placing water directly under lava wakes lava via neighbor_changed,
+    // which then flows down and turns the water into stone.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        let mut queue = TestScheduleQueue::default();
+        let top = BlockPos::new(8, 2, 8);
+        let bot = BlockPos::new(8, 1, 8);
+        world.set_block(top, builtin::LAVA, &registry).unwrap();
+        world.set_block(bot, builtin::WATER, &registry).unwrap();
+        queue.enqueue_all(0, &engine.neighbor_changed(&world, bot));
+        run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 40);
+        assert_eq!(world.get_block(bot), builtin::STONE);
+    }
+}
+
+#[test]
+fn infinite_water_edge_cases_and_config_toggle() {
+    let registry = Registry::builtin();
+    let mut engine = BehaviorEngine::new();
+
+    // 1. Classic 2x2 diagonal pool forms 4 sources.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        let mut queue = TestScheduleQueue::default();
+        for x in 3..=6 {
+            for z in 3..=6 {
+                if (x == 4 || x == 5) && (z == 4 || z == 5) {
+                    continue;
+                }
+                world
+                    .set_block(BlockPos::new(x, 1, z), builtin::STONE, &registry)
+                    .unwrap();
+            }
+        }
+        let s1 = BlockPos::new(4, 1, 4);
+        let s2 = BlockPos::new(5, 1, 5);
+        world.set_block(s1, builtin::WATER, &registry).unwrap();
+        world.set_block(s2, builtin::WATER, &registry).unwrap();
+        queue.enqueue_all(0, &engine.neighbor_changed(&world, s1));
+        queue.enqueue_all(0, &engine.neighbor_changed(&world, s2));
+        run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 60);
+        assert!(queue.is_empty());
+        for x in 4..=5 {
+            for z in 4..=5 {
+                assert_eq!(world.get_block(BlockPos::new(x, 1, z)), builtin::WATER);
+            }
+        }
+    }
+
+    // 2. False-positive guards: must NOT form source over AIR, WATER_LEVEL_7, LAVA, TORCH, or MIN_Y.
+    for below_state in [
+        builtin::AIR,
+        builtin::WATER_LEVEL_7,
+        builtin::LAVA,
+        builtin::TORCH,
+    ] {
+        let mut world = World::new();
+        world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+        world
+            .set_block(BlockPos::new(4, 2, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(6, 2, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 2, 4), builtin::WATER_LEVEL_7, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), below_state, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(5, 2, 4), 5);
+        assert_eq!(
+            world.get_block(BlockPos::new(5, 2, 4)),
+            builtin::WATER_LEVEL_7,
+            "infinite water must not trigger over {below_state}"
+        );
+    }
+
+    // At MIN_Y (no cell below), infinite water must not trigger.
+    {
+        let mut world = World::new();
+        world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+        world
+            .set_block(BlockPos::new(4, MIN_Y, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(6, MIN_Y, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(
+                BlockPos::new(5, MIN_Y, 4),
+                builtin::WATER_LEVEL_7,
+                &registry,
+            )
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(5, MIN_Y, 4), 5);
+        assert_eq!(
+            world.get_block(BlockPos::new(5, MIN_Y, 4)),
+            builtin::WATER_LEVEL_7
+        );
+    }
+
+    // 3. Config toggle `infinite_water: false` disables source creation over solid floor.
+    {
+        let mut no_inf = BehaviorEngine::with_config(BehaviorConfig {
+            infinite_water: false,
+            ..BehaviorConfig::new()
+        });
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(6, 1, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), builtin::WATER_LEVEL_7, &registry)
+            .unwrap();
+        no_inf.scheduled_update(&mut world, &registry, BlockPos::new(5, 1, 4), 5);
+        assert_eq!(
+            world.get_block(BlockPos::new(5, 1, 4)),
+            builtin::WATER_LEVEL_7
+        );
+    }
+}
+
+#[test]
+fn fluid_flow_non_replaceable_blocks_chunk_seams_and_y_edges() {
+    let registry = Registry::builtin();
+    let mut engine = BehaviorEngine::new();
+
+    // 1. Leaves, glass, and top slab are never replaced by water or lava.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        let center = BlockPos::new(8, 1, 8);
+        world.set_block(center, builtin::LAVA, &registry).unwrap();
+        world
+            .set_block(BlockPos::new(8, 1, 9), builtin::OAK_LEAVES, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(8, 1, 7), builtin::GLASS, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(9, 1, 8), builtin::OAK_SLAB_TOP, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(7, 1, 8), builtin::TORCH, &registry)
+            .unwrap();
+        let out = engine.scheduled_update(&mut world, &registry, center, 15);
+        assert!(out.is_empty());
+        assert_eq!(world.get_block(BlockPos::new(8, 1, 9)), builtin::OAK_LEAVES);
+        assert_eq!(world.get_block(BlockPos::new(8, 1, 7)), builtin::GLASS);
+        assert_eq!(
+            world.get_block(BlockPos::new(9, 1, 8)),
+            builtin::OAK_SLAB_TOP
+        );
+        assert_eq!(world.get_block(BlockPos::new(7, 1, 8)), builtin::TORCH);
+    }
+
+    // 2. Flow across negative (-1, 0) <-> (0, 0) and positive (0, 0) <-> (1, 0) chunk seams.
+    {
+        let mut world = make_flat_world(&registry, 1, 0);
+        let mut queue = TestScheduleQueue::default();
+        let neg_seam = BlockPos::new(-1, 1, 8);
+        let pos_seam = BlockPos::new(15, 1, -8);
+        world
+            .set_block(neg_seam, builtin::WATER, &registry)
+            .unwrap();
+        world.set_block(pos_seam, builtin::LAVA, &registry).unwrap();
+        queue.enqueue_all(0, &engine.neighbor_changed(&world, neg_seam));
+        queue.enqueue_all(0, &engine.neighbor_changed(&world, pos_seam));
+        run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
+        assert!(queue.is_empty());
+        assert_eq!(
+            world.get_block(BlockPos::new(0, 1, 8)),
+            builtin::WATER_LEVEL_7
+        );
+        assert_eq!(
+            world.get_block(BlockPos::new(6, 1, 8)),
+            builtin::WATER_LEVEL_1
+        );
+        assert_eq!(
+            world.get_block(BlockPos::new(16, 1, -8)),
+            builtin::LAVA_LEVEL_3
+        );
+        assert_eq!(
+            world.get_block(BlockPos::new(18, 1, -8)),
+            builtin::LAVA_LEVEL_1
+        );
+
+        // Remove lava source and verify lava dries completely across the seam.
+        world.set_block(pos_seam, builtin::AIR, &registry).unwrap();
+        queue.enqueue_all(0, &engine.neighbor_changed(&world, pos_seam));
+        run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 300);
+        assert!(queue.is_empty());
+        for dx in -4..=4 {
+            assert_eq!(world.get_block(BlockPos::new(15 + dx, 1, -8)), builtin::AIR);
+        }
+    }
+
+    // 3. MIN_Y and MAX_Y edges: water at MIN_Y spreads horizontally; water at MAX_Y falls cleanly.
+    {
+        let mut world = World::new();
+        world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+        let min_p = BlockPos::new(8, MIN_Y, 8);
+        let max_p = BlockPos::new(8, MAX_Y, 8);
+        world.set_block(min_p, builtin::WATER, &registry).unwrap();
+        world.set_block(max_p, builtin::WATER, &registry).unwrap();
+
+        let out_min = engine.scheduled_update(&mut world, &registry, min_p, 5);
+        assert_eq!(out_min.edits.len(), 4);
+        assert_eq!(
+            world.get_block(BlockPos::new(9, MIN_Y, 8)),
+            builtin::WATER_LEVEL_7
+        );
+
+        let out_max = engine.scheduled_update(&mut world, &registry, max_p, 5);
+        assert_eq!(out_max.edits.len(), 1);
+        assert_eq!(
+            world.get_block(BlockPos::new(8, MAX_Y - 1, 8)),
+            builtin::WATER_LEVEL_7
+        );
+    }
+}
+
+#[test]
+fn falling_blocks_slab_top_support_removed_mid_fall_and_out_of_order_column() {
+    let registry = Registry::builtin();
+    let mut world = make_flat_world(&registry, 0, 0);
+    let mut engine = BehaviorEngine::new();
+    let mut queue = TestScheduleQueue::default();
+
+    // 1. Sand lands above OAK_SLAB_TOP.
+    world
+        .set_block(BlockPos::new(2, 1, 2), builtin::OAK_SLAB_TOP, &registry)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(2, 4, 2), builtin::SAND, &registry)
+        .unwrap();
+    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(2, 4, 2)));
+    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
+    assert!(queue.is_empty());
+    assert_eq!(
+        world.get_block(BlockPos::new(2, 1, 2)),
+        builtin::OAK_SLAB_TOP
+    );
+    assert_eq!(world.get_block(BlockPos::new(2, 2, 2)), builtin::SAND);
+
+    // 2. Support removed mid-fall: sand falls through former support and lands on y=1.
+    world
+        .set_block(BlockPos::new(6, 3, 6), builtin::STONE, &registry)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(6, 5, 6), builtin::GRAVEL, &registry)
+        .unwrap();
+    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(6, 5, 6)));
+    // Step to tick 3 (gravel moved 5 -> 4).
+    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 3);
+    assert_eq!(world.get_block(BlockPos::new(6, 4, 6)), builtin::GRAVEL);
+    // Remove support at y=3 mid-fall.
+    world
+        .set_block(BlockPos::new(6, 3, 6), builtin::AIR, &registry)
+        .unwrap();
+    queue.enqueue_all(3, &engine.neighbor_changed(&world, BlockPos::new(6, 3, 6)));
+    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 3, 50);
+    assert!(queue.is_empty());
+    assert_eq!(world.get_block(BlockPos::new(6, 1, 6)), builtin::GRAVEL);
+
+    // 3. Upper sand scheduled before lower sand on the same tick still follows cleanly.
+    world
+        .set_block(BlockPos::new(10, 4, 10), builtin::SAND, &registry)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(10, 5, 10), builtin::GRAVEL, &registry)
+        .unwrap();
+    queue.enqueue(
+        0,
+        engine
+            .schedule_request_for(BlockPos::new(10, 5, 10), builtin::GRAVEL)
+            .unwrap(),
+    );
+    queue.enqueue(
+        0,
+        engine
+            .schedule_request_for(BlockPos::new(10, 4, 10), builtin::SAND)
+            .unwrap(),
+    );
+    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
+    assert!(queue.is_empty());
+    assert_eq!(world.get_block(BlockPos::new(10, 1, 10)), builtin::SAND);
+    assert_eq!(world.get_block(BlockPos::new(10, 2, 10)), builtin::GRAVEL);
+}
+
+#[test]
+fn adversarial_checkerboard_fluids_full_chunk_ocean_and_extreme_coords() {
+    let registry = Registry::builtin();
+
+    // 1. 16x16 alternating water/lava checkerboard: deterministic, bounded, terminates.
+    fn run_checkerboard(registry: &Registry) -> (usize, u64) {
+        let mut world = make_flat_world(registry, 0, 0);
+        let mut engine = BehaviorEngine::new();
+        let mut queue = TestScheduleQueue::default();
+        for x in 0..16 {
+            for z in 0..16 {
+                let state = if (x + z) % 2 == 0 {
+                    builtin::WATER
+                } else {
+                    builtin::LAVA
+                };
+                let p = BlockPos::new(x, 1, z);
+                world.set_block(p, state, registry).unwrap();
+                queue.enqueue(0, engine.schedule_request_for(p, state).unwrap());
+            }
+        }
+        let (_t, edits) = run_until_idle(&mut engine, &mut world, registry, &mut queue, 0, 500);
+        assert!(queue.is_empty(), "checkerboard fluids must terminate");
+        (edits.len(), world.world_hash())
+    }
+    let (edits_a, hash_a) = run_checkerboard(&registry);
+    let (edits_b, hash_b) = run_checkerboard(&registry);
+    assert!(edits_a > 0);
+    assert_eq!(edits_a, edits_b);
+    assert_eq!(hash_a, hash_b);
+
+    // 2. Full-chunk 16x16x2 water ocean produces zero edits and zero schedules.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        let mut engine = BehaviorEngine::new();
+        for x in 0..16 {
+            for z in 0..16 {
+                for y in 1..=2 {
+                    world
+                        .set_block(BlockPos::new(x, y, z), builtin::WATER, &registry)
+                        .unwrap();
+                }
+            }
+        }
+        for x in 0..16 {
+            for z in 0..16 {
+                for y in 1..=2 {
+                    let out =
+                        engine.scheduled_update(&mut world, &registry, BlockPos::new(x, y, z), 5);
+                    assert!(out.is_empty());
+                }
+            }
+        }
+    }
+
+    // 3. Extreme i32::MIN / i32::MAX coordinates never panic or overflow.
+    {
+        let mut world = World::new();
+        let mut engine = BehaviorEngine::new();
+        let extreme_positions = [
+            BlockPos::new(i32::MAX, 10, i32::MAX),
+            BlockPos::new(i32::MIN, 10, i32::MIN),
+            BlockPos::new(i32::MAX, MIN_Y, i32::MIN),
+            BlockPos::new(i32::MIN, MAX_Y, i32::MAX),
+            BlockPos::new(0, i32::MIN, 0),
+            BlockPos::new(0, i32::MAX, 0),
+        ];
+        for pos in extreme_positions {
+            world.insert_chunk(pos.chunk_pos(), ChunkColumn::new());
+            if pos.is_in_bounds() {
+                world.set_block(pos, builtin::WATER, &registry).unwrap();
+            }
+            let reqs = engine.neighbor_changed(&world, pos);
+            assert!(reqs.len() <= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE);
+            let out = engine.scheduled_update(&mut world, &registry, pos, 5);
+            assert!(out.edits.len() <= MAX_EDITS_PER_UPDATE);
+            assert!(out.schedule.len() <= MAX_SCHEDULES_PER_UPDATE);
+        }
+    }
+}
+
+#[test]
+fn owner_correction_obsidian_cobblestone_stone_interactions() {
+    let registry = Registry::builtin();
+    let mut engine = BehaviorEngine::new();
+
+    // (1) Water flowing into a lava SOURCE -> OBSIDIAN (horizontal and downward).
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::WATER_LEVEL_7, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(3, 1, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), builtin::LAVA, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 5);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
+
+        world
+            .set_block(BlockPos::new(8, 2, 8), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(8, 1, 8), builtin::LAVA, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(8, 2, 8), 5);
+        assert_eq!(world.get_block(BlockPos::new(8, 1, 8)), builtin::OBSIDIAN);
+    }
+
+    // (2) Water flowing into flowing lava -> COBBLESTONE (horizontal and downward).
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), builtin::LAVA_LEVEL_3, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 5);
+        assert_eq!(
+            world.get_block(BlockPos::new(5, 1, 4)),
+            builtin::COBBLESTONE
+        );
+
+        world
+            .set_block(BlockPos::new(8, 2, 8), builtin::WATER, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(8, 1, 8), builtin::LAVA_LEVEL_2, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(8, 2, 8), 5);
+        assert_eq!(
+            world.get_block(BlockPos::new(8, 1, 8)),
+            builtin::COBBLESTONE
+        );
+    }
+
+    // (3) Lava flowing DOWN onto water from above -> STONE (source or flowing lava, onto source or flowing water).
+    for (lava, water) in [
+        (builtin::LAVA, builtin::WATER),
+        (builtin::LAVA, builtin::WATER_LEVEL_5),
+        (builtin::LAVA_LEVEL_3, builtin::WATER),
+        (builtin::LAVA_LEVEL_2, builtin::WATER_LEVEL_3),
+    ] {
+        let mut world = make_flat_world(&registry, 0, 0);
+        if !builtin::is_fluid_source(lava) {
+            world
+                .set_block(BlockPos::new(7, 2, 8), builtin::LAVA, &registry)
+                .unwrap();
+        }
+        world
+            .set_block(BlockPos::new(8, 2, 8), lava, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(8, 1, 8), water, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(8, 2, 8), 15);
+        assert_eq!(world.get_block(BlockPos::new(8, 1, 8)), builtin::STONE);
+    }
+
+    // (4) Flowing lava entering water horizontally -> COBBLESTONE (onto source or flowing water).
+    for water in [builtin::WATER, builtin::WATER_LEVEL_6] {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(3, 1, 4), builtin::LAVA, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::LAVA_LEVEL_3, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), water, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
+        assert_eq!(
+            world.get_block(BlockPos::new(5, 1, 4)),
+            builtin::COBBLESTONE
+        );
+    }
+
+    // (5) Source lava entering water horizontally -> OBSIDIAN (onto source or flowing water).
+    for water in [builtin::WATER, builtin::WATER_LEVEL_6] {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::LAVA, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), water, &registry)
+            .unwrap();
+        engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
+    }
 }

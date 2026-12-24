@@ -25,6 +25,12 @@ pub(crate) fn step_falling(
         return outcome;
     }
 
+    // Ensure the target write can succeed before clearing `pos` so a custom
+    // registry missing `falling_state` can never delete the block in place.
+    if !registry.contains_id(falling_state) {
+        return outcome;
+    }
+
     // Move down exactly one cell (overwriting air, fluid, or torch; no drops in R6a).
     let cleared = commit_edit(world, registry, pos, builtin::AIR, &mut outcome);
     let placed = commit_edit(world, registry, below, falling_state, &mut outcome);

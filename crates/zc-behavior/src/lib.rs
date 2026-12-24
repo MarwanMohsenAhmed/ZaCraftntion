@@ -157,6 +157,7 @@ pub struct BehaviorConfig {
 
 impl BehaviorConfig {
     /// Returns the pinned R6a default configuration.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             water_tick_delay: WATER_TICK_DELAY,
@@ -174,12 +175,14 @@ impl Default for BehaviorConfig {
 }
 
 /// Returns `true` if `state` is a gravity-affected falling block (`zc:sand` or `zc:gravel`).
+#[must_use]
 pub const fn is_falling_block(state: BlockStateId) -> bool {
     state.get() == builtin::SAND.get() || state.get() == builtin::GRAVEL.get()
 }
 
 /// Returns the default scheduled update delay (in ticks) for `state`, or `None`
 /// if the block has no scheduled behavior in R6a.
+#[must_use]
 pub const fn update_delay(state: BlockStateId) -> Option<u64> {
     if is_falling_block(state) {
         return Some(FALLING_TICK_DELAY);
@@ -193,6 +196,7 @@ pub const fn update_delay(state: BlockStateId) -> Option<u64> {
 
 /// Returns the scheduled queue priority for `state`, or `None` if the block has
 /// no scheduled behavior in R6a. Lower values run first on the same tick.
+#[must_use]
 pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
@@ -204,6 +208,7 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
 }
 
 /// Returns the falling-column level for `kind` (`7` for water, `3` for lava).
+#[must_use]
 pub const fn falling_level(kind: FluidKind) -> u8 {
     match kind {
         FluidKind::Water => WATER_FALLING_LEVEL,
@@ -215,10 +220,14 @@ pub const fn falling_level(kind: FluidKind) -> u8 {
 ///
 /// Water decays by 1 per horizontal cell (`8 -> 7 -> ... -> 1 -> 0`).
 /// Lava's 3 flowing states (`LAVA_LEVEL_3..=1`) represent the 3 compressed steps
-/// of a decay-2 fluid (`8 -> 3 -> 2 -> 1 -> 0`).
+/// of a decay-2 fluid (`8 -> 3 -> 2 -> 1 -> 0`). Out-of-range levels return `0`.
+#[must_use]
 pub const fn next_horizontal_level(kind: FluidKind, level: u8) -> u8 {
     match kind {
-        FluidKind::Water => level.saturating_sub(WATER_DECAY),
+        FluidKind::Water => match level {
+            1..=builtin::FLUID_SOURCE_LEVEL => level - WATER_DECAY,
+            _ => 0,
+        },
         FluidKind::Lava => match level {
             builtin::FLUID_SOURCE_LEVEL => LAVA_FALLING_LEVEL,
             2..=LAVA_FALLING_LEVEL => level - 1,
@@ -235,6 +244,7 @@ pub struct BehaviorEngine {
 
 impl BehaviorEngine {
     /// Creates a new `BehaviorEngine` with the pinned R6a default configuration.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             config: BehaviorConfig::new(),
@@ -242,16 +252,19 @@ impl BehaviorEngine {
     }
 
     /// Creates a `BehaviorEngine` with a custom [`BehaviorConfig`].
+    #[must_use]
     pub const fn with_config(config: BehaviorConfig) -> Self {
         Self { config }
     }
 
     /// Returns the active [`BehaviorConfig`].
+    #[must_use]
     pub const fn config(&self) -> &BehaviorConfig {
         &self.config
     }
 
     /// Returns the configured update delay for `state`, or `None` for inert blocks.
+    #[must_use]
     pub const fn update_delay(&self, state: BlockStateId) -> Option<u64> {
         if is_falling_block(state) {
             return Some(self.config.falling_tick_delay);
@@ -265,13 +278,18 @@ impl BehaviorEngine {
 
     /// Returns the [`ScheduleRequest`] for `state` at `pos` using this engine's
     /// configured delays and priorities, or `None` if `state` is inert.
-    pub fn schedule_request_for(
+    #[must_use]
+    pub const fn schedule_request_for(
         &self,
         pos: BlockPos,
         state: BlockStateId,
     ) -> Option<ScheduleRequest> {
-        let delay_ticks = self.update_delay(state)?;
-        let priority = update_priority(state)?;
+        let Some(delay_ticks) = self.update_delay(state) else {
+            return None;
+        };
+        let Some(priority) = update_priority(state) else {
+            return None;
+        };
         Some(ScheduleRequest {
             pos,
             delay_ticks,
@@ -314,6 +332,7 @@ impl BehaviorEngine {
     ///
     /// Call this from the viewer/composition root after any player or external
     /// block edit at `pos`, and enqueue every returned request into `zc-sim`.
+    #[must_use]
     pub fn neighbor_changed(&self, world: &World, pos: BlockPos) -> Vec<ScheduleRequest> {
         let mut requests = Vec::new();
         if is_loaded_in_bounds(world, pos) {

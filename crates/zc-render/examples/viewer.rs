@@ -413,8 +413,8 @@ impl ViewerApp {
                 if self.due_updates.is_empty() || budget == 0 {
                     break;
                 }
-                let due = std::mem::take(&mut self.due_updates);
-                for update in due {
+                let mut due = std::mem::take(&mut self.due_updates);
+                for update in due.drain(..) {
                     if budget == 0 {
                         // Re-queue the remainder for the next tick.
                         let _ = sim.schedule_update(update.pos, 1, update.priority);
@@ -434,6 +434,8 @@ impl ViewerApp {
                         let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                     }
                 }
+                // Keep the allocation for the next drain (roast D4).
+                self.due_updates = due;
             }
         }
         if edits.is_empty() {
