@@ -153,7 +153,7 @@ pub const MAX_TNT_EXPLOSION_SCHEDULES: usize = 512;
 pub const MAX_PISTON_EDITS: usize = 26;
 
 /// Upper bound on deduplicated [`ScheduleRequest`]s a single piston update can return
-/// (a 14-cell collinear push wakes at most `77` distinct cells, bounded by `96`).
+/// (a 14-cell collinear push, even when popping a power source, wakes at most `85` distinct cells, bounded by `96`).
 pub const MAX_PISTON_SCHEDULES: usize = 96;
 
 /// A single committed block state mutation produced by a behavior step.

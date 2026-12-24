@@ -1,6 +1,7 @@
 use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
 use zc_world::{BlockPos, Direction, World};
 
+use crate::redstone::{schedule_direct_reactive_neighbors, schedule_removed_redstone_wakeups};
 use crate::{commit_edit, is_loaded_in_bounds, BehaviorEngine, BehaviorOutcome};
 
 pub(crate) fn step_falling(
@@ -41,8 +42,19 @@ pub(crate) fn step_falling(
         }
         // Wake neighbors of vacated cell (e.g., sand/gravel stacked above and adjacent fluids).
         engine.schedule_eligible_neighbors(world, pos, &mut outcome);
-        // Wake fluids adjacent to the destination cell (e.g., if sand displaced a fluid).
+        // Wake fluids and reactive redstone/TNT/piston neighbors of the destination cell
+        // (sand/gravel is a solid conductor and can crush non-colliding sources/wires).
         engine.schedule_fluid_neighbors(world, below, &mut outcome);
+        schedule_direct_reactive_neighbors(engine, world, below, true, &mut outcome);
+        schedule_removed_redstone_wakeups(
+            engine,
+            world,
+            registry,
+            below,
+            below_state,
+            Some(pos),
+            &mut outcome,
+        );
     }
 
     outcome

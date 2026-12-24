@@ -356,7 +356,7 @@ fn step_lever(
     outcome
 }
 
-fn schedule_direct_reactive_neighbors(
+pub(crate) fn schedule_direct_reactive_neighbors(
     engine: &BehaviorEngine,
     world: &World,
     center: BlockPos,
@@ -421,6 +421,30 @@ fn schedule_source_neighborhood(
     include_down: bool,
     outcome: &mut BehaviorOutcome,
 ) {
+    schedule_source_neighborhood_except(
+        engine,
+        world,
+        registry,
+        center,
+        include_down,
+        None,
+        outcome,
+    );
+}
+
+/// Schedules all reactive redstone blocks directly adjacent to a source at
+/// `center`, plus all reactive redstone blocks adjacent to any solid conductor
+/// directly adjacent to `center` (for strong-power changes), optionally skipping
+/// `skip_pos` (e.g. a piston base that checks its own power separately).
+pub(crate) fn schedule_source_neighborhood_except(
+    engine: &BehaviorEngine,
+    world: &World,
+    registry: &Registry,
+    center: BlockPos,
+    include_down: bool,
+    skip_pos: Option<BlockPos>,
+    outcome: &mut BehaviorOutcome,
+) {
     for dir in NEIGHBOR_ORDER {
         if !include_down && matches!(dir, Direction::Down) {
             continue;
@@ -431,13 +455,18 @@ fn schedule_source_neighborhood(
         };
         let n_state = world.get_block(n_pos);
         if is_redstone_reactive(n_state) {
-            if let Some(req) = engine.schedule_request_for(n_pos, n_state) {
-                outcome.push_schedule(req);
+            if Some(n_pos) != skip_pos {
+                if let Some(req) = engine.schedule_request_for(n_pos, n_state) {
+                    outcome.push_schedule(req);
+                }
             }
         } else if is_redstone_conductor(n_state, registry) {
             for dir2 in NEIGHBOR_ORDER {
                 if let Some(outer_pos) = n_pos.checked_offset(dir2) {
-                    if outer_pos != center && is_loaded_in_bounds(world, outer_pos) {
+                    if outer_pos != center
+                        && Some(outer_pos) != skip_pos
+                        && is_loaded_in_bounds(world, outer_pos)
+                    {
                         let outer_state = world.get_block(outer_pos);
                         if is_redstone_reactive(outer_state) {
                             if let Some(req) = engine.schedule_request_for(outer_pos, outer_state) {
@@ -448,5 +477,42 @@ fn schedule_source_neighborhood(
                 }
             }
         }
+    }
+}
+
+/// Schedules distance-2 conductor-bridged wakeups after `removed_state` at
+/// `removed_pos` is overwritten or destroyed (e.g. popped by a piston or
+/// crushed by a falling block), optionally skipping `skip_pos`.
+pub(crate) fn schedule_removed_redstone_wakeups(
+    engine: &BehaviorEngine,
+    world: &World,
+    registry: &Registry,
+    removed_pos: BlockPos,
+    removed_state: BlockStateId,
+    skip_pos: Option<BlockPos>,
+    outcome: &mut BehaviorOutcome,
+) {
+    if removed_state.get() == builtin::LEVER_ON.get() {
+        schedule_source_neighborhood_except(
+            engine,
+            world,
+            registry,
+            removed_pos,
+            true,
+            skip_pos,
+            outcome,
+        );
+    } else if removed_state.get() == builtin::REDSTONE_TORCH.get() {
+        schedule_source_neighborhood_except(
+            engine,
+            world,
+            registry,
+            removed_pos,
+            false,
+            skip_pos,
+            outcome,
+        );
+    } else if builtin::redstone_wire_power(removed_state).unwrap_or(0) > 0 {
+        schedule_torches_on_adjacent_conductors(engine, world, registry, removed_pos, outcome);
     }
 }

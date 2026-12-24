@@ -5,7 +5,7 @@
 `zc-behavior` owns deterministic, single-step block-behavior rules for ZaCraftntion (R6a + R6b1 + R6b2):
 - **Fluid flow**: water and lava level propagation, falling columns, source-removal decay/drying, infinite-water source creation, and water/lava solidification (`OBSIDIAN` / `COBBLESTONE` / `STONE`).
 - **Falling blocks**: gravity steps for `zc:sand` and `zc:gravel`, pass-through overwriting (air, fluid, torch, non-colliding redstone), solid/slab/lantern support, and neighbor wakeups.
-- **Redstone core (R6b1)**: lever and lit-torch power sources (level `15`), wire power decay (`15..=0`), strong power through opaque full-cube solids, weak power lighting lamps without chaining, redstone torch inversion reading the block below, wire support pop to air, 1-tick updates at priority `-5`, deterministic convergence, and bounded oscillation.
+- **Redstone core (R6b1)**: lever and lit-torch power sources (level `15`), wire power decay (`15..=0`), strong power through opaque full-cube solids, powered wire lighting adjacent lamps directly without chaining, redstone torch inversion reading the block below, wire support pop to air, 1-tick updates at priority `-5`, deterministic convergence, and bounded oscillation.
 - **TNT explosions (R6b2)**: priming on power (reusing R6b1 lamp power queries), exact 80-tick fuse at priority `0`, deterministic radius-4 sphere crater (`dx^2 + dy^2 + dz^2 <= 16`, ascending YZX scan), hardness rules (`[0, 50)` destroyed; bedrock/obsidian/fluids survive), deterministic chain priming (`10 + hash(pos) % 21` ticks, no RNG state), cancel on break, unloaded-border clipping, and bounded deduplicated wakeups.
 - **Pistons (R6b2)**: normal and sticky pistons (`58..=81`) and heads (`82..=87`), powered like a lamp except power arriving through the piston's own head cell does not count, 2-tick delay at priority `-4`, atomic push up to 12 movable blocks, immovable/poppable rules, sticky pull on retract, and neighbor wakeups.
 - **Neighbor-change scheduling helper**: `BehaviorEngine::neighbor_changed` produces deterministic, deduplicated `ScheduleRequest`s for an edited cell, its 6 cardinal neighbors, and reactive redstone/TNT/piston cells reachable through adjacent solid conductors.
@@ -63,7 +63,7 @@
   - `zc:sand` and `zc:gravel` fall 1 cell per 2-tick step when `pos + Down` is in-bounds, loaded, and not a support (`AIR`, any fluid, `TORCH`, or non-colliding redstone). Overwritten cells produce no drops in R6.
   - Support = any block with `def.has_collision && def.render_layer != RenderLayer::Fluid` (full cubes, `OAK_SLAB_BOTTOM`, `OAK_SLAB_TOP`, `LANTERN`, pistons), plus unknown `BlockStateId`s conservatively.
   - Falling checks `registry.contains_id(falling_state)` before mutating `pos` so a custom registry missing `SAND`/`GRAVEL` never clears the source cell in place.
-  - Falling schedules `below`, eligible 6-neighbors of vacated `pos` (including any redstone wire resting above `pos`, which then pops), and fluid 6-neighbors of `below`.
+  - Falling schedules `below`, eligible 6-neighbors of vacated `pos` (including any redstone wire resting above `pos`, which then pops), fluid and reactive redstone/TNT/piston 6-neighbors of `below` (without re-waking landed neighbor falling blocks), plus distance-2 conductor-bridged wakeups when `below` previously held `LEVER_ON`, lit `REDSTONE_TORCH`, or powered wire.
   - Landing produces zero edits and schedules fluid 6-neighbors of `pos` (without re-waking stacked landed sand/gravel).
 - **Redstone v1 power model (pinned R6b1, reused by R6b2):**
   - **Sources:** `LEVER_ON` emits power `15` in all 6 cardinal directions. Lit `REDSTONE_TORCH` emits power `15` in all directions **except** `Down` (`Up, South, North, East, West`). `LEVER_OFF` and `REDSTONE_TORCH_OFF` emit `0`.
@@ -86,15 +86,15 @@
 - **Piston rules (pinned R6b2 v1):**
   - **Facing & power:** Facing `0..=5` maps via `direction_from_facing` (`0=Up, 1=Down, 2=South, 3=North, 4=East, 5=West`). `is_piston_powered` reuses the exact R6b1 neighbor power check across the 5 cardinal directions `dir != facing` — power arriving through the piston's own head cell (`pos + facing`) never counts. Delay `PISTON_TICK_DELAY = 2` ticks, priority `PRIORITY_PISTON = -4`.
   - **Extend (`!extended && powered`):** Scans up to `PISTON_PUSH_LIMIT = 12` movable blocks along `facing`. Movable = registered blocks with `hardness in [0.0, 50.0)` (full cubes, slabs, lantern, unprimed `TNT`, retracted piston bases). Immovable = `BEDROCK`, `OBSIDIAN`, hardness outside `[0.0, 50.0)`, extended piston bases, piston heads, `TNT_PRIMED`, unknown states. Poppable = fluids, wire, torches, levers (destroyed to `AIR` with no drops, do not count toward the 12, and terminate the push line). Any immovable, unloaded/OOB cell, or 13th movable block aborts silently with zero partial edits and retries on the next neighbor change. On success, blocks shift farthest-first (one write per cell), head is placed at `pos + facing`, and base becomes extended.
-  - **Retract (`extended && !powered`):** Head at `pos + facing` (if still a piston head) is removed and base becomes retracted. Sticky pistons pull the block at `pos + 2 * facing` into `pos + facing` iff it is loaded, in-bounds, and movable; otherwise they retract without pulling. Normal pistons leave it.
-  - **Wake-ups:** Moved/pulled blocks and eligible 6-neighbors of all edited cells are scheduled (plus torches on adjacent conductors when popping a powered wire). A pushed retracted piston keeps its state; extended pistons are immovable so no head desync occurs in v1.
+  - **Retract (`extended && !powered`):** If `pos + facing` is in vertical bounds but its chunk is unloaded, retracts abort atomically with zero edits (mirroring `try_extend`'s border policy so heads are never orphaned across chunk borders). Otherwise, if `pos + facing` holds the matching `piston_head_state(facing)`, it is removed and the base becomes retracted; foreign piston heads facing another direction are left untouched. Sticky pistons pull the block at `pos + 2 * facing` into `pos + facing` iff the matching head was present and `pos + 2 * facing` is loaded, in-bounds, and movable; otherwise they retract without pulling. Normal pistons leave it.
+  - **Wake-ups:** Moved/pulled blocks and eligible 6-neighbors of all edited cells are scheduled, plus distance-2 conductor-bridged reactive wakeups when popping `LEVER_ON` or lit `REDSTONE_TORCH` (and torches on adjacent conductors when popping a powered wire). A pushed retracted piston keeps its state; extended pistons are immovable so no push-time head desync occurs in v1.
 - **World borders & unloaded chunks:** Never writes or schedules into unloaded chunks or outside `MIN_Y..=MAX_Y`.
 - **Determinism:** No `HashMap`/`HashSet`, no wall clock, no floating-point radius/hash math. Identical world + call sequence produces identical `BehaviorOutcome`s and `World::world_hash()`.
 - **Bounded output per call:**
   - Fluid / falling / redstone updates: `edits.len() <= MAX_EDITS_PER_UPDATE` (`5`), `schedule.len() <= MAX_SCHEDULES_PER_UPDATE` (`19`).
   - `neighbor_changed`: `<= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE` (`25`).
   - TNT explosion: `edits.len() <= MAX_TNT_EXPLOSION_EDITS` (`257 <= 300`), `schedule.len() <= MAX_TNT_EXPLOSION_SCHEDULES` (`512`).
-  - Piston update: `edits.len() <= MAX_PISTON_EDITS` (`26`; single-write reverse shift commits `<= 14` on 12-push and `<= 3` on sticky retract), `schedule.len() <= MAX_PISTON_SCHEDULES` (`96`; exact collinear max `77`).
+  - Piston update: `edits.len() <= MAX_PISTON_EDITS` (`26`; single-write reverse shift commits `<= 14` on 12-push and `<= 3` on sticky retract), `schedule.len() <= MAX_PISTON_SCHEDULES` (`96`; exact collinear max `<= 85`, including popping a power source).
 
 ## 4. Public API Reference
 
@@ -196,7 +196,7 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 
 ## 7. Testing
 
-Total test suite: **49 tests** (`27` unchanged fluid/falling integration tests in `tests/behavior_tests.rs` + `11` unchanged redstone integration tests in `tests/redstone_tests.rs` + `10` TNT/piston integration tests in `tests/tnt_piston_tests.rs` + `1` crate doc-test in `src/lib.rs`), all passing.
+Total test suite: **54 tests** (`27` unchanged fluid/falling integration tests in `tests/behavior_tests.rs` + `11` unchanged redstone integration tests in `tests/redstone_tests.rs` + `10` unchanged TNT/piston integration tests in `tests/tnt_piston_tests.rs` + `5` R6 roast regression tests in `tests/roast_r6_regressions.rs` + `1` crate doc-test in `src/lib.rs`), all passing.
 
 TNT & piston integration tests in `crates/zc-behavior/tests/tnt_piston_tests.rs`:
 - `lever_powers_tnt_exact_80_tick_fuse_crater_radius_and_hardness_rules` — verifies priming on tick 1, explosion on exact tick 81 (80 ticks later), mid-fuse lever toggles ignored, exact radius-4 sphere destruction, obsidian/bedrock/water survival, and queue settling.
@@ -210,18 +210,25 @@ TNT & piston integration tests in `crates/zc-behavior/tests/tnt_piston_tests.rs`
 - `r6b2_timing_priority_caps_helpers_and_extreme_coords` — verifies delays, priority ordering (`-10 < -6 < -5 < -4 < 0`), non-conductor exclusions, worst-case 12-push (14 edits <= 26, schedules <= 96), worst-case solid-sphere blast (257 edits <= 300, schedules <= 512), and extreme coordinates.
 - `tnt_and_piston_determinism_scripted_sequence_identical_edits_and_hash` — verifies identical edit streams and `world_hash()` across repeated scripted piston + TNT + chain + sand sequences.
 
+R6 roast regression tests in `crates/zc-behavior/tests/roast_r6_regressions.rs`:
+- `f01_piston_popping_lever_or_torch_wakes_conductor_bridged_devices` — verifies piston popping `LEVER_ON` or lit `REDSTONE_TORCH` wakes distance-2 lamps/wires behind adjacent solid conductors.
+- `f02_piston_retract_aborts_when_head_chunk_is_unloaded` — verifies extended piston aborts retract with zero edits when its head sits in an unloaded chunk, and retracts cleanly once reloaded.
+- `f03_piston_retract_does_not_destroy_foreign_piston_head` — verifies a retracting piston only removes/pulls through a piston head matching its own facing.
+- `f04_falling_sand_wakes_destination_redstone_bridge_and_crushed_source` — verifies falling sand wakes lamps when completing a conductor bridge, unlights direct and conductor-bridged lamps when crushing `LEVER_ON`, and relights torches when crushing powered wire.
+- `worst_case_caps_hold_for_falling_and_piston_source_pop` — verifies worst-case falling source-crush stays within `MAX_EDITS_PER_UPDATE` (`5`) and `MAX_SCHEDULES_PER_UPDATE` (`19`), and worst-case 12-push source-pop stays within `MAX_PISTON_EDITS` (`26`) and `MAX_PISTON_SCHEDULES` (`96`).
+
 ### Benchmark (`crates/zc-behavior/examples/bench_behavior.rs`)
 
 Measured in `--release` on sandbox VM (`Intel(R) Xeon(R) Platinum 8481C`, 2 vCPU, Linux `6.12.105+ x86_64`, `rustc 1.100.1`), against labelled `zc-registry`/`zc-world` test doubles (mutating benches include per-iteration world reset):
 
 | Operation | Ops | Total | Measured Latency |
 |---|---|---|---|
-| `fluid_step (4-way spread + reset)` | `500,000` | `97.949 ms` | `195.90 ns/op` |
-| `fluid_step (stable ocean no-op)` | `500,000` | `31.939 ms` | `63.88 ns/op` |
-| `falling_step (1-cell fall + reset)` | `500,000` | `189.122 ms` | `378.24 ns/op` |
-| `redstone_wire_line_settle (16-cell + lamp + reset)` | `50,000` | `518.722 ms` | `10,374.45 ns/settle` |
-| `tnt_explosion (r=4 solid stone, 257 cells + reset)` | `10,000` | `246.447 ms` | `24,644.65 ns/op` |
-| `piston_12_push (12 distinct + head + base + reset)` | `200,000` | `386.445 ms` | `1,932.22 ns/op` |
+| `fluid_step (4-way spread + reset)` | `500,000` | `105.645 ms` | `211.29 ns/op` |
+| `fluid_step (stable ocean no-op)` | `500,000` | `41.885 ms` | `83.77 ns/op` |
+| `falling_step (1-cell fall + reset)` | `500,000` | `234.839 ms` | `469.68 ns/op` |
+| `redstone_wire_line_settle (16-cell + lamp + reset)` | `50,000` | `582.150 ms` | `11,643.00 ns/settle` |
+| `tnt_explosion (r=4 solid stone, 257 cells + reset)` | `10,000` | `260.241 ms` | `26,024.09 ns/op` |
+| `piston_12_push (12 distinct + head + base + reset)` | `200,000` | `364.694 ms` | `1,823.47 ns/op` |
 
 ## 8. Known Limits and Extension Points
 
@@ -230,6 +237,13 @@ Measured in `--release` on sandbox VM (`Intel(R) Xeon(R) Platinum 8481C`, 2 vCPU
 - **No fluid blast shielding in v1:** Fluids survive TNT blasts and do not attenuate blast radius.
 - **No piston quasi-connectivity or slime/honey glue blocks in v1:** Pistons check direct cardinal power only (excluding their own head cell) and push a single collinear line up to 12 blocks.
 - **No moving-block transition animation states:** Piston shifts are atomic per scheduled update.
+- **Same-cell TNT break + replace + re-prime fuse aliasing (deferred):** `BehaviorEngine` is stateless (32 bytes) and `zc-sim::ScheduledQueue` has no `cancel_at(pos)` API. Breaking `TNT_PRIMED` cancels the explosion when the cell stays `AIR`/other, but placing and re-priming a new `TNT` at the exact same `BlockPos` before the original due tick expires will detonate on the earlier queued entry. Resolving this belongs in `zc-sim` (`cancel_at`) or a future block-entity fuse store.
+- **Partial TNT blast or manual break on extended pistons (deferred):** Because `update_delay(PISTON_HEAD) == None` is pinned and TNT craters are strictly bounded to `dx^2 + dy^2 + dz^2 <= 16`, destroying an extended piston base inside radius 4 while its head sits at distance 5 can leave an orphaned `PISTON_HEAD`, and destroying a head while its powered base survives at distance 5 leaves a headless extended base until depowered (retract checks exact matching head facing so it never corrupts another piston). Paired base/head break cleanup belongs in `zc-sim`.
+- **Future command-block consumer hooks (design surface only):** When command blocks are added in `zc-commands`/`zc-game`, they should consume `zc-behavior` without pulling command execution into `zc-behavior`:
+  1. Reuse the standard cardinal power query (`is_lamp_powered` / a neutral `is_block_powered` alias: adjacent source, powered wire `> 0`, or strongly powered solid).
+  2. Encode `powered` in flat `zc-registry` states (like lamps and pistons) for stateless rising-edge detection (`UNPOWERED -> POWERED`) in `BehaviorOutcome::edits`, or emit a bounded trigger event channel on `BehaviorOutcome` for Repeat blocks that fire every tick while powered without changing `BlockStateId`.
+  3. Classify command blocks as `Immovable` in `classify_piston_block`, blast-immune (`hardness = -1.0`), and included in `is_redstone_reactive` / `update_delay` / `update_priority` so all existing wake-up paths (`neighbor_changed`, wire, torch, lever, TNT, piston, falling) notify them automatically.
+  4. Route command-driven world mutations (`/setblock`, `/fill`) back through `BehaviorEngine::neighbor_changed` at the composition root (`zc-game`), matching `viewer.rs`.
 
 ## 9. Versioning
 

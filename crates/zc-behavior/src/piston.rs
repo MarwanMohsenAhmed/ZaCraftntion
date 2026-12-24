@@ -1,7 +1,7 @@
 use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
 use zc_world::{BlockPos, Direction, World};
 
-use crate::redstone::{is_neighbor_powering, schedule_torches_on_adjacent_conductors};
+use crate::redstone::{is_neighbor_powering, schedule_removed_redstone_wakeups};
 use crate::{
     commit_edit, is_lever, is_loaded_in_bounds, is_redstone_torch, is_tnt_primed, BehaviorEngine,
     BehaviorOutcome, NEIGHBOR_ORDER, PISTON_PUSH_LIMIT,
@@ -162,7 +162,7 @@ fn try_extend(
     let mut pushed_len: usize = 0;
     let mut cur = head_pos;
     let term_pos: BlockPos;
-    let popped_powered_wire: bool;
+    let popped_state: Option<BlockStateId>;
 
     loop {
         if !is_loaded_in_bounds(world, cur) {
@@ -172,12 +172,12 @@ fn try_extend(
         match classify_piston_block(cur_state, registry) {
             PistonBlockClass::Empty => {
                 term_pos = cur;
-                popped_powered_wire = false;
+                popped_state = None;
                 break;
             }
             PistonBlockClass::Poppable => {
                 term_pos = cur;
-                popped_powered_wire = builtin::redstone_wire_power(cur_state).unwrap_or(0) > 0;
+                popped_state = Some(cur_state);
                 break;
             }
             PistonBlockClass::Immovable => {
@@ -225,8 +225,16 @@ fn try_extend(
         schedule_neighbors_except(engine, world, edit_pos, pos, &mut outcome);
     }
 
-    if popped_powered_wire {
-        schedule_torches_on_adjacent_conductors(engine, world, registry, term_pos, &mut outcome);
+    if let Some(popped) = popped_state {
+        schedule_removed_redstone_wakeups(
+            engine,
+            world,
+            registry,
+            term_pos,
+            popped,
+            Some(pos),
+            &mut outcome,
+        );
     }
 
     // If extending depowered the piston itself (e.g. pushed away its own power conductor
@@ -252,17 +260,28 @@ fn retract(
     let Some(retracted_base) = builtin::piston_state(sticky, false, facing_idx) else {
         return BehaviorOutcome::default();
     };
+    let Some(expected_head) = builtin::piston_head_state(facing_idx) else {
+        return BehaviorOutcome::default();
+    };
     if !registry.contains_id(retracted_base) {
         return BehaviorOutcome::default();
+    }
+
+    let head_pos_opt = pos.checked_offset(facing);
+    if let Some(head_pos) = head_pos_opt {
+        // Mirror `try_extend`'s atomic border policy: never retract the base
+        // while its head cell sits in an unloaded chunk, or the head would be
+        // permanently orphaned across the chunk border.
+        if head_pos.is_in_bounds() && !world.contains_chunk(head_pos.chunk_pos()) {
+            return BehaviorOutcome::default();
+        }
     }
 
     let mut outcome = BehaviorOutcome::default();
     let mut pulled_into_head = false;
 
-    if let Some(head_pos) = pos.checked_offset(facing) {
-        if is_loaded_in_bounds(world, head_pos)
-            && builtin::is_piston_head(world.get_block(head_pos))
-        {
+    if let Some(head_pos) = head_pos_opt {
+        if is_loaded_in_bounds(world, head_pos) && world.get_block(head_pos) == expected_head {
             if sticky {
                 if let Some(pull_pos) = head_pos.checked_offset(facing) {
                     if is_loaded_in_bounds(world, pull_pos) {
