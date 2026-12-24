@@ -59,13 +59,13 @@ impl fmt::Display for SelectorBase {
 /// Sort order for target selector `sort=` argument.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SortOrder {
-    /// `Nearest,` field.
+    /// Closest to execution origin first.
     Nearest,
-    /// `Furthest,` field.
+    /// Furthest from execution origin first.
     Furthest,
-    /// `Random,` field.
+    /// Deterministic pseudo-random order.
     Random,
-    /// `Arbitrary,` field.
+    /// Unsorted / engine-native order.
     Arbitrary,
 }
 
@@ -106,26 +106,28 @@ impl fmt::Display for SortOrder {
 /// Inclusive distance range parsed from `distance=<value|..max|min..|min..max>`.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct DistanceRange {
-    /// `min` field.
+    /// Inclusive lower bound (if present).
     pub min: Option<f64>,
-    /// `max` field.
+    /// Inclusive upper bound (if present).
     pub max: Option<f64>,
 }
 
 impl DistanceRange {
-    /// Returns `true` if `distance` satisfies this range.
+    /// Returns `true` if `distance` is finite, non-negative, and satisfies all finite bounds.
+    ///
+    /// Non-finite (`NaN` / `±inf`) bounds never match.
     #[must_use]
     pub fn contains(self, distance: f64) -> bool {
         if !distance.is_finite() || distance < 0.0 {
             return false;
         }
         if let Some(lo) = self.min {
-            if distance < lo {
+            if !lo.is_finite() || distance < lo {
                 return false;
             }
         }
         if let Some(hi) = self.max {
-            if distance > hi {
+            if !hi.is_finite() || distance > hi {
                 return false;
             }
         }
@@ -136,36 +138,24 @@ impl DistanceRange {
 /// Single parsed bracket argument inside `@x[...]`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SelectorArg {
-    /// `type=[!]<namespaced_id>`
-    /// `Type { id` field.
-    /// `Type { id` field.
-    /// `Type { id` field.
-    /// `Type { id` field.
-    /// `Type { id` field.
-    /// `Type { id` field.
+    /// `type=[!]<namespaced_id>` entity type filter.
     Type {
-        /// `id` field.
+        /// Canonical namespaced entity type identifier.
         id: NamespacedId,
-        /// `negated` field.
+        /// `true` if prefixed with `!` (exclude matching type).
         negated: bool,
     },
-    /// `distance=<range>`
+    /// `distance=<range>` inclusive distance filter.
     Distance(DistanceRange),
-    /// `limit=<positive u32>`
+    /// `limit=<positive u32>` maximum target count.
     Limit(u32),
-    /// `sort=<nearest|furthest|random|arbitrary>`
+    /// `sort=<nearest|furthest|random|arbitrary>` target ordering.
     Sort(SortOrder),
-    /// `name=[!]<plain_or_quoted_string>`
-    /// `Name { value` field.
-    /// `Name { value` field.
-    /// `Name { value` field.
-    /// `Name { value` field.
-    /// `Name { value` field.
-    /// `Name { value` field.
+    /// `name=[!]<plain_or_quoted_string>` entity/player name filter.
     Name {
-        /// `value` field.
+        /// Target name string (unescaped if quoted).
         value: String,
-        /// `negated` field.
+        /// `true` if prefixed with `!` (exclude matching name).
         negated: bool,
     },
 }
@@ -191,9 +181,9 @@ pub enum TargetSelector {
     PlayerName(String),
     /// `@p`, `@a`, `@e`, `@s`, or `@r` with optional bracket filter arguments.
     Entity {
-        /// `base` field.
+        /// Selector base variable (`@p`, `@a`, `@e`, `@s`, or `@r`).
         base: SelectorBase,
-        /// `args` field.
+        /// Parsed bracket filter arguments in source order.
         args: Vec<SelectorArg>,
     },
 }

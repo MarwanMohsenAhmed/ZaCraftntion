@@ -24,21 +24,21 @@ pub const DEFAULT_NAMESPACE: &str = "zc";
 /// Ticks per in-game day cycle.
 pub const TICKS_PER_DAY: u64 = 24_000;
 
-/// Named time preset tick values.
+/// Tick value for the `day` time preset (`1,000`).
 pub const TIME_DAY: u64 = 1_000;
-/// `const TIME_NOON` field.
+/// Tick value for the `noon` time preset (`6,000`).
 pub const TIME_NOON: u64 = 6_000;
-/// `const TIME_NIGHT` field.
+/// Tick value for the `night` time preset (`13,000`).
 pub const TIME_NIGHT: u64 = 13_000;
-/// `const TIME_MIDNIGHT` field.
+/// Tick value for the `midnight` time preset (`18,000`).
 pub const TIME_MIDNIGHT: u64 = 18_000;
 
 /// Half-open UTF-8 byte span `[start, end)` into the original command input string.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Span {
-    /// Inclusive start byte offset.
+    /// Inclusive start byte offset (always a valid UTF-8 char boundary).
     pub start: usize,
-    /// Exclusive end byte offset.
+    /// Exclusive end byte offset (always a valid UTF-8 char boundary).
     pub end: usize,
 }
 
@@ -212,13 +212,13 @@ const fn is_valid_name_byte(b: u8) -> bool {
 /// Player gamemode values supported by `gamemode`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Gamemode {
-    /// `Survival,` field.
+    /// Standard survival play.
     Survival,
-    /// `Creative,` field.
+    /// Creative flight and instant building.
     Creative,
-    /// `Adventure,` field.
+    /// Adventure mode with restricted block interaction.
     Adventure,
-    /// `Spectator,` field.
+    /// Free-flying spectator mode.
     Spectator,
 }
 
@@ -264,7 +264,7 @@ pub enum SetBlockMode {
     Replace,
     /// Place only if the target cell is currently `zc:air`.
     Keep,
-    /// Replace the target cell and emit a `BlockDestroyed` effect if it was non-air.
+    /// Replace the target cell and emit a `BlockDestroyed` effect if it was non-air and changed.
     Destroy,
 }
 
@@ -351,13 +351,13 @@ impl fmt::Display for FillMode {
 /// Named presets accepted by `time set`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TimePreset {
-    /// `Day,` field.
+    /// Morning (`1,000` ticks).
     Day,
-    /// `Noon,` field.
+    /// Midday (`6,000` ticks).
     Noon,
-    /// `Night,` field.
+    /// Nightfall (`13,000` ticks).
     Night,
-    /// `Midnight,` field.
+    /// Midnight (`18,000` ticks).
     Midnight,
 }
 
@@ -453,83 +453,65 @@ pub enum TimeAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     /// `help [command]`
-    /// `Help { command` field.
-    /// `Help { command` field.
-    /// `Help { command` field.
-    /// `Help { command` field.
-    /// `Help { command` field.
-    /// `Help { command` field.
     Help {
-        /// `command` field.
+        /// Optional specific command name to describe.
         command: Option<String>,
     },
     /// `tp <target> <x> <y> <z> [yaw pitch]`
     Tp {
-        /// `target` field.
+        /// Target selector to teleport.
         target: TargetSelector,
-        /// `destination` field.
+        /// Destination coordinates.
         destination: Coords3,
-        /// `rotation` field.
+        /// Optional destination yaw and pitch angles (in degrees).
         rotation: Option<Rotation>,
     },
     /// `time set|add|query ...`
-    /// `Time { action` field.
-    /// `Time { action` field.
-    /// `Time { action` field.
-    /// `Time { action` field.
-    /// `Time { action` field.
-    /// `Time { action` field.
     Time {
-        /// `action` field.
+        /// Requested clock mutation or query.
         action: TimeAction,
     },
     /// `seed`
     Seed,
     /// `gamemode <survival|creative|adventure|spectator> [target]`
     Gamemode {
-        /// `mode` field.
+        /// Target gamemode to apply.
         mode: Gamemode,
-        /// `target` field.
+        /// Optional target selector (defaults to caller if omitted).
         target: Option<TargetSelector>,
     },
     /// `give <target> <item> [count]`
     Give {
-        /// `target` field.
+        /// Target selector receiving the items.
         target: TargetSelector,
-        /// `item` field.
+        /// Registered item/block identifier.
         item: NamespacedId,
-        /// `count` field.
+        /// Item count (validated at execution time against `MIN_GIVE_COUNT..=MAX_GIVE_COUNT`).
         count: u32,
     },
     /// `setblock <x> <y> <z> <block> [replace|keep|destroy]`
     SetBlock {
-        /// `pos` field.
+        /// Target block coordinates.
         pos: Coords3,
-        /// `block` field.
+        /// Block state identifier to place.
         block: NamespacedId,
-        /// `mode` field.
+        /// Placement mode (`replace`, `keep`, or `destroy`).
         mode: SetBlockMode,
     },
     /// `fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [replace|keep|hollow|outline]`
     Fill {
-        /// `from` field.
+        /// First bounding-box corner.
         from: Coords3,
-        /// `to` field.
+        /// Opposite bounding-box corner.
         to: Coords3,
-        /// `block` field.
+        /// Block state identifier to place.
         block: NamespacedId,
-        /// `mode` field.
+        /// Fill mode (`replace`, `keep`, `hollow`, or `outline`).
         mode: FillMode,
     },
     /// `say <message...>`
-    /// `Say { message` field.
-    /// `Say { message` field.
-    /// `Say { message` field.
-    /// `Say { message` field.
-    /// `Say { message` field.
-    /// `Say { message` field.
     Say {
-        /// `message` field.
+        /// Non-empty message text (trailing whitespace trimmed).
         message: String,
     },
 }

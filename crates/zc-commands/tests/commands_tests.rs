@@ -900,3 +900,355 @@ fn documented_type_sizes_are_compact() {
     assert_eq!(size_of::<Pos3>(), 24);
     assert_eq!(size_of::<LookAngles>(), 16);
 }
+
+/// Labelled test double for a non-entity command block caller (`PermissionLevel::GAMEMASTER`).
+struct CommandBlockCaller {
+    pos: Pos3,
+    look: LookAngles,
+    perm: PermissionLevel,
+    online: Vec<String>,
+}
+
+impl CommandBlockCaller {
+    fn new(pos: Pos3, look: LookAngles) -> Self {
+        Self {
+            pos,
+            look,
+            perm: PermissionLevel::GAMEMASTER,
+            online: vec!["Neon".to_owned()],
+        }
+    }
+}
+
+impl CallerContext for CommandBlockCaller {
+    fn caller_name(&self) -> &'static str {
+        "@"
+    }
+
+    fn caller_position(&self) -> Pos3 {
+        self.pos
+    }
+
+    fn caller_look(&self) -> LookAngles {
+        self.look
+    }
+
+    fn permission_level(&self) -> PermissionLevel {
+        self.perm
+    }
+
+    fn world_seed(&self) -> u64 {
+        7
+    }
+
+    fn world_time(&self) -> WorldTime {
+        WorldTime {
+            day_time: 1000,
+            game_time: 1000,
+        }
+    }
+
+    fn resolve_player(&self, name: &str) -> Option<TargetId> {
+        self.online
+            .iter()
+            .find(|p| p.as_str() == name)
+            .map(|p| TargetId::new(p.clone()))
+    }
+
+    fn self_target(&self) -> Option<TargetId> {
+        None
+    }
+}
+
+#[test]
+fn regression_f01_setblock_destroy_noop_does_not_emit_block_destroyed() {
+    let reg = Registry::builtin();
+    let mut world = world_with_chunks(&[(0, 0)]);
+    let caller = StubCaller::new(PermissionLevel::GAMEMASTER);
+    world
+        .set_block(BlockPos::new(3, 64, 3), builtin::STONE, &reg)
+        .unwrap();
+
+    // Replacing stone with stone in destroy mode is a no-op and must not emit BlockDestroyed.
+    let out = execute(
+        &parse("setblock 3 64 3 stone destroy").unwrap(),
+        &caller,
+        &mut world,
+        &reg,
+    )
+    .unwrap();
+    assert_eq!(out.edits, Vec::<WorldEdit>::new());
+    assert_eq!(out.effects, Vec::<CommandEffect>::new());
+    assert!(out.messages[0].contains("already"));
+}
+
+#[test]
+fn regression_f02_rotation_wraps_yaw_and_clamps_pitch() {
+    let r1 = resolve_rotation(
+        Rotation {
+            yaw: Coordinate::Absolute(540.0),
+            pitch: Coordinate::Absolute(180.0),
+        },
+        LookAngles::new(0.0, 0.0),
+    )
+    .unwrap();
+    let (y1, p1) = r1.to_degrees();
+    assert!((y1 - (-180.0)).abs() < 1e-9);
+    assert!((p1 - 90.0).abs() < 1e-9);
+
+    let r2 = resolve_rotation(
+        Rotation {
+            yaw: Coordinate::Relative(-270.0),
+            pitch: Coordinate::Relative(-150.0),
+        },
+        LookAngles::from_degrees(0.0, -10.0),
+    )
+    .unwrap();
+    let (y2, p2) = r2.to_degrees();
+    assert!((y2 - 90.0).abs() < 1e-9);
+    assert!((p2 - (-90.0)).abs() < 1e-9);
+
+    // Repeated relative spins stay bounded in [-180, 180).
+    let mut cur = LookAngles::new(0.0, 0.0);
+    for _ in 0..1_000 {
+        cur = resolve_rotation(
+            Rotation {
+                yaw: Coordinate::Relative(137.5),
+                pitch: Coordinate::Relative(10.0),
+            },
+            cur,
+        )
+        .unwrap();
+        let (yd, pd) = cur.to_degrees();
+        assert!((-180.0..180.0).contains(&yd));
+        assert!((-90.0..=90.0).contains(&pd));
+    }
+}
+
+#[test]
+fn regression_f03_command_block_caller_rejects_self_target_and_omitted_gamemode() {
+    let reg = Registry::builtin();
+    let mut world = world_with_chunks(&[(0, 0)]);
+    let cb = CommandBlockCaller::new(Pos3::new(0.5, 64.5, 0.5), LookAngles::new(0.0, 0.0));
+
+    for cmd_str in [
+        "/tp @s 0 64 0",
+        "/tp @s[type=zc:player] 0 64 0",
+        "/give @s stone 1",
+        "/gamemode creative",
+    ] {
+        assert_eq!(
+            execute(&parse(cmd_str).unwrap(), &cb, &mut world, &reg).unwrap_err(),
+            CommandError::TargetNotFound {
+                name: "@s".to_owned(),
+            },
+            "command block must not target self for: {cmd_str}"
+        );
+    }
+
+    // Named player targets and world commands still work for command blocks.
+    let tp_out = execute(&parse("/tp Neon ^0 ^0 ^2").unwrap(), &cb, &mut world, &reg).unwrap();
+    assert_eq!(tp_out.effects.len(), 1);
+    let CommandEffect::Teleport { target, pos, .. } = &tp_out.effects[0] else {
+        panic!("expected Teleport");
+    };
+    assert_eq!(target.as_str(), "Neon");
+    assert!((pos.x - 0.5).abs() < 1e-12);
+    assert!((pos.y - 64.5).abs() < 1e-12);
+    assert!((pos.z - (-1.5)).abs() < 1e-12);
+
+    let sb_out = execute(
+        &parse("/setblock ~0 ~1 ~0 stone").unwrap(),
+        &cb,
+        &mut world,
+        &reg,
+    )
+    .unwrap();
+    assert_eq!(sb_out.edits.len(), 1);
+    assert_eq!(sb_out.edits[0].pos, BlockPos::new(0, 65, 0));
+}
+
+#[test]
+fn regression_f04_tp_rejects_out_of_i32_bounds_coordinates() {
+    let reg = Registry::builtin();
+    let mut world = world_with_chunks(&[(0, 0)]);
+    let caller = StubCaller::new(PermissionLevel::GAMEMASTER);
+
+    let err = execute(
+        &parse("/tp @s 1e300 64 0").unwrap(),
+        &caller,
+        &mut world,
+        &reg,
+    )
+    .unwrap_err();
+    assert_eq!(
+        err,
+        CommandError::InvalidCoordinate(CoordError::OutOfBlockBounds)
+    );
+
+    let err = execute(
+        &parse("/tp @s 0 -1e15 0").unwrap(),
+        &caller,
+        &mut world,
+        &reg,
+    )
+    .unwrap_err();
+    assert_eq!(
+        err,
+        CommandError::InvalidCoordinate(CoordError::OutOfBlockBounds)
+    );
+}
+
+#[test]
+fn regression_f05_complete_handles_quoted_selectors_slash_space_and_help_slash() {
+    let blocks = &["zc:stone", "zc:sand", "zc:dirt"];
+
+    assert_eq!(
+        complete(r#"/give @e[name="Big Boss"] s"#, blocks),
+        vec!["zc:stone", "zc:sand"]
+    );
+    assert_eq!(
+        complete(r#"/give @e[limit = 1, name = "A B C"] "#, blocks),
+        vec!["zc:stone", "zc:sand", "zc:dirt"]
+    );
+    // Whitespace right after '/' is rejected by parse, so complete returns nothing.
+    assert_eq!(complete("/ setblock", blocks), Vec::<String>::new());
+    assert_eq!(complete("/ ", blocks), Vec::<String>::new());
+    // `/help /s` completes command names with optional leading '/'.
+    assert_eq!(
+        complete("/help /s", blocks),
+        vec!["seed", "setblock", "say"]
+    );
+}
+
+#[test]
+fn regression_f06_input_too_long_span_is_valid_utf8_char_boundary() {
+    // 1 ASCII byte + 1024 x 4-byte emoji = 4097 bytes; byte 4096 is inside the last emoji.
+    let input = format!("a{}", "🦀".repeat(1024));
+    assert_eq!(input.len(), MAX_INPUT_LEN + 1);
+    assert!(!input.is_char_boundary(MAX_INPUT_LEN));
+
+    let err = parse(&input).unwrap_err();
+    assert_eq!(err.kind, ParseErrorKind::InputTooLong);
+    assert!(input.is_char_boundary(err.span.start));
+    assert!(input.is_char_boundary(err.span.end));
+    assert_eq!(&input[err.span.start..err.span.end], "🦀");
+}
+
+#[test]
+fn regression_f07_f08_f09_f10_f11_selector_and_parser_edge_cases() {
+    // F-07: triple-dot distance ranges and -0.0 must be rejected.
+    for bad in [
+        "tp @e[distance=0...5] 0 0 0",
+        "tp @e[distance=...5] 0 0 0",
+        "tp @e[distance=1...] 0 0 0",
+        "tp @e[distance=-0.0] 0 0 0",
+        "tp @e[distance=-0..5] 0 0 0",
+        "tp @e[distance=NaN..5] 0 0 0",
+        "tp @e[distance=0..inf] 0 0 0",
+        "tp @e[distance=1e309..] 0 0 0",
+    ] {
+        assert_eq!(
+            parse(bad).unwrap_err().kind,
+            ParseErrorKind::InvalidSelectorValue,
+            "expected InvalidSelectorValue for: {bad}"
+        );
+    }
+
+    // F-08: NaN bounds in DistanceRange::contains never match.
+    let nan_lo = DistanceRange {
+        min: Some(f64::NAN),
+        max: Some(10.0),
+    };
+    let nan_hi = DistanceRange {
+        min: Some(0.0),
+        max: Some(f64::NAN),
+    };
+    assert!(!nan_lo.contains(5.0));
+    assert!(!nan_hi.contains(5.0));
+
+    // F-09: unquoted structural chars in name= rejected; bad escape span covers '\x'.
+    for bad in [
+        "tp @e[name=!!Neon] 0 0 0",
+        r#"tp @e[name=foo"bar] 0 0 0"#,
+        "tp @e[name=foo[bar] 0 0 0",
+        "tp @e[name=foo=bar] 0 0 0",
+    ] {
+        assert_eq!(
+            parse(bad).unwrap_err().kind,
+            ParseErrorKind::InvalidSelectorValue,
+            "expected InvalidSelectorValue for: {bad}"
+        );
+    }
+    let esc_input = r#"tp @e[name="a\é"] 0 0 0"#;
+    let esc_err = parse(esc_input).unwrap_err();
+    assert_eq!(esc_err.kind, ParseErrorKind::MalformedSelectorSyntax);
+    assert_eq!(&esc_input[esc_err.span.start..esc_err.span.end], r"\é");
+
+    // F-10: numeric time set errors return InvalidNumber; `/help /` is rejected.
+    assert_eq!(
+        parse("time set -5").unwrap_err().kind,
+        ParseErrorKind::InvalidNumber
+    );
+    assert_eq!(
+        parse("time set 99999999999999999999999999")
+            .unwrap_err()
+            .kind,
+        ParseErrorKind::InvalidNumber
+    );
+    assert_eq!(
+        parse("/help /").unwrap_err().kind,
+        ParseErrorKind::InvalidKeyword
+    );
+
+    // F-11: duplicate key reported even when the second value is invalid.
+    let dup_err = parse("tp @e[limit=1,limit=not_a_number] 0 0 0").unwrap_err();
+    assert_eq!(dup_err.kind, ParseErrorKind::DuplicateSelectorArg);
+    assert_eq!(dup_err.span, Span::new(14, 19));
+}
+
+#[test]
+fn regression_local_basis_orthonormal_right_handed_and_span_boundary_invariant() {
+    // Verify orthonormal right-handed (left, up, forward) across oblique yaw/pitch combinations.
+    for yaw_deg in [-180.0_f64, -135.0, -90.0, -30.0, 0.0, 45.0, 90.0, 135.0] {
+        for pitch_deg in [-89.9_f64, -45.0, 0.0, 30.0, 89.9] {
+            let b = LookAngles::from_degrees(yaw_deg, pitch_deg).basis();
+            let dot = |u: Pos3, v: Pos3| u.x * v.x + u.y * v.y + u.z * v.z;
+            assert!((dot(b.left, b.left) - 1.0).abs() < 1e-12);
+            assert!((dot(b.up, b.up) - 1.0).abs() < 1e-12);
+            assert!((dot(b.forward, b.forward) - 1.0).abs() < 1e-12);
+            assert!(dot(b.left, b.up).abs() < 1e-12);
+            assert!(dot(b.left, b.forward).abs() < 1e-12);
+            assert!(dot(b.up, b.forward).abs() < 1e-12);
+            // det([left, up, forward]) == +1 (right-handed).
+            let det = b.left.x * (b.up.y * b.forward.z - b.up.z * b.forward.y)
+                - b.left.y * (b.up.x * b.forward.z - b.up.z * b.forward.x)
+                + b.left.z * (b.up.x * b.forward.y - b.up.y * b.forward.x);
+            assert!(
+                (det - 1.0).abs() < 1e-12,
+                "det={det} at ({yaw_deg}, {pitch_deg})"
+            );
+        }
+    }
+
+    // Every error span produced by parse() must slice cleanly without panicking.
+    let samples = [
+        "",
+        "   ",
+        "/",
+        "/é",
+        "tp @é 0 0 0",
+        "setblock 🦀 0 0 stone",
+        "tp @e[name=\"🦀\\🦀\"] 0 0 0",
+        "seed 🦀",
+        &format!("say {}", "🦀".repeat(1025)),
+    ];
+    for s in samples {
+        if let Err(err) = parse(s) {
+            assert!(s.is_char_boundary(err.span.start));
+            assert!(s.is_char_boundary(err.span.end));
+            assert!(err.span.start <= err.span.end && err.span.end <= s.len());
+            let _ = &s[err.span.start..err.span.end];
+        }
+    }
+}

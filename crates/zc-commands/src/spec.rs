@@ -35,11 +35,11 @@ pub enum ArgKind {
 /// Positional argument descriptor in a `CommandSpec`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct ArgSpec {
-    /// `name` field.
+    /// Argument placeholder name used in help output.
     pub name: &'static str,
-    /// `kind` field.
+    /// Semantic argument kind used for completion.
     pub kind: ArgKind,
-    /// `optional` field.
+    /// `true` if the argument may be omitted.
     pub optional: bool,
 }
 
@@ -49,15 +49,15 @@ pub struct ArgSpec {
 /// and unknown-command suggestions.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct CommandSpec {
-    /// `name` field.
+    /// Canonical lowercase command name.
     pub name: &'static str,
-    /// `permission` field.
+    /// Minimum permission level required to execute the command.
     pub permission: PermissionLevel,
-    /// `usage` field.
+    /// Human-readable usage synopsis (without leading `/`).
     pub usage: &'static str,
-    /// `summary` field.
+    /// Short one-line English description.
     pub summary: &'static str,
-    /// `args` field.
+    /// Positional argument descriptors.
     pub args: &'static [ArgSpec],
 }
 
@@ -242,7 +242,7 @@ pub const COMMAND_SPECS: &[CommandSpec] = &[
     CommandSpec {
         name: "time",
         permission: PermissionLevel::GAMEMASTER,
-        usage: "time <set|add|query> <day|night|noon|midnight|ticks|daytime|gametime>",
+        usage: "time <set|add|query> [day|night|noon|midnight|ticks|daytime|gametime]",
         summary: "Set, advance, or query the world clock.",
         args: TIME_ARGS,
     },
@@ -380,8 +380,13 @@ pub fn closest_match<'a>(
         return None;
     }
     let lowered = input.to_ascii_lowercase();
+    let input_chars = lowered.chars().count();
     let mut best: Option<(&'a str, usize)> = None;
     for &candidate in candidates {
+        let cand_chars = candidate.chars().count();
+        if input_chars.abs_diff(cand_chars) > max_distance {
+            continue;
+        }
         let dist = levenshtein(&lowered, candidate);
         if dist <= max_distance {
             let replace = match best {

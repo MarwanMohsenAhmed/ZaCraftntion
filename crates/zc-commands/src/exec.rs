@@ -1,10 +1,11 @@
 use std::fmt;
 
 use zc_registry::{BlockStateId, Registry};
-use zc_world::{BlockPos, World};
+use zc_world::{BlockPos, World, WorldError};
 
 use crate::coord::{
-    resolve_block_pos, resolve_position, resolve_rotation, CoordError, LookAngles, Pos3,
+    floor_to_i32, resolve_block_pos, resolve_position, resolve_rotation, CoordError, LookAngles,
+    Pos3,
 };
 use crate::selector::{SelectorArg, SelectorBase, TargetSelector};
 use crate::spec::{closest_match, command_names, format_help_all, format_help_command};
@@ -83,6 +84,17 @@ pub trait CallerContext {
 
     /// Resolves a plain player name to a `TargetId` if that player exists/is online.
     fn resolve_player(&self, name: &str) -> Option<TargetId>;
+
+    /// Returns the caller's own entity `TargetId` if the caller is an entity (such as a player),
+    /// or `None` for non-entity callers (such as command blocks or server consoles).
+    ///
+    /// When this returns `None`, `@s` and omitted-target `/gamemode` fail cleanly with
+    /// `CommandError::TargetNotFound` instead of targeting the block or console name.
+    /// Defaults to `Some(TargetId::new(self.caller_name()))` for backward compatibility
+    /// with player callers.
+    fn self_target(&self) -> Option<TargetId> {
+        Some(TargetId::new(self.caller_name()))
+    }
 }
 
 /// Single committed world block edit returned by `setblock` or `fill`.
@@ -92,11 +104,11 @@ pub trait CallerContext {
 /// and `zc-lighting` relighting.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorldEdit {
-    /// `pos` field.
+    /// World coordinates of the modified block.
     pub pos: BlockPos,
-    /// `old_state` field.
+    /// Block state before the edit.
     pub old_state: BlockStateId,
-    /// `new_state` field.
+    /// Block state after the edit.
     pub new_state: BlockStateId,
 }
 
@@ -130,79 +142,58 @@ impl FillStats {
 pub enum CommandEffect {
     /// Teleport `target` to `pos`, optionally updating `yaw`/`pitch` (in radians).
     Teleport {
-        /// `target` field.
+        /// Target entity identifier.
         target: TargetId,
-        /// `pos` field.
+        /// Resolved world-space destination (validated within `i32` block bounds).
         pos: Pos3,
-        /// `yaw` field.
+        /// Optional resolved yaw in radians (wrapped to `[-π, π)`).
         yaw: Option<f64>,
-        /// `pitch` field.
+        /// Optional resolved pitch in radians (clamped to `[-π/2, π/2]`).
         pitch: Option<f64>,
     },
     /// Set the world day-time clock to `ticks`.
-    /// `TimeSet { ticks` field.
-    /// `TimeSet { ticks` field.
-    /// `TimeSet { ticks` field.
-    /// `TimeSet { ticks` field.
-    /// `TimeSet { ticks` field.
-    /// `TimeSet { ticks` field.
     TimeSet {
-        /// `ticks` field.
+        /// New day-time tick value.
         ticks: u64,
     },
     /// Advance the world day-time clock by `ticks`.
-    /// `TimeAdd { ticks` field.
-    /// `TimeAdd { ticks` field.
-    /// `TimeAdd { ticks` field.
-    /// `TimeAdd { ticks` field.
-    /// `TimeAdd { ticks` field.
-    /// `TimeAdd { ticks` field.
+    ///
+    /// Consumers should apply wrapping or saturating arithmetic when adding `ticks`
+    /// to their clock counter because `ticks` may be as large as `u64::MAX`.
     TimeAdd {
-        /// `ticks` field.
+        /// Number of ticks to add.
         ticks: u64,
     },
     /// Change `target`'s gamemode.
-    /// `GamemodeChange { target` field.
-    /// `GamemodeChange { target` field.
-    /// `GamemodeChange { target` field.
-    /// `GamemodeChange { target` field.
-    /// `GamemodeChange { target` field.
-    /// `GamemodeChange { target` field.
     GamemodeChange {
-        /// `target` field.
+        /// Target entity identifier.
         target: TargetId,
-        /// `mode` field.
+        /// New gamemode.
         mode: Gamemode,
     },
     /// Give `count` of `item` (resolved to `block_state`) to `target`.
     GiveItem {
-        /// `target` field.
+        /// Target entity identifier.
         target: TargetId,
-        /// `item` field.
+        /// Canonical namespaced item identifier.
         item: NamespacedId,
-        /// `block_state` field.
+        /// Resolved registry block state ID.
         block_state: BlockStateId,
-        /// `count` field.
+        /// Item count in `MIN_GIVE_COUNT..=MAX_GIVE_COUNT`.
         count: u32,
     },
     /// Broadcast a formatted message from `sender`.
-    /// `Broadcast { sender` field.
-    /// `Broadcast { sender` field.
-    /// `Broadcast { sender` field.
-    /// `Broadcast { sender` field.
-    /// `Broadcast { sender` field.
-    /// `Broadcast { sender` field.
     Broadcast {
-        /// `sender` field.
+        /// Caller display name.
         sender: String,
-        /// `message` field.
+        /// Message body text.
         message: String,
     },
-    /// Notification that `setblock ... destroy` broke a non-air block.
+    /// Notification that `setblock ... destroy` broke and replaced a non-air block.
     BlockDestroyed {
-        /// `pos` field.
+        /// Coordinates of the destroyed block.
         pos: BlockPos,
-        /// `old_state` field.
+        /// Non-air block state that was destroyed.
         old_state: BlockStateId,
     },
 }
@@ -225,114 +216,66 @@ pub struct CommandOutcome {
 pub enum CommandError {
     /// Caller permission level is below the command's required level.
     PermissionDenied {
-        /// `command` field.
+        /// Canonical command name.
         command: &'static str,
-        /// `required` field.
+        /// Minimum permission level required.
         required: PermissionLevel,
-        /// `actual` field.
+        /// Caller's actual permission level.
         actual: PermissionLevel,
     },
     /// `help <name>` referenced a command not in `COMMAND_SPECS`.
     UnknownHelpCommand {
-        /// `name` field.
+        /// Requested command name.
         name: String,
-        /// `suggestion` field.
+        /// Closest known command suggestion, if within edit distance.
         suggestion: Option<String>,
     },
     /// Block name is not registered in `Registry` (never silently replaced with air).
-    /// `UnknownBlock { name` field.
-    /// `UnknownBlock { name` field.
-    /// `UnknownBlock { name` field.
-    /// `UnknownBlock { name` field.
-    /// `UnknownBlock { name` field.
-    /// `UnknownBlock { name` field.
     UnknownBlock {
-        /// `name` field.
+        /// Canonical namespaced block identifier.
         name: String,
     },
     /// Item name is not registered in `Registry`.
-    /// `UnknownItem { name` field.
-    /// `UnknownItem { name` field.
-    /// `UnknownItem { name` field.
-    /// `UnknownItem { name` field.
-    /// `UnknownItem { name` field.
-    /// `UnknownItem { name` field.
     UnknownItem {
-        /// `name` field.
+        /// Canonical namespaced item identifier.
         name: String,
     },
     /// `give` count is outside `MIN_GIVE_COUNT..=MAX_GIVE_COUNT`.
-    /// `InvalidCount { count` field.
-    /// `InvalidCount { count` field.
-    /// `InvalidCount { count` field.
-    /// `InvalidCount { count` field.
-    /// `InvalidCount { count` field.
-    /// `InvalidCount { count` field.
     InvalidCount {
-        /// `count` field.
+        /// Supplied count.
         count: u32,
-        /// `min` field.
+        /// Minimum allowed count.
         min: u32,
-        /// `max` field.
+        /// Maximum allowed count.
         max: u32,
     },
-    /// Target player name or filtered `@s` did not match any target.
-    /// `TargetNotFound { name` field.
-    /// `TargetNotFound { name` field.
-    /// `TargetNotFound { name` field.
-    /// `TargetNotFound { name` field.
-    /// `TargetNotFound { name` field.
-    /// `TargetNotFound { name` field.
+    /// Target player name, non-entity caller `@s`, or filtered `@s` did not match any target.
     TargetNotFound {
-        /// `name` field.
+        /// Unresolved target selector or player name.
         name: String,
     },
     /// Entity selectors (`@p`, `@a`, `@e`, `@r`) require `zc-entities` (deferred past v1).
-    /// `EntitySelectorsUnavailable { base` field.
-    /// `EntitySelectorsUnavailable { base` field.
-    /// `EntitySelectorsUnavailable { base` field.
-    /// `EntitySelectorsUnavailable { base` field.
-    /// `EntitySelectorsUnavailable { base` field.
-    /// `EntitySelectorsUnavailable { base` field.
     EntitySelectorsUnavailable {
-        /// `base` field.
+        /// Selector base that could not be resolved in v1.
         base: SelectorBase,
     },
     /// Coordinate or rotation resolution failed.
     InvalidCoordinate(CoordError),
     /// `setblock` target `y` is outside `MIN_Y..=MAX_Y`.
-    /// `OutOfWorldBounds { pos` field.
-    /// `OutOfWorldBounds { pos` field.
-    /// `OutOfWorldBounds { pos` field.
-    /// `OutOfWorldBounds { pos` field.
-    /// `OutOfWorldBounds { pos` field.
-    /// `OutOfWorldBounds { pos` field.
     OutOfWorldBounds {
-        /// `pos` field.
+        /// Out-of-bounds block position.
         pos: BlockPos,
     },
     /// `setblock` target chunk is not loaded.
-    /// `ChunkUnloaded { pos` field.
-    /// `ChunkUnloaded { pos` field.
-    /// `ChunkUnloaded { pos` field.
-    /// `ChunkUnloaded { pos` field.
-    /// `ChunkUnloaded { pos` field.
-    /// `ChunkUnloaded { pos` field.
     ChunkUnloaded {
-        /// `pos` field.
+        /// Unloaded block position.
         pos: BlockPos,
     },
     /// `fill` bounding box exceeds `MAX_FILL_VOLUME` (`32_768`); zero edits were applied.
-    /// `FillVolumeExceeded { volume` field.
-    /// `FillVolumeExceeded { volume` field.
-    /// `FillVolumeExceeded { volume` field.
-    /// `FillVolumeExceeded { volume` field.
-    /// `FillVolumeExceeded { volume` field.
-    /// `FillVolumeExceeded { volume` field.
     FillVolumeExceeded {
-        /// `volume` field.
+        /// Computed bounding-box cell count.
         volume: u128,
-        /// `max` field.
+        /// Maximum allowed cell count (`MAX_FILL_VOLUME`).
         max: usize,
     },
 }
@@ -468,6 +411,10 @@ fn exec_tp(
 ) -> Result<CommandOutcome, CommandError> {
     let resolved_target = resolve_target_v1(target, ctx)?;
     let pos = resolve_position(destination, ctx.caller_position(), ctx.caller_look())?;
+    // Ensure destination coordinates map cleanly to 32-bit block/chunk space.
+    let _ = floor_to_i32(pos.x)?;
+    let _ = floor_to_i32(pos.y)?;
+    let _ = floor_to_i32(pos.z)?;
     let (yaw, pitch) = match rotation {
         Some(rot) => {
             let resolved_rot = resolve_rotation(rot, ctx.caller_look())?;
@@ -540,7 +487,11 @@ fn exec_gamemode(
 ) -> Result<CommandOutcome, CommandError> {
     let resolved_target = match target {
         Some(sel) => resolve_target_v1(sel, ctx)?,
-        None => TargetId::new(ctx.caller_name()),
+        None => ctx
+            .self_target()
+            .ok_or_else(|| CommandError::TargetNotFound {
+                name: "@s".to_owned(),
+            })?,
     };
     let msg = format!("Set {resolved_target}'s gamemode to {mode}");
     Ok(CommandOutcome {
@@ -622,23 +573,29 @@ fn exec_setblock(
         });
     }
 
-    let mut effects = Vec::new();
-    if mode == SetBlockMode::Destroy && !old_state.is_air() {
-        effects.push(CommandEffect::BlockDestroyed { pos, old_state });
-    }
-
     if old_state == new_state {
         return Ok(CommandOutcome {
             messages: vec![format!("Block at {pos} is already {block}")],
-            effects,
+            effects: Vec::new(),
             edits: Vec::new(),
             fill_stats: None,
         });
     }
 
+    let mut effects = Vec::new();
+    if mode == SetBlockMode::Destroy && !old_state.is_air() {
+        effects.push(CommandEffect::BlockDestroyed { pos, old_state });
+    }
+
     let _ = world
         .set_block(pos, new_state, registry)
-        .map_err(|_| CommandError::ChunkUnloaded { pos })?;
+        .map_err(|err| match err {
+            WorldError::OutOfHeightBounds { .. } => CommandError::OutOfWorldBounds { pos },
+            WorldError::UnknownBlockState(_) => CommandError::UnknownBlock {
+                name: block.as_str().to_owned(),
+            },
+            _ => CommandError::ChunkUnloaded { pos },
+        })?;
 
     Ok(CommandOutcome {
         messages: vec![format!("Changed the block at {pos} to {block}")],
@@ -730,15 +687,21 @@ fn exec_fill(
                     continue;
                 }
 
-                if world.set_block(pos, desired, registry).is_ok() {
-                    stats.placed += 1;
-                    edits.push(WorldEdit {
-                        pos,
-                        old_state,
-                        new_state: desired,
-                    });
-                } else {
-                    stats.skipped_unloaded += 1;
+                match world.set_block(pos, desired, registry) {
+                    Ok(_) => {
+                        stats.placed += 1;
+                        edits.push(WorldEdit {
+                            pos,
+                            old_state,
+                            new_state: desired,
+                        });
+                    }
+                    Err(WorldError::OutOfHeightBounds { .. }) => {
+                        stats.skipped_out_of_bounds += 1;
+                    }
+                    Err(_) => {
+                        stats.skipped_unloaded += 1;
+                    }
                 }
             }
         }
@@ -818,7 +781,12 @@ fn resolve_target_v1(
             .ok_or_else(|| CommandError::TargetNotFound { name: name.clone() }),
         TargetSelector::Entity { base, args } => match base {
             SelectorBase::SelfEntity => {
-                let caller = ctx.caller_name();
+                let Some(self_id) = ctx.self_target() else {
+                    return Err(CommandError::TargetNotFound {
+                        name: "@s".to_owned(),
+                    });
+                };
+                let caller = self_id.as_str();
                 for arg in args {
                     match arg {
                         SelectorArg::Name { value, negated } => {
@@ -847,7 +815,7 @@ fn resolve_target_v1(
                         SelectorArg::Limit(_) | SelectorArg::Sort(_) => {}
                     }
                 }
-                Ok(TargetId::new(caller))
+                Ok(self_id)
             }
             other => Err(CommandError::EntitySelectorsUnavailable { base: *other }),
         },

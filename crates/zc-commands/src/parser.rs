@@ -49,13 +49,13 @@ pub enum ParseErrorKind {
 /// and optional suggestion.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError {
-    /// `kind` field.
+    /// Classification of the parse failure.
     pub kind: ParseErrorKind,
-    /// `span` field.
+    /// Half-open UTF-8 byte span into the original input (guaranteed char-boundary aligned).
     pub span: Span,
-    /// `message` field.
+    /// Human-readable English diagnostic message.
     pub message: String,
-    /// `suggestion` field.
+    /// Optional closest valid command/keyword suggestion.
     pub suggestion: Option<String>,
 }
 
@@ -95,17 +95,20 @@ impl std::error::Error for ParseError {}
 
 /// Parses a single command line into a typed `Command` AST.
 ///
-/// Accepts an optional leading `/` and ignores leading/trailing ASCII whitespace.
-/// Rejects inputs longer than `MAX_INPUT_LEN` bytes. Never panics on any UTF-8 input.
+/// Accepts an optional leading `/` and ignores leading/trailing Unicode whitespace
+/// (`char::is_whitespace`). Rejects inputs longer than `MAX_INPUT_LEN` bytes.
+/// Never panics on any UTF-8 input, and every returned `ParseError::span` lies on
+/// valid UTF-8 character boundaries of `input`.
 ///
 /// # Errors
 /// Returns a `ParseError` with the exact offending UTF-8 byte span, an English message,
 /// and a suggestion when a close known keyword/command exists.
 pub fn parse(input: &str) -> Result<Command, ParseError> {
     if input.len() > MAX_INPUT_LEN {
+        let start = floor_char_boundary(input, MAX_INPUT_LEN);
         return Err(ParseError::new(
             ParseErrorKind::InputTooLong,
-            Span::new(MAX_INPUT_LEN, input.len()),
+            Span::new(start, input.len()),
             format!(
                 "command input is {} bytes, exceeding the {MAX_INPUT_LEN}-byte limit",
                 input.len()
@@ -166,12 +169,22 @@ pub fn parse(input: &str) -> Result<Command, ParseError> {
     }
 }
 
+fn floor_char_boundary(s: &str, mut index: usize) -> usize {
+    if index >= s.len() {
+        return s.len();
+    }
+    while index > 0 && !s.is_char_boundary(index) {
+        index -= 1;
+    }
+    index
+}
+
 fn parse_help(cur: &mut Cursor<'_>) -> Result<Command, ParseError> {
     cur.skip_ws();
     if cur.is_eof() {
         return Ok(Command::Help { command: None });
     }
-    let (arg, _) = cur.read_word().ok_or_else(|| {
+    let (arg, arg_span) = cur.read_word().ok_or_else(|| {
         ParseError::new(
             ParseErrorKind::MissingArgument,
             Span::point(cur.pos),
@@ -179,6 +192,13 @@ fn parse_help(cur: &mut Cursor<'_>) -> Result<Command, ParseError> {
         )
     })?;
     let stripped = arg.strip_prefix('/').unwrap_or(arg);
+    if stripped.is_empty() {
+        return Err(ParseError::new(
+            ParseErrorKind::InvalidKeyword,
+            arg_span,
+            "expected command name after '/' in help argument",
+        ));
+    }
     ensure_eof(cur)?;
     Ok(Command::Help {
         command: Some(stripped.to_owned()),
@@ -214,15 +234,29 @@ fn parse_time(cur: &mut Cursor<'_>) -> Result<Command, ParseError> {
                 TimeAction::Set(preset.ticks())
             } else {
                 let ticks = val.parse::<u64>().map_err(|_| {
-                    let sug = closest_match(val, TimePreset::NAMES, 2);
-                    ParseError::new(
-                        ParseErrorKind::InvalidKeyword,
-                        val_span,
-                        format!(
-                            "expected time preset (day, noon, night, midnight) or non-negative integer ticks, got '{val}'"
-                        ),
-                    )
-                    .with_suggestion(sug)
+                    let looks_numeric = val
+                        .as_bytes()
+                        .first()
+                        .is_some_and(|&b| b.is_ascii_digit() || b == b'-' || b == b'+');
+                    if looks_numeric {
+                        ParseError::new(
+                            ParseErrorKind::InvalidNumber,
+                            val_span,
+                            format!(
+                                "invalid tick value '{val}'; expected a non-negative 64-bit integer"
+                            ),
+                        )
+                    } else {
+                        let sug = closest_match(val, TimePreset::NAMES, 2);
+                        ParseError::new(
+                            ParseErrorKind::InvalidKeyword,
+                            val_span,
+                            format!(
+                                "expected time preset (day, noon, night, midnight) or non-negative integer ticks, got '{val}'"
+                            ),
+                        )
+                        .with_suggestion(sug)
+                    }
                 })?;
                 TimeAction::Set(ticks)
             }
@@ -653,16 +687,18 @@ fn parse_selector_brackets(cur: &mut Cursor<'_>) -> Result<Vec<SelectorArg>, Par
         cur.advance_char(); // consume '='
         cur.skip_ws();
 
-        let arg = parse_selector_arg_value(cur, key, key_span)?;
-        let canonical_key = arg.key();
-        if seen_keys.contains(&canonical_key) {
+        // Check duplicate known keys before parsing their value so `@e[limit=1,limit=bad]`
+        // reports DuplicateSelectorArg rather than masking it as InvalidSelectorValue.
+        if let Some(&canonical_key) = seen_keys.iter().find(|&&k| k == key) {
             return Err(ParseError::new(
                 ParseErrorKind::DuplicateSelectorArg,
                 key_span,
                 format!("duplicate selector argument '{canonical_key}'"),
             ));
         }
-        seen_keys.push(canonical_key);
+
+        let arg = parse_selector_arg_value(cur, key, key_span)?;
+        seen_keys.push(arg.key());
         args.push(arg);
 
         cur.skip_ws();
@@ -809,23 +845,23 @@ fn read_selector_name_value(cur: &mut Cursor<'_>) -> Result<(String, bool), Pars
         let open_pos = cur.pos;
         cur.advance_char(); // consume opening '"'
         let mut out = String::new();
-        let mut escaped = false;
+        let mut escape_start: Option<usize> = None;
         while let Some(c) = cur.peek_char() {
+            let char_pos = cur.pos;
             cur.advance_char();
-            if escaped {
+            if let Some(esc_pos) = escape_start.take() {
                 match c {
                     '"' | '\\' => out.push(c),
                     other => {
                         return Err(ParseError::new(
                             ParseErrorKind::MalformedSelectorSyntax,
-                            Span::point(cur.pos),
+                            Span::new(esc_pos, cur.pos),
                             format!("unsupported escape sequence '\\{other}' in selector name"),
                         ));
                     }
                 }
-                escaped = false;
             } else if c == '\\' {
-                escaped = true;
+                escape_start = Some(char_pos);
             } else if c == '"' {
                 if out.is_empty() {
                     return Err(ParseError::new(
@@ -853,6 +889,15 @@ fn read_selector_name_value(cur: &mut Cursor<'_>) -> Result<(String, bool), Pars
                 "selector name cannot be empty",
             ));
         }
+        if raw.chars().any(|c| matches!(c, '!' | '"' | '[' | '=')) {
+            return Err(ParseError::new(
+                ParseErrorKind::InvalidSelectorValue,
+                span,
+                format!(
+                    "unquoted selector name '{raw}' contains reserved character; quote it with \"...\""
+                ),
+            ));
+        }
         Ok((raw.to_owned(), negated))
     }
 }
@@ -861,11 +906,11 @@ fn parse_distance_range(raw: &str, span: Span) -> Result<DistanceRange, ParseErr
     if let Some(idx) = raw.find("..") {
         let lo_str = &raw[..idx];
         let hi_str = &raw[idx + 2..];
-        if hi_str.contains("..") {
+        if hi_str.contains("..") || hi_str.starts_with('.') {
             return Err(ParseError::new(
                 ParseErrorKind::InvalidSelectorValue,
                 span,
-                format!("invalid distance range '{raw}': multiple '..' separators"),
+                format!("invalid distance range '{raw}': malformed '..' separator"),
             ));
         }
         if lo_str.is_empty() && hi_str.is_empty() {
@@ -905,6 +950,13 @@ fn parse_distance_range(raw: &str, span: Span) -> Result<DistanceRange, ParseErr
 }
 
 fn parse_non_negative_distance(raw: &str, span: Span) -> Result<f64, ParseError> {
+    if raw.starts_with('-') {
+        return Err(ParseError::new(
+            ParseErrorKind::InvalidSelectorValue,
+            span,
+            format!("distance '{raw}' must be a finite non-negative number"),
+        ));
+    }
     let val = raw.parse::<f64>().map_err(|_| {
         ParseError::new(
             ParseErrorKind::InvalidSelectorValue,

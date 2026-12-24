@@ -4,11 +4,11 @@ use zc_world::BlockPos;
 /// Double-precision 3D position in world coordinates (Y-up, right-handed).
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct Pos3 {
-    /// `x` field.
+    /// World X coordinate.
     pub x: f64,
-    /// `y` field.
+    /// World Y coordinate.
     pub y: f64,
-    /// `z` field.
+    /// World Z coordinate.
     pub z: f64,
 }
 
@@ -31,9 +31,9 @@ impl Pos3 {
 /// - `pitch = 0.0` is horizontal; `+pitch` looks up (`+Y`).
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct LookAngles {
-    /// `yaw` field.
+    /// Yaw angle in radians.
     pub yaw: f64,
-    /// `pitch` field.
+    /// Pitch angle in radians.
     pub pitch: f64,
 }
 
@@ -112,11 +112,11 @@ impl Coordinate {
 /// or none of them are.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Coords3 {
-    /// `x` field.
+    /// X axis coordinate (or local left offset).
     pub x: Coordinate,
-    /// `y` field.
+    /// Y axis coordinate (or local up offset).
     pub y: Coordinate,
-    /// `z` field.
+    /// Z axis coordinate (or local forward offset).
     pub z: Coordinate,
 }
 
@@ -145,9 +145,9 @@ impl Coords3 {
 /// Optional yaw/pitch rotation arguments (in degrees, `Absolute` or `Relative` only).
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Rotation {
-    /// `yaw` field.
+    /// Yaw angle in degrees (`Absolute` or `Relative`).
     pub yaw: Coordinate,
-    /// `pitch` field.
+    /// Pitch angle in degrees (`Absolute` or `Relative`).
     pub pitch: Coordinate,
 }
 
@@ -258,6 +258,10 @@ pub fn resolve_block_pos(
 /// Resolves command-line `Rotation` (in degrees, `Absolute` or `Relative`) against
 /// `current` look angles (in radians) and returns the resolved `LookAngles` in radians.
 ///
+/// Resolved yaw is wrapped into `[-180°, 180°)` (`[-π, π)`) and pitch is clamped
+/// to `[-90°, 90°]` (`[-π/2, π/2]`) so repeated relative teleports cannot overflow
+/// or flip the camera upside down.
+///
 /// # Errors
 /// Returns `CoordError::LocalRotationUnsupported` if either angle is `Coordinate::Local`,
 /// or `CoordError::NonFinite` if inputs or results are non-finite.
@@ -279,11 +283,23 @@ pub fn resolve_rotation(rot: Rotation, current: LookAngles) -> Result<LookAngles
     if !yaw_deg.is_finite() || !pitch_deg.is_finite() {
         return Err(CoordError::NonFinite);
     }
-    Ok(LookAngles::from_degrees(yaw_deg, pitch_deg))
+    let wrapped_yaw = wrap_yaw_degrees(yaw_deg);
+    let clamped_pitch = pitch_deg.clamp(-90.0, 90.0);
+    Ok(LookAngles::from_degrees(wrapped_yaw, clamped_pitch))
+}
+
+/// Wraps an angle in degrees into the half-open interval `[-180.0, 180.0)`.
+fn wrap_yaw_degrees(deg: f64) -> f64 {
+    let wrapped = (deg + 180.0).rem_euclid(360.0) - 180.0;
+    if wrapped == 0.0 {
+        0.0
+    } else {
+        wrapped
+    }
 }
 
 #[allow(clippy::cast_possible_truncation)]
-fn floor_to_i32(v: f64) -> Result<i32, CoordError> {
+pub(crate) fn floor_to_i32(v: f64) -> Result<i32, CoordError> {
     if !v.is_finite() {
         return Err(CoordError::NonFinite);
     }

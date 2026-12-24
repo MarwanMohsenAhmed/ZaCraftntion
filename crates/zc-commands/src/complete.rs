@@ -53,6 +53,11 @@ pub fn complete_with_context(input: &str, ctx: &CompletionContext<'_>) -> Vec<St
         None => (false, trimmed_start),
     };
 
+    // Match the parser rule: leading '/' must immediately precede the command name.
+    if has_slash && body.chars().next().is_some_and(char::is_whitespace) {
+        return Vec::new();
+    }
+
     if body.is_empty() {
         return COMMAND_SPECS
             .iter()
@@ -66,8 +71,7 @@ pub fn complete_with_context(input: &str, ctx: &CompletionContext<'_>) -> Vec<St
             .collect();
     }
 
-    let trailing_ws = body.chars().last().is_some_and(char::is_whitespace);
-    let tokens: Vec<&str> = body.split_whitespace().collect();
+    let (tokens, trailing_ws) = tokenize_for_completion(body);
     if tokens.is_empty() {
         return Vec::new();
     }
@@ -104,11 +108,14 @@ pub fn complete_with_context(input: &str, ctx: &CompletionContext<'_>) -> Vec<St
     };
 
     match arg_spec.kind {
-        ArgKind::CommandName => COMMAND_SPECS
-            .iter()
-            .filter(|c| c.name.starts_with(prefix))
-            .map(|c| c.name.to_owned())
-            .collect(),
+        ArgKind::CommandName => {
+            let clean_prefix = prefix.strip_prefix('/').unwrap_or(prefix);
+            COMMAND_SPECS
+                .iter()
+                .filter(|c| c.name.starts_with(clean_prefix))
+                .map(|c| c.name.to_owned())
+                .collect()
+        }
         ArgKind::Target => {
             let mut out = Vec::new();
             for &base in SelectorBase::TOKENS {
@@ -141,6 +148,59 @@ pub fn complete_with_context(input: &str, ctx: &CompletionContext<'_>) -> Vec<St
         }
         ArgKind::Coord | ArgKind::Rotation | ArgKind::Count | ArgKind::GreedyMessage => Vec::new(),
     }
+}
+
+/// Splits `body` into command tokens while keeping selector `[...]` brackets
+/// and quoted `"..."` strings intact as a single token.
+///
+/// Returns `(tokens, trailing_ws)` where `trailing_ws` is `true` only when the
+/// input ends with whitespace outside open brackets and quotes.
+fn tokenize_for_completion(body: &str) -> (Vec<&str>, bool) {
+    let mut tokens = Vec::new();
+    let mut token_start: Option<usize> = None;
+    let mut in_brackets = false;
+    let mut in_quotes = false;
+    let mut escaped = false;
+
+    for (idx, c) in body.char_indices() {
+        if token_start.is_none() {
+            if c.is_whitespace() {
+                continue;
+            }
+            token_start = Some(idx);
+        }
+
+        if in_quotes {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_quotes = false;
+            }
+        } else if in_brackets {
+            if c == '"' {
+                in_quotes = true;
+            } else if c == ']' {
+                in_brackets = false;
+            }
+        } else if c == '[' {
+            in_brackets = true;
+        } else if c.is_whitespace() {
+            if let Some(start) = token_start.take() {
+                tokens.push(&body[start..idx]);
+            }
+        }
+    }
+
+    let trailing_ws = if let Some(start) = token_start {
+        tokens.push(&body[start..]);
+        false
+    } else {
+        !in_brackets && !in_quotes && body.chars().last().is_some_and(char::is_whitespace)
+    };
+
+    (tokens, trailing_ws)
 }
 
 fn complete_block_names(prefix: &str, blocks: &[&str]) -> Vec<String> {
