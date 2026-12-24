@@ -1,0 +1,81 @@
+# ZaCraftntion Architecture
+
+Status: locked direction, R0 in progress. Changes to this map require a
+written rationale in the stage report that proposes them.
+
+## Product
+
+A Minecraft-style voxel game plus a Replay Studio, written cleanly in Rust.
+Native builds are the performance ceiling; a WebAssembly build targets the
+browser. The renderer is `wgpu` with WGSL shaders, so one renderer codebase
+runs on Direct3D 12 (Windows), Vulkan (Windows/Linux/Android), Metal
+(Apple), and WebGPU/WebGL2 (browser). Raw DirectX is not used unless a
+proven platform-specific requirement appears later.
+
+The TypeScript predecessor proved features and exposed the fidelity gaps
+(lighting and world foundations first). It is a behaviour reference only.
+
+## Method: library by library
+
+The engine is decomposed into small crates with one-way dependencies. Each
+crate is designed, implemented, tested, benchmarked where relevant, and
+documented with a complete guide (`docs/guides/<crate>.md`) before the next
+crate starts. A large crate is split into stages with separate acceptance
+gates. Future stages are briefed with the guides of their dependencies, not
+with the whole source tree.
+
+## Crate map and build order
+
+| # | Crate | Responsibility | Depends on |
+|---|-------|----------------|------------|
+| 1 | `zc-registry` | Block/item definitions, state IDs, physical/render properties | — |
+| 1 | `zc-world` | Chunk/section storage, coordinates, heightmaps, dirty tracking, snapshots, world hash | `zc-registry` |
+| 2 | `zc-lighting` | Incremental sky/block light (0–15) propagation and removal across chunk borders | `zc-world`, `zc-registry` |
+| 3 | `zc-terrain` | Seeded noise, biomes, heightmap, trees, ores, caves | `zc-world`, `zc-registry` |
+| 4 | `zc-meshing` | Section snapshot → vertices/indices, face culling, AO, light attributes, layers | `zc-world`, `zc-registry` |
+| 5 | `zc-render` | `wgpu` device, pipelines, chunk GPU buffers, sky, post-processing | `zc-meshing` output types |
+| 6 | `zc-physics` | AABB collision, entity/player movement constants | `zc-world`, `zc-registry` |
+| 6 | `zc-sim` | Fixed 20 TPS tick, scheduled/random update queues, tick order | `zc-world` |
+| 7 | `zc-behavior` | Fluids, redstone, falling blocks, TNT, pistons | `zc-sim`, `zc-world` |
+| 8 | `zc-entities` | Mobs, AI/pathfinding, combat, projectiles, drops, XP | `zc-physics`, `zc-sim` |
+| 9 | `zc-replay` | `.zcrep` format, recorder, checkpoints/deltas, seek reconstruction | `zc-world`, `zc-sim` |
+| 9 | `zc-save` | World/replay persistence, native files and browser storage adapters | `zc-world` |
+| 10 | `zc-game` | Window, input, audio, UI, editor, Replay Studio; composition root | all |
+
+Rules:
+
+- Dependencies point one way, downward in this table. No cycles.
+- `zc-render` consumes meshing output; it never reads or owns world truth.
+- Core crates (`zc-registry` … `zc-sim`) have no GPU/window/OS dependency
+  and must compile for `wasm32` as well as native.
+- `glam` is the math library when vectors/matrices are needed. Coordinates,
+  directions, and AABBs are our own types because they encode game rules.
+- No ECS framework until `zc-entities` is designed on its own evidence.
+
+## World invariants (locked)
+
+- Y-up, right-handed, 1 unit = 1 block.
+- World height `y = -64..=191` (256 blocks, 16 sections of 16³).
+- `BlockStateId` is a `u16`; `0` is always air.
+- A non-empty section stores blocks as a flat `Box<[u16; 4096]>`; an empty
+  section collapses and stores nothing. Palette compression is a save/replay
+  concern, not the in-RAM layout.
+- Sky and block light are stored as nibble arrays (`[u8; 2048]` per section)
+  in the world data; `zc-lighting` owns the algorithms, not the storage.
+- The world has one owner. Systems borrow it; parallel jobs (terrain,
+  meshing) receive owned snapshots and return owned results. No
+  `Rc<RefCell<…>>` in core crates.
+- Determinism: hash-map iteration order must never affect simulation,
+  generation, hashing, or replay. Anything order-sensitive sorts explicitly.
+- Editing a block marks its section dirty, plus neighbour sections when the
+  block sits on a section/chunk border, so remeshing and relighting never
+  miss an edge.
+- Weak hardware first: Ryzen 5 3400G, integrated Vega (shared RAM), 16 GB.
+  Compact data, few draw calls, no per-frame allocation in hot paths.
+
+## Acceptance discipline
+
+Every stage reports: exact commands run, test counts, benchmark numbers with
+machine context, what was not verified, and known limits. A stage is done
+only when its gate passes; claims without a run are labelled as claims.
+Each finished crate adds its guide to `docs/guides/` in the same change.
