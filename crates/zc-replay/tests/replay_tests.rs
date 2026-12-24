@@ -1228,3 +1228,605 @@ fn time_remap_identity_slow_mo_and_non_monotonic_rejected() {
         })
     );
 }
+
+#[test]
+fn seek_frame_gap_across_checkpoint_uses_checkpoint_state_not_stale_frame() {
+    let reg = Registry::builtin();
+    let mut world = make_base_world(&reg);
+
+    let p0 = PlayerFrame {
+        feet: [0.0, 2.0, 0.0],
+        yaw: 0.1,
+        pitch: 0.0,
+        fly: false,
+        selected_slot: 0,
+        health: 20.0,
+    };
+    let meta0 = SaveMetadata {
+        seed: 77,
+        day_ticks: 100,
+        game_tick: 0,
+        player: make_player_save(&p0),
+    };
+    let cp0 = save_world(
+        &world,
+        &reg,
+        &meta0,
+        &[],
+        &[EntitySave {
+            kind_key: "zc:pig".to_owned(),
+            feet: [1.0, 2.0, 1.0],
+            yaw: 0.0,
+            health: 10.0,
+        }],
+    )
+    .unwrap();
+
+    let p5 = PlayerFrame {
+        feet: [5.0, 2.0, 0.0],
+        yaw: 0.5,
+        pitch: -0.1,
+        fly: true,
+        selected_slot: 2,
+        health: 15.0,
+    };
+    let e5 = vec![EntityFrame {
+        id: 7,
+        kind_key: "zc:pig".to_owned(),
+        feet: [2.0, 2.0, 2.0],
+        yaw: 0.2,
+        health: 8.0,
+        hurt_flash: 4,
+    }];
+
+    // Advance world for checkpoint at tick 600 (no frames between 6 and 609).
+    let cp600_pos = BlockPos::new(3, 2, 3);
+    world
+        .set_block(cp600_pos, builtin::GLOWSTONE, &reg)
+        .unwrap();
+    let p600 = PlayerFrame {
+        feet: [600.0, 2.0, 0.0],
+        yaw: 1.2,
+        pitch: 0.3,
+        fly: false,
+        selected_slot: 4,
+        health: 19.0,
+    };
+    let meta600 = SaveMetadata {
+        seed: 77,
+        day_ticks: 700,
+        game_tick: 600,
+        player: make_player_save(&p600),
+    };
+    let cp600 = save_world(
+        &world,
+        &reg,
+        &meta600,
+        &[],
+        &[EntitySave {
+            kind_key: "zc:zombie".to_owned(),
+            feet: [601.0, 2.0, 0.0],
+            yaw: -0.5,
+            health: 20.0,
+        }],
+    )
+    .unwrap();
+
+    let p610 = PlayerFrame {
+        feet: [610.0, 2.0, 0.0],
+        yaw: 1.5,
+        pitch: 0.0,
+        fly: false,
+        selected_slot: 5,
+        health: 17.0,
+    };
+    let e610 = vec![EntityFrame {
+        id: 9,
+        kind_key: "zc:zombie".to_owned(),
+        feet: [611.0, 2.0, 0.0],
+        yaw: -0.4,
+        health: 16.0,
+        hurt_flash: 2,
+    }];
+
+    let mut rec = Recorder::new(600);
+    rec.push_checkpoint(0, cp0).unwrap();
+    rec.push_frame(ReplayFrame {
+        tick: 5,
+        day_ticks: 105,
+        player: p5.clone(),
+        entities: e5.clone(),
+        edits: Vec::new(),
+    })
+    .unwrap();
+    rec.push_checkpoint(600, cp600).unwrap();
+    rec.push_frame(ReplayFrame {
+        tick: 610,
+        day_ticks: 710,
+        player: p610.clone(),
+        entities: e610.clone(),
+        edits: Vec::new(),
+    })
+    .unwrap();
+
+    let bytes = rec.finish().unwrap();
+    let replay = Replay::load(&bytes, &reg).unwrap();
+
+    // Tick 599 uses frame 5 (latest in [0, 599]).
+    let s599 = replay.seek(599).unwrap();
+    assert_eq!(s599.player, p5);
+    assert_eq!(s599.entities, e5);
+    assert_eq!(s599.day_ticks, 105);
+
+    // Tick 600 and tick 605 MUST fall back to checkpoint 600, NOT stale frame 5!
+    for t in [600u64, 605u64] {
+        let st = replay.seek(t).unwrap();
+        assert_eq!(st.tick, t);
+        assert_eq!(st.world.get_block(cp600_pos), builtin::GLOWSTONE);
+        assert_eq!(st.player, p600, "stale player at tick {t}");
+        assert_eq!(st.day_ticks, 700, "stale day_ticks at tick {t}");
+        assert_eq!(st.entities.len(), 1);
+        assert_eq!(st.entities[0].id, 1);
+        assert_eq!(st.entities[0].kind_key, "zc:zombie");
+    }
+
+    // Tick 610 uses frame 610 (in [600, 610]).
+    let s610 = replay.seek(610).unwrap();
+    assert_eq!(s610.player, p610);
+    assert_eq!(s610.entities, e610);
+    assert_eq!(s610.day_ticks, 710);
+}
+
+#[test]
+fn seek_excludes_edits_at_checkpoint_tick_but_uses_frame_player_and_entities() {
+    let reg = Registry::builtin();
+    let world = make_base_world(&reg);
+    let p0 = PlayerFrame {
+        feet: [0.0, 2.0, 0.0],
+        yaw: 0.0,
+        pitch: 0.0,
+        fly: false,
+        selected_slot: 0,
+        health: 20.0,
+    };
+    let meta0 = SaveMetadata {
+        seed: 1,
+        day_ticks: 10,
+        game_tick: 0,
+        player: make_player_save(&p0),
+    };
+    let cp0 = save_world(&world, &reg, &meta0, &[], &[]).unwrap();
+
+    let p0_frame = PlayerFrame {
+        feet: [1.0, 2.0, 1.0],
+        yaw: 0.25,
+        pitch: 0.0,
+        fly: true,
+        selected_slot: 3,
+        health: 18.0,
+    };
+    let pos = BlockPos::new(1, 2, 1);
+    let mut rec = Recorder::new(600);
+    rec.push_checkpoint(0, cp0).unwrap();
+    rec.push_frame(ReplayFrame {
+        tick: 0,
+        day_ticks: 10,
+        player: p0_frame.clone(),
+        entities: vec![EntityFrame {
+            id: 42,
+            kind_key: "zc:pig".to_owned(),
+            feet: [2.0, 2.0, 2.0],
+            yaw: 0.0,
+            health: 10.0,
+            hurt_flash: 5,
+        }],
+        // Edit at checkpoint tick 0 MUST NOT be applied on seek(0).
+        edits: vec![BlockEditFrame {
+            pos,
+            new_state_key: "zc:glowstone".to_owned(),
+        }],
+    })
+    .unwrap();
+
+    let bytes = rec.finish().unwrap();
+    let replay = Replay::load(&bytes, &reg).unwrap();
+    let st = replay.seek(0).unwrap();
+    assert_eq!(st.world.get_block(pos), builtin::AIR);
+    assert_eq!(st.player, p0_frame);
+    assert_eq!(st.entities.len(), 1);
+    assert_eq!(st.entities[0].id, 42);
+    assert_eq!(st.entities[0].hurt_flash, 5);
+}
+
+#[test]
+fn hostile_checkpoint_seek_time_bomb_rejected_at_load() {
+    let reg = Registry::builtin();
+    let world = make_base_world(&reg);
+    let p = PlayerFrame {
+        feet: [0.0, 2.0, 0.0],
+        yaw: 0.0,
+        pitch: 0.0,
+        fly: false,
+        selected_slot: 0,
+        health: 20.0,
+    };
+    let meta = SaveMetadata {
+        seed: 1,
+        day_ticks: 0,
+        game_tick: 0,
+        player: make_player_save(&p),
+    };
+    let valid_cp = save_world(&world, &reg, &meta, &[], &[]).unwrap();
+
+    // Parse valid_cp's sections and corrupt CHUNKS with garbage after chunk_count=1
+    // (still >= MIN_CHUNK_BYTES = 24 bytes so zc_save::inspect_header passes!).
+    let mut hostile_cp = Vec::new();
+    hostile_cp.extend_from_slice(&zc_save::MAGIC);
+    hostile_cp.extend_from_slice(&zc_save::FORMAT_VERSION.to_le_bytes());
+
+    let mut pos = 12usize;
+    while pos < valid_cp.len() {
+        let tag = u32::from_le_bytes(valid_cp[pos..pos + 4].try_into().unwrap());
+        let len = u64::from_le_bytes(valid_cp[pos + 4..pos + 12].try_into().unwrap()) as usize;
+        let payload = &valid_cp[pos + 12..pos + 12 + len];
+        pos += 16 + len;
+
+        if tag == zc_save::SECTION_TAG_CHUNKS {
+            // chunk_count = 1, chunk (0,0), 16 empty flags where section 0 is non-empty (0),
+            // palette_len = 0 -> EmptyPalette! Passes inspect_header, fails load_world.
+            let mut bad_chunks = Vec::new();
+            bad_chunks.extend_from_slice(&1u32.to_le_bytes());
+            bad_chunks.extend_from_slice(&0i32.to_le_bytes());
+            bad_chunks.extend_from_slice(&0i32.to_le_bytes());
+            bad_chunks.push(0u8); // section 0 non-empty
+            bad_chunks.extend_from_slice(&0u32.to_le_bytes()); // empty palette!
+            bad_chunks.extend_from_slice(&[1u8; 15]); // sections 1..16 empty
+            hostile_cp.extend_from_slice(&build_section(tag, &bad_chunks));
+        } else {
+            hostile_cp.extend_from_slice(&build_section(tag, payload));
+        }
+    }
+
+    // Confirm inspect_header alone would have passed this bomb!
+    assert!(zc_save::inspect_header(&hostile_cp).is_ok());
+
+    // Build a valid ZCREP001 wrapping hostile_cp.
+    let mut replay_bytes = Vec::new();
+    replay_bytes.extend_from_slice(&MAGIC);
+    replay_bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    let mut hdr = Vec::new();
+    hdr.extend_from_slice(&600u64.to_le_bytes());
+    hdr.extend_from_slice(&0u64.to_le_bytes());
+    replay_bytes.extend_from_slice(&build_section(SECTION_TAG_HEADER, &hdr));
+
+    let mut cp_sec = Vec::new();
+    cp_sec.extend_from_slice(&1u32.to_le_bytes());
+    cp_sec.extend_from_slice(&0u64.to_le_bytes());
+    cp_sec.extend_from_slice(&(hostile_cp.len() as u64).to_le_bytes());
+    cp_sec.extend_from_slice(&hostile_cp);
+    replay_bytes.extend_from_slice(&build_section(SECTION_TAG_CHECKPOINTS, &cp_sec));
+    replay_bytes.extend_from_slice(&build_section(SECTION_TAG_FRAMES, &[0u8; 12]));
+
+    assert!(matches!(
+        Replay::load(&replay_bytes, &reg),
+        Err(ReplayError::CheckpointSaveError {
+            tick: 0,
+            source: zc_save::SaveError::EmptyPalette
+        })
+    ));
+}
+
+#[test]
+fn load_with_smaller_registry_rejected_at_load_for_checkpoint_blocks() {
+    let full_reg = Registry::builtin();
+    let world = make_base_world(&full_reg);
+    let p = PlayerFrame {
+        feet: [0.0, 2.0, 0.0],
+        yaw: 0.0,
+        pitch: 0.0,
+        fly: false,
+        selected_slot: 0,
+        health: 20.0,
+    };
+    let meta = SaveMetadata {
+        seed: 1,
+        day_ticks: 0,
+        game_tick: 0,
+        player: make_player_save(&p),
+    };
+    let cp = save_world(&world, &full_reg, &meta, &[], &[]).unwrap();
+    let mut rec = Recorder::new(600);
+    rec.push_checkpoint(0, cp).unwrap();
+    let bytes = rec.finish().unwrap();
+
+    // Air-only registry lacks zc:stone / zc:grass_block present in checkpoint 0.
+    let small_reg = Registry::builder().build();
+    assert!(matches!(
+        Replay::load(&bytes, &small_reg),
+        Err(ReplayError::CheckpointSaveError {
+            tick: 0,
+            source: zc_save::SaveError::UnknownBlockKey { .. }
+        })
+    ));
+}
+
+#[test]
+fn recorder_push_checkpoint_rejects_invalid_save_bytes() {
+    let mut rec = Recorder::new(600);
+    assert_eq!(
+        rec.push_checkpoint(0, Vec::new()),
+        Err(ReplayError::EmptyCheckpointPayload { tick: 0 })
+    );
+    assert!(matches!(
+        rec.push_checkpoint(0, vec![0xDE, 0xAD, 0xBE, 0xEF]),
+        Err(ReplayError::CheckpointSaveError { tick: 0, .. })
+    ));
+}
+
+#[test]
+fn camera_wrap_angle_half_open_and_extreme_values() {
+    // Regression: (-PI - 1e-16) previously wrapped to +PI due to rem_euclid rounding up to TAU.
+    for angle in [-PI - 1e-16, -PI - 1e-17, -PI, PI, 3.0 * PI, -3.0 * PI] {
+        let w = wrap_angle_rad(angle);
+        assert!(
+            (-PI..PI).contains(&w),
+            "wrap_angle_rad({angle}) = {w} outside [-pi, pi)"
+        );
+    }
+    assert!(!wrap_angle_rad(-0.0).is_sign_negative());
+    assert_eq!(wrap_angle_rad(f64::NAN), 0.0);
+    assert_eq!(wrap_angle_rad(f64::INFINITY), 0.0);
+    assert_eq!(wrap_angle_rad(f64::NEG_INFINITY), 0.0);
+
+    // Extreme angle delta must not overflow to NaN.
+    let d = shortest_angle_delta(-1e308, 1e308);
+    assert!(d.is_finite() && (-PI..PI).contains(&d));
+    assert_eq!(shortest_angle_delta(f64::NAN, 1.0), 0.0);
+
+    // Catmull-Rom exact endpoints even with extreme finite values.
+    assert_eq!(catmull_rom_f64(1e308, 42.0, 99.0, -1e308, 0.0), 42.0);
+    assert_eq!(catmull_rom_f64(1e308, 42.0, 99.0, -1e308, 1.0), 99.0);
+
+    // Track with huge finite yaw/roll stays finite and within [-pi, pi).
+    let track = CameraTrack::from_keyframes(&[
+        CameraKeyframe {
+            tick: 0,
+            pos: [0.0, 0.0, 0.0],
+            yaw: -1e308,
+            pitch: 0.0,
+            roll: 1e308,
+            fov_deg: 70.0,
+        },
+        CameraKeyframe {
+            tick: 10,
+            pos: [10.0, 0.0, 0.0],
+            yaw: 1e308,
+            pitch: 0.0,
+            roll: -1e308,
+            fov_deg: 70.0,
+        },
+    ])
+    .unwrap();
+    let mid = track.sample(5.0).unwrap();
+    assert!(mid.yaw.is_finite() && (-PI..PI).contains(&mid.yaw));
+    assert!(mid.roll.is_finite() && (-PI..PI).contains(&mid.roll));
+
+    // Non-finite keyframe fields rejected.
+    let mut t = CameraTrack::new();
+    assert_eq!(
+        t.push(CameraKeyframe {
+            tick: 0,
+            pos: [f64::NAN, 0.0, 0.0],
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 70.0,
+        }),
+        Err(ReplayError::NonFiniteFloat {
+            field: "camera.pos"
+        })
+    );
+}
+
+#[test]
+fn time_remap_negative_zero_and_fp_monotonicity() {
+    let id = TimeRemap::identity();
+    let z = id.sample(-0.0);
+    assert_eq!(z, 0.0);
+    assert!(!z.is_sign_negative());
+    assert_eq!(id.sample(f64::INFINITY), 0.0);
+    assert_eq!(id.sample(f64::NEG_INFINITY), 0.0);
+
+    let remap = TimeRemap::new(vec![
+        TimeRemapPoint {
+            replay_tick: 0.0,
+            source_tick: 0.0,
+        },
+        TimeRemapPoint {
+            replay_tick: 3.0,
+            source_tick: 7.0,
+        },
+        TimeRemapPoint {
+            replay_tick: 10.0,
+            source_tick: 7.0,
+        },
+        TimeRemapPoint {
+            replay_tick: 100.0,
+            source_tick: 1e12,
+        },
+    ])
+    .unwrap();
+
+    let mut prev = 0.0f64;
+    for i in 0..=1000 {
+        let t = f64::from(i) * 0.11;
+        let s = remap.sample(t);
+        assert!(s.is_finite(), "non-finite sample at {t}");
+        assert!(s >= prev, "non-monotonic sample: {s} < {prev} at t={t}");
+        prev = s;
+    }
+}
+
+#[test]
+fn parser_reordered_sections_empty_optionals_and_field_rejections() {
+    let reg = Registry::builtin();
+    let world = make_base_world(&reg);
+    let p = PlayerFrame {
+        feet: [0.0, 2.0, 0.0],
+        yaw: 0.0,
+        pitch: 0.0,
+        fly: false,
+        selected_slot: 0,
+        health: 20.0,
+    };
+    let meta = SaveMetadata {
+        seed: 1,
+        day_ticks: 0,
+        game_tick: 0,
+        player: make_player_save(&p),
+    };
+    let cp = save_world(&world, &reg, &meta, &[], &[]).unwrap();
+
+    // 1. Reordered sections (FRAMES, CHECKPOINTS, HEADER) + explicit empty optional sections
+    let mut hdr = Vec::new();
+    hdr.extend_from_slice(&600u64.to_le_bytes());
+    hdr.extend_from_slice(&0u64.to_le_bytes());
+    let mut cp_sec = Vec::new();
+    cp_sec.extend_from_slice(&1u32.to_le_bytes());
+    cp_sec.extend_from_slice(&0u64.to_le_bytes());
+    cp_sec.extend_from_slice(&(cp.len() as u64).to_le_bytes());
+    cp_sec.extend_from_slice(&cp);
+
+    let mut reordered = Vec::new();
+    reordered.extend_from_slice(&MAGIC);
+    reordered.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    reordered.extend_from_slice(&build_section(SECTION_TAG_FRAMES, &[0u8; 12]));
+    reordered.extend_from_slice(&build_section(SECTION_TAG_CHECKPOINTS, &cp_sec));
+    reordered.extend_from_slice(&build_section(SECTION_TAG_HEADER, &hdr));
+    reordered.extend_from_slice(&build_section(
+        SECTION_TAG_CAMERA_TRACK,
+        &0u32.to_le_bytes(),
+    ));
+    reordered.extend_from_slice(&build_section(SECTION_TAG_TIME_REMAP, &0u32.to_le_bytes()));
+
+    let rep = Replay::load(&reordered, &reg).unwrap();
+    assert_eq!(rep.camera_track().map(CameraTrack::len), Some(0));
+    assert_eq!(rep.time_remap().map(TimeRemap::len), Some(0));
+
+    // 2. Recorder field rejections: NaN health, negative health, invalid slot, duplicate entity ID, bad key
+    let mut rec = Recorder::new(600);
+    rec.push_checkpoint(0, cp).unwrap();
+
+    let mut bad_p = p.clone();
+    bad_p.health = f32::NAN;
+    assert_eq!(
+        rec.push_frame(ReplayFrame {
+            tick: 1,
+            day_ticks: 1,
+            player: bad_p,
+            entities: Vec::new(),
+            edits: Vec::new(),
+        }),
+        Err(ReplayError::NonFiniteFloat {
+            field: "player.health"
+        })
+    );
+
+    let mut neg_p = p.clone();
+    neg_p.health = -0.1;
+    assert_eq!(
+        rec.push_frame(ReplayFrame {
+            tick: 1,
+            day_ticks: 1,
+            player: neg_p,
+            entities: Vec::new(),
+            edits: Vec::new(),
+        }),
+        Err(ReplayError::NegativeValue {
+            field: "player.health"
+        })
+    );
+
+    let mut bad_slot = p.clone();
+    bad_slot.selected_slot = 9;
+    assert_eq!(
+        rec.push_frame(ReplayFrame {
+            tick: 1,
+            day_ticks: 1,
+            player: bad_slot,
+            entities: Vec::new(),
+            edits: Vec::new(),
+        }),
+        Err(ReplayError::InvalidSelectedSlot { slot: 9 })
+    );
+
+    assert_eq!(
+        rec.push_frame(ReplayFrame {
+            tick: 1,
+            day_ticks: 1,
+            player: p.clone(),
+            entities: vec![
+                EntityFrame {
+                    id: 5,
+                    kind_key: "zc:pig".to_owned(),
+                    feet: [0.0, 2.0, 0.0],
+                    yaw: 0.0,
+                    health: 10.0,
+                    hurt_flash: 0,
+                },
+                EntityFrame {
+                    id: 5,
+                    kind_key: "zc:pig".to_owned(),
+                    feet: [1.0, 2.0, 0.0],
+                    yaw: 0.0,
+                    health: 10.0,
+                    hurt_flash: 0,
+                },
+            ],
+            edits: Vec::new(),
+        }),
+        Err(ReplayError::EntitiesNotSorted {
+            previous_id: 5,
+            got_id: 5
+        })
+    );
+
+    assert_eq!(
+        rec.push_frame(ReplayFrame {
+            tick: 1,
+            day_ticks: 1,
+            player: p,
+            entities: Vec::new(),
+            edits: vec![BlockEditFrame {
+                pos: BlockPos::new(0, 2, 0),
+                new_state_key: "ZC:Stone".to_owned(),
+            }],
+        }),
+        Err(ReplayError::InvalidKey {
+            field: "edit.new_state_key",
+            key: "ZC:Stone".to_owned(),
+        })
+    );
+
+    // 3. Unused palette entry rejected on Replay::load
+    let mut unused_pal = Vec::new();
+    unused_pal.extend_from_slice(&MAGIC);
+    unused_pal.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    unused_pal.extend_from_slice(&build_section(SECTION_TAG_HEADER, &hdr));
+    unused_pal.extend_from_slice(&build_section(SECTION_TAG_CHECKPOINTS, &cp_sec));
+    let mut frames_unused = Vec::new();
+    frames_unused.extend_from_slice(&0u32.to_le_bytes()); // entity palette len 0
+    frames_unused.extend_from_slice(&1u32.to_le_bytes()); // block palette len 1
+    let key = b"zc:stone";
+    frames_unused.extend_from_slice(&(key.len() as u32).to_le_bytes());
+    frames_unused.extend_from_slice(key);
+    frames_unused.extend_from_slice(&0u32.to_le_bytes()); // frame_count 0 -> palette entry 0 unused!
+    unused_pal.extend_from_slice(&build_section(SECTION_TAG_FRAMES, &frames_unused));
+    assert_eq!(
+        Replay::load(&unused_pal, &reg).unwrap_err(),
+        ReplayError::UnusedPaletteEntry {
+            field: "block_key_palette",
+            index: 0,
+        }
+    );
+}

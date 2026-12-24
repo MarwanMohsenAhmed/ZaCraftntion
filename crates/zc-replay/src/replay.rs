@@ -24,12 +24,13 @@ impl Replay {
     /// Parses and validates a `ZCREP001` v1 byte slice against `registry`.
     ///
     /// Validates all section framing, IEEE CRC32 checksums, caps, monotonic ticks,
-    /// `zc-save` checkpoint headers, and resolves every block edit registry key up front.
+    /// complete `zc-save` checkpoint payloads against `registry`, and resolves every
+    /// block edit registry key up front.
     ///
     /// # Errors
     ///
     /// Returns a typed `ReplayError` if framing, checksums, caps, monotonicity, checkpoint
-    /// headers, or registry key lookups fail.
+    /// payloads, or registry key lookups fail.
     pub fn load(bytes: &[u8], registry: &Registry) -> Result<Self, ReplayError> {
         let decoded = decode_replay(bytes, registry)?;
         Ok(Self {
@@ -95,8 +96,8 @@ impl Replay {
     ///    `zc_save::load_world`.
     /// 3. Applies all block edits from frames in the half-open interval `(C.tick, tick]`
     ///    in ascending tick order and preserved caller edit order.
-    /// 4. Takes `player`, `entities`, and `day_ticks` from the latest frame with `frame.tick <= tick`
-    ///    (falling back to the checkpoint's `meta` and `entities` if no frame exists `<= tick`).
+    /// 4. Takes `player`, `entities`, and `day_ticks` from the latest frame in `[C.tick, tick]`
+    ///    (falling back to the checkpoint's `meta` and `entities` if no frame exists in `[C.tick, tick]`).
     ///
     /// # Errors
     ///
@@ -139,39 +140,40 @@ impl Replay {
             }
         }
 
-        // Player, entities, and day_ticks come from the latest frame <= tick (if any).
-        let (player, entities, day_ticks) = if end_frame > 0 {
-            let latest = &self.frames[end_frame - 1];
-            let mut ents = Vec::with_capacity(latest.entities.len());
-            for e in &latest.entities {
-                ents.push(EntityFrame {
-                    id: e.id,
-                    kind_key: self.entity_kind_palette[e.kind_idx as usize].clone(),
-                    feet: e.feet,
-                    yaw: e.yaw,
-                    health: e.health,
-                    hurt_flash: e.hurt_flash,
-                });
-            }
-            (latest.player.clone(), ents, latest.day_ticks)
-        } else {
-            let mut ents = Vec::with_capacity(loaded.entities.len());
-            for (idx, e) in loaded.entities.iter().enumerate() {
-                ents.push(EntityFrame {
-                    id: (idx as u64) + 1,
-                    kind_key: e.kind_key.clone(),
-                    feet: e.feet,
-                    yaw: e.yaw,
-                    health: e.health,
-                    hurt_flash: 0,
-                });
-            }
-            (
-                PlayerFrame::from_player_save(&meta.player),
-                ents,
-                meta.day_ticks,
-            )
-        };
+        // Player, entities, and day_ticks come from the latest frame in [cp.tick, tick] (if any).
+        let (player, entities, day_ticks) =
+            if end_frame > 0 && self.frames[end_frame - 1].tick >= cp.tick {
+                let latest = &self.frames[end_frame - 1];
+                let mut ents = Vec::with_capacity(latest.entities.len());
+                for e in &latest.entities {
+                    ents.push(EntityFrame {
+                        id: e.id,
+                        kind_key: self.entity_kind_palette[e.kind_idx as usize].clone(),
+                        feet: e.feet,
+                        yaw: e.yaw,
+                        health: e.health,
+                        hurt_flash: e.hurt_flash,
+                    });
+                }
+                (latest.player.clone(), ents, latest.day_ticks)
+            } else {
+                let mut ents = Vec::with_capacity(loaded.entities.len());
+                for (idx, e) in loaded.entities.iter().enumerate() {
+                    ents.push(EntityFrame {
+                        id: (idx as u64) + 1,
+                        kind_key: e.kind_key.clone(),
+                        feet: e.feet,
+                        yaw: e.yaw,
+                        health: e.health,
+                        hurt_flash: 0,
+                    });
+                }
+                (
+                    PlayerFrame::from_player_save(&meta.player),
+                    ents,
+                    meta.day_ticks,
+                )
+            };
 
         Ok(ReplayState {
             world,

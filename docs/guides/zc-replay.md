@@ -22,7 +22,7 @@
 - Internal crate dependencies:
   - `zc-registry` — `BlockStateId`, `Registry` (registry-key resolution for block edit palettes and checkpoint loading).
   - `zc-world` — `BlockPos`, `World` (applying block edits during `seek`).
-  - `zc-save` — `SaveError`, `SaveMetadata`, `PlayerSave`, `HOTBAR_SLOTS`, `inspect_header`, `load_world` (checkpoint header validation on `load` and world reconstruction on `seek`).
+  - `zc-save` — `SaveError`, `SaveMetadata`, `PlayerSave`, `HOTBAR_SLOTS`, `inspect_header`, `load_world` (checkpoint header validation on `Recorder::push_checkpoint`, full checkpoint validation against `Registry` on `Replay::load`, and world reconstruction on `seek`).
 - External crate dependencies: **none** (`std` only, including tests and benchmark example).
 - Edition & portability: Rust edition `2021` (no `let`-chains), no OS, filesystem, thread, wall-clock, or GPU dependencies; `wasm32`-ready (pure `&[u8]` / `Vec<u8>` API).
 - Safety: `#![forbid(unsafe_code)]` is enforced directly in `src/lib.rs`.
@@ -36,16 +36,16 @@ Given checkpoints at strictly increasing ticks $c_0 = 0 < c_1 < \dots < c_{k-1}$
   1. If $t > \text{duration\_ticks}$, returns `Err(ReplayError::TickOutOfRange { tick: t, duration_ticks })`.
   2. Selects the latest checkpoint $C$ with $C.\text{tick} \le t$ (guaranteed to exist since $c_0 = 0$).
   3. Decodes $C.\text{save\_bytes}$ via `zc_save::load_world(&C.save_bytes, &registry)` yielding `world`, `meta`, and checkpoint `entities`.
-  4. For every delta frame $F$ with $C.\text{tick} < F.\text{tick} \le t$ (half-open interval $(C.\text{tick}, t]$ in ascending tick order), applies each block edit in `F.edits` in exact caller order via `world.set_block(edit.pos, resolved_state_id, &registry)`. Edits recorded at $F.\text{tick} == C.\text{tick}$ are **not** re-applied because the checkpoint snapshot at $C.\text{tick}$ already captures world state at $C.\text{tick}$; the first frame of a checkpoint tick may carry an empty edit list.
-  5. Selects the latest frame $F_{\text{latest}}$ with $F_{\text{latest}}.\text{tick} \le t$:
+  4. For every delta frame $F$ with $C.\text{tick} < F.\text{tick} \le t$ (half-open interval $(C.\text{tick}, t]$ in ascending tick order), applies each block edit in `F.edits` in exact caller order via `world.set_block(edit.pos, resolved_state_id, &registry)`. Edits recorded at $F.\text{tick} == C.\text{tick}$ are **never** applied by `seek` (because the checkpoint snapshot at $C.\text{tick}$ already captures world state at $C.\text{tick}$), though their keys are still validated in the block palette on `load`; recorders should emit empty `edits` on checkpoint ticks.
+  5. Selects the latest frame $F_{\text{latest}}$ in the closed interval $[C.\text{tick}, t]$ (i.e. $C.\text{tick} \le F_{\text{latest}}.\text{tick} \le t$):
      - If $F_{\text{latest}}$ exists: `player`, `entities`, and `day_ticks` come from $F_{\text{latest}}$.
-     - If no frame exists with $\text{tick} \le t$ (e.g., checkpoint-only replay or gap before first frame): `player = PlayerFrame::from_player_save(&meta.player)`, `day_ticks = meta.day_ticks`, and `entities` are synthesized from checkpoint `loaded.entities` with sequential 1-based IDs (`1, 2, ...`) and `hurt_flash = 0`.
-  6. Returns `ReplayState { world, meta, player, entities, day_ticks, tick: t }`.
+     - If no frame exists in $[C.\text{tick}, t]$ (e.g., checkpoint-only replay, gap before first frame, or frame gap across a checkpoint boundary): `player = PlayerFrame::from_player_save(&meta.player)`, `day_ticks = meta.day_ticks`, and `entities` are synthesized from checkpoint `loaded.entities` with sequential 1-based IDs (`1, 2, ...`) and `hurt_flash = 0`.
+  6. Returns `ReplayState { world, meta, player, entities, day_ticks, tick: t }`, where `meta` is the selected checkpoint's `SaveMetadata` at `C.tick`.
 - **Lighting & `world_hash()` note:** Inherited from `zc-save`: `load_world` produces uniform `0` sky/block light and recomputed heightmaps. Seeking reproduces the exact `world_hash()` of an unlit (or light-cleared) recorded world; lit worlds require identical relighting via `zc-lighting` after `seek`.
 
 ### 3.2 Determinism
 Identical recorder inputs always produce byte-for-byte identical `.zcrep` files:
-- Sections are emitted in canonical tag order: `1 (HEADER)`, `2 (CHECKPOINTS)`, `3 (FRAMES)`, optional `4 (CAMERA_TRACK)` (omitted if absent or empty), optional `5 (TIME_REMAP)` (omitted if absent or empty).
+- Sections are emitted in canonical tag order: `1 (HEADER)`, `2 (CHECKPOINTS)`, `3 (FRAMES)`, optional `4 (CAMERA_TRACK)` (omitted if absent or empty), optional `5 (TIME_REMAP)` (omitted if absent or empty). The decoder accepts sections in any order, rejects duplicates of known tags `1..=5`, and skips unknown tags (`0` or `>= 6`).
 - Entity-kind and block-key palettes in `FRAMES` are ordered strictly by **first occurrence** in ascending frame order.
 - Entities within every frame are strictly sorted by ascending `id` (enforced on both `Recorder::push_frame` and `Replay::load`).
 - Block edits within every frame preserve exact caller order.
@@ -62,9 +62,10 @@ Let a `CameraTrack` hold $n$ keyframes sorted strictly by ascending `tick` (dupl
   $$P(u) = \frac{1}{2}\Big[(2P_1) + (-P_0 + P_2)u + (2P_0 - 5P_1 + 4P_2 - P_3)u^2 + (-P_0 + 3P_1 - 3P_2 + P_3)u^3\Big]$$
   At $u = 0.5$: $P(0.5) = \frac{1}{16}(-P_0 + 9P_1 + 9P_2 - P_3)$.
 - **Yaw & Roll (Wrap-aware shortest-arc interpolation):**
-  $$\mathrm{wrap}(a) = ((a + \pi) \bmod 2\pi + 2\pi) \bmod 2\pi - \pi \in [-\pi, \pi)$$
-  $$\Delta(\alpha, \beta) = \mathrm{wrap}(\beta - \alpha)$$
-  $$\theta(u) = \mathrm{wrap}\big(\theta_1 + \Delta(\theta_1, \theta_2)\,u\big)$$
+  $$\mathrm{wrap}(a) \in [-\pi, \pi)$$
+  (Values that round up to $+\pi$ under IEEE-754 `rem_euclid` are folded to $-\pi$; non-finite inputs return `0.0`.)
+  $$\Delta(\alpha, \beta) = \mathrm{wrap}(\mathrm{wrap}(\beta) - \mathrm{wrap}(\alpha))$$
+  $$\theta(u) = \mathrm{wrap}\big(\mathrm{wrap}(\theta_1) + \Delta(\mathrm{wrap}(\theta_1), \theta_2)\,u\big)$$
 - **Pitch & FOV (Linear, clamped):**
   $$\mathrm{pitch}(u) = \mathrm{clamp}\big(\mathrm{clamp}(\mathrm{pitch}_1) + (\mathrm{clamp}(\mathrm{pitch}_2) - \mathrm{clamp}(\mathrm{pitch}_1))\,u,\; -\tfrac{\pi}{2},\; +\tfrac{\pi}{2}\big)$$
   $$\mathrm{fov\_deg}(u) = \mathrm{clamp}\big(\mathrm{clamp}(\mathrm{fov}_1) + (\mathrm{clamp}(\mathrm{fov}_2) - \mathrm{clamp}(\mathrm{fov}_1))\,u,\; 30.0,\; 110.0\big)$$
@@ -361,7 +362,7 @@ Each section frame:
 | `crc32` | `4` | `u32 LE` | IEEE CRC32 over `tag (4 B LE) \|\| length (8 B LE) \|\| payload` |
 
 ### 5.3 Section `1`: `HEADER` (Required, 16 B)
-1. `checkpoint_interval: u64 LE` (`>= 1`).
+1. `checkpoint_interval: u64 LE` (`>= 1`; nominal cadence metadata — actual checkpoint ticks only need to start at `0` and be strictly increasing).
 2. `duration_ticks: u64 LE` (must equal `max(last_checkpoint_tick, last_frame_tick_or_0)`).
 
 ### 5.4 Section `2`: `CHECKPOINTS` (Required)
@@ -369,11 +370,11 @@ Each section frame:
 2. `count` records (first `tick == 0`, strictly increasing `tick`):
    - `tick: u64 LE`
    - `byte_len: u64 LE` (`1 <= byte_len <= MAX_SECTION_BYTES`)
-   - `save_bytes: [u8; byte_len]` — opaque `ZCSAVE01` payload (header/CRC validated on `Replay::load` via `zc_save::inspect_header`).
+   - `save_bytes: [u8; byte_len]` — opaque `ZCSAVE01` payload (header validated on `Recorder::push_checkpoint` via `zc_save::inspect_header`; fully decoded and validated against `Registry` on `Replay::load` via `zc_save::load_world`, dropping each world immediately so peak RAM remains O(1 checkpoint)).
 
 ### 5.5 Section `3`: `FRAMES` (Required)
-1. `entity_kind_palette_len: u32 LE` (`<= 4_096`; count × 7 B guard) + `entity_kind_palette: [key]` (unique, all used, canonical first-occurrence order).
-2. `block_key_palette_len: u32 LE` (`<= 65_536`; count × 7 B guard) + `block_key_palette: [key]` (unique, all used, canonical first-occurrence order; resolved via `Registry::id_by_key` on `Replay::load`).
+1. `entity_kind_palette_len: u32 LE` (`<= 4_096`; count × 7 B guard) + `entity_kind_palette: [key]` (encoder emits canonical first-occurrence order; decoder enforces valid key syntax, uniqueness, bounds, and zero unused entries).
+2. `block_key_palette_len: u32 LE` (`<= 65_536`; count × 7 B guard) + `block_key_palette: [key]` (encoder emits canonical first-occurrence order; decoder enforces valid key syntax, uniqueness, bounds, zero unused entries, and `Registry::id_by_key` resolution).
 3. `frame_count: u32 LE` (`<= 2_000_000`; count × 50 B guard) + `frame_count` frames (strictly increasing `tick`):
    - `tick: varint_u64`
    - `day_ticks: varint_u64`
@@ -384,40 +385,49 @@ Each section frame:
      - `pos_x (i32 LE)`, `pos_y (i32 LE)`, `pos_z (i32 LE)`, `state_idx: varint_u32`
 
 ### 5.6 Section `4`: `CAMERA_TRACK` (Optional)
-1. `count: u32 LE` (`<= 65_536`; count × 64 B guard).
+1. `count: u32 LE` (`<= 65_536`; count × 64 B guard). Encoder omits section `4` when absent or empty; decoder accepts an explicit `count == 0` section as `Some(CameraTrack::new())`.
 2. `count` keyframes (strictly increasing `tick`): `tick (u64 LE)`, `pos (3 × f64)`, `yaw (f64)`, `pitch (f64)`, `roll (f64)`, `fov_deg (f64)`.
 
 ### 5.7 Section `5`: `TIME_REMAP` (Optional)
-1. `count: u32 LE` (`<= 65_536`; count × 16 B guard).
+1. `count: u32 LE` (`<= 65_536`; count × 16 B guard). Encoder omits section `5` when absent or empty; decoder accepts an explicit `count == 0` section as `Some(TimeRemap::identity())`.
 2. `count` points (`replay_tick` strictly increasing `>= 0.0`, `source_tick` non-decreasing `>= 0.0`): `replay_tick (f64)`, `source_tick (f64)`.
 
 ## 6. Errors and Edge Cases
 
 - Every malformed wire byte, cap overflow, unknown registry key, non-monotonic tick, unsorted entity list, or out-of-range seek returns a typed `ReplayError`.
-- `Replay::load` validates checkpoint headers via `zc_save::inspect_header` without decoding all checkpoint worlds into RAM, keeping load memory compact while failing fast on corrupted checkpoints.
+- `Replay::load` validates every checkpoint payload completely against `registry` via `zc_save::load_world` (dropping each decoded `LoadedSave` immediately so peak RAM remains O(1 checkpoint)), eliminating seek-time checkpoint bombs and smaller-registry surprises during playback or export.
+- `Recorder::push_checkpoint` validates `ZCSAVE01` framing/headers via `zc_save::inspect_header` so malformed checkpoint bytes are rejected at record time.
 - `Replay::seek` pre-resolved `BlockStateId`s avoid string/hash lookups during 599-delta replay playback.
 
 ## 7. Testing
 
-Total test suite: **14 tests** (`4` unit tests + `9` integration tests in `crates/zc-replay/tests/replay_tests.rs` + `1` crate doc-test in `src/lib.rs`), verified against labelled `zc-registry`/`zc-world`/`zc-save` test doubles:
+Total test suite: **22 tests** (`4` unit tests + `17` integration tests in `crates/zc-replay/tests/replay_tests.rs` + `1` crate doc-test in `src/lib.rs`), verified against the real workspace `zc-registry`, `zc-world`, and `zc-save` crates:
 - Unit tests: IEEE CRC32 check vectors; `varint_u32` / `varint_u64` boundary roundtrips; non-canonical and overflow varint rejections.
 - Integration tests:
   - `scripted_session_1300_ticks_exact_seek_and_boundaries` — 1301-tick session (fluids + redstone + slabs + moving player + 3 entities + checkpoints at 0/600/1200), exact `world_hash()` and player/entity equality every 37th tick + all boundaries.
   - `frame_tick_gaps_caller_edit_order_and_checkpoint_only_fallback` — frame gaps, multi-edit caller order on same cell, checkpoint-only fallback.
+  - `seek_frame_gap_across_checkpoint_uses_checkpoint_state_not_stale_frame` — verifies frame gaps across checkpoint boundaries fall back to the checkpoint's player/entities/day_ticks rather than a stale pre-checkpoint frame.
+  - `seek_excludes_edits_at_checkpoint_tick_but_uses_frame_player_and_entities` — verifies checkpoint-tick edits are not re-applied while same-tick frame player/entities/day_ticks are preserved.
+  - `hostile_checkpoint_seek_time_bomb_rejected_at_load` — verifies malformed inner `ZCSAVE01` chunk payloads (that pass `inspect_header`) fail immediately on `Replay::load`.
+  - `load_with_smaller_registry_rejected_at_load_for_checkpoint_blocks` — verifies `Replay::load` with a smaller `Registry` fails immediately on missing checkpoint block keys.
+  - `recorder_push_checkpoint_rejects_invalid_save_bytes` — verifies `Recorder::push_checkpoint` rejects non-`ZCSAVE01` payloads at record time.
   - `determinism_and_negative_zero_canonicalization` — byte-for-byte determinism including `-0.0` canonicalization.
   - `optional_sections_camera_remap_and_unknown_section_skip` — camera track + time remap roundtrip + forward-compatible unknown section skip.
   - `recorder_validation_rejections` — missing tick-0 checkpoint, interval 0, non-monotonic checkpoints/frames, unsorted entities, unknown block registry key.
   - `corruption_matrix_and_cap_rejections` — bad magic/version, exhaustive every-byte truncation, tag/payload/CRC flips, trailing data, duplicate/missing sections, all hard caps, and count×min-size bomb guard.
+  - `parser_reordered_sections_empty_optionals_and_field_rejections` — reordered sections, explicit empty optional sections, NaN/negative health, invalid hotbar slot, duplicate entity IDs, invalid keys, and unused palette entries.
   - `fuzz_10000_mutations_no_panics` — 10,000-iteration deterministic SplitMix64 mutation fuzzer with zero panics.
   - `camera_spline_endpoints_catmull_rom_wraps_clamps_and_duplicates` — empty/single track, endpoint hold, last-wins duplicates, hand-computed Catmull-Rom midpoint, `±pi` yaw/roll wrap, pitch/FOV clamps.
+  - `camera_wrap_angle_half_open_and_extreme_values` — `[-pi, pi)` half-open guarantee on `-pi - 1e-16`, non-finite safety, extreme `±1e308` angle deltas, exact Catmull-Rom endpoints, and non-finite keyframe rejections.
   - `time_remap_identity_slow_mo_and_non_monotonic_rejected` — identity, 0.5x slow-mo, freeze-frame, 2.0x fast-forward, endpoint hold, non-monotonic/negative/NaN rejections.
+  - `time_remap_negative_zero_and_fp_monotonicity` — `+0.0` normalization on `identity().sample(-0.0)`, `±inf` handling, and dense FP monotonicity verification.
 
 ### Benchmark (`crates/zc-replay/examples/bench_replay.rs`)
-Measured in `--release` on sandbox VM (`Intel(R) Xeon(R) 6985P-C`, 2 vCPU, Linux `6.12.105+ x86_64`, `rustc 1.100.1`), against labelled `zc-registry`/`zc-world`/`zc-save` test doubles:
+Measured in `--release` on sandbox VM (`rustc 1.100.1`), against the real workspace `zc-registry`, `zc-world`, and `zc-save` crates (including full `zc_save::load_world` checkpoint validation on `Replay::load`):
 - Workload: **5×5 chunks**, **1,301 ticks** (`0..=1300`), **3 entities**, **1 block edit/tick** (fluids/redstone/slabs/air), **3 checkpoints** (`0, 600, 1200`), 3 camera keyframes, 4 time remap points.
-- Encoded size: **`254,457` bytes** (**`195.59` B/tick** total: `17,222` B checkpoints = `13.24` B/tick + `237,235` B deltas/header/camera/remap = `182.35` B/tick).
-- `Replay::load` (200 iters): **`147.266 ms`** total | **`0.736 ms/op`**
-- `Replay::seek(599)` worst-case 599 deltas (200 iters): **`185.115 ms`** total | **`0.926 ms/op`**
+- Encoded size: **`249,076` bytes** (**`191.45` B/tick** total: `11,841` B checkpoints = `9.10` B/tick + `237,235` B deltas/header/camera/remap = `182.35` B/tick).
+- `Replay::load` (200 iters): **`226.307 ms`** total | **`1.132 ms/op`**
+- `Replay::seek(599)` worst-case 599 deltas (200 iters): **`121.317 ms`** total | **`0.607 ms/op`**
 
 ## 8. Known Limits and Extension Points
 

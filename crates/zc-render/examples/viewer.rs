@@ -123,6 +123,10 @@ struct ViewerApp {
     playback_entities: Vec<EntityFrame>,
     /// Save bytes of the live world captured before playback.
     pre_playback_save: Option<Vec<u8>>,
+    /// Command edits made outside sim ticks, recorded next frame.
+    pending_replay_edits: Vec<BlockEditFrame>,
+    /// Playback time accumulator (20 TPS advance).
+    playback_accum: f64,
 
     day_factor: f32,
     target_day_factor: f32,
@@ -184,6 +188,8 @@ impl ViewerApp {
             playback_playing: false,
             playback_entities: Vec::new(),
             pre_playback_save: None,
+            pending_replay_edits: Vec::new(),
+            playback_accum: 0.0,
             look_yaw: 0.35,
             look_pitch: -0.30,
             day_factor: 1.0,
@@ -267,6 +273,13 @@ impl ViewerApp {
 
     #[allow(clippy::too_many_lines)] // composition root: terrain+light+mesh+spawn
     fn build_and_upload_world(&mut self) {
+        if self.recorder.is_some() {
+            println!("[replay] Stopping recording before world rebuild.");
+            self.toggle_recording();
+        }
+        if self.playback.is_some() {
+            self.toggle_playback();
+        }
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
@@ -586,15 +599,18 @@ impl ViewerApp {
                             hurt_flash: snap.hurt_flash_ticks,
                         })
                         .collect(),
-                    edits: edits[edits_start..]
-                        .iter()
-                        .filter_map(|(pos, _old, new_state)| {
-                            self.registry.get(*new_state).map(|def| BlockEditFrame {
-                                pos: *pos,
-                                new_state_key: def.key.to_owned(),
-                            })
-                        })
-                        .collect(),
+                    edits: {
+                        let mut frame_edits = std::mem::take(&mut self.pending_replay_edits);
+                        frame_edits.extend(edits[edits_start..].iter().filter_map(
+                            |(pos, _old, new_state)| {
+                                self.registry.get(*new_state).map(|def| BlockEditFrame {
+                                    pos: *pos,
+                                    new_state_key: def.key.to_owned(),
+                                })
+                            },
+                        ));
+                        frame_edits
+                    },
                 };
                 if let Some(recorder) = self.recorder.as_mut() {
                     if let Err(err) = recorder.push_frame(frame) {
@@ -888,6 +904,10 @@ impl ViewerApp {
     /// F5: writes the world/player/commands/entities atomically
     /// (temp file + rename) to saves/world.zcsave.
     fn save_to_disk(&mut self) {
+        if self.playback.is_some() {
+            println!("[save] Exit playback (F7) before saving the live world.");
+            return;
+        }
         let (Some(_world), Some(_sim)) = (self.world.as_ref(), self.sim.as_ref()) else {
             println!("[save] No world to save yet.");
             return;
@@ -919,6 +939,13 @@ impl ViewerApp {
     /// F9: loads saves/world.zcsave, relights, remeshes, restores
     /// player/commands/entities.
     fn load_from_disk(&mut self) {
+        if self.recorder.is_some() {
+            println!("[replay] Stopping recording before load.");
+            self.toggle_recording();
+        }
+        if self.playback.is_some() {
+            self.toggle_playback();
+        }
         let path = Self::save_path();
         let bytes = match std::fs::read(&path) {
             Ok(bytes) => bytes,
@@ -1036,6 +1063,10 @@ impl ViewerApp {
 
     /// F6: start/stop recording gameplay to saves/replay.zcrep.
     fn toggle_recording(&mut self) {
+        if self.playback.is_some() {
+            println!("[replay] Exit playback (F7) before recording.");
+            return;
+        }
         if let Some(recorder) = self.recorder.take() {
             match recorder.finish() {
                 Ok(bytes) => {
@@ -1083,6 +1114,10 @@ impl ViewerApp {
                 }
             }
             println!("[replay] Playback off, live world restored.");
+            return;
+        }
+        if self.recorder.is_some() {
+            println!("[replay] Stop recording (F6) before playback.");
             return;
         }
         let path = PathBuf::from("saves").join("replay.zcrep");
@@ -1282,6 +1317,16 @@ impl ViewerApp {
                 for &(pos, _, _) in &edits {
                     for req in self.behavior.neighbor_changed(world, pos) {
                         let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                    }
+                }
+            }
+            if self.recorder.is_some() {
+                for &(pos, _old, new_state) in &edits {
+                    if let Some(def) = self.registry.get(new_state) {
+                        self.pending_replay_edits.push(BlockEditFrame {
+                            pos,
+                            new_state_key: def.key.to_owned(),
+                        });
                     }
                 }
             }
@@ -1822,8 +1867,12 @@ impl ApplicationHandler for ViewerApp {
                 if self.play_mode {
                     if self.playback.is_some() {
                         if self.playback_playing {
-                            let next = self.playback_tick + 1;
-                            self.playback_seek(next);
+                            self.playback_accum += f64::from(dt);
+                            while self.playback_accum >= 0.05 && self.playback_playing {
+                                self.playback_accum -= 0.05;
+                                let next = self.playback_tick + 1;
+                                self.playback_seek(next);
+                            }
                         }
                     } else {
                         self.step_play(f64::from(dt));

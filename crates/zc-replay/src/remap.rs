@@ -125,7 +125,7 @@ impl TimeRemap {
             return 0.0;
         }
         if self.points.is_empty() {
-            return replay_tick.max(0.0);
+            return if replay_tick <= 0.0 { 0.0 } else { replay_tick };
         }
         let n = self.points.len();
         if n == 1 || replay_tick <= self.points[0].replay_tick {
@@ -154,6 +154,7 @@ impl TimeRemap {
         } else {
             0.0
         };
-        p0.source_tick + (p1.source_tick - p0.source_tick) * u
+        (p0.source_tick + (p1.source_tick - p0.source_tick) * u)
+            .clamp(p0.source_tick, p1.source_tick)
     }
 }

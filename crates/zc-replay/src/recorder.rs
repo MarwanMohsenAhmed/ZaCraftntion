@@ -72,8 +72,8 @@ impl Recorder {
     /// # Errors
     ///
     /// Returns `ReplayError::TooManyCheckpoints`, `ReplayError::MissingTickZeroCheckpoint`,
-    /// `ReplayError::NonMonotonicCheckpointTick`, `ReplayError::EmptyCheckpointPayload`, or
-    /// `ReplayError::SectionTooLarge`.
+    /// `ReplayError::NonMonotonicCheckpointTick`, `ReplayError::EmptyCheckpointPayload`,
+    /// `ReplayError::SectionTooLarge`, or `ReplayError::CheckpointSaveError`.
     pub fn push_checkpoint(&mut self, tick: u64, save_bytes: Vec<u8>) -> Result<(), ReplayError> {
         if self.checkpoints.len() >= MAX_CHECKPOINTS {
             return Err(ReplayError::TooManyCheckpoints {
@@ -102,6 +102,8 @@ impl Recorder {
                 max: MAX_SECTION_BYTES,
             });
         }
+        zc_save::inspect_header(&save_bytes)
+            .map_err(|source| ReplayError::CheckpointSaveError { tick, source })?;
         self.checkpoints.push(CheckpointRecord { tick, save_bytes });
         Ok(())
     }

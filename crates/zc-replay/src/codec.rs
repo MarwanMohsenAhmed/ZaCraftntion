@@ -609,10 +609,12 @@ pub(crate) fn decode_replay(
         decode_header(header_payload.ok_or(ReplayError::MissingSection {
             tag: SECTION_TAG_HEADER,
         })?)?;
-    let checkpoints =
-        decode_checkpoints(checkpoints_payload.ok_or(ReplayError::MissingSection {
+    let checkpoints = decode_checkpoints(
+        checkpoints_payload.ok_or(ReplayError::MissingSection {
             tag: SECTION_TAG_CHECKPOINTS,
-        })?)?;
+        })?,
+        registry,
+    )?;
     let (entity_kind_palette, frames) = decode_frames(
         frames_payload.ok_or(ReplayError::MissingSection {
             tag: SECTION_TAG_FRAMES,
@@ -667,7 +669,10 @@ fn decode_header(payload: &[u8]) -> Result<(u64, u64), ReplayError> {
     Ok((checkpoint_interval, duration_ticks))
 }
 
-fn decode_checkpoints(payload: &[u8]) -> Result<Vec<CheckpointRecord>, ReplayError> {
+fn decode_checkpoints(
+    payload: &[u8],
+    registry: &Registry,
+) -> Result<Vec<CheckpointRecord>, ReplayError> {
     let mut r = Reader::new(payload);
     let count = r.read_u32()? as usize;
     if count == 0 {
@@ -715,7 +720,10 @@ fn decode_checkpoints(payload: &[u8]) -> Result<Vec<CheckpointRecord>, ReplayErr
             remaining: r.remaining(),
         })?;
         let save_slice = r.read_bytes(len_usize)?;
-        zc_save::inspect_header(save_slice)
+        // Fully validate each checkpoint against `registry` up front (dropping the decoded
+        // world immediately so peak RAM stays O(1 checkpoint)) to prevent seek-time bombs
+        // and smaller-registry failures during playback or export.
+        let _ = zc_save::load_world(save_slice, registry)
             .map_err(|source| ReplayError::CheckpointSaveError { tick, source })?;
 
         checkpoints.push(CheckpointRecord {

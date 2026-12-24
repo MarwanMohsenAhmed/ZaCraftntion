@@ -45,21 +45,30 @@ pub struct CameraPose {
     pub fov_deg: f64,
 }
 
-/// Wraps any finite angle in radians into `[-pi, pi)`.
+/// Wraps any finite angle in radians into `[-pi, pi)`. Returns `0.0` for non-finite inputs.
 #[must_use]
 pub fn wrap_angle_rad(angle: f64) -> f64 {
+    if !angle.is_finite() {
+        return 0.0;
+    }
     let wrapped = (angle + PI).rem_euclid(TAU) - PI;
     if wrapped == 0.0 {
         0.0
+    } else if wrapped >= PI {
+        -PI
     } else {
         wrapped
     }
 }
 
 /// Computes the signed shortest angular displacement from `from` to `to` in `[-pi, pi)`.
+/// Returns `0.0` if either input is non-finite.
 #[must_use]
 pub fn shortest_angle_delta(from: f64, to: f64) -> f64 {
-    wrap_angle_rad(to - from)
+    if !from.is_finite() || !to.is_finite() {
+        return 0.0;
+    }
+    wrap_angle_rad(wrap_angle_rad(to) - wrap_angle_rad(from))
 }
 
 /// Clamps camera pitch to `[-pi/2, +pi/2]`.
@@ -76,7 +85,14 @@ pub fn clamp_fov_deg(fov_deg: f64) -> f64 {
 
 /// Evaluates a 1D uniform Catmull-Rom spline (tension `0.5`) at `u in [0.0, 1.0]`.
 #[must_use]
+#[allow(clippy::float_cmp)] // exact endpoint short-circuit for u == 0.0 / u == 1.0
 pub fn catmull_rom_f64(p0: f64, p1: f64, p2: f64, p3: f64, u: f64) -> f64 {
+    if u == 0.0 {
+        return p1;
+    }
+    if u == 1.0 {
+        return p2;
+    }
     let u2 = u * u;
     let u3 = u2 * u;
     0.5 * ((2.0 * p1)
@@ -230,8 +246,10 @@ impl CameraTrack {
             catmull_rom_f64(k0.pos[2], k1.pos[2], k2.pos[2], k3.pos[2], u),
         ];
 
-        let yaw = wrap_angle_rad(k1.yaw + shortest_angle_delta(k1.yaw, k2.yaw) * u);
-        let roll = wrap_angle_rad(k1.roll + shortest_angle_delta(k1.roll, k2.roll) * u);
+        let y1 = wrap_angle_rad(k1.yaw);
+        let yaw = wrap_angle_rad(y1 + shortest_angle_delta(y1, k2.yaw) * u);
+        let r1 = wrap_angle_rad(k1.roll);
+        let roll = wrap_angle_rad(r1 + shortest_angle_delta(r1, k2.roll) * u);
 
         let p1 = clamp_pitch(k1.pitch);
         let p2 = clamp_pitch(k2.pitch);
