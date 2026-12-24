@@ -34,13 +34,14 @@ use zc_commands::{
     complete, execute, parse, CallerContext, CommandEffect, Gamemode, LookAngles, PermissionLevel,
     Pos3, TargetId, WorldTime,
 };
+use zc_entities::{DamageSource, EntityEvent, EntityKind, EntityStore};
 use zc_lighting::LightEngine;
 use zc_meshing::{tiles, Mesher};
 use zc_physics::Vec3 as PhysicsVec3;
 use zc_registry::{builtin, BlockStateId, Registry};
 use zc_render::{
-    load_resource_pack, Camera, CameraInput, FrameStats, HudState, ProceduralAtlas, Renderer,
-    RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
+    load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, ProceduralAtlas,
+    Renderer, RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
 };
 use zc_sim::{InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
@@ -98,6 +99,12 @@ struct ViewerApp {
     /// Stored command text per command block (block-entity stand-in
     /// until zc-save; not persisted yet).
     command_store: HashMap<zc_world::BlockPos, String>,
+    /// Mob simulation store (R8a entities).
+    entities: EntityStore,
+    /// Scratch entity events drained per tick.
+    entity_events: Vec<EntityEvent>,
+    /// Player health (zombie attacks); respawns at 20 on death.
+    player_health: f32,
     /// Day-time ticks for `/time` (0..24000; 1000 = morning).
     day_ticks: u64,
 
@@ -150,6 +157,9 @@ impl ViewerApp {
             command_input: None,
             command_edit_target: None,
             command_store: HashMap::new(),
+            entities: EntityStore::new(0x5a43_2026),
+            entity_events: Vec::new(),
+            player_health: 20.0,
             day_ticks: 1000,
             look_yaw: 0.35,
             look_pitch: -0.30,
@@ -232,6 +242,7 @@ impl ViewerApp {
         }
     }
 
+    #[allow(clippy::too_many_lines)] // composition root: terrain+light+mesh+spawn
     fn build_and_upload_world(&mut self) {
         let Some(renderer) = self.renderer.as_mut() else {
             return;
@@ -293,6 +304,23 @@ impl ViewerApp {
         self.place_held = false;
         self.pending_toggle_fly = false;
         self.pending_hotbar = None;
+        self.entities = EntityStore::new(seed ^ 0x5a43_2026);
+        self.player_health = 20.0;
+        if let Some(world_ref) = Some(&world) {
+            let center = PhysicsVec3::new(
+                f64::from(spawn.x) + 0.5,
+                f64::from(spawn.y),
+                f64::from(spawn.z) + 0.5,
+            );
+            let report =
+                self.entities
+                    .spawn_natural_around(center, 28.0, 14, world_ref, &self.registry);
+            println!(
+                "[entities] spawned {} mobs around spawn ({} attempts)",
+                report.spawned.len(),
+                report.attempts
+            );
+        }
         self.world = Some(world);
         self.camera = Camera::new(
             Vec3::new(
@@ -341,6 +369,7 @@ impl ViewerApp {
         println!("  T day/night | P screenshot.ppm | F3 stats | Esc release mouse / quit");
         println!("  / command (help, tp, time, gamemode, give, setblock, fill, seed, say)");
         println!("  U edit targeted command block (slot 7; lever slot 5, wire slot 6)");
+        println!("  Mobs spawn around you; left-click hits them; /summon pig|zombie|villager");
     }
 
     fn set_captured(&mut self, capture: bool) {
@@ -394,6 +423,7 @@ impl ViewerApp {
     /// Runs fixed 20 TPS sim ticks for this frame: player step, behavior
     /// scheduled updates (fluid flow, falling blocks) drained from the sim
     /// queue, then relight and remesh exactly the sections edits dirtied.
+    #[allow(clippy::too_many_lines)] // composition root tick wiring
     fn step_play(&mut self, frame_dt: f64) {
         let ticks = self.accumulator.advance(frame_dt);
         if ticks == 0 {
@@ -430,6 +460,41 @@ impl ViewerApp {
                 edits.push((edit.pos, edit.old_state, edit.new_state));
                 for req in self.behavior.neighbor_changed(world, edit.pos) {
                     let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                }
+            }
+            // Entities tick with the player position for zombie AI.
+            {
+                let player_feet = sim.player().feet;
+                self.entity_events.clear();
+                self.entities.tick(
+                    world,
+                    &self.registry,
+                    Some(player_feet),
+                    &mut self.entity_events,
+                );
+                for event in &self.entity_events {
+                    match event {
+                        EntityEvent::AttackPlayer { damage, .. } => {
+                            self.player_health -= damage;
+                            println!(
+                                "[entities] Zombie hit you for {damage} (health {:.0}/20)",
+                                self.player_health.max(0.0)
+                            );
+                            if self.player_health <= 0.0 {
+                                println!(
+                                    "[entities] You died! Health restored (no respawn screen yet)."
+                                );
+                                self.player_health = 20.0;
+                            }
+                        }
+                        EntityEvent::Died { kind, pos, .. } => {
+                            println!(
+                                "[entities] {kind:?} died at ({:.0}, {:.0}, {:.0})",
+                                pos.x, pos.y, pos.z
+                            );
+                        }
+                        _ => {}
+                    }
                 }
             }
             // Drain due behavior updates; cap per tick so a huge fluid
@@ -556,6 +621,87 @@ impl ViewerApp {
         }
     }
 
+    /// Left-click melee: damage the nearest mob roughly under the
+    /// crosshair within 4.5 blocks (5 HP, knockback from the eye).
+    fn attack_entity(&mut self) {
+        let Some(sim) = self.sim.as_ref() else {
+            return;
+        };
+        let eye = sim.player().eye_position();
+        let dir = sim.player().look_direction();
+        let mut best: Option<(zc_entities::EntityId, f64)> = None;
+        for snap in self.entities.snapshots() {
+            let center = PhysicsVec3::new(snap.feet.x, snap.feet.y + 0.9, snap.feet.z);
+            let to = PhysicsVec3::new(center.x - eye.x, center.y - eye.y, center.z - eye.z);
+            let dist = (to.x * to.x + to.y * to.y + to.z * to.z).sqrt();
+            if dist > 4.5 || dist < 1e-6 {
+                continue;
+            }
+            let dot = (to.x * dir.x + to.y * dir.y + to.z * dir.z) / dist;
+            if dot > 0.92 && best.is_none_or(|(_, d)| dist < d) {
+                best = Some((snap.id, dist));
+            }
+        }
+        if let Some((id, _)) = best {
+            let outcome = self
+                .entities
+                .damage(id, 5.0, DamageSource::Attack { origin: eye });
+            if let Ok(outcome) = outcome {
+                println!(
+                    "[entities] Hit mob: {:.0} HP left{}",
+                    outcome.remaining_health,
+                    if outcome.died { " (killed)" } else { "" }
+                );
+            }
+        }
+    }
+
+    /// Placeholder mob bodies: shaded boxes (body + head) per snapshot.
+    fn entity_boxes(&self) -> Vec<EntityBox> {
+        let mut boxes = Vec::new();
+        for snap in self.entities.snapshots() {
+            let (half, height, color): (f32, f32, [f32; 4]) = match snap.kind {
+                EntityKind::Pig => (0.45, 0.9, [0.95, 0.62, 0.70, 1.0]),
+                EntityKind::Zombie => (0.3, 1.95, [0.25, 0.55, 0.30, 1.0]),
+                EntityKind::Villager => (0.3, 1.95, [0.55, 0.40, 0.25, 1.0]),
+                EntityKind::ItemDrop => (0.125, 0.25, [0.9, 0.8, 0.3, 1.0]),
+            };
+            let color = if snap.hurt_flash_ticks > 0 {
+                [1.0, 0.25, 0.25, 1.0]
+            } else {
+                color
+            };
+            let (fx, fy, fz) = (snap.feet.x as f32, snap.feet.y as f32, snap.feet.z as f32);
+            boxes.push(EntityBox {
+                min: [fx - half, fy, fz - half],
+                max: [fx + half, fy + height * 0.72, fz + half],
+                color,
+            });
+            let head_half = half * 0.85;
+            let look_x = snap.yaw.sin() as f32 * half * 0.4;
+            let look_z = -snap.yaw.cos() as f32 * half * 0.4;
+            boxes.push(EntityBox {
+                min: [
+                    fx + look_x - head_half,
+                    fy + height * 0.72,
+                    fz + look_z - head_half,
+                ],
+                max: [
+                    fx + look_x + head_half,
+                    fy + height,
+                    fz + look_z + head_half,
+                ],
+                color: [
+                    (color[0] * 1.15).min(1.0),
+                    (color[1] * 1.15).min(1.0),
+                    (color[2] * 1.15).min(1.0),
+                    1.0,
+                ],
+            });
+        }
+        boxes
+    }
+
     /// Opens the command editor for the command block under the
     /// crosshair (U key); Enter saves, Esc cancels.
     fn open_command_block_editor(&mut self) {
@@ -591,6 +737,30 @@ impl ViewerApp {
     /// Runs one typed `/` command through zc-commands and applies its
     /// messages, effects, and world edits (behavior wake-ups included).
     fn run_command(&mut self, text: &str) {
+        // Viewer-level entity commands until zc-commands grows summon.
+        let body = text.trim().trim_start_matches('/');
+        if let Some(rest) = body.strip_prefix("summon") {
+            let kind = match rest.trim() {
+                "pig" => Some(EntityKind::Pig),
+                "zombie" => Some(EntityKind::Zombie),
+                "villager" => Some(EntityKind::Villager),
+                _ => None,
+            };
+            match (kind, self.sim.as_ref()) {
+                (Some(kind), Some(sim)) => {
+                    let feet = sim.player().feet;
+                    let dir = sim.player().look_direction();
+                    let pos =
+                        PhysicsVec3::new(feet.x + dir.x * 3.0, feet.y + 1.0, feet.z + dir.z * 3.0);
+                    match self.entities.spawn(kind, pos) {
+                        Ok(id) => println!("[entities] Summoned {kind:?} #{id:?}"),
+                        Err(err) => println!("[entities] Summon failed: {err}"),
+                    }
+                }
+                _ => println!("[cmd] Usage: /summon pig|zombie|villager"),
+            }
+            return;
+        }
         let command = match parse(text) {
             Ok(command) => command,
             Err(err) => {
@@ -832,7 +1002,12 @@ impl ApplicationHandler for ViewerApp {
                     }
                 } else if self.play_mode {
                     match button {
-                        MouseButton::Left => self.break_held = pressed,
+                        MouseButton::Left => {
+                            self.break_held = pressed;
+                            if pressed {
+                                self.attack_entity();
+                            }
+                        }
                         MouseButton::Right => self.place_held = pressed,
                         _ => {}
                     }
@@ -1175,11 +1350,13 @@ impl ApplicationHandler for ViewerApp {
                 }
 
                 let hud = self.hotbar_hud();
+                let entity_boxes = self.entity_boxes();
                 if let Some(renderer) = self.renderer.as_mut() {
-                    match renderer.render_frame_with_hud(
+                    match renderer.render_frame_full(
                         &self.camera,
                         self.day_factor,
                         hud.as_ref(),
+                        &entity_boxes,
                     ) {
                         Ok(stats) => self.last_stats = stats,
                         Err(e) => {

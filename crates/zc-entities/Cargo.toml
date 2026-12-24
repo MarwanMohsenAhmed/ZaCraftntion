@@ -1,0 +1,15 @@
+[package]
+name = "zc-entities"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Deterministic entity simulation core for ZaCraftntion (R8a)"
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+zc-world = { path = "../zc-world" }
+zc-physics = { path = "../zc-physics" }
+
+[lints]
+workspace = true

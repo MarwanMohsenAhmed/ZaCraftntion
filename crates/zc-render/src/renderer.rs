@@ -84,6 +84,106 @@ pub struct HudVertex {
     pub color: [f32; 4],
 }
 
+/// One axis-aligned coloured box for entity rendering (placeholder mob
+/// bodies until real models/animation land). World-space corners.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct EntityBox {
+    /// Minimum corner (world blocks).
+    pub min: [f32; 3],
+    /// Maximum corner (world blocks).
+    pub max: [f32; 3],
+    /// RGBA base colour; faces are shaded by direction.
+    pub color: [f32; 4],
+}
+
+/// One entity-box vertex: world position + shaded colour.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, Pod, Zeroable)]
+pub struct EntityVertex {
+    /// World-space position.
+    pub pos: [f32; 3],
+    /// RGBA colour after face shading.
+    pub color: [f32; 4],
+}
+
+/// Embedded WGSL for the entity-box pass. Group 0 is the frame uniform
+/// (same layout as the voxel shader); colour is scaled by day factor.
+pub const ENTITY_SHADER_SOURCE: &str = r"
+struct FrameUniforms {
+    view_proj: mat4x4<f32>,
+    camera_pos: vec4<f32>,
+    sky_color: vec4<f32>,
+    fog_params: vec4<f32>,
+    atlas_params: vec4<u32>,
+};
+@group(0) @binding(0) var<uniform> frame: FrameUniforms;
+
+struct EntIn {
+    @location(0) pos: vec3<f32>,
+    @location(1) color: vec4<f32>,
+};
+struct EntOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+};
+@vertex
+fn vs_entity(in: EntIn) -> EntOut {
+    var out: EntOut;
+    out.clip = frame.view_proj * vec4<f32>(in.pos, 1.0);
+    let day = clamp(frame.camera_pos.w, 0.0, 1.0);
+    let light = 0.25 + 0.75 * day;
+    out.color = vec4<f32>(in.color.rgb * light, in.color.a);
+    return out;
+}
+@fragment
+fn fs_entity(in: EntOut) -> @location(0) vec4<f32> {
+    return in.color;
+}
+";
+
+/// Builds shaded box triangles (36 vertices per box) for entity bodies.
+/// Pure CPU; callers reuse the output buffer per frame. Degenerate or
+/// non-finite boxes are skipped.
+pub fn build_entity_vertices(boxes: &[EntityBox], out: &mut Vec<EntityVertex>) {
+    // (corner index triples per face, shade) with corners indexed by
+    // (x: 0=min/1=max) + 2*(y) + 4*(z). Winding is outward CCW.
+    const FACES: [([usize; 6], f32); 6] = [
+        ([4, 5, 7, 4, 7, 6], 0.8),  // +Z south
+        ([1, 0, 2, 1, 2, 3], 0.8),  // -Z north
+        ([5, 1, 3, 5, 3, 7], 0.65), // +X east
+        ([0, 4, 6, 0, 6, 2], 0.65), // -X west
+        ([2, 6, 7, 2, 7, 3], 1.0),  // +Y top
+        ([0, 1, 5, 0, 5, 4], 0.5),  // -Y bottom
+    ];
+    out.clear();
+    for b in boxes {
+        if !b.min.iter().chain(b.max.iter()).all(|v| v.is_finite()) {
+            continue;
+        }
+        let corner = |i: usize| {
+            [
+                if i & 1 == 0 { b.min[0] } else { b.max[0] },
+                if i & 2 == 0 { b.min[1] } else { b.max[1] },
+                if i & 4 == 0 { b.min[2] } else { b.max[2] },
+            ]
+        };
+        for (indices, shade) in FACES {
+            let color = [
+                b.color[0] * shade,
+                b.color[1] * shade,
+                b.color[2] * shade,
+                b.color[3],
+            ];
+            for i in indices {
+                out.push(EntityVertex {
+                    pos: corner(i),
+                    color,
+                });
+            }
+        }
+    }
+}
+
 /// Builds HUD triangles in NDC for a `width` x `height` surface.
 /// Pure and allocation-light: callers reuse the output buffer per frame.
 #[allow(clippy::too_many_lines)] // crosshair + hotbar layout in one place
@@ -414,6 +514,9 @@ pub struct Renderer {
     hud_pipeline: wgpu::RenderPipeline,
     hud_vertex_buf: wgpu::Buffer,
     hud_scratch: Vec<HudVertex>,
+    entity_pipeline: wgpu::RenderPipeline,
+    entity_vertex_buf: wgpu::Buffer,
+    entity_scratch: Vec<EntityVertex>,
     opaque_pipeline: wgpu::RenderPipeline,
     cutout_pipeline: wgpu::RenderPipeline,
     translucent_pipeline: wgpu::RenderPipeline,
@@ -800,6 +903,72 @@ impl Renderer {
             mapped_at_creation: false,
         });
 
+        let entity_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("entity-pipeline-layout"),
+            bind_group_layouts: &[Some(&frame_bgl)],
+            immediate_size: 0,
+        });
+        let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("entity-shader"),
+            source: wgpu::ShaderSource::Wgsl(ENTITY_SHADER_SOURCE.into()),
+        });
+        let entity_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("entity-pipeline"),
+            layout: Some(&entity_layout),
+            vertex: wgpu::VertexState {
+                module: &entity_shader,
+                entry_point: Some("vs_entity"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<EntityVertex>() as wgpu::BufferAddress,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &[
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32x3,
+                            offset: 0,
+                            shader_location: 0,
+                        },
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32x4,
+                            offset: 12,
+                            shader_location: 1,
+                        },
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &entity_shader,
+                entry_point: Some("fs_entity"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let entity_vertex_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("entity-vertex-buf"),
+            size: (8192 * std::mem::size_of::<EntityVertex>()) as wgpu::BufferAddress,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
         let adapter_summary = AdapterSummary {
             name: info.name,
             backend: format!("{:?}", info.backend),
@@ -829,6 +998,9 @@ impl Renderer {
             hud_pipeline,
             hud_vertex_buf,
             hud_scratch: Vec::with_capacity(256),
+            entity_pipeline,
+            entity_vertex_buf,
+            entity_scratch: Vec::with_capacity(1024),
             opaque_pipeline,
             cutout_pipeline,
             translucent_pipeline,
@@ -974,6 +1146,17 @@ impl Renderer {
         day_factor: f32,
         hud: Option<&HudState>,
     ) -> Result<FrameStats, RenderError> {
+        self.render_frame_full(camera, day_factor, hud, &[])
+    }
+
+    /// Renders world + entity boxes + optional HUD.
+    pub fn render_frame_full(
+        &mut self,
+        camera: &Camera,
+        day_factor: f32,
+        hud: Option<&HudState>,
+        entities: &[EntityBox],
+    ) -> Result<FrameStats, RenderError> {
         if self.surface_config.width == 0 || self.surface_config.height == 0 {
             return Ok(FrameStats::default());
         }
@@ -1003,7 +1186,8 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame-encoder"),
             });
-        let stats = self.encode_scene_pass(&mut encoder, &color_view, camera, day_factor, hud);
+        let stats =
+            self.encode_scene_pass(&mut encoder, &color_view, camera, day_factor, hud, entities);
         self.queue.submit(std::iter::once(encoder.finish()));
         self.queue.present(output);
         if suboptimal {
@@ -1065,7 +1249,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("screenshot-encoder"),
             });
-        let _ = self.encode_scene_pass(&mut encoder, &target_view, camera, day_factor, None);
+        let _ = self.encode_scene_pass(&mut encoder, &target_view, camera, day_factor, None, &[]);
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &target_tex,
@@ -1119,6 +1303,7 @@ impl Renderer {
         camera: &Camera,
         day_factor: f32,
         hud: Option<&HudState>,
+        entities: &[EntityBox],
     ) -> FrameStats {
         let aspect = self.surface_config.width as f32 / self.surface_config.height as f32;
         let vp = camera.view_projection(aspect);
@@ -1279,6 +1464,26 @@ impl Renderer {
                 if let Some(layer) = &sec.fluid {
                     draw_layer(&mut pass, layer, &mut stats);
                 }
+            }
+        }
+
+        // Pass 3.5: Entity boxes (depth-tested, depth write on).
+        if !entities.is_empty() {
+            build_entity_vertices(entities, &mut self.entity_scratch);
+            let max_verts = 8192;
+            if self.entity_scratch.len() > max_verts {
+                self.entity_scratch.truncate(max_verts - max_verts % 36);
+            }
+            if !self.entity_scratch.is_empty() {
+                let bytes = bytemuck::cast_slice(&self.entity_scratch);
+                self.queue.write_buffer(&self.entity_vertex_buf, 0, bytes);
+                pass.set_pipeline(&self.entity_pipeline);
+                pass.set_bind_group(0, &self.frame_bind_group, &[]);
+                pass.set_vertex_buffer(0, self.entity_vertex_buf.slice(..));
+                let count = u32::try_from(self.entity_scratch.len()).unwrap_or(0);
+                pass.draw(0..count, 0..1);
+                stats.draw_calls_issued += 1;
+                stats.triangles += u64::from(count / 3);
             }
         }
 

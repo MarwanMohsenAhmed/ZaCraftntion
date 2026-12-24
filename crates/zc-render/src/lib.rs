@@ -53,9 +53,10 @@ pub use cli::{
     DEFAULT_RADIUS, DEFAULT_SEED, DEFAULT_WIDTH, MAX_RADIUS, MAX_SEED_INPUT_CHARS, MIN_RADIUS,
 };
 pub use renderer::{
-    build_hud_vertices, sky_color_for_day_factor, vertex_buffer_layout, AdapterSummary, FrameStats,
-    HudState, HudVertex, RenderError, Renderer, RendererConfig, DEPTH_FORMAT, HUD_SHADER_SOURCE,
-    SHADER_SOURCE, VERTEX_ATTRIBUTES,
+    build_entity_vertices, build_hud_vertices, sky_color_for_day_factor, vertex_buffer_layout,
+    AdapterSummary, EntityBox, EntityVertex, FrameStats, HudState, HudVertex, RenderError,
+    Renderer, RendererConfig, DEPTH_FORMAT, ENTITY_SHADER_SOURCE, HUD_SHADER_SOURCE, SHADER_SOURCE,
+    VERTEX_ATTRIBUTES,
 };
 pub use resource_pack::{
     load_resource_pack, load_resource_pack_from_memory, tile_id_by_name, tile_name,
