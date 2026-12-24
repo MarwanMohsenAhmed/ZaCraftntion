@@ -43,6 +43,7 @@ use zc_render::{
     load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, ProceduralAtlas,
     Renderer, RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
 };
+use zc_save::{CommandBlockSave, EntitySave, PlayerSave, SaveMetadata};
 use zc_sim::{InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
 use zc_world::{ChunkPos, World, SECTION_COUNT};
@@ -370,6 +371,7 @@ impl ViewerApp {
         println!("  / command (help, tp, time, gamemode, give, setblock, fill, seed, say)");
         println!("  U edit targeted command block (slot 7; lever slot 5, wire slot 6)");
         println!("  Mobs spawn around you; left-click hits them; /summon pig|zombie|villager");
+        println!("  F5 save world to saves/world.zcsave, F9 load it");
     }
 
     fn set_captured(&mut self, capture: bool) {
@@ -700,6 +702,186 @@ impl ViewerApp {
             });
         }
         boxes
+    }
+
+    /// Save file path (relative to the working directory).
+    fn save_path() -> PathBuf {
+        PathBuf::from("saves").join("world.zcsave")
+    }
+
+    /// F5: writes the world/player/commands/entities atomically
+    /// (temp file + rename) to saves/world.zcsave.
+    fn save_to_disk(&mut self) {
+        let (Some(world), Some(sim)) = (self.world.as_ref(), self.sim.as_ref()) else {
+            println!("[save] No world to save yet.");
+            return;
+        };
+        let player = sim.player();
+        let meta = SaveMetadata {
+            seed: self.seeds.current(),
+            day_ticks: self.day_ticks,
+            game_tick: sim.tick(),
+            player: PlayerSave {
+                feet: [player.feet.x, player.feet.y, player.feet.z],
+                velocity: [player.velocity.x, player.velocity.y, player.velocity.z],
+                yaw: self.look_yaw,
+                pitch: self.look_pitch,
+                fly: player.mode == MoveMode::Fly,
+                selected_slot: player.selected_slot,
+                hotbar: player.hotbar,
+                health: self.player_health,
+            },
+        };
+        let commands: Vec<CommandBlockSave> = self
+            .command_store
+            .iter()
+            .map(|(pos, command)| CommandBlockSave {
+                pos: [pos.x, pos.y, pos.z],
+                command: command.clone(),
+            })
+            .collect();
+        let entities: Vec<EntitySave> = self
+            .entities
+            .snapshots()
+            .map(|snap| EntitySave {
+                kind_key: snap.kind.key().to_owned(),
+                feet: [snap.feet.x, snap.feet.y, snap.feet.z],
+                yaw: snap.yaw,
+                health: snap.health,
+            })
+            .collect();
+        match zc_save::save_world(world, &self.registry, &meta, &commands, &entities) {
+            Ok(bytes) => {
+                let path = Self::save_path();
+                let tmp = path.with_extension("zcsave.tmp");
+                let write = std::fs::create_dir_all("saves")
+                    .and_then(|()| std::fs::write(&tmp, &bytes))
+                    .and_then(|()| std::fs::rename(&tmp, &path));
+                match write {
+                    Ok(()) => println!(
+                        "[save] Saved {} KiB to {} ({} commands, {} mobs)",
+                        bytes.len() / 1024,
+                        path.display(),
+                        commands.len(),
+                        entities.len()
+                    ),
+                    Err(err) => println!("[save] Write failed: {err}"),
+                }
+            }
+            Err(err) => println!("[save] Encode failed: {err}"),
+        }
+    }
+
+    /// F9: loads saves/world.zcsave, relights, remeshes, restores
+    /// player/commands/entities.
+    #[allow(clippy::too_many_lines)]
+    fn load_from_disk(&mut self) {
+        let path = Self::save_path();
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                println!("[save] Cannot read {}: {err}", path.display());
+                return;
+            }
+        };
+        let loaded = match zc_save::load_world(&bytes, &self.registry) {
+            Ok(loaded) => loaded,
+            Err(err) => {
+                println!("[save] Load failed (file kept): {err}");
+                return;
+            }
+        };
+        let mut world = loaded.world;
+        let chunks = world.sorted_chunk_positions();
+        self.lighting = LightEngine::new();
+        let _ = self
+            .lighting
+            .relight_chunks(&mut world, &self.registry, &chunks);
+        let _ = world.consume_dirty();
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.clear_sections();
+            let mut mesher = Mesher::with_capacity([2048, 256, 64, 256]);
+            let section_count = i32::try_from(SECTION_COUNT).unwrap_or(16);
+            for &cp in &chunks {
+                for sy in 0..section_count {
+                    let spos = cp.section_pos(sy);
+                    if let Ok(snap) = world.build_section_snapshot(spos) {
+                        let mesh = mesher.mesh_section(&snap, &self.registry);
+                        if !mesh.is_empty() {
+                            renderer.upload_section(mesh);
+                        }
+                    }
+                }
+            }
+        }
+        let meta = loaded.meta;
+        self.day_ticks = meta.day_ticks % 24_000;
+        self.target_day_factor = if self.day_ticks < 12_000 { 1.0 } else { 0.0 };
+        self.look_yaw = meta.player.yaw;
+        self.look_pitch = meta.player.pitch;
+        self.player_health = meta.player.health.clamp(1.0, 20.0);
+        let mut sim = Sim::new(
+            PhysicsVec3::new(
+                meta.player.feet[0],
+                meta.player.feet[1],
+                meta.player.feet[2],
+            ),
+            meta.seed,
+        );
+        {
+            let player = sim.player_mut();
+            player.velocity = PhysicsVec3::new(
+                meta.player.velocity[0],
+                meta.player.velocity[1],
+                meta.player.velocity[2],
+            );
+            player.yaw = meta.player.yaw;
+            player.pitch = meta.player.pitch;
+            player.mode = if meta.player.fly {
+                MoveMode::Fly
+            } else {
+                MoveMode::Walk
+            };
+            player.selected_slot = meta.player.selected_slot.min(8);
+            player.hotbar = meta.player.hotbar;
+        }
+        self.sim = Some(sim);
+        self.accumulator = TickAccumulator::new();
+        self.command_store = loaded
+            .commands
+            .into_iter()
+            .map(|entry| {
+                (
+                    zc_world::BlockPos::new(entry.pos[0], entry.pos[1], entry.pos[2]),
+                    entry.command,
+                )
+            })
+            .collect();
+        self.entities = EntityStore::new(meta.seed ^ 0x5a43_2026);
+        let mut restored = 0_usize;
+        for entry in &loaded.entities {
+            if let Some(kind) = EntityKind::from_key(&entry.kind_key) {
+                if self
+                    .entities
+                    .spawn(
+                        kind,
+                        PhysicsVec3::new(entry.feet[0], entry.feet[1], entry.feet[2]),
+                    )
+                    .is_ok()
+                {
+                    restored += 1;
+                }
+            }
+        }
+        self.world = Some(world);
+        println!(
+            "[save] Loaded {} (seed {}, {} chunks, {} commands, {restored} mobs)",
+            path.display(),
+            meta.seed,
+            chunks.len(),
+            self.command_store.len()
+        );
+        self.update_window_title();
     }
 
     /// Opens the command editor for the command block under the
@@ -1312,6 +1494,12 @@ impl ApplicationHandler for ViewerApp {
                         }
                         KeyCode::KeyF if pressed && !event.repeat && self.play_mode => {
                             self.pending_toggle_fly = true;
+                        }
+                        KeyCode::F5 if pressed && !event.repeat => {
+                            self.save_to_disk();
+                        }
+                        KeyCode::F9 if pressed && !event.repeat => {
+                            self.load_from_disk();
                         }
                         KeyCode::F3 if pressed && !event.repeat => {
                             let fps = if self.fps_accum_time > 0.0 {
