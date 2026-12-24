@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ZaCraftntion — معاينة الموبايل</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#87b5d6;font-family:system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+  #game-canvas{position:fixed;inset:0;width:100dvw;height:100dvh;display:block;touch-action:none}
+  .bar{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;left:8px;z-index:5;background:rgba(10,18,28,.72);color:#fff;border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px)}
+  .bar b{font-size:16px}.bar div{font-size:13px;opacity:.92;margin-top:3px;line-height:1.5}
+  .seedrow{display:flex;gap:6px;margin-top:8px}
+  .seedrow input{flex:1;min-width:0;border:0;border-radius:10px;padding:10px;font-size:15px;direction:ltr;text-align:left}
+  button{border:0;border-radius:12px;background:rgba(255,255,255,.9);color:#10202f;font-weight:700;padding:10px 12px;font-size:14px;touch-action:none}
+  button:active{background:#ffd75e}
+  .pad{position:fixed;z-index:5;bottom:calc(env(safe-area-inset-bottom) + 14px);display:grid;gap:8px}
+  .move{left:14px;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px)}
+  .move button{padding:0;font-size:22px;border-radius:16px;background:rgba(10,18,28,.62);color:#fff}
+  .acts{right:14px;grid-template-columns:64px 64px}
+  .acts button{min-height:58px;background:rgba(10,18,28,.62);color:#fff}
+  .empty{visibility:hidden}
+  @media (max-width:520px){.move{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}.acts{grid-template-columns:58px 58px}}
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div class="bar">
+  <b>ZaCraftntion — معاينة ويب</b>
+  <div id="status">جارٍ تحميل المحرك...</div>
+  <div id="fps">اسحب على الشاشة للنظر، والأزرار للطيران</div>
+  <form class="seedrow" id="seed-form">
+    <input id="seed-input" value="alpine-lake" aria-label="Seed" autocomplete="off">
+    <button type="submit">عالم جديد</button>
+  </form>
+</div>
+<div class="pad move" aria-label="حركة">
+  <span class="empty"></span><button data-action="forward">▲</button><span class="empty"></span>
+  <button data-action="left">◀</button><button data-action="backward">▼</button><button data-action="right">▶</button>
+  <span class="empty"></span><button data-action="down">⤓</button><button data-action="up">⤒</button>
+</div>
+<div class="pad acts">
+  <button id="day">ليل/نهار</button><button id="next">Seed +1</button>
+  <button id="random">عشوائي</button><button data-action="sprint">سرعة</button>
+</div>
+<script type="module">
+import init, { set_touch_input, toggle_day, next_seed, random_seed } from './pkg/zc_web_preview.js';
+const params = new URLSearchParams(location.search);
+const input = document.getElementById('seed-input');
+if (params.get('seed')) input.value = params.get('seed');
+document.getElementById('seed-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const p = new URLSearchParams(location.search);
+  p.set('seed', input.value.trim() || 'alpine-lake');
+  if (!p.get('radius')) p.set('radius', '2');
+  location.search = p.toString();
+});
+for (const btn of document.querySelectorAll('[data-action]')) {
+  const action = btn.dataset.action;
+  const on = e => { e.preventDefault(); set_touch_input(action, true); };
+  const off = e => { e.preventDefault(); set_touch_input(action, false); };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointercancel', off);
+  btn.addEventListener('pointerleave', off);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+document.getElementById('day').addEventListener('click', () => toggle_day());
+document.getElementById('next').addEventListener('click', () => next_seed());
+document.getElementById('random').addEventListener('click', () => random_seed());
+try {
+  await init();
+} catch (err) {
+  document.getElementById('status').textContent = 'فشل بدء المعاينة: ' + err + ' — جرّب Chrome محدث على أندرويد.';
+  console.error(err);
+}
+</script>
+</body>
+</html>
