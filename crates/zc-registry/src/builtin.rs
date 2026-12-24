@@ -4,9 +4,9 @@ use crate::{
     face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
 };
 
-/// Total number of block states in [`Registry::builtin`] (air + 35 blocks,
-/// including flowing-fluid level states and obsidian).
-pub const BUILTIN_COUNT: usize = 36;
+/// Total number of block states in [`Registry::builtin`] (air + 55 blocks,
+/// including flowing-fluid levels, obsidian, and redstone wire power states).
+pub const BUILTIN_COUNT: usize = 56;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -81,6 +81,49 @@ pub const LAVA_LEVEL_2: BlockStateId = BlockStateId::new(33);
 pub const LAVA_LEVEL_1: BlockStateId = BlockStateId::new(34);
 /// Obsidian (`"zc:obsidian"`), formed by water meeting a lava source.
 pub const OBSIDIAN: BlockStateId = BlockStateId::new(35);
+/// Redstone wire at power 0 (`"zc:redstone_wire_0"`); powers 0..=15 occupy
+/// ids 36..=51 in order. Use [`redstone_wire_power`] / [`redstone_wire_state`].
+pub const REDSTONE_WIRE_0: BlockStateId = BlockStateId::new(36);
+/// Redstone wire at full power 15 (`"zc:redstone_wire_15"`).
+pub const REDSTONE_WIRE_15: BlockStateId = BlockStateId::new(51);
+/// Lit redstone torch (`"zc:redstone_torch"`, emission 7, power source).
+pub const REDSTONE_TORCH: BlockStateId = BlockStateId::new(52);
+/// Unlit redstone torch (`"zc:redstone_torch_off"`).
+pub const REDSTONE_TORCH_OFF: BlockStateId = BlockStateId::new(53);
+/// Lever, off (`"zc:lever_off"`). No orientation in R6b; right-click toggles.
+pub const LEVER_OFF: BlockStateId = BlockStateId::new(54);
+/// Lever, on (`"zc:lever_on"`, power source).
+pub const LEVER_ON: BlockStateId = BlockStateId::new(55);
+
+/// Returns the power level `0..=15` of a redstone wire state, or `None`
+/// for any other state.
+#[must_use]
+pub const fn redstone_wire_power(id: BlockStateId) -> Option<u8> {
+    let raw = id.get();
+    if raw >= REDSTONE_WIRE_0.get() && raw <= REDSTONE_WIRE_15.get() {
+        // raw - 36 fits u8 by the range check above.
+        #[allow(clippy::cast_possible_truncation)]
+        Some((raw - REDSTONE_WIRE_0.get()) as u8)
+    } else {
+        None
+    }
+}
+
+/// Returns the redstone wire state for `power` (`0..=15`), or `None` above 15.
+#[must_use]
+pub const fn redstone_wire_state(power: u8) -> Option<BlockStateId> {
+    if power <= 15 {
+        Some(BlockStateId::new(REDSTONE_WIRE_0.get() + power as u16))
+    } else {
+        None
+    }
+}
+
+/// Returns `true` for any redstone wire power state.
+#[must_use]
+pub const fn is_redstone_wire(id: BlockStateId) -> bool {
+    redstone_wire_power(id).is_some()
+}
 
 /// Which fluid a builtin state belongs to. This is the discriminator the
 /// R5 physics guide recorded as missing: consumers must use this instead of
@@ -169,7 +212,23 @@ const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDe
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 35] = [
+/// Non-full prop definition (wire, redstone torch, lever): no collision,
+/// cutout layer, instant-break hardness.
+const fn prop(key: &'static str, emission: u8) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 0,
+        emission,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::NonFull,
+        has_collision: false,
+        hardness: 0.0,
+        tool: ToolTag::None,
+    }
+}
+
+const BUILTIN_DEFS: [BlockDef; 55] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -316,6 +375,29 @@ const BUILTIN_DEFS: [BlockDef; 35] = [
         hardness: 50.0,
         tool: ToolTag::Pickaxe,
     },
+    // 36..=51 redstone wire power 0..=15 (R6b).
+    prop("zc:redstone_wire_0", 0),
+    prop("zc:redstone_wire_1", 0),
+    prop("zc:redstone_wire_2", 0),
+    prop("zc:redstone_wire_3", 0),
+    prop("zc:redstone_wire_4", 0),
+    prop("zc:redstone_wire_5", 0),
+    prop("zc:redstone_wire_6", 0),
+    prop("zc:redstone_wire_7", 0),
+    prop("zc:redstone_wire_8", 0),
+    prop("zc:redstone_wire_9", 0),
+    prop("zc:redstone_wire_10", 0),
+    prop("zc:redstone_wire_11", 0),
+    prop("zc:redstone_wire_12", 0),
+    prop("zc:redstone_wire_13", 0),
+    prop("zc:redstone_wire_14", 0),
+    prop("zc:redstone_wire_15", 0),
+    // 52/53 redstone torch lit (emission 7) / unlit.
+    prop("zc:redstone_torch", 7),
+    prop("zc:redstone_torch_off", 0),
+    // 54/55 lever off / on.
+    prop("zc:lever_off", 0),
+    prop("zc:lever_on", 0),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the

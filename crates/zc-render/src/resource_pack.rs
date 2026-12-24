@@ -111,12 +111,15 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "redstone_lamp_off",
     "redstone_lamp_on",
     "obsidian",
+    "redstone_wire",
+    "redstone_torch",
+    "lever",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 32-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 29);
+    assert!(BUILTIN_TILE_COUNT == 32);
     assert!(BUILTIN_TILE_COUNT <= 32);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
@@ -147,6 +150,9 @@ const _: () = {
     assert!(tiles::REDSTONE_LAMP_OFF == 26);
     assert!(tiles::REDSTONE_LAMP_ON == 27);
     assert!(tiles::OBSIDIAN == 28);
+    assert!(tiles::REDSTONE_WIRE == 29);
+    assert!(tiles::REDSTONE_TORCH == 30);
+    assert!(tiles::LEVER == 31);
 };
 
 /// Resolves a manifest tile name (e.g. `"stone"`, `"oak_leaves"`) to its

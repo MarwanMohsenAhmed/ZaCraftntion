@@ -4,7 +4,7 @@ use crate::input::InputFrame;
 use crate::player::PlayerState;
 use crate::{ActionOutcome, ActionRefusal, BlockEdit, ACTION_COOLDOWN_TICKS, INTERACT_REACH};
 use zc_physics::{is_targetable, raycast, would_block_overlap_aabb};
-use zc_registry::{BlockStateId, Registry, RenderLayer};
+use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
 use zc_world::World;
 
 #[derive(Copy, Clone, Debug, Default)]
@@ -61,6 +61,23 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     let Some(hit) = raycast(world, registry, eye, dir, INTERACT_REACH) else {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
     };
+
+    // Right-clicking a lever toggles it instead of placing (R6b).
+    let toggled = match hit.block_state {
+        builtin::LEVER_OFF => Some(builtin::LEVER_ON),
+        builtin::LEVER_ON => Some(builtin::LEVER_OFF),
+        _ => None,
+    };
+    if let Some(new_state) = toggled {
+        return match world.set_block(hit.block_pos, new_state, registry) {
+            Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                pos: hit.block_pos,
+                old_state,
+                new_state,
+            }),
+            Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+        };
+    }
 
     let Some(place_pos) = hit.block_pos.checked_offset(hit.face) else {
         return ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded);

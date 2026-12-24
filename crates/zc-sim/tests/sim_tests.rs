@@ -708,7 +708,7 @@ fn place_against_face_overlap_refused_replace_water_out_of_reach_and_hotbar_sele
     );
     assert_eq!(world.get_block(BlockPos::new(4, 2, 3)), builtin::STONE);
 
-    // 2. Replace water at (4, 2, 4) with slot 6 (GLASS).
+    // 2. Replace water at (4, 2, 4) with slot 6 (REDSTONE_LAMP).
     world
         .set_block(BlockPos::new(4, 2, 4), builtin::WATER, &reg)
         .unwrap();
@@ -729,10 +729,13 @@ fn place_against_face_overlap_refused_replace_water_out_of_reach_and_hotbar_sele
         vec![BlockEdit {
             pos: BlockPos::new(4, 2, 4),
             old_state: builtin::WATER,
-            new_state: builtin::GLASS,
+            new_state: builtin::REDSTONE_LAMP,
         }]
     );
-    assert_eq!(world.get_block(BlockPos::new(4, 2, 4)), builtin::GLASS);
+    assert_eq!(
+        world.get_block(BlockPos::new(4, 2, 4)),
+        builtin::REDSTONE_LAMP
+    );
 
     // 3. Place inside player -> refused with OverlapsPlayer.
     // (Slot 2 = stone; slot 3 is now a water source, and fluid placement

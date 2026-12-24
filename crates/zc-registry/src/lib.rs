@@ -713,6 +713,74 @@ mod tests {
             (builtin::LAVA_LEVEL_2, "zc:lava_level_2"),
             (builtin::LAVA_LEVEL_1, "zc:lava_level_1"),
             (builtin::OBSIDIAN, "zc:obsidian"),
+            (
+                builtin::redstone_wire_state(0).unwrap(),
+                "zc:redstone_wire_0",
+            ),
+            (
+                builtin::redstone_wire_state(1).unwrap(),
+                "zc:redstone_wire_1",
+            ),
+            (
+                builtin::redstone_wire_state(2).unwrap(),
+                "zc:redstone_wire_2",
+            ),
+            (
+                builtin::redstone_wire_state(3).unwrap(),
+                "zc:redstone_wire_3",
+            ),
+            (
+                builtin::redstone_wire_state(4).unwrap(),
+                "zc:redstone_wire_4",
+            ),
+            (
+                builtin::redstone_wire_state(5).unwrap(),
+                "zc:redstone_wire_5",
+            ),
+            (
+                builtin::redstone_wire_state(6).unwrap(),
+                "zc:redstone_wire_6",
+            ),
+            (
+                builtin::redstone_wire_state(7).unwrap(),
+                "zc:redstone_wire_7",
+            ),
+            (
+                builtin::redstone_wire_state(8).unwrap(),
+                "zc:redstone_wire_8",
+            ),
+            (
+                builtin::redstone_wire_state(9).unwrap(),
+                "zc:redstone_wire_9",
+            ),
+            (
+                builtin::redstone_wire_state(10).unwrap(),
+                "zc:redstone_wire_10",
+            ),
+            (
+                builtin::redstone_wire_state(11).unwrap(),
+                "zc:redstone_wire_11",
+            ),
+            (
+                builtin::redstone_wire_state(12).unwrap(),
+                "zc:redstone_wire_12",
+            ),
+            (
+                builtin::redstone_wire_state(13).unwrap(),
+                "zc:redstone_wire_13",
+            ),
+            (
+                builtin::redstone_wire_state(14).unwrap(),
+                "zc:redstone_wire_14",
+            ),
+            (
+                builtin::redstone_wire_state(15).unwrap(),
+                "zc:redstone_wire_15",
+            ),
+            (builtin::REDSTONE_TORCH, "zc:redstone_torch"),
+            (builtin::REDSTONE_TORCH_OFF, "zc:redstone_torch_off"),
+            (builtin::LEVER_OFF, "zc:lever_off"),
+            (builtin::LEVER_ON, "zc:lever_on"),
         ];
         assert_eq!(checks.len(), builtin::BUILTIN_COUNT);
         for (id, key) in checks {
@@ -950,9 +1018,9 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        assert!(!reg.contains_id(BlockStateId::new(36)));
+        assert!(!reg.contains_id(BlockStateId::new(56)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(36)).is_none());
+        assert!(reg.get(BlockStateId::new(56)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

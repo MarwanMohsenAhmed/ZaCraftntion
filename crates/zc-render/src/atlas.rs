@@ -721,6 +721,33 @@ fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
                         shade([26, 18, 42], n / 2, 255)
                     }
                 }
+                tiles::REDSTONE_WIRE => {
+                    // Dark red dust cross; powered wire renders emissive.
+                    let cross = (7..=8).contains(&x) || (7..=8).contains(&y);
+                    if cross {
+                        shade([168, 24, 24], n / 2, 255)
+                    } else {
+                        [0, 0, 0, 0]
+                    }
+                }
+                tiles::REDSTONE_TORCH => {
+                    if (5..=10).contains(&x) && (5..=10).contains(&y) {
+                        [255, 92, 72, 255]
+                    } else if (7..=8).contains(&x) {
+                        shade([120, 84, 46], n / 2, 255)
+                    } else {
+                        [0, 0, 0, 0]
+                    }
+                }
+                tiles::LEVER => {
+                    if (7..=8).contains(&x) && y < 11 {
+                        shade([150, 108, 62], n / 2, 255)
+                    } else if y >= 11 {
+                        shade([110, 112, 118], n / 2, 255)
+                    } else {
+                        [0, 0, 0, 0]
+                    }
+                }
                 _ => [255, 0, 255, 255],
             };
             out[(y * 16 + x) as usize] = px;

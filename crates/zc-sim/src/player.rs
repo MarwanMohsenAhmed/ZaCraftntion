@@ -14,9 +14,9 @@ pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE] = [
     builtin::DIRT,
     builtin::STONE,
     builtin::WATER,
-    builtin::OAK_PLANKS,
-    builtin::OAK_LOG,
-    builtin::GLASS,
+    builtin::LEVER_OFF,
+    builtin::REDSTONE_WIRE_0,
+    builtin::REDSTONE_LAMP,
     builtin::SAND,
     builtin::TORCH,
 ];

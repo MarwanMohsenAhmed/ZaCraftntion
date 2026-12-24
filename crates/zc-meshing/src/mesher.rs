@@ -69,11 +69,25 @@ pub const FALLBACK_NON_FULL_EXTENTS: BoxExtents = BoxExtents {
 #[must_use]
 pub const fn non_full_extents(id: BlockStateId) -> BoxExtents {
     match id {
-        builtin::TORCH => TORCH_EXTENTS,
+        builtin::TORCH | builtin::REDSTONE_TORCH | builtin::REDSTONE_TORCH_OFF => TORCH_EXTENTS,
         builtin::LANTERN => LANTERN_EXTENTS,
+        builtin::LEVER_OFF | builtin::LEVER_ON => LEVER_EXTENTS,
+        id if builtin::is_redstone_wire(id) => WIRE_EXTENTS,
         _ => FALLBACK_NON_FULL_EXTENTS,
     }
 }
+
+/// Redstone wire dust extents (full footprint, `1/16` tall on the floor).
+pub const WIRE_EXTENTS: BoxExtents = BoxExtents {
+    min: [0.0, 0.0, 0.0],
+    max: [1.0, 1.0 / 16.0, 1.0],
+};
+
+/// Lever extents (centred base, `8/16` tall; no orientation in R6b).
+pub const LEVER_EXTENTS: BoxExtents = BoxExtents {
+    min: [6.0 / 16.0, 0.0, 6.0 / 16.0],
+    max: [10.0 / 16.0, 8.0 / 16.0, 10.0 / 16.0],
+};
 
 /// Corner selector (`0` = box min, `1` = box max) plus indices into the 3×3 face plane.
 #[derive(Copy, Clone)]
@@ -708,7 +722,8 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
                 };
 
                 let is_non_full_prop = !is_fluid && def.shape == BlockShape::NonFull;
-                let emissive = def.emission > 0;
+                let emissive = def.emission > 0
+                    || builtin::redstone_wire_power(block_id).is_some_and(|power| power > 0);
                 let layer = def.render_layer;
                 let self_culls_same = is_fluid
                     || (def.shape == BlockShape::FullCube

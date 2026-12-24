@@ -5,8 +5,8 @@ use zc_world::Direction;
 
 use crate::vertex::TintChannel;
 
-/// Total number of builtin tile IDs (`0..=28`).
-pub const BUILTIN_TILE_COUNT: usize = 29;
+/// Total number of builtin tile IDs (`0..=31`, the 32-bit tint-mask limit).
+pub const BUILTIN_TILE_COUNT: usize = 32;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -66,6 +66,12 @@ pub const REDSTONE_LAMP_OFF: u16 = 26;
 pub const REDSTONE_LAMP_ON: u16 = 27;
 /// Obsidian (`zc:obsidian`).
 pub const OBSIDIAN: u16 = 28;
+/// Redstone wire dust (`zc:redstone_wire_*`, emissive above power 0).
+pub const REDSTONE_WIRE: u16 = 29;
+/// Redstone torch (`zc:redstone_torch` / `_off`).
+pub const REDSTONE_TORCH: u16 = 30;
+/// Lever (`zc:lever_off` / `zc:lever_on`).
+pub const LEVER: u16 = 31;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -119,6 +125,9 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::REDSTONE_LAMP => REDSTONE_LAMP_OFF,
         builtin::REDSTONE_LAMP_LIT => REDSTONE_LAMP_ON,
         builtin::OBSIDIAN => OBSIDIAN,
+        builtin::REDSTONE_TORCH | builtin::REDSTONE_TORCH_OFF => REDSTONE_TORCH,
+        builtin::LEVER_OFF | builtin::LEVER_ON => LEVER,
+        id if builtin::is_redstone_wire(id) => REDSTONE_WIRE,
         _ => MISSING,
     }
 }
