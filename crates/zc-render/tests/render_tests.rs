@@ -1,16 +1,19 @@
-//! CPU-side unit and contract tests for `zc-render` (no GPU required).
+//! CPU-side unit, contract, and regression tests for `zc-render` (no GPU required).
 
 #![forbid(unsafe_code)]
+#![allow(clippy::cast_precision_loss)]
 
 use glam::Vec3;
 use zc_meshing::{
     pack_flags, tiles, LayerMesh, SectionMesh, TintChannel, Vertex, BUILTIN_TILE_COUNT,
 };
 use zc_render::{
-    encode_ppm_p6, padded_bytes_per_row, sky_color_for_day_factor, vertex_buffer_layout, Camera,
-    CameraInput, ProceduralAtlas, SectionAabb, SectionBookkeeping, ViewerArgs, VisiblePlan,
-    ATLAS_HEIGHT, ATLAS_WIDTH, DEFAULT_HEIGHT, DEFAULT_RADIUS, DEFAULT_SEED, DEFAULT_WIDTH,
-    MAX_PITCH_RAD, SHADER_SOURCE, VERTEX_ATTRIBUTES,
+    encode_ppm_p6, hash_seed_text, padded_bytes_per_row, parse_seed, sky_color_for_day_factor,
+    try_encode_ppm_p6, vertex_buffer_layout, Camera, CameraInput, ProceduralAtlas, RendererConfig,
+    SectionAabb, SectionBookkeeping, SeedController, ViewerArgs, VisiblePlan, ATLAS_COLS,
+    ATLAS_HEIGHT, ATLAS_MIP_LEVELS, ATLAS_WIDTH, CELL_SIZE, DEFAULT_HEIGHT, DEFAULT_RADIUS,
+    DEFAULT_SEED, DEFAULT_WIDTH, MAX_FLY_SPEED, MAX_PITCH_RAD, MAX_SEED_INPUT_CHARS, MIN_FLY_SPEED,
+    SHADER_SOURCE, TILE_PAD, TILE_SIZE, VERTEX_ATTRIBUTES,
 };
 use zc_world::SectionPos;
 
@@ -31,7 +34,7 @@ fn sample_vertex(x: f32, y: f32, z: f32) -> Vertex {
 fn make_quad_layer(quads: usize) -> LayerMesh {
     let mut layer = LayerMesh::with_quad_capacity(quads);
     for q in 0..quads {
-        let base = (q * 4) as u32;
+        let base = u32::try_from(q * 4).expect("small quad count fits in u32");
         for _ in 0..4 {
             layer.vertices.push(sample_vertex(0.0, 0.0, 0.0));
         }
@@ -40,6 +43,15 @@ fn make_quad_layer(quads: usize) -> LayerMesh {
             .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     layer
+}
+
+fn srgb_u8_to_linear(v: u8) -> f32 {
+    let c = f32::from(v) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 // 1. Vertex layout constants/offsets/stride match the meshing guide byte-for-byte.
@@ -280,8 +292,11 @@ fn test_06_cli_arg_parsing_and_clamping() {
     let help = ViewerArgs::parse(["--help"]).unwrap();
     assert!(help.show_help);
 
-    let bad = ViewerArgs::parse(["--seed", "not_a_number"]).unwrap_err();
-    assert!(bad.to_string().contains("Usage:"));
+    let text = ViewerArgs::parse(["--seed", "alpine-lake"]).unwrap();
+    assert_eq!(text.seed, hash_seed_text("alpine-lake"));
+
+    let empty = ViewerArgs::parse(["--seed", ""]).unwrap_err();
+    assert!(empty.to_string().contains("Usage:"));
 
     let unknown = ViewerArgs::parse(["--bogus"]).unwrap_err();
     assert!(unknown.to_string().contains("unknown argument"));
@@ -399,4 +414,393 @@ fn test_08_ppm_p6_encoder_padding_and_bgra_swizzle() {
     let night = sky_color_for_day_factor(0.0);
     let day = sky_color_for_day_factor(1.0);
     assert!(day[2] > night[2] && day[0] > night[0]);
+}
+
+// 9. Regression C1: CPU mip chain dimensions, determinism, and zero cross-tile border bleeding.
+#[test]
+fn test_09_atlas_mip_chain_padding_and_zero_bleed() {
+    let atlas = ProceduralAtlas::generate();
+    let atlas2 = ProceduralAtlas::generate();
+    assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
+    assert_eq!(atlas.mip_levels().len(), ATLAS_MIP_LEVELS as usize);
+    assert_eq!(atlas.mip_levels(), atlas2.mip_levels());
+    assert_eq!(TILE_PAD, 8);
+    assert_eq!(CELL_SIZE, 32);
+    assert_eq!(ATLAS_WIDTH, 256);
+    assert_eq!(ATLAS_HEIGHT, 128);
+
+    for level in 0..ATLAS_MIP_LEVELS {
+        let mip = &atlas.mip_levels()[level as usize];
+        assert_eq!(mip.level, level);
+        assert_eq!(mip.width, ATLAS_WIDTH >> level);
+        assert_eq!(mip.height, ATLAS_HEIGHT >> level);
+        assert_eq!(mip.pixels.len(), (mip.width * mip.height * 4) as usize);
+
+        let tile_dim = TILE_SIZE >> level;
+        let pad = TILE_PAD >> level;
+        let cell_dim = CELL_SIZE >> level;
+        assert!(pad >= 1, "every mip level must keep at least 1px pad");
+
+        // Verify extruded border ring of every tile matches its own clamped edge texels.
+        for tile_idx in 0..BUILTIN_TILE_COUNT {
+            let tile_id = u16::try_from(tile_idx).unwrap();
+            let col = u32::from(tile_id) % ATLAS_COLS;
+            let row = u32::from(tile_id) / ATLAS_COLS;
+            let base_x = col * cell_dim;
+            let base_y = row * cell_dim;
+
+            let top_left_inner = atlas.tile_mip_pixel(level, tile_id, 0, 0);
+            let bot_right_inner = atlas.tile_mip_pixel(level, tile_id, tile_dim - 1, tile_dim - 1);
+
+            let tl_pad_idx = ((base_y * mip.width + base_x) * 4) as usize;
+            assert_eq!(
+                &mip.pixels[tl_pad_idx..tl_pad_idx + 4],
+                &top_left_inner,
+                "level {level} tile {tile_id} top-left pad mismatch"
+            );
+
+            let br_x = base_x + cell_dim - 1;
+            let br_y = base_y + cell_dim - 1;
+            let br_pad_idx = ((br_y * mip.width + br_x) * 4) as usize;
+            assert_eq!(
+                &mip.pixels[br_pad_idx..br_pad_idx + 4],
+                &bot_right_inner,
+                "level {level} tile {tile_id} bottom-right pad mismatch"
+            );
+        }
+    }
+}
+
+// 10. Regression C1: Cutout RGB dilation (no black halos) & alpha-coverage preservation.
+#[test]
+fn test_10_atlas_leaves_dilation_and_alpha_coverage_preservation() {
+    let atlas = ProceduralAtlas::generate();
+
+    // Every alpha==0 hole in OAK_LEAVES must have dilated non-black RGB to prevent dark halos.
+    let mut holes = 0usize;
+    let mut pass_mip0 = 0usize;
+    for y in 0..16 {
+        for x in 0..16 {
+            let px = atlas.tile_mip_pixel(0, tiles::OAK_LEAVES, x, y);
+            if px[3] == 0 {
+                holes += 1;
+                assert!(
+                    px[0] > 100 && px[1] > 100 && px[2] > 100,
+                    "leaf hole at ({x},{y}) should have dilated leaf RGB, got {px:?}"
+                );
+            }
+            if px[3] >= 128 {
+                pass_mip0 += 1;
+            }
+        }
+    }
+    assert!(holes > 16);
+    let cov0 = pass_mip0 as f32 / 256.0;
+
+    // Cutout coverage at mip 1 (8x8), mip 2 (4x4), mip 3 (2x2) stays close to mip 0.
+    for level in 1..ATLAS_MIP_LEVELS {
+        let dim = TILE_SIZE >> level;
+        let total = (dim * dim) as f32;
+        let mut passing = 0usize;
+        for y in 0..dim {
+            for x in 0..dim {
+                if atlas.tile_mip_pixel(level, tiles::OAK_LEAVES, x, y)[3] >= 128 {
+                    passing += 1;
+                }
+            }
+        }
+        let cov = passing as f32 / total;
+        let max_quant_err = (1.0 / total) + 0.08;
+        assert!(
+            (cov - cov0).abs() <= max_quant_err,
+            "OAK_LEAVES mip {level} coverage {cov:.3} drifted too far from mip0 {cov0:.3}"
+        );
+    }
+
+    // Translucent GLASS preserves mean alpha across all mip levels.
+    let mean_alpha = |level: u32| -> f32 {
+        let dim = TILE_SIZE >> level;
+        let mut sum = 0u32;
+        for y in 0..dim {
+            for x in 0..dim {
+                sum += u32::from(atlas.tile_mip_pixel(level, tiles::GLASS, x, y)[3]);
+            }
+        }
+        sum as f32 / (dim * dim) as f32
+    };
+    let glass_a0 = mean_alpha(0);
+    for level in 1..ATLAS_MIP_LEVELS {
+        let a = mean_alpha(level);
+        assert!(
+            (a - glass_a0).abs() < 2.0,
+            "GLASS mip {level} mean alpha {a:.2} drifted from mip0 {glass_a0:.2}"
+        );
+    }
+}
+
+// 11. Regression C2: Linear grass tint matches GRASS_SIDE overhang; shader clamps light.
+#[test]
+fn test_11_linear_tint_matches_grass_side_and_shader_clamps_light() {
+    let atlas = ProceduralAtlas::generate();
+
+    // Average linear luminance of GRASS_TOP (grayscale).
+    let mut top_lin = 0.0f32;
+    for y in 0..16 {
+        for x in 0..16 {
+            top_lin += srgb_u8_to_linear(atlas.tile_pixel(tiles::GRASS_TOP, x, y)[1]);
+        }
+    }
+    top_lin /= 256.0;
+
+    // Shader linear Grass tint (0.195, 0.571, 0.073).
+    let tinted_top = [top_lin * 0.195, top_lin * 0.571, top_lin * 0.073];
+
+    // Average linear RGB of GRASS_SIDE top 2 grass rows.
+    let mut side_lin = [0.0f32; 3];
+    for y in 0..2 {
+        for x in 0..16 {
+            let p = atlas.tile_pixel(tiles::GRASS_SIDE, x, y);
+            side_lin[0] += srgb_u8_to_linear(p[0]);
+            side_lin[1] += srgb_u8_to_linear(p[1]);
+            side_lin[2] += srgb_u8_to_linear(p[2]);
+        }
+    }
+    for ch in &mut side_lin {
+        *ch /= 32.0;
+    }
+
+    for i in 0..3 {
+        assert!(
+            (tinted_top[i] - side_lin[i]).abs() < 0.03,
+            "channel {i} mismatch: GRASS_TOP*tint={:.3} vs GRASS_SIDE={:.3}",
+            tinted_top[i],
+            side_lin[i]
+        );
+    }
+
+    assert!(SHADER_SOURCE.contains("min(max(sky_rgb, blk_rgb) + ambient, vec3<f32>(1.0))"));
+    assert!(SHADER_SOURCE.contains("let pad = frame.fog_params.w;"));
+}
+
+// 12. Regression M2: CLI text seed FNV-1a determinism, exact numeric seeds, and --flag=val syntax.
+#[test]
+fn test_12_cli_text_seeds_fnv1a_and_equals_syntax() {
+    // Exact decimal and hex seeds keep exact meaning.
+    assert_eq!(parse_seed("0").unwrap(), 0);
+    assert_eq!(parse_seed("42").unwrap(), 42);
+    assert_eq!(parse_seed("18446744073709551615").unwrap(), u64::MAX);
+    assert_eq!(parse_seed("0x0").unwrap(), 0);
+    assert_eq!(parse_seed("0X5A43523220260001").unwrap(), DEFAULT_SEED);
+
+    // Text seeds hash deterministically with FNV-1a 64-bit.
+    let h1 = parse_seed("alpine-lake").unwrap();
+    let h2 = parse_seed("alpine-lake").unwrap();
+    let h3 = parse_seed("desert-mesa").unwrap();
+    assert_eq!(h1, h2);
+    assert_eq!(h1, hash_seed_text("alpine-lake"));
+    assert_ne!(h1, h3);
+
+    // Empty seed rejected.
+    assert!(parse_seed("").is_err());
+
+    // Inline `--flag=value` syntax works for all options.
+    let parsed = ViewerArgs::parse([
+        "--seed=my-world",
+        "--radius=4",
+        "--width=1600",
+        "--height=900",
+    ])
+    .unwrap();
+    assert_eq!(parsed.seed, hash_seed_text("my-world"));
+    assert_eq!(parsed.radius, 4);
+    assert_eq!(parsed.width, 1600);
+    assert_eq!(parsed.height, 900);
+
+    // Out-of-range width/height rejected cleanly.
+    assert!(ViewerArgs::parse(["--width=100"]).is_err());
+    assert!(ViewerArgs::parse(["--height=9999"]).is_err());
+    assert!(ViewerArgs::parse(["--seed"]).is_err());
+
+    // USAGE documents both CLI text seeds and in-window seed keys.
+    assert!(ViewerArgs::USAGE.contains("FNV-1a"));
+    assert!(ViewerArgs::USAGE.contains("Shift+R"));
+    assert!(ViewerArgs::USAGE.contains("Backspace"));
+}
+
+// 13. Regression M2: SeedController state machine (next, random, history, typed seed entry).
+#[test]
+fn test_13_seed_controller_history_random_and_typed_entry() {
+    let mut ctrl = SeedController::new(100);
+    assert_eq!(ctrl.current(), 100);
+    assert_eq!(ctrl.history_len(), 0);
+    assert_eq!(ctrl.previous_seed(), None);
+
+    // R -> next seed (+1)
+    assert_eq!(ctrl.next_seed(), 101);
+    assert_eq!(ctrl.history_len(), 1);
+
+    // Shift+R -> random seed (deterministic under fixed entropy, distinct from current)
+    let r1 = ctrl.random_seed_from_entropy(0xDEAD_BEEF);
+    assert_ne!(r1, 101);
+    assert_eq!(ctrl.history_len(), 2);
+    let r2 = ctrl.random_seed_from_entropy(0xDEAD_BEEF);
+    assert_ne!(r2, r1);
+    assert_eq!(ctrl.history_len(), 3);
+
+    // Backspace/B -> unwinds history back to initial seed
+    assert_eq!(ctrl.previous_seed(), Some(r1));
+    assert_eq!(ctrl.previous_seed(), Some(101));
+    assert_eq!(ctrl.previous_seed(), Some(100));
+    assert_eq!(ctrl.previous_seed(), None);
+
+    // Interactive typed seed entry (`G`)
+    ctrl.begin_edit();
+    assert!(ctrl.is_editing());
+    assert!(!ctrl.push_edit_char('\n')); // control chars rejected
+    for ch in "forest-1".chars() {
+        assert!(ctrl.push_edit_char(ch));
+    }
+    assert!(ctrl.pop_edit_char());
+    assert_eq!(ctrl.edit_buffer(), "forest-");
+    assert!(ctrl.push_edit_char('2'));
+    let (applied, raw) = ctrl.submit_edit().unwrap().unwrap();
+    assert!(!ctrl.is_editing());
+    assert_eq!(raw, "forest-2");
+    assert_eq!(applied, hash_seed_text("forest-2"));
+    assert_eq!(ctrl.current(), applied);
+    assert_eq!(ctrl.history_len(), 1);
+
+    // Cancel edit (`Esc`) does not change seed
+    ctrl.begin_edit();
+    assert!(ctrl.push_edit_char('9'));
+    ctrl.cancel_edit();
+    assert!(!ctrl.is_editing());
+    assert_eq!(ctrl.current(), applied);
+
+    // Empty submit cancels cleanly without error
+    ctrl.begin_edit();
+    assert_eq!(ctrl.submit_edit().unwrap(), None);
+    assert!(!ctrl.is_editing());
+
+    // Max length cap enforced
+    ctrl.begin_edit();
+    for _ in 0..MAX_SEED_INPUT_CHARS {
+        assert!(ctrl.push_edit_char('a'));
+    }
+    assert!(!ctrl.push_edit_char('b'));
+    ctrl.cancel_edit();
+}
+
+// 14. Regression M5: Camera NaN/Inf/degenerate resilience and speed clamping.
+#[test]
+fn test_14_camera_nan_inf_resilience_and_speed_clamping() {
+    let mut cam = Camera::new(Vec3::NAN, f32::NAN, f32::INFINITY);
+    assert!(cam.position.is_finite());
+    assert!(cam.yaw.is_finite());
+    assert!(cam.pitch.is_finite());
+
+    let prev_yaw = cam.yaw;
+    let prev_pitch = cam.pitch;
+    cam.rotate(f32::NAN, f32::NEG_INFINITY);
+    assert_eq!(cam.yaw, prev_yaw);
+    assert_eq!(cam.pitch, prev_pitch);
+
+    let prev_speed = cam.speed;
+    cam.adjust_speed(f32::NAN);
+    assert_eq!(cam.speed, prev_speed);
+    cam.adjust_speed(1000.0);
+    assert!((cam.speed - MAX_FLY_SPEED).abs() < 1e-5);
+    cam.adjust_speed(-1000.0);
+    assert!((cam.speed - MIN_FLY_SPEED).abs() < 1e-5);
+
+    let prev_pos = cam.position;
+    let input = CameraInput {
+        forward: true,
+        ..CameraInput::default()
+    };
+    cam.apply_input(&input, -1.0);
+    cam.apply_input(&input, f32::NAN);
+    assert_eq!(cam.position, prev_pos);
+
+    cam.fov_y = f32::NAN;
+    cam.near = -5.0;
+    cam.far = 0.0;
+    assert!(cam.projection_matrix(16.0 / 9.0).is_finite());
+}
+
+// 15. Regression C3: Screenshot bounds-checked encoder (RGBA path, short buffer, overflow).
+#[test]
+fn test_15_screenshot_try_encode_bounds_and_rgba_path() {
+    let w = 2u32;
+    let h = 1u32;
+    let bpr = padded_bytes_per_row(w);
+    let mut buf = vec![0u8; bpr as usize];
+    buf[0..8].copy_from_slice(&[11, 22, 33, 255, 44, 55, 66, 255]);
+
+    // Non-BGRA (RGBA) path preserves RGB order.
+    let ppm = try_encode_ppm_p6(w, h, &buf, bpr, false).unwrap();
+    let header = b"P6\n2 1\n255\n";
+    assert_eq!(&ppm[header.len()..], &[11, 22, 33, 44, 55, 66]);
+
+    // Stride smaller than width * 4 returns Err instead of panicking.
+    assert!(try_encode_ppm_p6(w, h, &buf, 4, false).is_err());
+
+    // Short buffer returns Err instead of panicking.
+    assert!(try_encode_ppm_p6(w, 2, &buf, bpr, false).is_err());
+
+    // Extreme width does not overflow padded_bytes_per_row.
+    let _ = padded_bytes_per_row(u32::MAX);
+}
+
+// 16. Regression Minor: SectionBookkeeping clear/tie-breaking, RendererConfig & sky clamping.
+#[test]
+fn test_16_section_bookkeeping_clear_tie_breaking_and_config_bounds() {
+    let mut bk = SectionBookkeeping::new();
+    let left = SectionMesh {
+        pos: SectionPos::new(-1, 4, -2),
+        opaque: make_quad_layer(2),
+        ..SectionMesh::default()
+    };
+    let right = SectionMesh {
+        pos: SectionPos::new(1, 4, -2),
+        opaque: make_quad_layer(2),
+        ..SectionMesh::default()
+    };
+    bk.upsert(&right);
+    bk.upsert(&left);
+
+    let meta = bk.get(SectionPos::new(-1, 4, -2)).unwrap();
+    assert_eq!(meta.draw_call_count(), 1);
+    assert_eq!(meta.triangle_count(), 4);
+
+    // Camera centered at x=8 -> sections x=-1 (center -8) and x=1 (center +24) are equidistant (16).
+    let cam = Camera::new(Vec3::new(8.0, 8.0, 8.0), 0.0, 0.0);
+    let frustum = cam.frustum(16.0 / 9.0);
+    let mut plan = VisiblePlan::default();
+    bk.build_visible_plan(&frustum, cam.position, &mut plan);
+    assert_eq!(plan.front_to_back.len(), 2);
+    // Tie-break puts SectionPos(-1, 4, -2) before SectionPos(1, 4, -2) deterministically.
+    assert_eq!(plan.front_to_back[0].0, SectionPos::new(-1, 4, -2));
+    assert_eq!(plan.front_to_back[1].0, SectionPos::new(1, 4, -2));
+
+    bk.clear();
+    assert!(bk.is_empty());
+    assert_eq!(bk.stats().total_bytes(), 0);
+
+    // RendererConfig::for_chunk_radius(0) clamps to radius 1.
+    let cfg0 = RendererConfig::for_chunk_radius(0);
+    let cfg1 = RendererConfig::for_chunk_radius(1);
+    assert_eq!(cfg0, cfg1);
+    assert!(cfg0.fog_end > cfg0.fog_start);
+
+    // sky_color_for_day_factor clamps out-of-range and NaN inputs safely.
+    assert_eq!(
+        sky_color_for_day_factor(-5.0),
+        sky_color_for_day_factor(0.0)
+    );
+    assert_eq!(sky_color_for_day_factor(5.0), sky_color_for_day_factor(1.0));
+    assert_eq!(
+        sky_color_for_day_factor(f32::NAN),
+        sky_color_for_day_factor(1.0)
+    );
 }

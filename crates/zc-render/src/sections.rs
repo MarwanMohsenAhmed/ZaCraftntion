@@ -34,11 +34,12 @@ pub struct SectionMeta {
 
 impl SectionMeta {
     /// Builds metadata from a non-empty `SectionMesh`.
+    #[must_use]
     pub fn from_mesh(mesh: &SectionMesh) -> Self {
         let layer_stats = |verts: usize, indices: usize| LayerStats {
-            quads: (indices / 6) as u32,
-            vertices: verts as u32,
-            indices: indices as u32,
+            quads: u32::try_from(indices / 6).unwrap_or(u32::MAX),
+            vertices: u32::try_from(verts).unwrap_or(u32::MAX),
+            indices: u32::try_from(indices).unwrap_or(u32::MAX),
         };
         Self {
             pos: mesh.pos,
@@ -56,6 +57,7 @@ impl SectionMeta {
     }
 
     /// Number of non-empty layer draw calls this section represents (`0..=4`).
+    #[must_use]
     pub const fn draw_call_count(&self) -> u32 {
         (self.opaque.indices > 0) as u32
             + (self.cutout.indices > 0) as u32
@@ -64,6 +66,7 @@ impl SectionMeta {
     }
 
     /// Total triangle count across all 4 layers.
+    #[must_use]
     pub const fn triangle_count(&self) -> u32 {
         (self.opaque.indices + self.cutout.indices + self.translucent.indices + self.fluid.indices)
             / 3
@@ -95,11 +98,13 @@ pub struct WorldGeometryStats {
 
 impl WorldGeometryStats {
     /// Total geometry bytes (vertex + index).
+    #[must_use]
     pub const fn total_bytes(&self) -> usize {
         self.vertex_bytes + self.index_bytes
     }
 
     /// Total geometry size in MiB.
+    #[must_use]
     pub fn total_mib(&self) -> f64 {
         self.total_bytes() as f64 / (1024.0 * 1024.0)
     }
@@ -138,6 +143,7 @@ pub struct SectionBookkeeping {
 
 impl SectionBookkeeping {
     /// Creates an empty bookkeeping table.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -151,8 +157,8 @@ impl SectionBookkeeping {
         if let Some(prev) = self.sections.remove(&mesh.pos) {
             self.sub_meta(&prev);
         }
-        // Real SectionMesh::is_empty() reads the stats flag, which a
-        // hand-built mesh may not set; layer contents are the truth here.
+        // Real SectionMesh::is_empty() checks layer buffers directly; checking
+        // layers here also stays safe for hand-built test meshes.
         if mesh.opaque.is_empty()
             && mesh.cutout.is_empty()
             && mesh.translucent.is_empty()
@@ -183,21 +189,25 @@ impl SectionBookkeeping {
     }
 
     /// Number of non-empty sections currently tracked.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.sections.len()
     }
 
     /// Returns `true` if no sections are tracked.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.sections.is_empty()
     }
 
     /// Looks up metadata for a specific section.
+    #[must_use]
     pub fn get(&self, pos: SectionPos) -> Option<&SectionMeta> {
         self.sections.get(&pos)
     }
 
     /// Current aggregate geometry totals.
+    #[must_use]
     pub const fn stats(&self) -> WorldGeometryStats {
         self.totals
     }
@@ -246,8 +256,10 @@ impl SectionBookkeeping {
         self.totals.vertex_bytes += m.vertex_bytes;
         self.totals.index_bytes += m.index_bytes;
         debug_assert_eq!(
-            self.totals.vertex_bytes,
-            (self.totals.total_vertices as usize) * Vertex::STRIDE
+            u64::try_from(self.totals.vertex_bytes).ok(),
+            self.totals
+                .total_vertices
+                .checked_mul(Vertex::STRIDE as u64)
         );
     }
 

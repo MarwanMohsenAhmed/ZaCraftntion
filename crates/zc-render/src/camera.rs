@@ -44,12 +44,27 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Creates a new camera with clamped pitch and sensible voxel defaults.
+    /// Creates a new camera with clamped finite pitch and sensible voxel defaults.
+    #[must_use]
     pub fn new(position: Vec3, yaw: f32, pitch: f32) -> Self {
+        let safe_yaw = if yaw.is_finite() {
+            yaw.rem_euclid(std::f32::consts::TAU)
+        } else {
+            0.0
+        };
+        let safe_pitch = if pitch.is_finite() {
+            pitch.clamp(-MAX_PITCH_RAD, MAX_PITCH_RAD)
+        } else {
+            0.0
+        };
         Self {
-            position,
-            yaw,
-            pitch: pitch.clamp(-MAX_PITCH_RAD, MAX_PITCH_RAD),
+            position: if position.is_finite() {
+                position
+            } else {
+                Vec3::ZERO
+            },
+            yaw: safe_yaw,
+            pitch: safe_pitch,
             fov_y: 70.0_f32.to_radians(),
             near: 0.1,
             far: 512.0,
@@ -58,6 +73,7 @@ impl Camera {
     }
 
     /// Unit forward look vector in world space.
+    #[must_use]
     pub fn forward(&self) -> Vec3 {
         let (sy, cy) = self.yaw.sin_cos();
         let (sp, cp) = self.pitch.sin_cos();
@@ -65,25 +81,36 @@ impl Camera {
     }
 
     /// Unit horizontal forward vector projected onto the XZ plane (for WASD).
+    #[must_use]
     pub fn forward_xz(&self) -> Vec3 {
         let (sy, cy) = self.yaw.sin_cos();
         Vec3::new(sy, 0.0, -cy).normalize()
     }
 
     /// Unit right vector on the XZ plane.
+    #[must_use]
     pub fn right(&self) -> Vec3 {
         self.forward_xz().cross(Vec3::Y).normalize()
     }
 
     /// Applies mouse look deltas in radians, clamping pitch to `[-89°, +89°]`.
+    /// Non-finite deltas are safely ignored.
     pub fn rotate(&mut self, delta_yaw: f32, delta_pitch: f32) {
-        self.yaw = (self.yaw + delta_yaw).rem_euclid(std::f32::consts::TAU);
-        self.pitch = (self.pitch + delta_pitch).clamp(-MAX_PITCH_RAD, MAX_PITCH_RAD);
+        if delta_yaw.is_finite() {
+            self.yaw = (self.yaw + delta_yaw).rem_euclid(std::f32::consts::TAU);
+        }
+        if delta_pitch.is_finite() {
+            self.pitch = (self.pitch + delta_pitch).clamp(-MAX_PITCH_RAD, MAX_PITCH_RAD);
+        }
     }
 
     /// Adjusts base fly speed multiplicatively, clamped to `[MIN_FLY_SPEED, MAX_FLY_SPEED]`.
+    /// Non-finite scroll steps are safely ignored.
     pub fn adjust_speed(&mut self, scroll_steps: f32) {
-        let factor = 1.15_f32.powf(scroll_steps);
+        if !scroll_steps.is_finite() {
+            return;
+        }
+        let factor = 1.15_f32.powf(scroll_steps.clamp(-40.0, 40.0));
         self.speed = (self.speed * factor).clamp(MIN_FLY_SPEED, MAX_FLY_SPEED);
     }
 
@@ -118,6 +145,7 @@ impl Camera {
     }
 
     /// Right-handed view matrix.
+    #[must_use]
     pub fn view_matrix(&self) -> Mat4 {
         let f = self.forward().normalize();
         let s = f.cross(Vec3::Y).normalize();
@@ -136,30 +164,48 @@ impl Camera {
     }
 
     /// Right-handed perspective projection matrix for `wgpu` (`z` in `[0, 1]`).
+    #[must_use]
     pub fn projection_matrix(&self, aspect: f32) -> Mat4 {
         let safe_aspect = if aspect.is_finite() && aspect > 1e-4 {
             aspect
         } else {
             16.0 / 9.0
         };
-        let (sin_fov, cos_fov) = (0.5 * self.fov_y).sin_cos();
+        let safe_fov = if self.fov_y.is_finite() {
+            self.fov_y.clamp(0.1, std::f32::consts::PI - 0.1)
+        } else {
+            70.0_f32.to_radians()
+        };
+        let safe_near = if self.near.is_finite() && self.near > 1e-4 {
+            self.near
+        } else {
+            0.1
+        };
+        let safe_far = if self.far.is_finite() && self.far > safe_near + 1.0 {
+            self.far
+        } else {
+            safe_near + 512.0
+        };
+        let (sin_fov, cos_fov) = (0.5 * safe_fov).sin_cos();
         let h = cos_fov / sin_fov;
         let w = h / safe_aspect;
-        let r = self.far / (self.near - self.far);
+        let r = safe_far / (safe_near - safe_far);
         Mat4::from_cols(
             Vec4::new(w, 0.0, 0.0, 0.0),
             Vec4::new(0.0, h, 0.0, 0.0),
             Vec4::new(0.0, 0.0, r, -1.0),
-            Vec4::new(0.0, 0.0, r * self.near, 0.0),
+            Vec4::new(0.0, 0.0, r * safe_near, 0.0),
         )
     }
 
     /// Combined `projection * view` matrix.
+    #[must_use]
     pub fn view_projection(&self, aspect: f32) -> Mat4 {
         self.projection_matrix(aspect) * self.view_matrix()
     }
 
     /// Extracts the 6 normalized view-frustum planes for conservative AABB culling.
+    #[must_use]
     pub fn frustum(&self, aspect: f32) -> Frustum {
         Frustum::from_view_proj(self.view_projection(aspect))
     }
@@ -181,7 +227,7 @@ pub struct CameraInput {
     pub up: bool,
     /// Descend (`Q` / `C` / `Left Control`).
     pub down: bool,
-    /// Sprint multiplier (`Left Shift`).
+    /// Sprint multiplier (`Shift`).
     pub sprint: bool,
 }
 
@@ -196,6 +242,7 @@ pub struct SectionAabb {
 
 impl SectionAabb {
     /// Builds the world-space AABB for `pos`.
+    #[must_use]
     pub fn from_section_pos(pos: SectionPos) -> Self {
         let origin = pos.min_block_pos();
         let min = Vec3::new(origin.x as f32, origin.y as f32, origin.z as f32);
@@ -204,6 +251,7 @@ impl SectionAabb {
     }
 
     /// World-space center of the section.
+    #[must_use]
     pub fn center(&self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
@@ -212,7 +260,7 @@ impl SectionAabb {
 /// Single half-space plane `dot(normal, p) + d >= 0` for inside points.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct FrustumPlane {
-    /// Unit outward-inward plane normal pointing into the frustum.
+    /// Unit inward plane normal pointing into the frustum.
     pub normal: Vec3,
     /// Plane offset `d`.
     pub d: f32,
@@ -236,6 +284,7 @@ impl FrustumPlane {
     }
 
     /// Signed distance from point `p` to this plane (positive = inside).
+    #[must_use]
     pub fn signed_distance(&self, p: Vec3) -> f32 {
         self.normal.dot(p) + self.d
     }
@@ -250,6 +299,7 @@ pub struct Frustum {
 
 impl Frustum {
     /// Extracts planes via Gribb-Hartmann for `wgpu` NDC (`x,y in [-1,1]`, `z in [0,1]`).
+    #[must_use]
     pub fn from_view_proj(vp: Mat4) -> Self {
         let r0 = vp.row(0);
         let r1 = vp.row(1);
@@ -271,6 +321,7 @@ impl Frustum {
     /// Conservative AABB-vs-frustum test using the positive vertex (p-vertex).
     ///
     /// Returns `true` if any part of `aabb` is inside or intersects the frustum.
+    #[must_use]
     pub fn intersects_aabb(&self, aabb: SectionAabb) -> bool {
         for plane in &self.planes {
             let p_vertex = Vec3::new(

@@ -3,10 +3,12 @@
 //! Run with:
 //! ```powershell
 //! cargo run --release -p zc-render --example viewer
+//! cargo run --release -p zc-render --example viewer -- --seed 42
+//! cargo run --release -p zc-render --example viewer -- --seed "alpine-lake"
 //! ```
 
 #![forbid(unsafe_code)]
-#![allow(clippy::cast_precision_loss)] // spawn coords and MiB stats are small values
+#![allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // spawn coords, MiB stats, and mouse pixel deltas are small
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,24 +20,27 @@ use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 use zc_lighting::LightEngine;
 use zc_meshing::Mesher;
 use zc_registry::Registry;
-use zc_render::{Camera, CameraInput, FrameStats, Renderer, RendererConfig, ViewerArgs};
+use zc_render::{
+    Camera, CameraInput, FrameStats, Renderer, RendererConfig, SeedController, ViewerArgs,
+};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
 use zc_world::{ChunkPos, World, SECTION_COUNT};
 
 struct ViewerApp {
     args: ViewerArgs,
     registry: Registry,
-    seed: u64,
+    seeds: SeedController,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
     camera: Camera,
     input: CameraInput,
+    modifiers: ModifiersState,
     dragging: bool,
     last_cursor: Option<(f64, f64)>,
 
@@ -45,6 +50,7 @@ struct ViewerApp {
     last_frame: Instant,
     fps_accum_time: f64,
     fps_accum_frames: u32,
+    last_fps: f64,
     console_stats_timer: f64,
     last_stats: FrameStats,
     fatal_error: Option<String>,
@@ -54,13 +60,14 @@ impl ViewerApp {
     fn new(args: ViewerArgs) -> Self {
         let now = Instant::now();
         Self {
-            seed: args.seed,
+            seeds: SeedController::new(args.seed),
             args,
             registry: Registry::builtin(),
             window: None,
             renderer: None,
             camera: Camera::default(),
             input: CameraInput::default(),
+            modifiers: ModifiersState::empty(),
             dragging: false,
             last_cursor: None,
             day_factor: 1.0,
@@ -68,9 +75,40 @@ impl ViewerApp {
             last_frame: now,
             fps_accum_time: 0.0,
             fps_accum_frames: 0,
+            last_fps: 0.0,
             console_stats_timer: 0.0,
             last_stats: FrameStats::default(),
             fatal_error: None,
+        }
+    }
+
+    fn update_window_title(&self) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        if self.seeds.is_editing() {
+            window.set_title(&format!(
+                "Enter seed: {}_  (Enter=apply, Esc=cancel) | ZaCraftntion R4",
+                self.seeds.edit_buffer()
+            ));
+            return;
+        }
+        let seed = self.seeds.current();
+        let mode = if self.target_day_factor > 0.5 {
+            "Day"
+        } else {
+            "Night"
+        };
+        if self.last_fps > 0.0 {
+            let ms = 1000.0 / self.last_fps;
+            window.set_title(&format!(
+                "ZaCraftntion R4 | seed 0x{seed:x} | {:.1} FPS ({ms:.1} ms) | {mode} | draws {}",
+                self.last_fps, self.last_stats.draw_calls_issued
+            ));
+        } else {
+            window.set_title(&format!(
+                "ZaCraftntion R4 | seed 0x{seed:x} ({seed}) | {mode} | R/Shift+R/B/G seed"
+            ));
         }
     }
 
@@ -79,13 +117,15 @@ impl ViewerApp {
             return;
         };
 
+        let seed = self.seeds.current();
         let t0 = Instant::now();
-        let gen = TerrainGenerator::new(self.seed, TerrainConfig::default());
+        let gen = TerrainGenerator::new(seed, TerrainConfig::default());
         let spawn = gen.find_spawn();
         let center = spawn.chunk_pos();
-        let r = self.args.radius as i32;
+        let r = self.args.radius.cast_signed();
 
-        let mut chunks = Vec::with_capacity(((2 * r + 1) * (2 * r + 1)) as usize);
+        let side = usize::try_from(2 * r + 1).unwrap_or(7);
+        let mut chunks = Vec::with_capacity(side * side);
         for dz in -r..=r {
             for dx in -r..=r {
                 chunks.push(ChunkPos::new(center.x + dx, center.z + dz));
@@ -100,8 +140,9 @@ impl ViewerApp {
 
         renderer.clear_sections();
         let mut mesher = Mesher::with_capacity([2048, 256, 64, 256]);
+        let section_count = i32::try_from(SECTION_COUNT).unwrap_or(16);
         for &cp in &chunks {
-            for sy in 0..SECTION_COUNT as i32 {
+            for sy in 0..section_count {
                 let spos = cp.section_pos(sy);
                 if let Ok(snap) = world.build_section_snapshot(spos) {
                     let mesh = mesher.mesh_section(&snap, &self.registry);
@@ -126,13 +167,12 @@ impl ViewerApp {
         let geom = renderer.geometry_stats();
         let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
         println!(
-            "World ready in {:.1} ms | seed=0x{:016x} ({}) | chunks={} ({}x{}) | non-empty sections={}",
-            elapsed_ms,
-            self.seed,
-            self.seed,
+            "=== SEED: 0x{seed:016x} ({seed}) | history={} | R=next, Shift+R=random, Backspace/B=prev, G=type ===",
+            self.seeds.history_len()
+        );
+        println!(
+            "World ready in {elapsed_ms:.1} ms | chunks={} ({side}x{side}) | non-empty sections={}",
             chunks.len(),
-            2 * r + 1,
-            2 * r + 1,
             geom.sections
         );
         println!(
@@ -146,18 +186,23 @@ impl ViewerApp {
             geom.vertex_bytes as f64 / (1024.0 * 1024.0),
             geom.index_bytes as f64 / (1024.0 * 1024.0),
         );
+        self.update_window_title();
     }
 
     fn print_controls() {
-        println!("Controls:");
+        println!("Seed Controls (also pass --seed <decimal | 0xHEX | \"text\"> on CLI):");
+        println!("  R               : Next seed (seed + 1)");
+        println!("  Shift + R       : Random seed (system-time derived)");
+        println!("  Backspace / B   : Previous seed (seed history)");
+        println!("  G               : Type a custom seed in-window (Enter=apply, Esc=cancel)");
+        println!("Camera & Viewer Controls:");
         println!("  Left-drag mouse : Look around (pitch clamped)");
         println!("  W / A / S / D   : Fly horizontally");
         println!("  Space / E       : Fly up");
         println!("  Q / C / Ctrl    : Fly down");
-        println!("  Left Shift      : Sprint (2.5x speed)");
+        println!("  Shift           : Sprint (2.5x speed)");
         println!("  Mouse wheel     : Adjust fly speed");
         println!("  T               : Toggle Day / Night");
-        println!("  R               : Regenerate world with seed + 1");
         println!("  P               : Save screenshot.ppm (binary P6)");
         println!("  F               : Print live stats");
         println!("  Esc             : Quit");
@@ -171,14 +216,13 @@ impl ViewerApp {
             "Night"
         };
         println!(
-            "[stats] {:.1} FPS | draws={} (culled={}) | sections={} (culled={}) | tris={} | {} | pos=({:.1}, {:.1}, {:.1})",
-            fps,
+            "[stats] {fps:.1} FPS | draws={} (culled={}) | sections={} (culled={}) | tris={} | {mode} | seed=0x{:x} | pos=({:.1}, {:.1}, {:.1})",
             s.draw_calls_issued,
             s.draw_calls_culled,
             s.sections_drawn,
             s.sections_culled,
             s.triangles,
-            mode,
+            self.seeds.current(),
             self.camera.position.x,
             self.camera.position.y,
             self.camera.position.z
@@ -237,6 +281,17 @@ impl ApplicationHandler for ViewerApp {
             WindowEvent::CloseRequested => {
                 event_loop.exit();
             }
+            WindowEvent::Focused(false) => {
+                // Prevent stuck movement keys or mouse drag after Alt-Tab.
+                self.input = CameraInput::default();
+                self.modifiers = ModifiersState::empty();
+                self.dragging = false;
+                self.last_cursor = None;
+            }
+            WindowEvent::ModifiersChanged(new_mods) => {
+                self.modifiers = new_mods.state();
+                self.input.sprint = self.modifiers.shift_key();
+            }
             WindowEvent::Resized(new_size) => {
                 if let Some(renderer) = self.renderer.as_mut() {
                     renderer.resize(new_size.width, new_size.height);
@@ -255,8 +310,12 @@ impl ApplicationHandler for ViewerApp {
             WindowEvent::CursorMoved { position, .. } => {
                 if self.dragging {
                     if let Some((lx, ly)) = self.last_cursor {
-                        let dx = (position.x - lx) as f32;
-                        let dy = (position.y - ly) as f32;
+                        let scale = self
+                            .window
+                            .as_ref()
+                            .map_or(1.0, |w| w.scale_factor().max(0.5));
+                        let dx = ((position.x - lx) / scale) as f32;
+                        let dy = ((position.y - ly) / scale) as f32;
                         let sens = 0.0045_f32;
                         self.camera.rotate(dx * sens, -dy * sens);
                     }
@@ -272,6 +331,50 @@ impl ApplicationHandler for ViewerApp {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 let pressed = event.state == ElementState::Pressed;
+                if self.seeds.is_editing() {
+                    if !pressed {
+                        return;
+                    }
+                    match event.physical_key {
+                        PhysicalKey::Code(KeyCode::Escape) => {
+                            self.seeds.cancel_edit();
+                            println!("[seed] Seed entry cancelled.");
+                            self.update_window_title();
+                        }
+                        PhysicalKey::Code(KeyCode::Backspace) => {
+                            self.seeds.pop_edit_char();
+                            self.update_window_title();
+                        }
+                        PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                            match self.seeds.submit_edit() {
+                                Ok(Some((new_seed, raw))) => {
+                                    println!(
+                                        "[seed] Applied seed \"{raw}\" -> 0x{new_seed:016x} ({new_seed})"
+                                    );
+                                    self.build_and_upload_world();
+                                }
+                                Ok(None) => {
+                                    println!("[seed] Empty seed input; kept current seed.");
+                                    self.update_window_title();
+                                }
+                                Err(err) => {
+                                    eprintln!("[seed] Invalid seed: {}", err.message);
+                                    self.update_window_title();
+                                }
+                            }
+                        }
+                        _ => {
+                            if let Key::Character(ref text) = event.logical_key {
+                                for ch in text.chars() {
+                                    self.seeds.push_edit_char(ch);
+                                }
+                                self.update_window_title();
+                            }
+                        }
+                    }
+                    return;
+                }
+
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match code {
                         KeyCode::Escape if pressed => event_loop.exit(),
@@ -300,9 +403,36 @@ impl ApplicationHandler for ViewerApp {
                             );
                         }
                         KeyCode::KeyR if pressed && !event.repeat => {
-                            self.seed = self.seed.wrapping_add(1);
-                            println!("Regenerating world with seed 0x{:016x}...", self.seed);
+                            if self.modifiers.shift_key() || self.input.sprint {
+                                let next = self.seeds.random_seed();
+                                println!(
+                                    "[seed] Random seed -> 0x{next:016x} ({next}) [regenerating...]"
+                                );
+                            } else {
+                                let next = self.seeds.next_seed();
+                                println!(
+                                    "[seed] Next seed (+1) -> 0x{next:016x} ({next}) [regenerating...]"
+                                );
+                            }
                             self.build_and_upload_world();
+                        }
+                        KeyCode::Backspace | KeyCode::KeyB if pressed && !event.repeat => {
+                            if let Some(prev) = self.seeds.previous_seed() {
+                                println!(
+                                    "[seed] Previous seed -> 0x{prev:016x} ({prev}) [regenerating...]"
+                                );
+                                self.build_and_upload_world();
+                            } else {
+                                println!("[seed] Already at the first seed in history.");
+                            }
+                        }
+                        KeyCode::KeyG if pressed && !event.repeat => {
+                            self.input = CameraInput::default();
+                            self.seeds.begin_edit();
+                            println!(
+                                "[seed] Type a seed (decimal, 0x hex, or text), then press Enter (Esc to cancel)."
+                            );
+                            self.update_window_title();
                         }
                         KeyCode::KeyP if pressed && !event.repeat => {
                             if let Some(renderer) = self.renderer.as_mut() {
@@ -324,7 +454,7 @@ impl ApplicationHandler for ViewerApp {
                             let fps = if self.fps_accum_time > 0.0 {
                                 f64::from(self.fps_accum_frames) / self.fps_accum_time
                             } else {
-                                0.0
+                                self.last_fps
                             };
                             self.print_stats_line(fps);
                         }
@@ -363,18 +493,8 @@ impl ApplicationHandler for ViewerApp {
 
                 if self.fps_accum_time >= 0.5 {
                     let fps = f64::from(self.fps_accum_frames) / self.fps_accum_time;
-                    let ms = if fps > 0.0 { 1000.0 / fps } else { 0.0 };
-                    if let Some(window) = self.window.as_ref() {
-                        let mode = if self.target_day_factor > 0.5 {
-                            "Day"
-                        } else {
-                            "Night"
-                        };
-                        window.set_title(&format!(
-                            "ZaCraftntion R4 | {fps:.1} FPS ({ms:.1} ms) | {mode} | draws {} | seed 0x{:x}",
-                            self.last_stats.draw_calls_issued, self.seed
-                        ));
-                    }
+                    self.last_fps = fps;
+                    self.update_window_title();
                     if self.console_stats_timer >= 5.0 {
                         self.print_stats_line(fps);
                         self.console_stats_timer = 0.0;

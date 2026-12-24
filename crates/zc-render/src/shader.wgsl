@@ -2,15 +2,15 @@
 //
 // Bindings:
 //   @group(0) @binding(0): FrameUniforms (view_proj, camera_pos, sky_color, fog, day_factor)
-//   @group(1) @binding(0): texture_2d<f32> (144x72 procedural 8x4 atlas, 18x18 padded cells)
-//   @group(1) @binding(1): sampler (nearest-neighbour, clamp-to-edge)
+//   @group(1) @binding(0): texture_2d<f32> (256x128 procedural 8x4 atlas, 32x32 padded cells, 4 mips)
+//   @group(1) @binding(1): sampler (mag=nearest, min=linear, mipmap=linear, clamp-to-edge)
 //   @group(2) @binding(0): SectionUniform (dynamic offset per visible section)
 
 struct FrameUniforms {
     view_proj: mat4x4<f32>,
     camera_pos: vec4<f32>,  // xyz = camera world position, w = day_factor (0..=1)
     sky_color: vec4<f32>,   // rgb = current sky/fog colour, w = fog_start
-    fog_params: vec4<f32>,  // x = fog_end, y = atlas_cols, z = atlas_rows, w = pad
+    fog_params: vec4<f32>,  // x = fog_end, y = atlas_cols, z = atlas_rows, w = tile_pad
 };
 
 struct SectionUniform {
@@ -66,26 +66,30 @@ fn face_shade(dir: u32) -> f32 {
     }
 }
 
+// Linear-space biome tint multipliers (converted from sRGB targets so
+// Rgba8UnormSrgb sampled texels stay matched with un-tinted tiles like GRASS_SIDE).
 fn tint_color(channel: u32) -> vec3<f32> {
     switch channel {
-        case 1u: { return vec3<f32>(0.48, 0.78, 0.30); } // Grass
-        case 2u: { return vec3<f32>(0.36, 0.68, 0.24); } // Foliage
-        case 3u: { return vec3<f32>(0.22, 0.54, 0.88); } // Water
-        default: { return vec3<f32>(1.0, 1.0, 1.0); }    // None
+        case 1u: { return vec3<f32>(0.195, 0.571, 0.073); } // Grass   (sRGB 0.48, 0.78, 0.30)
+        case 2u: { return vec3<f32>(0.107, 0.420, 0.047); } // Foliage (sRGB 0.36, 0.68, 0.24)
+        case 3u: { return vec3<f32>(0.040, 0.254, 0.745); } // Water   (sRGB 0.22, 0.54, 0.88)
+        default: { return vec3<f32>(1.0, 1.0, 1.0); }       // None
     }
 }
 
 fn atlas_uv(tile_id: u32, local_uv: vec2<f32>) -> vec2<f32> {
-    let cols = u32(frame.fog_params.y);
-    let rows = u32(frame.fog_params.z);
+    let cols = max(u32(frame.fog_params.y), 1u);
+    let rows = max(u32(frame.fog_params.z), 1u);
+    let pad = frame.fog_params.w;
+    let cell = 16.0 + 2.0 * pad;
     let clamped_tile = min(tile_id, cols * rows - 1u);
     let col = f32(clamped_tile % cols);
     let row = f32(clamped_tile / cols);
-    // Each cell is 18x18 (1px extruded border around 16x16 inner tile).
+    // Each cell is (16 + 2*pad)^2 with extruded border around the 16x16 inner tile.
     let clamped_uv = clamp(local_uv, vec2<f32>(0.0), vec2<f32>(1.0));
-    let cell_px = vec2<f32>(1.0, 1.0) + clamped_uv * 16.0;
-    let atlas_px = vec2<f32>(col * 18.0, row * 18.0) + cell_px;
-    let atlas_dim = vec2<f32>(f32(cols) * 18.0, f32(rows) * 18.0);
+    let cell_px = vec2<f32>(pad, pad) + clamped_uv * 16.0;
+    let atlas_px = vec2<f32>(col * cell, row * cell) + cell_px;
+    let atlas_dim = vec2<f32>(f32(cols) * cell, f32(rows) * cell);
     return atlas_px / atlas_dim;
 }
 
@@ -117,7 +121,8 @@ fn shade_fragment(in: VertexOutput, cutout: bool) -> vec4<f32> {
         let blk_rgb = blk_curve * vec3<f32>(1.00, 0.74, 0.42);
         let ambient = vec3<f32>(0.03, 0.035, 0.05);
 
-        lit_rgb = (max(sky_rgb, blk_rgb) + ambient) * (f_shade * ao_curve);
+        let combined_light = min(max(sky_rgb, blk_rgb) + ambient, vec3<f32>(1.0));
+        lit_rgb = combined_light * (f_shade * ao_curve);
     }
 
     let lit_color = albedo * lit_rgb;

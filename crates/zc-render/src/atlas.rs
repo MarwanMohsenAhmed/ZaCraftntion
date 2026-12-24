@@ -1,19 +1,28 @@
 //! Procedural in-code texture atlas for all 28 `zc-meshing` builtin tiles.
 //!
 //! No external image files or downloaded assets are used. Each tile is drawn
-//! deterministically at `16×16` pixels and packed into an `8×4` grid with a
-//! 1-pixel extruded border (`18×18` cells -> `144×72` RGBA8) to prevent
-//! inter-tile UV bleeding at grazing angles under nearest-neighbour sampling.
+//! deterministically at `16×16` pixels and packed into an `8×4` grid with an
+//! 8-pixel extruded border (`32×32` cells -> `256×128` RGBA8 at mip 0) and 4
+//! CPU-generated mip levels (`256×128`, `128×64`, `64×32`, `32×16`) so every
+//! mip level retains integer cell boundaries and at least a 1-pixel extruded
+//! pad ring (zero inter-tile bleeding under trilinear minification).
+//!
+//! Cutout tiles (`OAK_LEAVES`) undergo neighbor RGB dilation into `alpha == 0`
+//! holes (eliminating dark halos under linear filtering) and alpha-coverage
+//! preservation across mip levels so distant foliage does not thin out.
 
 use zc_meshing::{tiles, BUILTIN_TILE_COUNT};
 
-/// Logical pixel resolution of each square tile.
+/// Logical pixel resolution of each square tile at mip level 0.
 pub const TILE_SIZE: u32 = 16;
 
-/// Extruded border padding in pixels on each side of a tile.
-pub const TILE_PAD: u32 = 1;
+/// Extruded border padding in pixels on each side of a tile at mip level 0.
+///
+/// `8` pixels ensures power-of-two `32×32` cells and at least a `1`-pixel
+/// extruded pad ring through all [`ATLAS_MIP_LEVELS`] mip levels (`8 -> 4 -> 2 -> 1`).
+pub const TILE_PAD: u32 = 8;
 
-/// Padded cell size in the atlas texture (`TILE_SIZE + 2 * TILE_PAD`).
+/// Padded cell size in the atlas texture at mip level 0 (`TILE_SIZE + 2 * TILE_PAD`).
 pub const CELL_SIZE: u32 = TILE_SIZE + 2 * TILE_PAD;
 
 /// Number of tile columns in the atlas grid.
@@ -22,78 +31,406 @@ pub const ATLAS_COLS: u32 = 8;
 /// Number of tile rows in the atlas grid (`8 * 4 = 32 >= 28`).
 pub const ATLAS_ROWS: u32 = 4;
 
-/// Total atlas texture width in pixels.
+/// Total atlas texture width in pixels at mip level 0.
 pub const ATLAS_WIDTH: u32 = ATLAS_COLS * CELL_SIZE;
 
-/// Total atlas texture height in pixels.
+/// Total atlas texture height in pixels at mip level 0.
 pub const ATLAS_HEIGHT: u32 = ATLAS_ROWS * CELL_SIZE;
 
-/// CPU-side RGBA8 procedural texture atlas ready for GPU upload.
-#[derive(Clone, Debug)]
-pub struct ProceduralAtlas {
-    /// Width in pixels (`ATLAS_WIDTH`).
+/// Number of CPU-generated mip levels in [`ProceduralAtlas`].
+///
+/// Level 0: `256×128` (`16×16` inner + `8`-px pad).
+/// Level 1: `128×64` (`8×8` inner + `4`-px pad).
+/// Level 2: `64×32` (`4×4` inner + `2`-px pad).
+/// Level 3: `32×16` (`2×2` inner + `1`-px pad).
+pub const ATLAS_MIP_LEVELS: u32 = 4;
+
+/// One mip level of the procedural RGBA8 texture atlas.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AtlasMipLevel {
+    /// Mip level index (`0..ATLAS_MIP_LEVELS`).
+    pub level: u32,
+    /// Width of this mip level in pixels (`ATLAS_WIDTH >> level`).
     pub width: u32,
-    /// Height in pixels (`ATLAS_HEIGHT`).
+    /// Height of this mip level in pixels (`ATLAS_HEIGHT >> level`).
     pub height: u32,
-    /// Number of tiles populated (`BUILTIN_TILE_COUNT`).
-    pub tile_count: usize,
     /// Tightly packed RGBA8 pixel data (`width * height * 4` bytes).
     pub pixels: Vec<u8>,
 }
 
-impl ProceduralAtlas {
-    /// Generates the complete 28-tile procedural atlas deterministically.
-    pub fn generate() -> Self {
-        let mut pixels = vec![0u8; (ATLAS_WIDTH * ATLAS_HEIGHT * 4) as usize];
+/// CPU-side RGBA8 procedural texture atlas with precomputed mip chain ready for GPU upload.
+#[derive(Clone, Debug)]
+pub struct ProceduralAtlas {
+    /// Width in pixels at mip level 0 (`ATLAS_WIDTH`).
+    pub width: u32,
+    /// Height in pixels at mip level 0 (`ATLAS_HEIGHT`).
+    pub height: u32,
+    /// Number of tiles populated (`BUILTIN_TILE_COUNT`).
+    pub tile_count: usize,
+    /// Tightly packed RGBA8 pixel data for mip level 0 (`width * height * 4` bytes).
+    pub pixels: Vec<u8>,
+    /// Complete mip chain (`0..ATLAS_MIP_LEVELS`), where index `0` mirrors `pixels`.
+    mip_levels: Vec<AtlasMipLevel>,
+}
 
-        for tile_id in 0..BUILTIN_TILE_COUNT {
-            let tile = generate_tile(tile_id as u16);
-            blit_tile_with_padding(&mut pixels, tile_id as u32, &tile);
+impl ProceduralAtlas {
+    /// Generates the complete 28-tile procedural atlas and its 4-level mip chain
+    /// deterministically on the CPU.
+    #[must_use]
+    pub fn generate() -> Self {
+        let mut mip_levels: Vec<AtlasMipLevel> = (0..ATLAS_MIP_LEVELS)
+            .map(|level| {
+                let width = ATLAS_WIDTH >> level;
+                let height = ATLAS_HEIGHT >> level;
+                AtlasMipLevel {
+                    level,
+                    width,
+                    height,
+                    pixels: vec![0u8; (width * height * 4) as usize],
+                }
+            })
+            .collect();
+
+        for tile_idx in 0..BUILTIN_TILE_COUNT {
+            let Ok(tile_id) = u16::try_from(tile_idx) else {
+                break;
+            };
+            let tile_u32 = u32::from(tile_id);
+            let mut base_tile = generate_tile(tile_id);
+
+            let is_cutout = tile_id == tiles::OAK_LEAVES;
+            if is_cutout {
+                dilate_transparent_rgb(&mut base_tile, TILE_SIZE as usize);
+            }
+
+            let target_coverage = if is_cutout {
+                Some(cutout_coverage(&base_tile))
+            } else {
+                None
+            };
+
+            blit_tile_with_padding(
+                &mut mip_levels[0].pixels,
+                ATLAS_WIDTH,
+                tile_u32,
+                TILE_SIZE,
+                TILE_PAD,
+                &base_tile,
+            );
+
+            let mut prev_dim = TILE_SIZE as usize;
+            let mut prev_pixels = base_tile.to_vec();
+
+            for mip in mip_levels.iter_mut().skip(1) {
+                let next_dim = prev_dim / 2;
+                let next_pixels = downsample_tile_2x2(&prev_pixels, prev_dim, target_coverage);
+                let tile_dim = TILE_SIZE >> mip.level;
+                let pad = TILE_PAD >> mip.level;
+                blit_tile_with_padding(
+                    &mut mip.pixels,
+                    mip.width,
+                    tile_u32,
+                    tile_dim,
+                    pad,
+                    &next_pixels,
+                );
+                prev_dim = next_dim;
+                prev_pixels = next_pixels;
+            }
         }
 
+        let pixels = mip_levels[0].pixels.clone();
         Self {
             width: ATLAS_WIDTH,
             height: ATLAS_HEIGHT,
             tile_count: BUILTIN_TILE_COUNT,
             pixels,
+            mip_levels,
         }
     }
 
-    /// Reads an RGBA pixel `(tx, ty)` inside tile `tile_id` (`0..16`, `v=0` top).
+    /// Returns all CPU-generated mip levels (`0..ATLAS_MIP_LEVELS`).
+    #[must_use]
+    pub fn mip_levels(&self) -> &[AtlasMipLevel] {
+        &self.mip_levels
+    }
+
+    /// Number of mip levels in the atlas (`ATLAS_MIP_LEVELS`).
+    #[must_use]
+    pub fn mip_level_count(&self) -> u32 {
+        u32::try_from(self.mip_levels.len()).unwrap_or(1)
+    }
+
+    /// Reads an RGBA pixel `(tx, ty)` inside tile `tile_id` at mip level 0 (`0..16`, `v=0` top).
+    #[must_use]
     pub fn tile_pixel(&self, tile_id: u16, tx: u32, ty: u32) -> [u8; 4] {
+        self.tile_mip_pixel(0, tile_id, tx, ty)
+    }
+
+    /// Reads an RGBA pixel `(tx, ty)` inside tile `tile_id` at `level` (`0..ATLAS_MIP_LEVELS`).
+    #[must_use]
+    pub fn tile_mip_pixel(&self, level: u32, tile_id: u16, tx: u32, ty: u32) -> [u8; 4] {
+        debug_assert!((level as usize) < self.mip_levels.len());
         debug_assert!((tile_id as usize) < self.tile_count);
-        debug_assert!(tx < TILE_SIZE && ty < TILE_SIZE);
+        let tile_dim = TILE_SIZE >> level;
+        let pad = TILE_PAD >> level;
+        let cell_dim = CELL_SIZE >> level;
+        debug_assert!(tx < tile_dim && ty < tile_dim);
+
+        let mip = &self.mip_levels[level as usize];
         let col = u32::from(tile_id) % ATLAS_COLS;
         let row = u32::from(tile_id) / ATLAS_COLS;
-        let ax = col * CELL_SIZE + TILE_PAD + tx;
-        let ay = row * CELL_SIZE + TILE_PAD + ty;
-        let idx = ((ay * self.width + ax) * 4) as usize;
+        let ax = col * cell_dim + pad + tx;
+        let ay = row * cell_dim + pad + ty;
+        let idx = ((ay * mip.width + ax) * 4) as usize;
         [
-            self.pixels[idx],
-            self.pixels[idx + 1],
-            self.pixels[idx + 2],
-            self.pixels[idx + 3],
+            mip.pixels[idx],
+            mip.pixels[idx + 1],
+            mip.pixels[idx + 2],
+            mip.pixels[idx + 3],
         ]
     }
 }
 
-fn blit_tile_with_padding(atlas: &mut [u8], tile_id: u32, tile: &[[u8; 4]; 256]) {
+fn blit_tile_with_padding(
+    atlas: &mut [u8],
+    atlas_width: u32,
+    tile_id: u32,
+    tile_dim: u32,
+    pad: u32,
+    tile: &[[u8; 4]],
+) {
+    let cell_dim = tile_dim + 2 * pad;
     let col = tile_id % ATLAS_COLS;
     let row = tile_id / ATLAS_COLS;
-    let base_x = col * CELL_SIZE;
-    let base_y = row * CELL_SIZE;
+    let base_x = col * cell_dim;
+    let base_y = row * cell_dim;
 
-    for cy in 0..CELL_SIZE {
-        let ty = cy.saturating_sub(TILE_PAD).min(TILE_SIZE - 1);
-        for cx in 0..CELL_SIZE {
-            let tx = cx.saturating_sub(TILE_PAD).min(TILE_SIZE - 1);
-            let px = tile[(ty * TILE_SIZE + tx) as usize];
+    for cy in 0..cell_dim {
+        let ty = cy.saturating_sub(pad).min(tile_dim - 1);
+        for cx in 0..cell_dim {
+            let tx = cx.saturating_sub(pad).min(tile_dim - 1);
+            let px = tile[(ty * tile_dim + tx) as usize];
             let ax = base_x + cx;
             let ay = base_y + cy;
-            let idx = ((ay * ATLAS_WIDTH + ax) * 4) as usize;
+            let idx = ((ay * atlas_width + ax) * 4) as usize;
             atlas[idx..idx + 4].copy_from_slice(&px);
         }
     }
+}
+
+/// Converts an sRGB 8-bit channel (`0..=255`) to linear `[0.0, 1.0]`.
+fn srgb_u8_to_linear(v: u8) -> f32 {
+    let c = f32::from(v) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Converts a linear `[0.0, 1.0]` channel to sRGB 8-bit (`0..=255`).
+fn linear_to_srgb_u8(v: f32) -> u8 {
+    let c = v.clamp(0.0, 1.0);
+    let s = if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    let rounded = (s * 255.0 + 0.5).clamp(0.0, 255.0);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    {
+        rounded as u8
+    }
+}
+
+fn alpha_f32_to_u8(a: f32) -> u8 {
+    let rounded = (a.clamp(0.0, 1.0) * 255.0 + 0.5).clamp(0.0, 255.0);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    {
+        rounded as u8
+    }
+}
+
+/// Fraction of pixels in `tile` that pass the `alpha >= 0.5` (`>= 128`) cutout test.
+fn cutout_coverage(tile: &[[u8; 4]]) -> f32 {
+    if tile.is_empty() {
+        return 0.0;
+    }
+    let passing = tile.iter().filter(|px| px[3] >= 128).count();
+    passing as f32 / tile.len() as f32
+}
+
+/// Fills `alpha == 0` pixels with the linear-space average RGB of neighboring
+/// opaque pixels so linear/mipmap filtering never bleeds black into cutout edges.
+fn dilate_transparent_rgb(tile: &mut [[u8; 4]], dim: usize) {
+    let src = tile.to_vec();
+    let mut fallback_sum = [0.0f32; 3];
+    let mut fallback_count = 0usize;
+    for px in &src {
+        if px[3] > 0 {
+            fallback_sum[0] += srgb_u8_to_linear(px[0]);
+            fallback_sum[1] += srgb_u8_to_linear(px[1]);
+            fallback_sum[2] += srgb_u8_to_linear(px[2]);
+            fallback_count += 1;
+        }
+    }
+    if fallback_count == 0 {
+        return;
+    }
+    let fallback_rgb = [
+        linear_to_srgb_u8(fallback_sum[0] / fallback_count as f32),
+        linear_to_srgb_u8(fallback_sum[1] / fallback_count as f32),
+        linear_to_srgb_u8(fallback_sum[2] / fallback_count as f32),
+    ];
+
+    for y in 0..dim {
+        for x in 0..dim {
+            let idx = y * dim + x;
+            if src[idx][3] > 0 {
+                continue;
+            }
+            let mut sum = [0.0f32; 3];
+            let mut count = 0usize;
+            for dy in -1i32..=1 {
+                for dx in -1i32..=1 {
+                    if dx == 0 && dy == 0 {
+                        continue;
+                    }
+                    let nx = x.cast_signed() + dx as isize;
+                    let ny = y.cast_signed() + dy as isize;
+                    if let (Ok(ux), Ok(uy)) = (usize::try_from(nx), usize::try_from(ny)) {
+                        if ux < dim && uy < dim {
+                            let n = src[uy * dim + ux];
+                            if n[3] > 0 {
+                                sum[0] += srgb_u8_to_linear(n[0]);
+                                sum[1] += srgb_u8_to_linear(n[1]);
+                                sum[2] += srgb_u8_to_linear(n[2]);
+                                count += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            if count > 0 {
+                tile[idx] = [
+                    linear_to_srgb_u8(sum[0] / count as f32),
+                    linear_to_srgb_u8(sum[1] / count as f32),
+                    linear_to_srgb_u8(sum[2] / count as f32),
+                    0,
+                ];
+            } else {
+                tile[idx] = [fallback_rgb[0], fallback_rgb[1], fallback_rgb[2], 0];
+            }
+        }
+    }
+}
+
+/// Downsamples a square `dim×dim` tile by 2×2 in linear RGB space with
+/// alpha-weighted colour averaging and optional cutout alpha-coverage preservation.
+fn downsample_tile_2x2(
+    src: &[[u8; 4]],
+    dim: usize,
+    target_cutout_coverage: Option<f32>,
+) -> Vec<[u8; 4]> {
+    let next = dim / 2;
+    let mut rgb_out = Vec::with_capacity(next * next);
+    let mut alpha_raw = Vec::with_capacity(next * next);
+
+    for y in 0..next {
+        for x in 0..next {
+            let coords = [
+                (2 * x, 2 * y),
+                (2 * x + 1, 2 * y),
+                (2 * x, 2 * y + 1),
+                (2 * x + 1, 2 * y + 1),
+            ];
+            let mut a_sum = 0.0f32;
+            let mut weighted_rgb = [0.0f32; 3];
+            let mut unweighted_rgb = [0.0f32; 3];
+            for (sx, sy) in coords {
+                let px = src[sy * dim + sx];
+                let a = f32::from(px[3]) / 255.0;
+                let lr = srgb_u8_to_linear(px[0]);
+                let lg = srgb_u8_to_linear(px[1]);
+                let lb = srgb_u8_to_linear(px[2]);
+                a_sum += a;
+                weighted_rgb[0] += lr * a;
+                weighted_rgb[1] += lg * a;
+                weighted_rgb[2] += lb * a;
+                unweighted_rgb[0] += lr;
+                unweighted_rgb[1] += lg;
+                unweighted_rgb[2] += lb;
+            }
+            let lin_rgb = if a_sum > 1e-6 {
+                [
+                    weighted_rgb[0] / a_sum,
+                    weighted_rgb[1] / a_sum,
+                    weighted_rgb[2] / a_sum,
+                ]
+            } else {
+                [
+                    unweighted_rgb[0] * 0.25,
+                    unweighted_rgb[1] * 0.25,
+                    unweighted_rgb[2] * 0.25,
+                ]
+            };
+            rgb_out.push([
+                linear_to_srgb_u8(lin_rgb[0]),
+                linear_to_srgb_u8(lin_rgb[1]),
+                linear_to_srgb_u8(lin_rgb[2]),
+            ]);
+            alpha_raw.push(a_sum * 0.25);
+        }
+    }
+
+    let alpha_scale = if let Some(target_cov) = target_cutout_coverage {
+        find_coverage_preserving_alpha_scale(&alpha_raw, target_cov)
+    } else {
+        1.0
+    };
+
+    rgb_out
+        .into_iter()
+        .zip(alpha_raw)
+        .map(|(rgb, a)| [rgb[0], rgb[1], rgb[2], alpha_f32_to_u8(a * alpha_scale)])
+        .collect()
+}
+
+/// Binary-searches an alpha multiplier in `[0.5, 4.0]` so the fraction of
+/// texels passing `alpha >= 0.5` matches `target_coverage` as closely as possible.
+fn find_coverage_preserving_alpha_scale(alphas: &[f32], target_coverage: f32) -> f32 {
+    if alphas.is_empty() {
+        return 1.0;
+    }
+    let eval = |scale: f32| -> f32 {
+        let passing = alphas
+            .iter()
+            .filter(|&&a| alpha_f32_to_u8(a * scale) >= 128)
+            .count();
+        passing as f32 / alphas.len() as f32
+    };
+
+    let mut lo = 0.5f32;
+    let mut hi = 4.0f32;
+    let mut best_scale = 1.0f32;
+    let mut best_err = (eval(1.0) - target_coverage).abs();
+
+    for _ in 0..20 {
+        let mid = f32::midpoint(lo, hi);
+        let cov = eval(mid);
+        let err = (cov - target_coverage).abs();
+        if err < best_err || ((err - best_err).abs() < 1e-6 && cov >= target_coverage) {
+            best_err = err;
+            best_scale = mid;
+        }
+        if cov < target_coverage {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    best_scale
 }
 
 /// Small deterministic pixel hash in `0..=255`.
@@ -107,10 +444,13 @@ fn phash(seed: u32, x: u32, y: u32) -> u8 {
 }
 
 fn shade(base: [u8; 3], delta: i16, alpha: u8) -> [u8; 4] {
+    let clamp_u8 = |ch: u8| -> u8 {
+        u8::try_from((i16::from(ch) + delta).clamp(0, 255)).expect("clamped to 0..=255")
+    };
     [
-        (i16::from(base[0]) + delta).clamp(0, 255) as u8,
-        (i16::from(base[1]) + delta).clamp(0, 255) as u8,
-        (i16::from(base[2]) + delta).clamp(0, 255) as u8,
+        clamp_u8(base[0]),
+        clamp_u8(base[1]),
+        clamp_u8(base[2]),
         alpha,
     ]
 }
@@ -122,7 +462,7 @@ fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
     for y in 0..16u32 {
         for x in 0..16u32 {
             let h = phash(u32::from(tile_id) + 17, x, y);
-            let n = (i16::from(h % 25)) - 12;
+            let n = i16::from(h % 25) - 12;
             let px = match tile_id {
                 tiles::MISSING => {
                     if ((x / 4) + (y / 4)).is_multiple_of(2) {
@@ -187,8 +527,8 @@ fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
                     }
                 }
                 tiles::OAK_LOG_END => {
-                    let dx = (x as i32 * 2 - 15).abs();
-                    let dy = (y as i32 * 2 - 15).abs();
+                    let dx = (x.cast_signed() * 2 - 15).abs();
+                    let dy = (y.cast_signed() * 2 - 15).abs();
                     let dist = dx.max(dy);
                     if dist >= 13 {
                         shade([94, 68, 42], n / 2, 255)
@@ -327,7 +667,7 @@ fn stone_pixel(x: u32, y: u32, h: u8) -> [u8; 4] {
     } else {
         0
     };
-    let speckle = (i16::from(h % 21)) - 10;
+    let speckle = i16::from(h % 21) - 10;
     let crack = if (x + y * 2).is_multiple_of(9) && h < 55 {
         -16
     } else {
@@ -337,7 +677,7 @@ fn stone_pixel(x: u32, y: u32, h: u8) -> [u8; 4] {
 }
 
 fn dirt_pixel(x: u32, y: u32, h: u8) -> [u8; 4] {
-    let n = (i16::from(h % 27)) - 13;
+    let n = i16::from(h % 27) - 13;
     let pebble = if phash(55, x, y) > 235 { 18 } else { 0 };
     shade([134, 96, 66], n + pebble, 255)
 }
@@ -346,7 +686,7 @@ fn ore_pixel(x: u32, y: u32, h: u8, ore_rgb: [u8; 3], seed: u32) -> [u8; 4] {
     let vein = phash(seed, x / 2, y / 2);
     let inner = (2..=13).contains(&x) && (2..=13).contains(&y);
     if inner && vein > 205 {
-        let delta = (i16::from(h % 19)) - 9;
+        let delta = i16::from(h % 19) - 9;
         shade(ore_rgb, delta, 255)
     } else {
         stone_pixel(x, y, h)

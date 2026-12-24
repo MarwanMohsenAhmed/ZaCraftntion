@@ -3,20 +3,20 @@
 ## 1. Purpose and Non-Goals
 
 `zc-render` is the `wgpu`-based voxel renderer for ZaCraftntion (R4a: first picture). It owns:
-- `wgpu` instance/surface/adapter/device setup, depth buffer (`Depth32Float`), and resize/surface-loss recovery (`Renderer`, `RendererConfig`, `AdapterSummary`, `RenderError`).
+- `wgpu` instance/surface/adapter/device setup, depth buffer (`Depth32Float`), and resize/suboptimal/surface-loss recovery (`Renderer`, `RendererConfig`, `AdapterSummary`, `RenderError`).
 - Exact 28-byte vertex layout matching `zc-meshing`'s `Vertex` contract (`VERTEX_ATTRIBUTES`, `vertex_buffer_layout`).
-- Procedural in-code 28-tile texture atlas (`ProceduralAtlas`, `16×16` tiles with `1`-px extruded borders packed into an `8×4` grid of `18×18` cells = `144×72` RGBA8).
+- Procedural in-code 28-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×4` grid of `32×32` cells = `256×128` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`).
 - Three render pipelines executed in a single render pass: `Opaque` (depth write on), `Cutout` (alpha-test `discard`, depth write on), and `Translucent` + `Fluid` (depth write off, alpha blend, back-to-front sorted).
-- WGSL shader (`SHADER_SOURCE`) with directional face shading, AO curve, day/night sky light + warm block light, emissive boost, tint channels, and sky-matched distance fog.
-- Right-handed Y-up fly camera (`Camera`, `CameraInput`), Gribb-Hartmann 6-plane frustum culling (`Frustum`, `SectionAabb`), and CPU-side section bookkeeping (`SectionBookkeeping`, `VisiblePlan`, `WorldGeometryStats`, `FrameStats`).
-- On-demand binary P6 PPM screenshot readback (`Renderer::save_screenshot_ppm`, `encode_ppm_p6`, `padded_bytes_per_row`).
-- Hand-parsed CLI arguments (`ViewerArgs`, `CliError`) for `examples/viewer.rs`.
+- WGSL shader (`SHADER_SOURCE`) with directional face shading, AO curve, day/night sky light + warm block light (clamped to `1.0`), emissive boost, linearized tint channels, dynamic atlas padding, and sky-matched distance fog.
+- Right-handed Y-up fly camera (`Camera`, `CameraInput`) with `NaN`/`Inf` resilience, Gribb-Hartmann 6-plane frustum culling (`Frustum`, `SectionAabb`), and CPU-side section bookkeeping (`SectionBookkeeping`, `VisiblePlan`, `WorldGeometryStats`, `FrameStats`).
+- On-demand binary P6 PPM screenshot readback (`Renderer::save_screenshot_ppm`, `try_encode_ppm_p6`, `encode_ppm_p6`, `write_ppm_p6`, `padded_bytes_per_row`).
+- Hand-parsed CLI arguments (`ViewerArgs`, `CliError`), deterministic text-to-`u64` seed hashing (`parse_seed`, `hash_seed_text`), and GPU-free in-window seed state machine (`SeedController`) for `examples/viewer.rs`.
 
 `zc-render` deliberately does **not** own:
 - World truth, chunk storage, or dirty tracking (`zc-world`).
 - Terrain generation (`zc-terrain`) or light propagation (`zc-lighting`) — those are dev-dependencies of `examples/viewer.rs` only, never runtime dependencies of `zc-render`.
 - Physics, collision, block breaking/placing, HUD text rendering, entities, audio, or Replay Studio (`zc-physics`, `zc-sim`, `zc-game`, `zc-replay`).
-- Shadow maps, animated water UVs, biome tint palettes, or post-processing bloom/tone-mapping (deferred to later stages).
+- Shadow maps, animated water UVs, resource-pack loading, biome tint palettes, or post-processing bloom/tone-mapping (deferred to later stages).
 
 ## 2. Dependencies
 
@@ -39,7 +39,7 @@
 - `zc-lighting`, `zc-terrain` — used solely by `examples/viewer.rs`.
 
 ### Safety & Lints
-- `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]`.
+- `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]`, zero warnings under `cargo clippy --no-deps --all-targets -- -D warnings -W clippy::pedantic`.
 
 ## 3. Concepts and Invariants
 
@@ -61,20 +61,27 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
 | 2 | `Cutout` | `fs_cutout` | On (`discard` if `a < 0.5`) | `LessEqual` | `REPLACE` | `Ccw`, `Back` | Front-to-back |
 | 3 | `Translucent`, `Fluid` | `fs_translucent` | Off | `LessEqual` | `ALPHA_BLENDING` | `Ccw`, `None` | Back-to-front |
 
-### Procedural Atlas & UV Mapping
-- 28 tiles (`0..=27`) matching `zc_meshing::tiles::*`, `16×16` pixels each, packed into `8×4` cells (`18×18` with 1-pixel extruded border padding -> `144×72` `Rgba8UnormSrgb`, `mip_level_count = 1`, `FilterMode::Nearest`, `ClampToEdge`).
-- No mipmaps in R4a: crisp up-close voxel pixels and zero alpha-cutout thinning on leaves, with mild distance shimmering on high-frequency tiles while moving.
+### Procedural Atlas, Mipmaps & UV Mapping
+- 28 tiles (`0..=27`) matching `zc_meshing::tiles::*`, `16×16` pixels each, packed into `8×4` cells (`32×32` with `8`-pixel extruded border padding → `256×128` `Rgba8UnormSrgb`).
+- **4 CPU-generated mip levels** (`ATLAS_MIP_LEVELS = 4`): `256×128` (pad 8), `128×64` (pad 4), `64×32` (pad 2), `32×16` (pad 1). Every mip maintains an integer cell size and at least `1px` extruded gutter for zero cross-tile bleed.
+- **Sampler:** `mag_filter: Nearest` (crisp up-close voxel pixels), `min_filter: Linear`, `mipmap_filter: Linear`, `AddressMode::ClampToEdge`.
+- **Leaf cutout quality:** Transparent holes in `OAK_LEAVES` are RGB-dilated from opaque leaf neighbors before downsampling (preventing black fringes under linear filtering), and each mip level applies binary-search alpha scaling (`[0.5, 4.0]`) to preserve base-level `alpha >= 128` cutout coverage.
 
-### WGSL Lighting & Fog Formula
+### WGSL Lighting, Tints & Fog Formula
 - `face_shade`: `Up = 1.00`, `Down = 0.50`, `South/North = 0.80`, `East/West = 0.65`.
 - `ao_curve = 0.45 + 0.55 * clamp(ao / 3.0, 0.0, 1.0)`.
 - `c(x) = x * (0.25 + 0.75 * x)` applied to `sky_light / 255.0` and `block_light / 255.0`.
 - `sky_rgb = c(sky) * mix(vec3(0.14, 0.19, 0.34), vec3(1.00, 0.99, 0.96), day_factor)`.
 - `blk_rgb = c(block) * vec3(1.00, 0.74, 0.42)`.
-- Non-emissive: `lit_rgb = (max(sky_rgb, blk_rgb) + vec3(0.03, 0.035, 0.05)) * (face_shade * ao_curve)`.
+- Non-emissive: `lit_rgb = min(max(sky_rgb, blk_rgb) + vec3(0.03, 0.035, 0.05), vec3(1.0)) * (face_shade * ao_curve)`.
 - Emissive (`(flags & 0x10) != 0`): `lit_rgb = vec3(0.95 + 0.05 * face_shade)`.
-- Tints (`flags & 0x0F`): `1` Grass `(0.48, 0.78, 0.30)`, `2` Foliage `(0.36, 0.68, 0.24)`, `3` Water `(0.22, 0.54, 0.88)`.
-- Distance fog: smoothstep `[fog_start, fog_end]` toward `sky_color`.
+- Linearized tints (`flags & 0x0F`): `1` Grass `(0.195, 0.571, 0.073)` (matches `GRASS_SIDE` overhang linear RGB), `2` Foliage `(0.107, 0.420, 0.047)`, `3` Water `(0.040, 0.254, 0.745)`.
+- Distance fog: smoothstep `[fog_start, fog_end]` toward `sky_color` (`fog_params.w` carries `TILE_PAD`).
+
+### Seed Hashing Contract
+- Numeric decimal (`42`, `1_000`) and hex (`0xDEADBEEF`, `0X1234`) strings parse directly to their exact `u64` value.
+- Any non-empty non-numeric string (trimmed of surrounding whitespace) is hashed deterministically to `u64` via **FNV-1a 64-bit** (`offset = 0xCBF2_9CE4_8422_2325`, `prime = 0x0000_0100_0000_01B3`) over UTF-8 bytes (`hash_seed_text`).
+- Empty or whitespace-only strings return `Err(CliError)`.
 
 ## 4. Public API Reference
 
@@ -87,12 +94,13 @@ pub const fn vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static>;
 pub fn sky_color_for_day_factor(day_factor: f32) -> [f32; 3];
 
 pub const TILE_SIZE: u32 = 16;
-pub const TILE_PAD: u32 = 1;
-pub const CELL_SIZE: u32 = 18;
+pub const TILE_PAD: u32 = 8;
+pub const CELL_SIZE: u32 = 32;
 pub const ATLAS_COLS: u32 = 8;
 pub const ATLAS_ROWS: u32 = 4;
-pub const ATLAS_WIDTH: u32 = 144;
-pub const ATLAS_HEIGHT: u32 = 72;
+pub const ATLAS_WIDTH: u32 = 256;
+pub const ATLAS_HEIGHT: u32 = 128;
+pub const ATLAS_MIP_LEVELS: u32 = 4;
 
 pub const MAX_PITCH_RAD: f32;
 pub const MIN_FLY_SPEED: f32 = 2.0;
@@ -102,20 +110,31 @@ pub const SPRINT_MULTIPLIER: f32 = 2.5;
 
 pub const DEFAULT_SEED: u64 = 0x5A43_5232_2026_0001;
 pub const DEFAULT_RADIUS: u32 = 3;
+pub const MIN_RADIUS: u32 = 1;
+pub const MAX_RADIUS: u32 = 6;
 pub const DEFAULT_WIDTH: u32 = 1280;
 pub const DEFAULT_HEIGHT: u32 = 720;
+pub const MAX_SEED_INPUT_CHARS: usize = 64;
+
+pub const fn hash_seed_text(text: &str) -> u64;
+pub fn parse_seed(raw: &str) -> Result<u64, CliError>;
 
 pub const fn padded_bytes_per_row(width: u32) -> u32;
+pub fn try_encode_ppm_p6(width: u32, height: u32, padded_bytes: &[u8], bytes_per_row: u32, is_bgra: bool) -> io::Result<Vec<u8>>;
 pub fn encode_ppm_p6(width: u32, height: u32, padded_bytes: &[u8], bytes_per_row: u32, is_bgra: bool) -> Vec<u8>;
 pub fn write_ppm_p6(path: &Path, width: u32, height: u32, padded_bytes: &[u8], bytes_per_row: u32, is_bgra: bool) -> io::Result<()>;
 ```
 
 ### Core Types
 ```rust
-pub struct ProceduralAtlas { pub width: u32, pub height: u32, pub tile_count: usize, pub pixels: Vec<u8> }
+pub struct AtlasMipLevel { pub level: u32, pub width: u32, pub height: u32, pub tile_size: u32, pub tile_pad: u32, pub pixels: Vec<u8> }
+pub struct ProceduralAtlas { pub width: u32, pub height: u32, pub tile_count: usize, pub pixels: Vec<u8> /* + private mips */ }
 impl ProceduralAtlas {
     pub fn generate() -> Self;
+    pub fn mip_levels(&self) -> &[AtlasMipLevel];
+    pub fn mip_level_count(&self) -> u32;
     pub fn tile_pixel(&self, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
+    pub fn tile_mip_pixel(&self, level: u32, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
 }
 
 pub struct Camera { pub position: Vec3, pub yaw: f32, pub pitch: f32, pub fov_y: f32, pub near: f32, pub far: f32, pub speed: f32 }
@@ -167,73 +186,122 @@ pub struct Renderer { /* private */ }
 impl Renderer {
     pub fn new_blocking(target: impl Into<wgpu::SurfaceTarget<'static>>, width: u32, height: u32, config: RendererConfig) -> Result<Self, RenderError>;
     pub fn adapter_summary(&self) -> &AdapterSummary;
+    pub const fn config(&self) -> RendererConfig;
     pub fn set_config(&mut self, config: RendererConfig);
     pub const fn size(&self) -> (u32, u32);
     pub fn resize(&mut self, width: u32, height: u32);
     pub fn upload_section(&mut self, mesh: &SectionMesh);
     pub fn remove_section(&mut self, pos: SectionPos);
     pub fn clear_sections(&mut self);
+    pub fn contains_section(&self, pos: SectionPos) -> bool;
     pub const fn geometry_stats(&self) -> WorldGeometryStats;
     pub fn render_frame(&mut self, camera: &Camera, day_factor: f32) -> Result<FrameStats, RenderError>;
     pub fn save_screenshot_ppm(&mut self, path: &Path, camera: &Camera, day_factor: f32) -> Result<(), RenderError>;
 }
 
-pub struct ViewerArgs { pub seed: u64, pub radius: u32, pub width: u32, pub height: u32, pub show_help: bool }
+pub struct ViewerArgs { pub seed: u64, pub seed_label: Option<String>, pub radius: u32, pub width: u32, pub height: u32, pub show_help: bool }
 pub struct CliError { pub message: String }
+pub struct SeedController { /* private: current, label, history, editing, edit_buffer, status */ }
+impl SeedController {
+    pub fn new(initial_seed: u64, initial_label: Option<String>) -> Self;
+    pub const fn current_seed(&self) -> u64;
+    pub fn current_label(&self) -> Option<&str>;
+    pub fn history_len(&self) -> usize;
+    pub const fn is_editing(&self) -> bool;
+    pub fn edit_buffer(&self) -> &str;
+    pub fn status(&self) -> Option<&str>;
+    pub fn next_seed(&mut self) -> u64;
+    pub fn random_seed(&mut self) -> u64;
+    pub fn random_seed_from_entropy(&mut self, entropy: u64) -> u64;
+    pub fn previous_seed(&mut self) -> Option<u64>;
+    pub fn begin_edit(&mut self);
+    pub fn push_edit_char(&mut self, ch: char);
+    pub fn pop_edit_char(&mut self);
+    pub fn cancel_edit(&mut self);
+    pub fn submit_edit(&mut self) -> Result<u64, CliError>;
+}
 ```
 
-### Owner Run Command & Controls (`examples/viewer.rs`)
+### Owner Run Commands & Seed Examples (`examples/viewer.rs`)
 ```powershell
+# Default seed, radius 3 (7x7 chunks)
 cargo run --release -p zc-render --example viewer
-```
-Optional flags: `--seed <u64>`, `--radius <1..=6>` (default `3` = 7×7 chunks; try `--radius 2` if FPS is low), `--width <u32>`, `--height <u32>`.
 
-- **Left-drag mouse:** Look around (pitch clamped to `±89°`)
+# Numeric decimal seed
+cargo run --release -p zc-render --example viewer -- --seed 42
+
+# Hex seed with custom radius
+cargo run --release -p zc-render --example viewer -- --seed 0xDEADBEEF --radius 3
+
+# Deterministic text seed (FNV-1a 64-bit hashed to u64)
+cargo run --release -p zc-render --example viewer -- --seed "alpine-lake"
+
+# Equals syntax and help
+cargo run --release -p zc-render --example viewer -- --seed=forest-valley --radius=2
+cargo run --release -p zc-render --example viewer -- --help
+```
+Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <1..=6>` (default `3` = 7×7 chunks; try `--radius 2` if FPS is low), `--width <320..=7680>` (default `1280`), `--height <240..=4320>` (default `720`), `-h`/`--help`.
+
+### In-Window Controls
+- **Left-drag mouse:** Look around (pitch clamped to `±89°`, HiDPI-normalized)
 - **`W / A / S / D`:** Fly horizontally
 - **`Space / E`:** Fly up
 - **`Q / C / Left Control`:** Fly down
 - **`Left Shift`:** Sprint (`2.5×`)
 - **Mouse wheel:** Adjust fly speed (`2..=80` blocks/s)
 - **`T`:** Smoothly toggle Day / Night
-- **`R`:** Regenerate world with `seed + 1` and rebuild GPU buffers
+- **`R`:** Next seed (`seed + 1`), pushes current seed to history
+- **`Shift + R`:** Random seed (system-time derived, printed to console)
+- **`Backspace` / `B`:** Previous seed (pops seed history)
+- **`G`:** Type a custom seed in-window (decimal, `0x` hex, or text; live prompt in window title; `Enter` applies, `Esc` cancels without quitting)
 - **`P`:** Save `screenshot.ppm` (binary P6) in the current working directory and print its path
 - **`F`:** Print immediate frame/draw stats to console
-- **`Esc`:** Quit cleanly
+- **`Esc`:** Cancel seed entry if active, otherwise quit cleanly
 
 ## 5. Data Layout and Memory
 
 - **Per-quad GPU geometry:** `4 × 28 = 112` vertex bytes + `6 × 4 = 24` index bytes = `136` bytes/quad.
-- **Procedural atlas:** `144 × 72 × 4 = 41,472` bytes (~40.5 KiB).
+- **Procedural atlas (4 mips):** `256×128×4` (`131,072` B) + `128×64×4` (`32,768` B) + `64×32×4` (`8,192` B) + `32×16×4` (`2,048` B) = `174,080` bytes (~170 KiB).
 - **Dynamic section uniform buffer:** `256` bytes/slot (aligned to `min_uniform_buffer_offset_alignment`), initially `512` slots (`128` KiB), doubling automatically if visible section count exceeds capacity.
-- **Hot-path rules:** `VisiblePlan` and `section_staging` buffers are reused across frames. Per-frame CPU work is `O(N)` frustum culling + `O(V log V)` distance sorting over `V` visible sections.
+- **Hot-path rules:** `VisiblePlan`, `section_staging`, and `section_slots` are reused across frames with zero per-frame `HashMap` or `Vec` reallocations in steady state. `upload_section` reuses existing GPU vertex/index buffers via `queue.write_buffer` when `needed <= capacity <= needed * 2`. Per-frame CPU work is `O(N)` frustum culling + `O(V log V)` distance sorting over `V` visible sections.
 
 ## 6. Errors and Edge Cases
 
 - **No GPU / driver error:** `Renderer::new_blocking` returns `Err(RenderError::NoAdapter | RequestDevice | CreateSurface | UnsupportedSurface)` with a human-readable diagnostic; `viewer.rs` prints it and exits non-zero without panicking.
-- **Resize / minimize:** Zero-width or zero-height resize events are ignored safely; `SurfaceError::Lost | Outdated` triggers `surface.configure` automatically.
+- **Resize / minimize / suboptimal:** Zero-width or zero-height resize events are ignored safely; `CurrentSurfaceTexture::Lost | Outdated` and `Suboptimal` trigger `surface.configure` automatically.
+- **Screenshot format safety:** `save_screenshot_ppm` validates that the swapchain uses an 8-bit 4-channel RGBA/BGRA format and checks `device.poll()` before reading back; `try_encode_ppm_p6` validates buffer length and row stride without panicking.
 - **Empty sections:** `upload_section` drops any prior GPU buffers for `mesh.pos` and allocates nothing.
+- **Input / camera edge cases:** Non-finite (`NaN`/`Inf`) camera deltas or degenerate projection parameters are rejected/clamped safely; losing window focus clears held movement keys and mouse drag state.
 
 ## 7. Testing
 
-CPU-side test suite in `crates/zc-render/tests/render_tests.rs` (**8 tests, all passing** without a GPU):
+CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-test (**16 integration tests + 1 doc-test = 17 tests, all passing** without a GPU):
 1. `test_01_vertex_layout_matches_meshing_contract` — verifies 28-byte stride, offsets `0/12/20/24`, formats, and little-endian byte packing.
 2. `test_02_camera_movement_pitch_clamp_and_matrices` — verifies forward/right basis, `±89°` pitch clamp, sprint movement, and finite matrices (including degenerate aspect).
 3. `test_03_frustum_culling_front_back_and_edges` — verifies in-front drawn, containing kept, behind/side culled, near-plane straddling kept conservatively.
-4. `test_04_procedural_atlas_dimensions_and_tile_patterns` — verifies `144×72` dimensions, 28 tiles, leaf alpha=0 cutout holes, mostly-transparent glass interior, bright glowstone, and green-over-dirt grass side.
+4. `test_04_procedural_atlas_dimensions_and_tile_patterns` — verifies `256×128` dimensions, 28 tiles, leaf alpha=0 cutout holes, mostly-transparent glass interior, bright glowstone, and green-over-dirt grass side.
 5. `test_05_wgsl_shader_parses_and_validates_with_naga` — checks documented WGSL bindings/attributes and runs full `naga 31.0.1` parse + validation.
 6. `test_06_cli_arg_parsing_and_clamping` — verifies defaults, hex/dec seed, radius clamping `1..=6`, `--help`, and error messages with usage text.
 7. `test_07_section_bookkeeping_and_visible_plan` — verifies empty skip, upload/replace/remove byte accounting, frustum culling counts, and front-to-back vs back-to-front ordering.
 8. `test_08_ppm_p6_encoder_padding_and_bgra_swizzle` — verifies 256-byte row-padding stripping, BGRA→RGB swizzle, P6 header, and sky colour interpolation.
+9. `test_09_atlas_mip_chain_padding_and_zero_bleed` — verifies all 4 mip dimensions, integer pads `8/4/2/1`, and extruded border equality (zero cross-tile bleed).
+10. `test_10_atlas_leaves_dilation_and_alpha_coverage_preservation` — verifies opaque leaf RGB dilation into transparent holes and `alpha >= 128` coverage preservation across all 4 mips.
+11. `test_11_linear_tint_matches_grass_side_and_shader_clamps_light` — verifies linearized `GRASS` tint matches `GRASS_SIDE` overhang linear RGB and shader clamps `max(sky,blk)+ambient` to `1.0`.
+12. `test_12_cli_text_seeds_fnv1a_and_equals_syntax` — verifies FNV-1a 64-bit determinism, numeric decimal/hex exactness, empty rejection, and `--flag=value` parsing.
+13. `test_13_seed_controller_history_random_and_typed_entry` — verifies `next_seed`, `random_seed_from_entropy`, `previous_seed` history stack, and in-window `begin_edit` / typing / `cancel_edit` / `submit_edit`.
+14. `test_14_camera_nan_inf_resilience_and_speed_clamping` — verifies `NaN`/`Inf` resilience in `Camera::new`, `rotate`, `adjust_speed`, and `projection_matrix`.
+15. `test_15_screenshot_try_encode_bounds_and_rgba_path` — verifies `try_encode_ppm_p6` error paths, RGBA pass-through, and saturating `padded_bytes_per_row`.
+16. `test_16_section_bookkeeping_clear_tie_breaking_and_config_bounds` — verifies `clear`, deterministic distance tie-breaking, and `RendererConfig` fog defaults.
 
 ## 8. Known Limits and Extension Points
 
-- **Known limits (R4a):** No shadows, no mipmaps (mild distant shimmering on leaves/gravel), no animated water, no block interaction or collision, static world per seed until `R`, no HUD text overlay.
+- **Known limits (R4a):** No shadows, no animated water, no resource-pack loader, no per-quad translucent sorting within a section (section-level back-to-front only), no block interaction or collision, no HUD text overlay (seed & stats live in window title + console).
 - **What `zc-game` may rely on:**
   - `Renderer` is decoupled from `winit` (accepts any `wgpu::SurfaceTarget<'static>`).
-  - `upload_section` / `remove_section` / `clear_sections` support incremental dirty-section streaming from `World::consume_dirty()`.
-  - `SectionBookkeeping`, `Camera`, `Frustum`, and `ProceduralAtlas` have zero GPU dependencies and remain unit-testable headless.
+  - `upload_section` / `remove_section` / `clear_sections` / `contains_section` support incremental dirty-section streaming from `World::consume_dirty()` with in-place GPU buffer reuse.
+  - `SectionBookkeeping`, `Camera`, `Frustum`, `ProceduralAtlas`, `SeedController`, and `parse_seed` have zero GPU dependencies and remain unit-testable headless.
 
 ## 9. Versioning
 
-- **Breaking changes:** Changing `VERTEX_ATTRIBUTES` / 28-byte stride, changing `Renderer` public signatures, changing `RenderError` variants, or changing `ProceduralAtlas` tile ID indexing relative to `zc_meshing::tiles::*`.
+- **Breaking changes:** Changing `VERTEX_ATTRIBUTES` / 28-byte stride, changing `Renderer` public signatures, changing `RenderError` variants, changing `ProceduralAtlas` tile ID indexing relative to `zc_meshing::tiles::*`, or changing `hash_seed_text` (FNV-1a 64-bit) seed mapping.
 - **On-disk/wire formats:** Binary PPM (`P6`, 8-bit RGB) written by `save_screenshot_ppm`.
