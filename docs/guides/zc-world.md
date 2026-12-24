@@ -1,0 +1,351 @@
+# Library Guide: `zc-world`
+
+## 1. Purpose and Non-Goals
+
+`zc-world` owns the canonical in-RAM voxel world storage for ZaCraftntion:
+- Coordinate types (`BlockPos`, `ChunkPos`, `SectionPos`, `Direction`) and canonical YZX indexing.
+- `ChunkSection` (16×16×16) with lazy block storage (`Option<Box<[u16; 4096]>>`), automatic empty-section collapse, and nibble-packed sky/block light storage (`Option<Box<[u8; 2048]>>` + uniform fill values).
+- `ChunkColumn` (16 sections spanning `Y = -64..=191`) with incremental `motion_blocking` and `light_blocking` heightmaps.
+- `World` single-owner chunk store, deterministic dirty-section tracking, owned 18×18×18 `SectionSnapshot` builder, deterministic `world_hash()`, and memory accounting.
+
+`zc-world` deliberately does **not** own:
+- Light propagation or removal algorithms (`zc-lighting` — `zc-world` only stores light values).
+- Procedural terrain generation (`zc-terrain`).
+- Mesh generation, face culling, or ambient occlusion (`zc-meshing`).
+- GPU buffers or rendering (`zc-render`).
+- Physics, simulation ticks, or persistence/compression (`zc-physics`, `zc-sim`, `zc-save`, `zc-replay`).
+
+## 2. Dependencies
+
+- Internal crate dependencies: `zc-registry` (for `BlockStateId`, `Registry`, `BlockDef`, `face_mask`).
+- External crate dependencies: **none** (`std` only, including tests and benchmark example).
+- Platform portability: no OS, filesystem, GPU, window, or thread dependencies; `wasm32`-ready.
+- Safety: workspace enforces `#![forbid(unsafe_code)]`.
+
+## 3. Concepts and Invariants
+
+- **Coordinate system:** Y-up, right-handed, 1 unit = 1 block. Valid world height is `MIN_Y = -64` through `MAX_Y = 191` inclusive (`WORLD_HEIGHT = 256`, `SECTION_COUNT = 16`).
+- **Floor division for negative coordinates:** `BlockPos::chunk_pos()`, `BlockPos::section_pos()`, and `BlockPos::local_coords()` use Euclidean division (`div_euclid(16)`) and remainder (`rem_euclid(16)`), never truncating `/` or `%`.
+  - `SectionPos::y` is the zero-based section index relative to `MIN_Y`: `(block.y - MIN_Y).div_euclid(16)`. In-bounds blocks map to `section.y` in `0..16` (`y = 0` covers `-64..=-49`; `y = 4` covers `0..=15`; `y = 15` covers `176..=191`).
+- **Canonical YZX indexing:**
+  - `section_index(x, y, z) = (y << 8) | (z << 4) | x` — horizontal XZ slices at fixed Y are contiguous (512 bytes for blocks).
+  - `column_index(x, z) = (z << 4) | x`.
+  - `snapshot_index(lx, ly, lz) = ((ly + 1) * 18 + (lz + 1)) * 18 + (lx + 1)` for `lx, ly, lz in -1..=16`.
+- **Nibble packing:** For `idx = section_index(x, y, z)`, byte index is `idx >> 1`. Even `idx` occupies the low nibble (`byte & 0x0F`); odd `idx` occupies the high nibble (`(byte >> 4) & 0x0F`).
+- **Lazy allocation & collapse:**
+  - `ChunkSection::blocks` allocates `Box<[u16; 4096]>` on the first non-air write and drops back to `None` when `non_air_count` reaches `0`.
+  - `ChunkSection::sky_light` and `block_light` default to `None` with `uniform = 0`. Writing the current uniform value does not allocate. Calling `fill_sky_light(level)` / `fill_block_light(level)` sets `uniform = level` and drops the heap array.
+- **Heightmap semantics:** Both `motion_blocking` and `light_blocking` store the **highest world Y coordinate** (`-64..=191`) of a matching block in that `(lx, lz)` column, or `EMPTY_HEIGHTMAP_VALUE` (`-65`) if no matching block exists.
+- **Dirty section contract (for `zc-meshing` and `zc-lighting`):**
+  - `World::set_block`, `set_sky_light`, and `set_block_light` mark the containing section dirty whenever the stored value changes, **plus** every loaded, in-bounds neighbor section whose 18×18×18 `SectionSnapshot` contains the edited coordinate (face, edge, and corner neighbors: 1 section for interior edits, 2 for face borders, 4 for edges, up to 8 for corners).
+  - Unloaded neighbor chunks and out-of-bounds section Y (`< 0` or `>= 16`) are never queued.
+  - `World::insert_chunk` does not automatically mark sections dirty; callers loading pre-filled chunks call `mark_chunk_dirty(pos)` if needed.
+- **Light defaults for unloaded/out-of-bounds reads and `SectionSnapshot` padding:**
+  - `y > MAX_Y`: sky light = `ABOVE_WORLD_SKY_LIGHT` (`15`), block light = `0`, block = `AIR`.
+  - `y < MIN_Y`: sky light = `BELOW_WORLD_SKY_LIGHT` (`0`), block light = `0`, block = `AIR`.
+  - Unloaded horizontal neighbor chunk: sky light = `UNLOADED_SKY_LIGHT` (`15`), block light = `UNLOADED_BLOCK_LIGHT` (`0`), block = `AIR`.
+- **Ownership & determinism:** `World` has one owner (no `Rc`/`RefCell`). `sorted_chunk_positions()`, `dirty_sections()`, `consume_dirty()`, and `world_hash()` are strictly deterministic and independent of `HashMap` bucket order or chunk insertion order. `world_hash()` hashes logical state (collapsed sections hash identically to allocated all-air/uniform sections).
+
+## 4. Public API Reference
+
+### Constants
+
+```rust
+pub const MIN_Y: i32 = -64;
+pub const MAX_Y: i32 = 191;
+pub const WORLD_HEIGHT: usize = 256;
+pub const SECTION_COUNT: usize = 16;
+pub const SECTION_SIZE: usize = 16;
+pub const SECTION_VOLUME: usize = 4096;
+pub const NIBBLE_ARRAY_LEN: usize = 2048;
+pub const COLUMN_AREA: usize = 256;
+pub const SNAPSHOT_SIZE: usize = 18;
+pub const SNAPSHOT_VOLUME: usize = 5832;
+pub const MAX_LIGHT: u8 = 15;
+pub const UNLOADED_SKY_LIGHT: u8 = 15;
+pub const UNLOADED_BLOCK_LIGHT: u8 = 0;
+pub const ABOVE_WORLD_SKY_LIGHT: u8 = 15;
+pub const BELOW_WORLD_SKY_LIGHT: u8 = 0;
+pub const EMPTY_HEIGHTMAP_VALUE: i16 = -65;
+```
+
+### Indexing Functions
+
+```rust
+pub const fn section_index(x: usize, y: usize, z: usize) -> usize;
+pub const fn column_index(x: usize, z: usize) -> usize;
+pub const fn snapshot_index(lx: i32, ly: i32, lz: i32) -> usize;
+```
+- **Panics:** `section_index` panics if any coord `>= 16`; `column_index` panics if `x >= 16 || z >= 16`; `snapshot_index` panics if any coord is outside `-1..=16`.
+
+### `Direction`
+
+```rust
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Direction { Up, Down, South, North, East, West }
+
+impl Direction {
+    pub const ALL: [Self; 6];
+    pub const fn offset(self) -> (i32, i32, i32);
+    pub const fn normal(self) -> [i32; 3];
+    pub const fn opposite(self) -> Self;
+    pub const fn face_mask(self) -> u8;
+    pub const fn index(self) -> usize;
+}
+```
+
+### `BlockPos`, `ChunkPos`, `SectionPos`
+
+```rust
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BlockPos { pub x: i32, pub y: i32, pub z: i32 }
+impl BlockPos {
+    pub const fn new(x: i32, y: i32, z: i32) -> Self;
+    pub const fn is_in_bounds(self) -> bool;
+    pub const fn offset(self, dir: Direction) -> Self;
+    pub const fn checked_offset(self, dir: Direction) -> Option<Self>;
+    pub const fn chunk_pos(self) -> ChunkPos;
+    pub const fn section_pos(self) -> SectionPos;
+    pub const fn local_coords(self) -> (usize, usize, usize);
+    pub const fn from_section_local(section: SectionPos, lx: usize, ly: usize, lz: usize) -> Self;
+}
+impl fmt::Display for BlockPos { ... }
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ChunkPos { pub x: i32, pub z: i32 }
+impl ChunkPos {
+    pub const fn new(x: i32, z: i32) -> Self;
+    pub const fn min_block_x(self) -> i32;
+    pub const fn min_block_z(self) -> i32;
+    pub const fn section_pos(self, section_y: i32) -> SectionPos;
+}
+impl fmt::Display for ChunkPos { ... }
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SectionPos { pub x: i32, pub y: i32, pub z: i32 }
+impl SectionPos {
+    pub const fn new(x: i32, y: i32, z: i32) -> Self;
+    pub const fn chunk_pos(self) -> ChunkPos;
+    pub const fn is_in_bounds(self) -> bool;
+    pub const fn min_block_pos(self) -> BlockPos;
+}
+impl fmt::Display for SectionPos { ... }
+```
+- `BlockPos::from_section_local` panics if `lx >= 16 || ly >= 16 || lz >= 16`.
+
+### `WorldError`
+
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorldError {
+    OutOfHeightBounds { y: i32 },
+    SectionYOutOfBounds { section_y: i32 },
+    ChunkUnloaded(ChunkPos),
+    UnknownBlockState(BlockStateId),
+    LightLevelOutOfRange { level: u8 },
+    LocalCoordOutOfBounds { x: usize, y: usize, z: usize },
+}
+impl fmt::Display for WorldError { ... }
+impl std::error::Error for WorldError {}
+```
+
+### `ChunkSection`
+
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChunkSection { /* private */ }
+
+impl ChunkSection {
+    pub const fn new() -> Self;
+    pub const fn is_empty(&self) -> bool;
+    pub const fn non_air_count(&self) -> u16;
+    pub const fn has_block_storage(&self) -> bool;
+    pub const fn has_sky_light_storage(&self) -> bool;
+    pub const fn has_block_light_storage(&self) -> bool;
+    pub const fn sky_light_uniform(&self) -> u8;
+    pub const fn block_light_uniform(&self) -> u8;
+    pub fn get_block(&self, x: usize, y: usize, z: usize) -> BlockStateId;
+    pub fn set_block(&mut self, x: usize, y: usize, z: usize, id: BlockStateId) -> BlockStateId;
+    pub fn get_sky_light(&self, x: usize, y: usize, z: usize) -> u8;
+    pub fn set_sky_light(&mut self, x: usize, y: usize, z: usize, level: u8) -> Result<u8, WorldError>;
+    pub fn fill_sky_light(&mut self, level: u8) -> Result<(), WorldError>;
+    pub fn get_block_light(&self, x: usize, y: usize, z: usize) -> u8;
+    pub fn set_block_light(&mut self, x: usize, y: usize, z: usize, level: u8) -> Result<u8, WorldError>;
+    pub fn fill_block_light(&mut self, level: u8) -> Result<(), WorldError>;
+    pub const fn heap_bytes(&self) -> usize;
+    pub const fn memory_bytes(&self) -> usize;
+}
+impl Default for ChunkSection { ... }
+```
+- **Complexity:** All getters/setters are O(1). `get_*` and `set_block` panic on local coords `>= 16`; `set_sky_light` / `set_block_light` return `Err(LocalCoordOutOfBounds | LightLevelOutOfRange)`.
+
+### `ChunkColumn`
+
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChunkColumn { /* private */ }
+
+impl ChunkColumn {
+    pub fn new() -> Self;
+    pub fn section(&self, section_y: usize) -> Option<&ChunkSection>;
+    pub fn section_mut(&mut self, section_y: usize) -> Option<&mut ChunkSection>;
+    pub fn sections(&self) -> &[ChunkSection; SECTION_COUNT];
+    pub fn get_block(&self, lx: usize, y: i32, lz: usize) -> BlockStateId;
+    pub fn set_block(&mut self, lx: usize, y: i32, lz: usize, id: BlockStateId, registry: &Registry) -> Result<BlockStateId, WorldError>;
+    pub fn get_sky_light(&self, lx: usize, y: i32, lz: usize) -> u8;
+    pub fn set_sky_light(&mut self, lx: usize, y: i32, lz: usize, level: u8) -> Result<u8, WorldError>;
+    pub fn get_block_light(&self, lx: usize, y: i32, lz: usize) -> u8;
+    pub fn set_block_light(&mut self, lx: usize, y: i32, lz: usize, level: u8) -> Result<u8, WorldError>;
+    pub fn motion_blocking_height(&self, lx: usize, lz: usize) -> i16;
+    pub fn light_blocking_height(&self, lx: usize, lz: usize) -> i16;
+    pub const fn motion_blocking_map(&self) -> &[i16; COLUMN_AREA];
+    pub const fn light_blocking_map(&self) -> &[i16; COLUMN_AREA];
+    pub fn recompute_heightmaps(&mut self, registry: &Registry);
+    pub fn non_empty_section_count(&self) -> usize;
+    pub fn heap_bytes(&self) -> usize;
+    pub fn memory_bytes(&self) -> usize;
+}
+impl Default for ChunkColumn { ... }
+```
+- `set_block` is O(1) when placing/replacing non-top blocks, and O(height) worst-case (skipping empty sections in O(1)) when removing the current top blocking block.
+
+### `SectionSnapshot`
+
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SectionSnapshot { /* private */ }
+
+impl SectionSnapshot {
+    pub const fn pos(&self) -> SectionPos;
+    pub fn get_block(&self, lx: i32, ly: i32, lz: i32) -> BlockStateId;
+    pub fn try_get_block(&self, lx: i32, ly: i32, lz: i32) -> Option<BlockStateId>;
+    pub fn get_sky_light(&self, lx: i32, ly: i32, lz: i32) -> u8;
+    pub fn try_get_sky_light(&self, lx: i32, ly: i32, lz: i32) -> Option<u8>;
+    pub fn get_block_light(&self, lx: i32, ly: i32, lz: i32) -> u8;
+    pub fn try_get_block_light(&self, lx: i32, ly: i32, lz: i32) -> Option<u8>;
+    pub const fn memory_bytes(&self) -> usize;
+}
+```
+- `get_*` panic if any coordinate is outside `-1..=16`; `try_get_*` return `None`.
+
+### `World`
+
+```rust
+#[derive(Clone, Debug)]
+pub struct World { /* private */ }
+
+impl World {
+    pub fn new() -> Self;
+    pub fn insert_chunk(&mut self, pos: ChunkPos, column: ChunkColumn) -> Option<ChunkColumn>;
+    pub fn remove_chunk(&mut self, pos: ChunkPos) -> Option<ChunkColumn>;
+    pub fn get_chunk(&self, pos: ChunkPos) -> Option<&ChunkColumn>;
+    pub fn get_chunk_mut(&mut self, pos: ChunkPos) -> Option<&mut ChunkColumn>;
+    pub fn contains_chunk(&self, pos: ChunkPos) -> bool;
+    pub fn loaded_chunk_count(&self) -> usize;
+    pub fn sorted_chunk_positions(&self) -> Vec<ChunkPos>;
+    pub fn get_block(&self, pos: BlockPos) -> BlockStateId;
+    pub fn set_block(&mut self, pos: BlockPos, id: BlockStateId, registry: &Registry) -> Result<BlockStateId, WorldError>;
+    pub fn get_sky_light(&self, pos: BlockPos) -> u8;
+    pub fn set_sky_light(&mut self, pos: BlockPos, level: u8) -> Result<u8, WorldError>;
+    pub fn get_block_light(&self, pos: BlockPos) -> u8;
+    pub fn set_block_light(&mut self, pos: BlockPos, level: u8) -> Result<u8, WorldError>;
+    pub fn mark_section_dirty(&mut self, pos: SectionPos);
+    pub fn mark_chunk_dirty(&mut self, pos: ChunkPos);
+    pub fn is_section_dirty(&self, pos: SectionPos) -> bool;
+    pub fn dirty_section_count(&self) -> usize;
+    pub fn dirty_sections(&self) -> Vec<SectionPos>;
+    pub fn consume_dirty(&mut self) -> Vec<SectionPos>;
+    pub fn build_section_snapshot(&self, pos: SectionPos) -> Result<SectionSnapshot, WorldError>;
+    pub fn world_hash(&self) -> u64;
+    pub fn memory_bytes(&self) -> usize;
+}
+impl Default for World { ... }
+```
+
+### Usage Example
+
+```rust
+use zc_registry::{builtin, Registry};
+use zc_world::{BlockPos, ChunkColumn, ChunkPos, SectionPos, World};
+
+let reg = Registry::builtin();
+let mut world = World::new();
+world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+
+world.set_block(BlockPos::new(4, 0, 4), builtin::GLOWSTONE, &reg).unwrap();
+world.set_block_light(BlockPos::new(4, 0, 4), 15).unwrap();
+
+let dirty = world.consume_dirty();
+assert_eq!(dirty, vec![SectionPos::new(0, 4, 0)]);
+
+let snap = world.build_section_snapshot(SectionPos::new(0, 4, 0)).unwrap();
+assert_eq!(snap.get_block(4, 0, 4), builtin::GLOWSTONE);
+assert_eq!(snap.get_block_light(4, 0, 4), 15);
+```
+
+## 5. Data Layout and Memory
+
+Measured struct sizes on `x86_64` Linux (`rustc 1.100.1`):
+- `Direction`: **1 byte**
+- `ChunkPos`: **8 bytes**
+- `BlockPos`, `SectionPos`: **12 bytes**
+- `ChunkSection`: **32 bytes** inline; heap allocations:
+  - Blocks (when non-empty): **8,192 bytes** (`4096 × u16`)
+  - Sky light (when non-uniform): **2,048 bytes** (`2048 × u8`)
+  - Block light (when non-uniform): **2,048 bytes** (`2048 × u8`)
+  - Full worst-case section: **12,320 bytes** (~12.0 KiB); empty uniform section: **32 bytes** (0 heap).
+- `ChunkColumn`: **1,536 bytes** inline (16 × 32 B sections + 2 × 512 B heightmaps).
+  - Typical terrain column (9 non-empty sections, 0 allocated light arrays in R0): ~75 KiB.
+  - Full column with all 16 sections populated and both light arrays allocated: ~198 KiB.
+- `SectionSnapshot`: **40 bytes** inline + **23,328 bytes** heap (`11,664 B` blocks + `5,832 B` unpacked sky light + `5,832 B` unpacked block light) = **23,368 bytes** (~22.8 KiB).
+- `World`: **72 bytes** inline + `HashMap` table capacity + sum of loaded column heap bytes + dirty `BTreeSet` estimate.
+- Hot-path rules: `get_block`, `get_sky_light`, and `get_block_light` perform zero heap allocations. `build_section_snapshot` performs 9 `HashMap` lookups total (3×3 chunk grid) and 3 heap allocations for the owned snapshot buffers.
+
+## 6. Errors and Edge Cases
+
+- `World::get_block` never panics; returns `BlockStateId::AIR` for unloaded chunks or `y` outside `-64..=191`.
+- `World::set_block` returns `Err(OutOfHeightBounds | UnknownBlockState | ChunkUnloaded)` without mutating blocks, heightmaps, or dirty flags.
+- `World::set_sky_light` / `set_block_light` return `Err(OutOfHeightBounds | LightLevelOutOfRange | ChunkUnloaded)` without mutating state.
+- `World::build_section_snapshot` returns `Err(SectionYOutOfBounds)` if `pos.y` is outside `0..16`, or `Err(ChunkUnloaded)` if the center chunk is unloaded. Unloaded neighbor chunks are allowed and padded with documented defaults.
+- Removing a chunk via `World::remove_chunk` also purges any pending dirty entries belonging to that chunk.
+
+## 7. Testing
+
+Integration test suite in `crates/zc-world/tests/world_tests.rs` (12 tests, all passing):
+- `negative_coordinate_conversions_and_boundaries` — floor division and round-trips at `-65, -64, -49, -48, -17, -16, -15, -1, 0, 15, 16, 17, 191, 192`.
+- `direction_invariants` — `ALL`, `index`, `opposite`, `offset`/`normal`, single-bit `face_mask`.
+- `set_get_roundtrip_across_chunk_and_section_borders` — block read/write across negative and positive chunk/section seams.
+- `unloaded_and_out_of_bounds_errors_leave_state_unchanged` — verifies all `WorldError` paths leave `world_hash()` and dirty count untouched.
+- `section_collapses_when_last_block_is_removed` — verifies lazy allocation, `non_air_count`, and automatic collapse to `None`.
+- `heightmaps_rise_fall_and_match_recompute` — verifies stone, glass, torch, water, slab, removal fall-through to `-65`, and exact match with `recompute_heightmaps`.
+- `dirty_sections_interior_face_edge_corner_and_bounds` — verifies exact 1 / 2 / 4 / 8 dirty section sets, world Y clamping at `MIN_Y`/`MAX_Y`, and unloaded neighbor exclusion.
+- `nibble_light_packing_does_not_corrupt_neighbors_and_uniform_collapses` — 4,096-cell pattern write/verify for sky and block nibbles plus uniform fill collapse.
+- `snapshot_padding_matches_neighbors_and_defaults` — verifies interior, face neighbor, diagonal corner neighbor, unloaded horizontal neighbor (`sky = 15`), below `MIN_Y` (`sky = 0`), and above `MAX_Y` (`sky = 15`).
+- `world_hash_is_insertion_order_independent_and_change_sensitive` — verifies insertion-order independence and sensitivity to block, sky-light, and block-light edits.
+- `memory_accounting_matches_allocated_sections` — verifies `heap_bytes()` and `memory_bytes()` track allocations and collapses exactly.
+- `property_full_section_pattern_and_index_bijection` — verifies `section_index`, `column_index`, and `snapshot_index` are bijections and tests full 4,096-cell block round-trip.
+
+### Benchmark (`crates/zc-world/examples/bench_world.rs`)
+
+Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linux 6.12.105+, `rustc 1.100.1`; **not** the target Ryzen 5 3400G / Vega machine):
+- Workload: 5×5 chunks (25 chunks, 225 non-empty sections, `1,886,728` bytes / `1.80 MiB` estimated memory).
+- `bulk set_block`: `825,608 ops` | `43.506 ms` | `52.70 ns/op`
+- `bulk get_block`: `928,000 ops` | `10.683 ms` | `11.51 ns/op`
+- `build snapshot`: `225 ops` | `2.688 ms` | `11,944.94 ns/op` (~11.9 µs/section)
+- `world_hash`: `1 op` | `6.444 ms` | `6,444,479.00 ns/op` (`0x103607ca93a8f7a4`)
+
+## 8. Known Limits and Extension Points
+
+- **Fixed vertical range (`-64..=191`):** Changing world height requires updating `MIN_Y`, `MAX_Y`, `WORLD_HEIGHT`, and `SECTION_COUNT`.
+- **`HashMap` default hasher:** Uses `std::collections::HashMap` (`RandomState`) to remain zero-dependency. If profiling in `zc-lighting` or `zc-terrain` shows chunk lookup hashing is a bottleneck, swap the hasher internally without changing the public API.
+- **No automatic light-layer collapse on individual `set_*_light`:** Removing individual lights does not scan 2,048 bytes to detect uniformity; `zc-lighting` should call `ChunkSection::fill_sky_light(level)` / `fill_block_light(level)` when initializing open-sky or fully dark sections.
+- **Contract for `zc-lighting` (next stage):**
+  - Read `BlockDef` opacity/emission/face_occlusion via `Registry::get(world.get_block(pos))`.
+  - Use `ChunkColumn::light_blocking_height(lx, lz)` to initialize sky light above the highest light-blocking block with `ChunkSection::fill_sky_light(15)` (zero allocation for open-sky sections).
+  - Write propagated light via `World::set_sky_light` / `World::set_block_light` (which automatically mark border-adjacent sections dirty for `zc-meshing`).
+  - Use `Direction::ALL`, `BlockPos::offset`, and `Direction::face_mask()` for 6-neighbor propagation and per-face occlusion checks (e.g. slabs).
+
+## 9. Versioning
+
+- **Breaking changes:** Changing `MIN_Y`/`MAX_Y`/`SECTION_COUNT`, changing `section_index` YZX layout or nibble bit order, changing `EMPTY_HEIGHTMAP_VALUE` (`-65`), changing `SectionPos::y` indexing (`0..16`), changing `UNLOADED_SKY_LIGHT`/`ABOVE_WORLD_SKY_LIGHT`/`BELOW_WORLD_SKY_LIGHT` defaults, or changing the `world_hash()` FNV-1a byte stream layout.
+- **On-disk/wire formats:** None in `zc-world`. `world_hash()` is a deterministic session/replay verification checksum (64-bit FNV-1a, little-endian canonical stream); any change to its byte layout is a breaking replay-checksum change.

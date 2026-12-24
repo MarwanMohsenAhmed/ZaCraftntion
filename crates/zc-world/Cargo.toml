@@ -1,0 +1,12 @@
+[package]
+name = "zc-world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Chunk/section voxel storage, coordinates, heightmaps, snapshots, and deterministic hashing for ZaCraftntion"
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+
+[lints]
+workspace = true

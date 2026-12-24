@@ -1,0 +1,9 @@
+[package]
+name = "zc-registry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Immutable block state definitions and properties for ZaCraftntion"
+
+[lints]
+workspace = true

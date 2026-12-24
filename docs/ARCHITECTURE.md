@@ -1,6 +1,6 @@
 # ZaCraftntion Architecture
 
-Status: locked direction, R0 in progress. Changes to this map require a
+Status: locked direction, R0 (`zc-registry` + `zc-world`) implemented and verified; R1 `zc-lighting` next. Changes to this map require a
 written rationale in the stage report that proposes them.
 
 ## Product
@@ -38,8 +38,8 @@ with the whole source tree.
 | 6 | `zc-sim` | Fixed 20 TPS tick, scheduled/random update queues, tick order | `zc-world` |
 | 7 | `zc-behavior` | Fluids, redstone, falling blocks, TNT, pistons | `zc-sim`, `zc-world` |
 | 8 | `zc-entities` | Mobs, AI/pathfinding, combat, projectiles, drops, XP | `zc-physics`, `zc-sim` |
-| 9 | `zc-replay` | `.zcrep` format, recorder, checkpoints/deltas, seek reconstruction | `zc-world`, `zc-sim` |
-| 9 | `zc-save` | World/replay persistence, native files and browser storage adapters | `zc-world` |
+| 9 | `zc-replay` | `.zcrep` format, recorder, checkpoints/deltas, seek reconstruction | `zc-world`, `zc-sim`, `zc-registry` |
+| 9 | `zc-save` | World/replay persistence, native files and browser storage adapters | `zc-world`, `zc-registry` |
 | 10 | `zc-game` | Window, input, audio, UI, editor, Replay Studio; composition root | all |
 
 Rules:
@@ -79,3 +79,11 @@ Every stage reports: exact commands run, test counts, benchmark numbers with
 machine context, what was not verified, and known limits. A stage is done
 only when its gate passes; claims without a run are labelled as claims.
 Each finished crate adds its guide to `docs/guides/` in the same change.
+
+Dependency notes from the R0 architecture review (`docs/ARCHITECTURE-REVIEW-R0.md`):
+`zc-save`/`zc-replay` must serialize a `BlockStateId` ↔ key palette via
+`zc-registry`, because raw session `u16` IDs break saves/replays when block
+registration order changes. `zc-entities` reads world/registry directly for
+pathfinding, line-of-sight, and spawning. World mutators take `&Registry`
+as a parameter instead of owning it, avoiding lifetime infection and
+`Arc` overhead while validating block IDs and maintaining heightmaps.
