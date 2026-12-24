@@ -47,8 +47,29 @@ fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     }
 }
 
+/// Dominant-axis facing index (0=Up..5=West, `Direction::index` order)
+/// for placing directional blocks such as pistons: the block faces the
+/// way the player looks.
+fn facing_from_look(dir: zc_physics::Vec3) -> u8 {
+    let (ax, ay, az) = (dir.x.abs(), dir.y.abs(), dir.z.abs());
+    match (ay >= ax && ay >= az, ax >= az) {
+        (true, _) => u8::from(dir.y < 0.0),
+        (false, true) => 4 + u8::from(dir.x < 0.0),
+        (false, false) => 2 + u8::from(dir.z < 0.0),
+    }
+}
+
 fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
-    let place_id = player.selected_block();
+    let mut place_id = player.selected_block();
+    // Pistons are placed facing the player's look direction (R6b2).
+    if builtin::is_piston_base(place_id) {
+        let sticky = builtin::piston_is_sticky(place_id);
+        if let Some(oriented) =
+            builtin::piston_state(sticky, false, facing_from_look(player.look_direction()))
+        {
+            place_id = oriented;
+        }
+    }
     if place_id.is_air() || !registry.contains_id(place_id) {
         return ActionOutcome::Refused(ActionRefusal::InvalidHotbarState);
     }

@@ -1,4 +1,4 @@
-//! Deterministic fluid flow, falling-block, and redstone behavior rules for `ZaCraftntion`.
+//! Deterministic fluid flow, falling-block, redstone, TNT, and piston behavior rules for `ZaCraftntion`.
 //!
 //! `zc-behavior` depends only on `zc-registry` and `zc-world`. It never owns
 //! the world or scheduled-update queue, and never calls lighting or meshing.
@@ -32,16 +32,20 @@
 
 mod falling;
 mod fluid;
+mod piston;
 mod redstone;
+mod tnt;
 
 use zc_registry::builtin::{self, FluidKind};
 use zc_registry::{BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
 
+pub use piston::{direction_from_facing, is_piston_powered};
 pub use redstone::{
     compute_wire_power, is_lamp_powered, is_redstone_conductor, is_strongly_powered_solid,
     is_torch_inhibited, is_weakly_powered_solid,
 };
+pub use tnt::{is_tnt_powered, tnt_chain_fuse_ticks};
 
 /// Scheduled update delay for water blocks (in 20 TPS ticks).
 pub const WATER_TICK_DELAY: u64 = 5;
@@ -52,8 +56,26 @@ pub const LAVA_TICK_DELAY: u64 = 15;
 /// Scheduled update delay for falling sand and gravel blocks (in 20 TPS ticks).
 pub const FALLING_TICK_DELAY: u64 = 2;
 
-/// Scheduled update delay for redstone blocks (in 20 TPS ticks).
+/// Scheduled update delay for redstone blocks and unprimed TNT (in 20 TPS ticks).
 pub const REDSTONE_TICK_DELAY: u64 = 1;
+
+/// Scheduled update delay for piston extend/retract reactions (in 20 TPS ticks).
+pub const PISTON_TICK_DELAY: u64 = 2;
+
+/// Standard TNT fuse duration after priming by redstone power (80 ticks = 4 s at 20 TPS).
+pub const TNT_FUSE_TICKS: u64 = 80;
+
+/// Minimum chain-primed TNT fuse duration (in ticks).
+pub const TNT_CHAIN_FUSE_MIN: u64 = 10;
+
+/// Modulus for deterministic chain-primed TNT fuse duration (`10 + hash % 21` in `10..=30`).
+pub const TNT_CHAIN_FUSE_MOD: u64 = 21;
+
+/// Integer blast radius (in blocks) for a v1 TNT explosion (`dx^2 + dy^2 + dz^2 <= 16`).
+pub const TNT_EXPLOSION_RADIUS: i32 = 4;
+
+/// Maximum number of movable blocks a piston can push in one extension.
+pub const PISTON_PUSH_LIMIT: usize = 12;
 
 /// Maximum redstone signal power level (`0..=15`).
 pub const MAX_REDSTONE_POWER: u8 = 15;
@@ -74,11 +96,21 @@ pub const LAVA_FALLING_LEVEL: u8 = 3;
 /// in `zc-sim`'s min-heap `ScheduledQueue`.
 pub const PRIORITY_FALLING: i8 = -10;
 
-/// Queue priority for redstone updates (runs after falling blocks and before fluids).
+/// Queue priority for unprimed TNT priming checks (runs before redstone sources/wires
+/// on the same tick so a newly primed TNT is not double-scheduled by an adjacent lever/wire).
+pub const PRIORITY_TNT_PRIME: i8 = -6;
+
+/// Queue priority for redstone updates (runs after falling blocks/TNT prime and before pistons/fluids).
 pub const PRIORITY_REDSTONE: i8 = -5;
 
-/// Queue priority for fluid updates (runs after falling blocks and redstone on the same tick).
+/// Queue priority for piston updates (runs after redstone and before fluids/explosions).
+pub const PRIORITY_PISTON: i8 = -4;
+
+/// Queue priority for fluid updates (runs after falling blocks, redstone, and pistons).
 pub const PRIORITY_FLUID: i8 = 0;
+
+/// Queue priority for primed TNT explosions (priority 0).
+pub const PRIORITY_TNT_EXPLOSION: i8 = 0;
 
 /// Fixed 6-neighbor iteration order (`Up, Down, South, North, East, West`),
 /// matching `zc_world::Direction::ALL`.
@@ -93,20 +125,36 @@ pub const HORIZONTAL_DIRECTIONS: [Direction; 4] = [
     Direction::West,
 ];
 
-/// Maximum number of world edits a single [`BehaviorEngine::scheduled_update`]
-/// call can commit (1 self level update + 4 horizontal fluid spread/interaction edits;
-/// redstone updates commit at most 1 edit).
+/// Maximum number of world edits a single fluid, falling, or redstone
+/// [`BehaviorEngine::scheduled_update`] call can commit (1 self level update + 4
+/// horizontal fluid spread/interaction edits; redstone updates commit at most 1 edit).
 pub const MAX_EDITS_PER_UPDATE: usize = 5;
 
-/// Maximum number of deduplicated [`ScheduleRequest`]s a single
-/// [`BehaviorEngine::scheduled_update`] call can return (worst-case fluid step is 19;
-/// worst-case redstone step is 18).
+/// Maximum number of deduplicated [`ScheduleRequest`]s a single fluid, falling,
+/// or redstone [`BehaviorEngine::scheduled_update`] call can return (worst-case
+/// fluid step is 19; worst-case redstone step is 18).
 pub const MAX_SCHEDULES_PER_UPDATE: usize = 19;
 
 /// Maximum number of deduplicated [`ScheduleRequest`]s [`BehaviorEngine::neighbor_changed`]
-/// can return (`pos` + 6 cardinal neighbors + up to 18 distance-2 redstone cells
+/// can return (`pos` + 6 cardinal neighbors + up to 18 distance-2 reactive cells
 /// reachable through adjacent solid conductors).
 pub const MAX_SCHEDULES_PER_NEIGHBOR_CHANGE: usize = 25;
+
+/// Maximum number of world edits a single TNT explosion update can commit
+/// (exact lattice-point count in the integer sphere of radius 4: `257 <= 300`).
+pub const MAX_TNT_EXPLOSION_EDITS: usize = 257;
+
+/// Maximum number of deduplicated [`ScheduleRequest`]s a single TNT explosion
+/// update can return.
+pub const MAX_TNT_EXPLOSION_SCHEDULES: usize = 512;
+
+/// Upper bound on world edits a single piston update can commit
+/// (`12 * 2 + head + base = 26`; the single-write reverse shift commits at most `14`).
+pub const MAX_PISTON_EDITS: usize = 26;
+
+/// Upper bound on deduplicated [`ScheduleRequest`]s a single piston update can return
+/// (a 14-cell collinear push wakes at most `77` distinct cells, bounded by `96`).
+pub const MAX_PISTON_SCHEDULES: usize = 96;
 
 /// A single committed block state mutation produced by a behavior step.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -226,7 +274,7 @@ pub const fn is_redstone_lamp(state: BlockStateId) -> bool {
     state.get() == builtin::REDSTONE_LAMP.get() || state.get() == builtin::REDSTONE_LAMP_LIT.get()
 }
 
-/// Returns `true` if `state` participates in redstone scheduled updates
+/// Returns `true` if `state` participates in core redstone scheduled updates
 /// (wire, redstone torch, lever, or redstone lamp).
 #[must_use]
 pub const fn is_redstone_block(state: BlockStateId) -> bool {
@@ -236,15 +284,46 @@ pub const fn is_redstone_block(state: BlockStateId) -> bool {
         || is_redstone_lamp(state)
 }
 
+/// Returns `true` if `state` is unprimed `TNT` (`builtin::TNT`).
+#[must_use]
+pub const fn is_tnt(state: BlockStateId) -> bool {
+    state.get() == builtin::TNT.get()
+}
+
+/// Returns `true` if `state` is primed `TNT` (`builtin::TNT_PRIMED`).
+#[must_use]
+pub const fn is_tnt_primed(state: BlockStateId) -> bool {
+    state.get() == builtin::TNT_PRIMED.get()
+}
+
+/// Returns `true` if `state` is any piston base (normal or sticky, retracted or extended).
+#[must_use]
+pub const fn is_piston_base(state: BlockStateId) -> bool {
+    builtin::is_piston_base(state)
+}
+
+/// Returns `true` if `state` is any piston head.
+#[must_use]
+pub const fn is_piston_head(state: BlockStateId) -> bool {
+    builtin::is_piston_head(state)
+}
+
 /// Returns the default scheduled update delay (in ticks) for `state`, or `None`
-/// if the block has no scheduled behavior.
+/// if the block has no neighbor-triggered scheduled behavior.
+///
+/// Note: `TNT_PRIMED` intentionally returns `None` so neighbor changes never
+/// reschedule or reset an active fuse; explosions are scheduled explicitly when
+/// TNT is primed.
 #[must_use]
 pub const fn update_delay(state: BlockStateId) -> Option<u64> {
     if is_falling_block(state) {
         return Some(FALLING_TICK_DELAY);
     }
-    if is_redstone_block(state) {
+    if is_redstone_block(state) || is_tnt(state) {
         return Some(REDSTONE_TICK_DELAY);
+    }
+    if builtin::is_piston_base(state) {
+        return Some(PISTON_TICK_DELAY);
     }
     match builtin::fluid_kind(state) {
         Some(FluidKind::Water) => Some(WATER_TICK_DELAY),
@@ -254,14 +333,20 @@ pub const fn update_delay(state: BlockStateId) -> Option<u64> {
 }
 
 /// Returns the scheduled queue priority for `state`, or `None` if the block has
-/// no scheduled behavior. Lower values run first on the same tick.
+/// no neighbor-triggered scheduled behavior. Lower values run first on the same tick.
 #[must_use]
 pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
     }
+    if is_tnt(state) {
+        return Some(PRIORITY_TNT_PRIME);
+    }
     if is_redstone_block(state) {
         return Some(PRIORITY_REDSTONE);
+    }
+    if builtin::is_piston_base(state) {
+        return Some(PRIORITY_PISTON);
     }
     match builtin::fluid_kind(state) {
         Some(FluidKind::Water | FluidKind::Lava) => Some(PRIORITY_FLUID),
@@ -299,7 +384,7 @@ pub const fn next_horizontal_level(kind: FluidKind, level: u8) -> u8 {
 }
 
 /// Stateless/configurable engine executing deterministic block behaviors
-/// (fluids, falling blocks, and redstone).
+/// (fluids, falling blocks, redstone, TNT, and pistons).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BehaviorEngine {
     config: BehaviorConfig,
@@ -332,8 +417,11 @@ impl BehaviorEngine {
         if is_falling_block(state) {
             return Some(self.config.falling_tick_delay);
         }
-        if is_redstone_block(state) {
+        if is_redstone_block(state) || is_tnt(state) {
             return Some(REDSTONE_TICK_DELAY);
+        }
+        if builtin::is_piston_base(state) {
+            return Some(PISTON_TICK_DELAY);
         }
         match builtin::fluid_kind(state) {
             Some(FluidKind::Water) => Some(self.config.water_tick_delay),
@@ -369,6 +457,9 @@ impl BehaviorEngine {
     ///   empty [`BehaviorOutcome`] without mutating `world`.
     /// - If `pos` holds sand or gravel, runs one falling-block step.
     /// - If `pos` holds a redstone block (wire, torch, lamp, lever), runs one redstone step.
+    /// - If `pos` holds unprimed `TNT`, checks power and primes with an 80-tick fuse.
+    /// - If `pos` holds `TNT_PRIMED`, detonates a deterministic radius-4 explosion.
+    /// - If `pos` holds a piston base, extends or retracts according to power.
     /// - If `pos` holds a built-in water or lava state, runs one fluid-flow step.
     /// - Otherwise returns an empty [`BehaviorOutcome`].
     pub fn scheduled_update(
@@ -388,6 +479,15 @@ impl BehaviorEngine {
         if is_redstone_block(state) {
             return redstone::step_redstone(self, world, registry, pos, state);
         }
+        if is_tnt(state) {
+            return tnt::step_tnt_unprimed(self, world, registry, pos);
+        }
+        if is_tnt_primed(state) {
+            return tnt::step_tnt_explosion(self, world, registry, pos);
+        }
+        if builtin::is_piston_base(state) {
+            return piston::step_piston(self, world, registry, pos, state);
+        }
         if let Some(kind) = builtin::fluid_kind(state) {
             if let Some(level) = builtin::fluid_level(state) {
                 return fluid::step_fluid(self, world, registry, pos, kind, level);
@@ -398,9 +498,9 @@ impl BehaviorEngine {
 
     /// Returns deterministic, deduplicated [`ScheduleRequest`]s for `pos`, its 6
     /// cardinal neighbors (in [`NEIGHBOR_ORDER`]), and any reactive redstone blocks
-    /// (wire, torch, lamp) adjacent to non-air, non-fluid, non-redstone cardinal
-    /// neighbors (so placing, toggling, or breaking a source or wire beside a solid
-    /// wakes redstone components on the other faces of that solid).
+    /// (wire, torch, lamp, unprimed TNT, piston base) adjacent to non-air, non-fluid,
+    /// non-device cardinal neighbors (so placing, toggling, or breaking a source or
+    /// wire beside a solid wakes reactive components on the other faces of that solid).
     ///
     /// Call this from the viewer/composition root after any player or external
     /// block edit at `pos`, and enqueue every returned request into `zc-sim`.
@@ -422,7 +522,7 @@ impl BehaviorEngine {
             }
         }
         // Second-hop wakeup through adjacent potential solid conductors for
-        // reactive redstone blocks (wires, torches, lamps).
+        // reactive redstone blocks (wires, torches, lamps, unprimed TNT, pistons).
         for dir in NEIGHBOR_ORDER {
             let n_pos = match pos.checked_offset(dir) {
                 Some(p) if is_loaded_in_bounds(world, p) => p,
@@ -432,6 +532,9 @@ impl BehaviorEngine {
             if n_state.is_air()
                 || builtin::fluid_kind(n_state).is_some()
                 || is_redstone_block(n_state)
+                || is_tnt_primed(n_state)
+                || builtin::is_piston_base(n_state)
+                || builtin::is_piston_head(n_state)
             {
                 continue;
             }

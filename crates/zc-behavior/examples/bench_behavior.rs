@@ -1,7 +1,8 @@
-//! Sandbox micro-benchmark for `zc-behavior` (fluid step, falling step, and redstone wire-line settle).
+//! Sandbox micro-benchmark for `zc-behavior` (fluid step, falling step, redstone wire-line
+//! settle, TNT radius-4 explosion, and 12-block piston push).
 //!
 //! Run with: `cargo run --release -p zc-behavior --example bench_behavior`
-//! Note: measurements are sandbox-VM numbers, NOT target Ryzen 5 3400G / Vega numbers.
+//! Note: measurements are sandbox-VM numbers, NOT target owner-hardware numbers.
 
 #![allow(clippy::cast_precision_loss, clippy::too_many_lines)] // bench harness
 use std::collections::VecDeque;
@@ -10,7 +11,7 @@ use std::time::Instant;
 
 use zc_behavior::BehaviorEngine;
 use zc_registry::{builtin, Registry};
-use zc_world::{BlockPos, ChunkColumn, ChunkPos, World};
+use zc_world::{BlockPos, ChunkColumn, ChunkPos, Direction, World};
 
 fn main() {
     let registry = Registry::builtin();
@@ -139,7 +140,87 @@ fn main() {
     }
     let elapsed_red = start_red.elapsed();
 
-    println!("zc-behavior sandbox benchmark ({ops} ops for fluid/falling, {wire_ops} settles for redstone; includes per-iter world reset)");
+    // 5. One TNT radius-4 explosion in solid stone (257 cells destroyed, reset each iter).
+    let tnt_ops: u64 = 10_000;
+    let mut tnt_world = World::new();
+    tnt_world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    let tnt_pos = BlockPos::new(8, 8, 8);
+    let mut sphere_cells = Vec::with_capacity(257);
+    for dy in -4..=4 {
+        for dz in -4..=4 {
+            for dx in -4..=4 {
+                if dx * dx + dy * dy + dz * dz <= 16 {
+                    let p = BlockPos::new(tnt_pos.x + dx, tnt_pos.y + dy, tnt_pos.z + dz);
+                    sphere_cells.push(p);
+                    tnt_world.set_block(p, builtin::STONE, &registry).unwrap();
+                }
+            }
+        }
+    }
+    tnt_world
+        .set_block(tnt_pos, builtin::TNT_PRIMED, &registry)
+        .unwrap();
+
+    let mut tnt_edits: usize = 0;
+    let start_tnt = Instant::now();
+    for iter in 0..tnt_ops {
+        let outcome = engine.scheduled_update(&mut tnt_world, &registry, tnt_pos, iter);
+        tnt_edits = tnt_edits.wrapping_add(outcome.edits.len());
+        black_box(&outcome);
+        for &p in &sphere_cells {
+            let _ = tnt_world.set_block(p, builtin::STONE, &registry);
+        }
+        let _ = tnt_world.set_block(tnt_pos, builtin::TNT_PRIMED, &registry);
+    }
+    let elapsed_tnt = start_tnt.elapsed();
+
+    // 6. One 12-block piston push (14 edits, reset each iter).
+    let piston_ops: u64 = 200_000;
+    let mut piston_world = World::new();
+    piston_world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    piston_world.insert_chunk(ChunkPos::new(1, 0), ChunkColumn::new());
+    let east = u8::try_from(Direction::East.index()).unwrap();
+    let piston_ret = builtin::piston_state(false, false, east).unwrap();
+    let piston_pos = BlockPos::new(0, 1, 8);
+    piston_world
+        .set_block(BlockPos::new(0, 1, 7), builtin::LEVER_ON, &registry)
+        .unwrap();
+    piston_world
+        .set_block(piston_pos, piston_ret, &registry)
+        .unwrap();
+    for dx in 1..=12 {
+        let blk = if dx % 2 == 0 {
+            builtin::COBBLESTONE
+        } else {
+            builtin::STONE
+        };
+        piston_world
+            .set_block(BlockPos::new(dx, 1, 8), blk, &registry)
+            .unwrap();
+    }
+
+    let mut piston_edits: usize = 0;
+    let start_piston = Instant::now();
+    for iter in 0..piston_ops {
+        let outcome = engine.scheduled_update(&mut piston_world, &registry, piston_pos, iter);
+        piston_edits = piston_edits.wrapping_add(outcome.edits.len());
+        black_box(&outcome);
+        let _ = piston_world.set_block(piston_pos, piston_ret, &registry);
+        for dx in 1..=12 {
+            let blk = if dx % 2 == 0 {
+                builtin::COBBLESTONE
+            } else {
+                builtin::STONE
+            };
+            let _ = piston_world.set_block(BlockPos::new(dx, 1, 8), blk, &registry);
+        }
+        let _ = piston_world.set_block(BlockPos::new(13, 1, 8), builtin::AIR, &registry);
+    }
+    let elapsed_piston = start_piston.elapsed();
+
+    println!(
+        "zc-behavior sandbox benchmark ({ops} fluid/falling, {wire_ops} redstone, {tnt_ops} TNT, {piston_ops} piston; includes per-iter world reset)"
+    );
     println!(
         "  fluid_step (4-way spread + reset): total={:.3} ms | {:.2} ns/op | edits={}",
         elapsed_fluid.as_secs_f64() * 1000.0,
@@ -163,5 +244,17 @@ fn main() {
         elapsed_red.as_secs_f64() * 1000.0,
         elapsed_red.as_nanos() as f64 / wire_ops as f64,
         red_edits
+    );
+    println!(
+        "  tnt_explosion (r=4 solid stone, 257 cells + reset): total={:.3} ms | {:.2} ns/op | edits={}",
+        elapsed_tnt.as_secs_f64() * 1000.0,
+        elapsed_tnt.as_nanos() as f64 / tnt_ops as f64,
+        tnt_edits
+    );
+    println!(
+        "  piston_12_push (12 distinct + head + base + reset)  : total={:.3} ms | {:.2} ns/op | edits={}",
+        elapsed_piston.as_secs_f64() * 1000.0,
+        elapsed_piston.as_nanos() as f64 / piston_ops as f64,
+        piston_edits
     );
 }

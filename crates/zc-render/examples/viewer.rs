@@ -354,7 +354,7 @@ impl ViewerApp {
             builtin::REDSTONE_LAMP => tiles::REDSTONE_LAMP_OFF,
             builtin::REDSTONE_LAMP_LIT => tiles::REDSTONE_LAMP_ON,
             id if builtin::is_redstone_wire(id) => tiles::REDSTONE_WIRE,
-            builtin::SAND => tiles::SAND,
+            id if builtin::is_piston_base(id) => tiles::PISTON_SIDE,
             builtin::TNT | builtin::TNT_PRIMED => tiles::TNT_SIDE,
             _ => tiles::MISSING,
         };

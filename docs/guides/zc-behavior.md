@@ -2,23 +2,25 @@
 
 ## 1. Purpose and Non-Goals
 
-`zc-behavior` owns deterministic, single-step block-behavior rules for ZaCraftntion (R6a + R6b1):
+`zc-behavior` owns deterministic, single-step block-behavior rules for ZaCraftntion (R6a + R6b1 + R6b2):
 - **Fluid flow**: water and lava level propagation, falling columns, source-removal decay/drying, infinite-water source creation, and water/lava solidification (`OBSIDIAN` / `COBBLESTONE` / `STONE`).
 - **Falling blocks**: gravity steps for `zc:sand` and `zc:gravel`, pass-through overwriting (air, fluid, torch, non-colliding redstone), solid/slab/lantern support, and neighbor wakeups.
 - **Redstone core (R6b1)**: lever and lit-torch power sources (level `15`), wire power decay (`15..=0`), strong power through opaque full-cube solids, weak power lighting lamps without chaining, redstone torch inversion reading the block below, wire support pop to air, 1-tick updates at priority `-5`, deterministic convergence, and bounded oscillation.
-- **Neighbor-change scheduling helper**: `BehaviorEngine::neighbor_changed` produces deterministic, deduplicated `ScheduleRequest`s for an edited cell, its 6 cardinal neighbors, and reactive redstone cells reachable through adjacent solid conductors.
+- **TNT explosions (R6b2)**: priming on power (reusing R6b1 lamp power queries), exact 80-tick fuse at priority `0`, deterministic radius-4 sphere crater (`dx^2 + dy^2 + dz^2 <= 16`, ascending YZX scan), hardness rules (`[0, 50)` destroyed; bedrock/obsidian/fluids survive), deterministic chain priming (`10 + hash(pos) % 21` ticks, no RNG state), cancel on break, unloaded-border clipping, and bounded deduplicated wakeups.
+- **Pistons (R6b2)**: normal and sticky pistons (`58..=81`) and heads (`82..=87`), powered like a lamp except power arriving through the piston's own head cell does not count, 2-tick delay at priority `-4`, atomic push up to 12 movable blocks, immovable/poppable rules, sticky pull on retract, and neighbor wakeups.
+- **Neighbor-change scheduling helper**: `BehaviorEngine::neighbor_changed` produces deterministic, deduplicated `ScheduleRequest`s for an edited cell, its 6 cardinal neighbors, and reactive redstone/TNT/piston cells reachable through adjacent solid conductors.
 
 `zc-behavior` deliberately does **not** own:
 - World storage, chunk loading, heightmaps, or dirty-section storage (`zc-world`).
 - The scheduled-update priority queue, fixed-tick loop, or player simulation (`zc-sim`).
 - Lighting propagation or relighting after block edits (`zc-lighting` — called by the composition root for every `BehaviorEdit`).
 - Meshing, rendering, or GPU buffers (`zc-meshing`, `zc-render`).
-- TNT, pistons, repeaters, buttons, observers, command blocks, item drops, waterlogging, or random-tick plant growth (deferred to later R6b+ / `zc-entities` / `zc-commands` stages).
+- Repeaters, buttons, pressure plates, observers, comparators, command blocks, entity knockback/damage, item drops, waterlogging, or random-tick plant growth (deferred to later stages).
 
 ## 2. Dependencies
 
 - Internal crate dependencies:
-  - `zc-registry` — reads `BlockStateId`, `BlockDef`, `RenderLayer`, `Registry`, and `builtin::{AIR, STONE, COBBLESTONE, OBSIDIAN, SAND, GRAVEL, FLUID_SOURCE_LEVEL, FluidKind, fluid_kind, fluid_level, fluid_state, is_fluid_source, REDSTONE_WIRE_0, REDSTONE_WIRE_15, REDSTONE_TORCH, REDSTONE_TORCH_OFF, LEVER_OFF, LEVER_ON, REDSTONE_LAMP, REDSTONE_LAMP_LIT, redstone_wire_power, redstone_wire_state, is_redstone_wire}`.
+  - `zc-registry` — reads `BlockStateId`, `BlockDef`, `RenderLayer`, `Registry`, and `builtin::{AIR, STONE, COBBLESTONE, OBSIDIAN, BEDROCK, SAND, GRAVEL, TORCH, FLUID_SOURCE_LEVEL, FluidKind, fluid_kind, fluid_level, fluid_state, is_fluid_source, REDSTONE_WIRE_0, REDSTONE_WIRE_15, REDSTONE_TORCH, REDSTONE_TORCH_OFF, LEVER_OFF, LEVER_ON, REDSTONE_LAMP, REDSTONE_LAMP_LIT, TNT, TNT_PRIMED, redstone_wire_power, redstone_wire_state, is_redstone_wire, piston_state, is_piston_base, piston_facing, piston_is_sticky, piston_is_extended, piston_head_state, is_piston_head}`.
   - `zc-world` — reads/mutates `World` (`get_block`, `set_block`, `contains_chunk`) and uses `BlockPos`, `Direction`.
   - **No `zc-sim` dependency**: `zc-behavior` returns `ScheduleRequest`s mirroring `zc-sim`'s queue contract; the composition root (`zc-game` / viewer) bridges them.
 - External crate dependencies: **none** (`std` only, including tests and benchmark example).
@@ -32,13 +34,15 @@
   - `NEIGHBOR_ORDER = [Up, Down, South, North, East, West]` (identical to `zc_world::Direction::ALL`).
   - `HORIZONTAL_DIRECTIONS = [South, North, East, West]`.
 - **Priority contract (matching `zc-sim` min-heap):**
-  - `PRIORITY_FALLING = -10` runs **before** `PRIORITY_REDSTONE = -5`, which runs **before** `PRIORITY_FLUID = 0` on the same `due_tick`.
+  - `PRIORITY_FALLING (-10) < PRIORITY_TNT_PRIME (-6) < PRIORITY_REDSTONE (-5) < PRIORITY_PISTON (-4) < PRIORITY_FLUID (0) == PRIORITY_TNT_EXPLOSION (0)`.
 - **Tick delays (20 TPS):**
   - Falling blocks (`zc:sand`, `zc:gravel`): `FALLING_TICK_DELAY = 2` ticks (0.10 s).
-  - Redstone (`zc:redstone_wire_0..15`, `zc:redstone_torch`, `zc:redstone_torch_off`, `zc:lever_off`, `zc:lever_on`, `zc:redstone_lamp`, `zc:redstone_lamp_lit`): `REDSTONE_TICK_DELAY = 1` tick (0.05 s).
+  - Redstone (`wire`, `torch`, `lever`, `lamp`) and unprimed `TNT`: `REDSTONE_TICK_DELAY = 1` tick (0.05 s).
+  - Piston bases (`58..=81`): `PISTON_TICK_DELAY = 2` ticks (0.10 s).
+  - Primed `TNT_PRIMED` explosion: `TNT_FUSE_TICKS = 80` ticks (4.0 s) on power prime, or `10..=30` ticks on chain prime. `update_delay(TNT_PRIMED)` returns `None` so neighbor changes never reset or double-schedule an active fuse.
   - Water (source + levels `7..=1`): `WATER_TICK_DELAY = 5` ticks (0.25 s).
   - Lava (source + levels `3..=1`): `LAVA_TICK_DELAY = 15` ticks (0.75 s).
-  - All other blocks: `None`.
+  - Piston heads (`82..=87`) and all other blocks: `None`.
 - **Fluid level rules:**
   - Source level = `8` (`FLUID_SOURCE_LEVEL`). Sources never decay.
   - Falling column level = `7` (water) / `3` (lava).
@@ -57,29 +61,40 @@
   - Ocean/lake stability: a source surrounded by sources produces zero edits and zero schedule requests.
 - **Falling-block rules:**
   - `zc:sand` and `zc:gravel` fall 1 cell per 2-tick step when `pos + Down` is in-bounds, loaded, and not a support (`AIR`, any fluid, `TORCH`, or non-colliding redstone). Overwritten cells produce no drops in R6.
-  - Support = any block with `def.has_collision && def.render_layer != RenderLayer::Fluid` (full cubes, `OAK_SLAB_BOTTOM`, `OAK_SLAB_TOP`, `LANTERN`), plus unknown `BlockStateId`s conservatively.
+  - Support = any block with `def.has_collision && def.render_layer != RenderLayer::Fluid` (full cubes, `OAK_SLAB_BOTTOM`, `OAK_SLAB_TOP`, `LANTERN`, pistons), plus unknown `BlockStateId`s conservatively.
   - Falling checks `registry.contains_id(falling_state)` before mutating `pos` so a custom registry missing `SAND`/`GRAVEL` never clears the source cell in place.
   - Falling schedules `below`, eligible 6-neighbors of vacated `pos` (including any redstone wire resting above `pos`, which then pops), and fluid 6-neighbors of `below`.
   - Landing produces zero edits and schedules fluid 6-neighbors of `pos` (without re-waking stacked landed sand/gravel).
-- **Redstone v1 power model (pinned R6b1):**
+- **Redstone v1 power model (pinned R6b1, reused by R6b2):**
   - **Sources:** `LEVER_ON` emits power `15` in all 6 cardinal directions. Lit `REDSTONE_TORCH` emits power `15` in all directions **except** `Down` (`Up, South, North, East, West`). `LEVER_OFF` and `REDSTONE_TORCH_OFF` emit `0`.
-  - **Conductors:** `is_redstone_conductor(state, registry)` is `true` iff `state` is not `AIR`, not a redstone lamp (`REDSTONE_LAMP` / `REDSTONE_LAMP_LIT`), and its `BlockDef` has `is_full_cube() && has_collision && render_layer == RenderLayer::Opaque`. Glass (`Translucent`), leaves (`Cutout`), slabs, torches, lanterns, fluids, redstone blocks, and unknown states are non-conductors.
+  - **Conductors:** `is_redstone_conductor(state, registry)` is `true` iff `state` is not `AIR`, not a redstone lamp, not `TNT_PRIMED`, not a piston base or piston head, and its `BlockDef` has `is_full_cube() && has_collision && render_layer == RenderLayer::Opaque`. Glass (`Translucent`), leaves (`Cutout`), slabs, torches, lanterns, fluids, redstone blocks, pistons, and unknown states are non-conductors.
   - **Strongly powered solid:** A loaded, in-bounds conductor `S` with at least one loaded, in-bounds cardinal neighbor `N = S + dir` that is a source powering `S` (`LEVER_ON`, or lit `REDSTONE_TORCH` with `dir != Up`). Strong power does not chain through solids.
-  - **Weakly powered solid:** A loaded, in-bounds conductor `S` with at least one loaded, in-bounds cardinal neighbor holding wire with `power > 0`. Weak power never feeds another wire or lamp through `S`; it only inhibits a redstone torch directly above `S`.
+  - **Weakly powered solid:** A loaded, in-bounds conductor `S` with at least one loaded, in-bounds cardinal neighbor holding wire with `power > 0`. Weak power never feeds another wire, lamp, TNT, or piston through `S`; it only inhibits a redstone torch directly above `S`.
   - **Wire power formula (`compute_wire_power`):**
     $$P_{\text{wire}}(p) = \max_{d \in \text{NEIGHBOR\_ORDER}} \begin{cases} 15 & \text{if } p+d \text{ is a source powering } p \text{ or a strongly powered solid} \\ \max(0, P_{\text{wire}}(p+d) - 1) & \text{if } p+d \text{ is a redstone wire} \\ 0 & \text{otherwise} \end{cases}$$
-    Equivalently: a wire directly beside a lever or strongly powered solid has power `15`, then `14, 13, ..., 1`, and `0` at distance 16.
-  - **Wire support:** On update, a wire with no solid full-cube block (`is_full_cube() && has_collision && render_layer != Fluid`) directly below it pops to `AIR` (no drops in v1) and wakes its neighborhood. Torch and lever support are not enforced in v1.
+  - **Wire support:** On update, a wire with no solid full-cube block (`is_full_cube() && has_collision && render_layer != Fluid`) directly below it pops to `AIR` (no drops in v1) and wakes its neighborhood.
   - **Redstone lamp:** Swaps `REDSTONE_LAMP <-> REDSTONE_LAMP_LIT` when any loaded, in-bounds cardinal neighbor is a source powering the lamp, a wire with `power > 0`, or a strongly powered solid. Lamps are non-conductors and never chain power.
   - **Redstone torch inverter:** Turns `REDSTONE_TORCH_OFF` iff `pos + Down` is a powered wire (`power > 0`), a source powering `pos` (`LEVER_ON` or lit `REDSTONE_TORCH`), a strongly powered solid, or a weakly powered solid; otherwise turns `REDSTONE_TORCH` (lit).
-  - **Lever:** Never changes state in `zc-behavior` (player right-click toggles levers in `zc-sim`). On `scheduled_update`, a lever emits 0 edits and wakes its direct and conductor-bridged reactive redstone neighbors.
-  - **Convergence and bounded oscillation:** Local recompute schedules neighbors only on state change (and levers never self-schedule). Pure wire graphs (lines, T-junctions, rings, 2D grids) converge strictly to a unique fixed point because wire-to-wire edges strictly decrease power by 1 (`w -> w - 1`). A torch feeding its own support (`T -> S (strong) -> W (1 tick) -> B (weak) -> T (1 tick)`) oscillates deterministically with a 2-tick half-period (4-tick full ON/OFF cycle) and strictly bounded queue size.
-- **World borders & unloaded chunks:** Never writes or schedules into unloaded chunks or outside `MIN_Y..=MAX_Y`. Flow, falling, and redstone stop cleanly at loaded borders without panicking.
-- **Determinism:** No `HashMap`/`HashSet`, no wall clock, no floating-point math. Identical world + call sequence produces identical `BehaviorOutcome`s and `World::world_hash()`.
+  - **Lever:** Never changes state in `zc-behavior` (player right-click toggles levers in `zc-sim`). On `scheduled_update`, a lever emits 0 edits and wakes its direct and conductor-bridged reactive neighbors.
+- **TNT rules (pinned R6b2 v1):**
+  - **Priming:** Unprimed `TNT` adjacent to power (`is_tnt_powered`, reusing `is_lamp_powered`) becomes `TNT_PRIMED` and schedules its explosion after `TNT_FUSE_TICKS = 80` ticks (4 s) at `PRIORITY_TNT_EXPLOSION = 0`. Unprimed `TNT` runs at `PRIORITY_TNT_PRIME = -6` (before `PRIORITY_REDSTONE = -5`) so an adjacent lever/wire due on the same tick sees `TNT_PRIMED` and never schedules a duplicate early update.
+  - **Primed invariance & cancel:** `update_delay(TNT_PRIMED)` is `None`; primed TNT ignores further power. Breaking `TNT_PRIMED` before its due tick cancels the explosion (scheduled update finds `AIR` and returns empty).
+  - **Explosion scan order:** Center `pos` is removed (`TNT_PRIMED -> AIR`), then offsets `(dy, dz, dx)` in `-4..=4` are scanned in strictly ascending `(dy, dz, dx)` (YZX) order, skipping `(0, 0, 0)` and any cell with `dx^2 + dy^2 + dz^2 > 16` (`257` lattice cells max).
+  - **Survival & destruction:** `AIR` is skipped; `TNT_PRIMED` keeps its fuse; fluids survive and shield nothing; registered blocks with `hardness` in `[0.0, 50.0)` become `AIR`; `BEDROCK` (`-1.0`), `OBSIDIAN` (`50.0`), and unknown states survive.
+  - **Deterministic chain priming:** Unprimed `TNT` inside radius becomes `TNT_PRIMED` with fuse `tnt_chain_fuse_ticks(pos) = 10 + (hash(pos) % 21)` (`10..=30` ticks), where `hash(pos)` is 64-bit FNV-1a over the 12 little-endian bytes of `(x, y, z)` followed by a `SplitMix64` finalizer (no RNG state).
+  - **Wake-ups & clipping:** Every destroyed or chain-primed cell wakes its 6 cardinal neighbors (deduplicated via a stack-allocated `[-6..=6]^3` O(1) index grid), plus distance-2 reactive redstone cells through surviving conductors if a destroyed cell was a power source or powered wire. Explosions clip cleanly at unloaded chunk borders and `MIN_Y..=MAX_Y`.
+- **Piston rules (pinned R6b2 v1):**
+  - **Facing & power:** Facing `0..=5` maps via `direction_from_facing` (`0=Up, 1=Down, 2=South, 3=North, 4=East, 5=West`). `is_piston_powered` reuses the exact R6b1 neighbor power check across the 5 cardinal directions `dir != facing` — power arriving through the piston's own head cell (`pos + facing`) never counts. Delay `PISTON_TICK_DELAY = 2` ticks, priority `PRIORITY_PISTON = -4`.
+  - **Extend (`!extended && powered`):** Scans up to `PISTON_PUSH_LIMIT = 12` movable blocks along `facing`. Movable = registered blocks with `hardness in [0.0, 50.0)` (full cubes, slabs, lantern, unprimed `TNT`, retracted piston bases). Immovable = `BEDROCK`, `OBSIDIAN`, hardness outside `[0.0, 50.0)`, extended piston bases, piston heads, `TNT_PRIMED`, unknown states. Poppable = fluids, wire, torches, levers (destroyed to `AIR` with no drops, do not count toward the 12, and terminate the push line). Any immovable, unloaded/OOB cell, or 13th movable block aborts silently with zero partial edits and retries on the next neighbor change. On success, blocks shift farthest-first (one write per cell), head is placed at `pos + facing`, and base becomes extended.
+  - **Retract (`extended && !powered`):** Head at `pos + facing` (if still a piston head) is removed and base becomes retracted. Sticky pistons pull the block at `pos + 2 * facing` into `pos + facing` iff it is loaded, in-bounds, and movable; otherwise they retract without pulling. Normal pistons leave it.
+  - **Wake-ups:** Moved/pulled blocks and eligible 6-neighbors of all edited cells are scheduled (plus torches on adjacent conductors when popping a powered wire). A pushed retracted piston keeps its state; extended pistons are immovable so no head desync occurs in v1.
+- **World borders & unloaded chunks:** Never writes or schedules into unloaded chunks or outside `MIN_Y..=MAX_Y`.
+- **Determinism:** No `HashMap`/`HashSet`, no wall clock, no floating-point radius/hash math. Identical world + call sequence produces identical `BehaviorOutcome`s and `World::world_hash()`.
 - **Bounded output per call:**
-  - `outcome.edits.len() <= MAX_EDITS_PER_UPDATE` (`5`; redstone updates emit `<= 1` edit).
-  - `outcome.schedule.len() <= MAX_SCHEDULES_PER_UPDATE` (`19`; fluid worst case is `19`, redstone worst case is `18`), deduplicated by `pos`.
-  - `neighbor_changed(...).len() <= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE` (`25`: `1` self + `6` cardinal + up to `18` distance-2 reactive redstone cells through adjacent solid conductors), deduplicated by `pos`.
+  - Fluid / falling / redstone updates: `edits.len() <= MAX_EDITS_PER_UPDATE` (`5`), `schedule.len() <= MAX_SCHEDULES_PER_UPDATE` (`19`).
+  - `neighbor_changed`: `<= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE` (`25`).
+  - TNT explosion: `edits.len() <= MAX_TNT_EXPLOSION_EDITS` (`257 <= 300`), `schedule.len() <= MAX_TNT_EXPLOSION_SCHEDULES` (`512`).
+  - Piston update: `edits.len() <= MAX_PISTON_EDITS` (`26`; single-write reverse shift commits `<= 14` on 12-push and `<= 3` on sticky retract), `schedule.len() <= MAX_PISTON_SCHEDULES` (`96`; exact collinear max `77`).
 
 ## 4. Public API Reference
 
@@ -90,14 +105,23 @@ pub const WATER_TICK_DELAY: u64 = 5;
 pub const LAVA_TICK_DELAY: u64 = 15;
 pub const FALLING_TICK_DELAY: u64 = 2;
 pub const REDSTONE_TICK_DELAY: u64 = 1;
+pub const PISTON_TICK_DELAY: u64 = 2;
+pub const TNT_FUSE_TICKS: u64 = 80;
+pub const TNT_CHAIN_FUSE_MIN: u64 = 10;
+pub const TNT_CHAIN_FUSE_MOD: u64 = 21;
+pub const TNT_EXPLOSION_RADIUS: i32 = 4;
+pub const PISTON_PUSH_LIMIT: usize = 12;
 pub const MAX_REDSTONE_POWER: u8 = 15;
 pub const WATER_DECAY: u8 = 1;
 pub const LAVA_DECAY: u8 = 2;
 pub const WATER_FALLING_LEVEL: u8 = 7;
 pub const LAVA_FALLING_LEVEL: u8 = 3;
 pub const PRIORITY_FALLING: i8 = -10;
+pub const PRIORITY_TNT_PRIME: i8 = -6;
 pub const PRIORITY_REDSTONE: i8 = -5;
+pub const PRIORITY_PISTON: i8 = -4;
 pub const PRIORITY_FLUID: i8 = 0;
+pub const PRIORITY_TNT_EXPLOSION: i8 = 0;
 pub const NEIGHBOR_ORDER: [Direction; 6] = Direction::ALL;
 pub const HORIZONTAL_DIRECTIONS: [Direction; 4] = [
     Direction::South,
@@ -108,6 +132,10 @@ pub const HORIZONTAL_DIRECTIONS: [Direction; 4] = [
 pub const MAX_EDITS_PER_UPDATE: usize = 5;
 pub const MAX_SCHEDULES_PER_UPDATE: usize = 19;
 pub const MAX_SCHEDULES_PER_NEIGHBOR_CHANGE: usize = 25;
+pub const MAX_TNT_EXPLOSION_EDITS: usize = 257;
+pub const MAX_TNT_EXPLOSION_SCHEDULES: usize = 512;
+pub const MAX_PISTON_EDITS: usize = 26;
+pub const MAX_PISTON_SCHEDULES: usize = 96;
 ```
 
 ### Free Functions
@@ -119,6 +147,12 @@ pub const MAX_SCHEDULES_PER_NEIGHBOR_CHANGE: usize = 25;
 #[must_use] pub const fn is_lever(state: BlockStateId) -> bool;
 #[must_use] pub const fn is_redstone_lamp(state: BlockStateId) -> bool;
 #[must_use] pub const fn is_redstone_block(state: BlockStateId) -> bool;
+#[must_use] pub const fn is_tnt(state: BlockStateId) -> bool;
+#[must_use] pub const fn is_tnt_primed(state: BlockStateId) -> bool;
+#[must_use] pub const fn is_piston_base(state: BlockStateId) -> bool;
+#[must_use] pub const fn is_piston_head(state: BlockStateId) -> bool;
+#[must_use] pub const fn direction_from_facing(facing: u8) -> Option<Direction>;
+#[must_use] pub const fn tnt_chain_fuse_ticks(pos: BlockPos) -> u64;
 #[must_use] pub const fn update_delay(state: BlockStateId) -> Option<u64>;
 #[must_use] pub const fn update_priority(state: BlockStateId) -> Option<i8>;
 #[must_use] pub const fn falling_level(kind: FluidKind) -> u8;
@@ -130,159 +164,51 @@ pub const MAX_SCHEDULES_PER_NEIGHBOR_CHANGE: usize = 25;
 #[must_use] pub fn compute_wire_power(world: &World, registry: &Registry, pos: BlockPos) -> u8;
 #[must_use] pub fn is_lamp_powered(world: &World, registry: &Registry, pos: BlockPos) -> bool;
 #[must_use] pub fn is_torch_inhibited(world: &World, registry: &Registry, pos: BlockPos) -> bool;
+#[must_use] pub fn is_tnt_powered(world: &World, registry: &Registry, pos: BlockPos) -> bool;
+#[must_use] pub fn is_piston_powered(world: &World, registry: &Registry, pos: BlockPos, facing: Direction) -> bool;
 ```
-- **Complexity:** All free functions are O(1), zero allocations, never panic. Out-of-range levels passed to `next_horizontal_level` return `0`.
+- **Complexity:** All free functions are O(1), zero allocations, never panic.
 
-### `BehaviorEdit`, `ScheduleRequest`, `BehaviorOutcome`
+### Core Types (`BehaviorEdit`, `ScheduleRequest`, `BehaviorOutcome`, `BehaviorConfig`, `BehaviorEngine`)
 
-```rust
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct BehaviorEdit {
-    pub pos: BlockPos,
-    pub old_state: BlockStateId,
-    pub new_state: BlockStateId,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ScheduleRequest {
-    pub pos: BlockPos,
-    pub delay_ticks: u64,
-    pub priority: i8,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BehaviorOutcome {
-    pub edits: Vec<BehaviorEdit>,
-    pub schedule: Vec<ScheduleRequest>,
-}
-
-impl BehaviorOutcome {
-    #[must_use] pub fn is_empty(&self) -> bool;
-}
-```
-
-### `BehaviorConfig` and `BehaviorEngine`
-
-```rust
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct BehaviorConfig {
-    pub water_tick_delay: u64,
-    pub lava_tick_delay: u64,
-    pub falling_tick_delay: u64,
-    pub infinite_water: bool,
-}
-
-impl BehaviorConfig {
-    #[must_use] pub const fn new() -> Self;
-}
-impl Default for BehaviorConfig { ... }
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BehaviorEngine { /* private */ }
-
-impl BehaviorEngine {
-    #[must_use] pub const fn new() -> Self;
-    #[must_use] pub const fn with_config(config: BehaviorConfig) -> Self;
-    #[must_use] pub const fn config(&self) -> &BehaviorConfig;
-    #[must_use] pub const fn update_delay(&self, state: BlockStateId) -> Option<u64>;
-    #[must_use] pub const fn schedule_request_for(&self, pos: BlockPos, state: BlockStateId) -> Option<ScheduleRequest>;
-    pub fn scheduled_update(
-        &mut self,
-        world: &mut World,
-        registry: &Registry,
-        pos: BlockPos,
-        _tick: u64,
-    ) -> BehaviorOutcome;
-    #[must_use] pub fn neighbor_changed(&self, world: &World, pos: BlockPos) -> Vec<ScheduleRequest>;
-}
-```
-- **Complexity:** `scheduled_update` and `neighbor_changed` are O(1) bounded (fixed small constant neighbor reads/writes, at most `5` edits, `19` deduplicated schedule requests per update, and `25` deduplicated schedule requests per `neighbor_changed`). Never panics on any world content or coordinates.
-
-### Viewer / Composition Root Wiring Example
-
-`viewer.rs` already bridges `zc-sim` and `zc-behavior` without requiring any changes for R6b1: right-clicking a lever in `zc-sim` emits a normal `BlockEdit` (`LEVER_OFF <-> LEVER_ON`), the viewer calls `behavior.neighbor_changed(world, edit.pos)` for every edit, and drains `sim.take_due_updates` into `behavior.scheduled_update` (capped at 8,192 updates per tick so oscillators or large cascades cannot stall a frame):
-
-```rust
-fn step_simulation_tick(
-    sim: &mut zc_sim::Sim,
-    behavior: &mut zc_behavior::BehaviorEngine,
-    world: &mut zc_world::World,
-    registry: &zc_registry::Registry,
-    input: &zc_sim::InputFrame,
-    due_buf: &mut Vec<zc_sim::ScheduledUpdate>,
-) {
-    let report = sim.step(world, registry, input);
-    for edit in &report.edits {
-        for req in behavior.neighbor_changed(world, edit.pos) {
-            let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
-        }
-    }
-
-    let current_tick = sim.tick();
-    let mut budget = 8_192_usize;
-    loop {
-        due_buf.clear();
-        sim.take_due_updates(due_buf);
-        if due_buf.is_empty() || budget == 0 {
-            break;
-        }
-        for i in 0..due_buf.len() {
-            let item = due_buf[i];
-            if budget == 0 {
-                let _ = sim.schedule_update(item.pos, 1, item.priority);
-                continue;
-            }
-            budget -= 1;
-            let outcome = behavior.scheduled_update(world, registry, item.pos, current_tick);
-            for req in &outcome.schedule {
-                let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
-            }
-            for edit in &outcome.edits {
-                // Relight committed behavior edits via zc-lighting (including
-                // REDSTONE_LAMP <-> REDSTONE_LAMP_LIT and REDSTONE_TORCH <-> OFF).
-                let _ = (edit.pos, edit.old_state, edit.new_state);
-            }
-        }
-    }
-
-    let _dirty_sections = world.consume_dirty();
-}
-```
+Unchanged from R6a/R6b1:
+- `BehaviorEdit { pos: BlockPos, old_state: BlockStateId, new_state: BlockStateId }`
+- `ScheduleRequest { pos: BlockPos, delay_ticks: u64, priority: i8 }`
+- `BehaviorOutcome { edits: Vec<BehaviorEdit>, schedule: Vec<ScheduleRequest> }`
+- `BehaviorConfig { water_tick_delay, lava_tick_delay, falling_tick_delay, infinite_water }`
+- `BehaviorEngine::new`, `with_config`, `config`, `update_delay`, `schedule_request_for`, `scheduled_update`, `neighbor_changed`
 
 ## 5. Data Layout and Memory
 
 Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
-- `BehaviorEdit`: **16 bytes** (`BlockPos` 12 B + 2 × `BlockStateId` 4 B).
-- `ScheduleRequest`: **24 bytes** (`u64` 8 B + `BlockPos` 12 B + `i8` 1 B + 3 B padding).
-- `BehaviorConfig`: **32 bytes** (`3 × u64` + `bool` + 7 B padding; unchanged in R6b1).
-- `BehaviorEngine`: **32 bytes** (wraps `BehaviorConfig`).
-- **Hot-path allocation behaviour:** No-op updates (inert blocks, already-settled wires/torches/lamps, stable ocean/lava lake sources, unloaded chunks, out-of-bounds Y) return `BehaviorOutcome::default()` with **zero heap allocations**. Active updates allocate small bounded `Vec`s (`<= 5` edits, `<= 19` schedule requests).
+- `BehaviorEdit`: **16 bytes**
+- `ScheduleRequest`: **24 bytes**
+- `BehaviorConfig`: **32 bytes** (unchanged)
+- `BehaviorEngine`: **32 bytes** (unchanged)
+- **Hot-path allocation behaviour:** No-op updates (inert blocks, settled wires/torches/lamps, unpowered TNT, already-matching pistons, blocked pistons, stable ocean/lava sources, unloaded/OOB) return `BehaviorOutcome::default()` with **zero heap allocations**. TNT explosion deduplication uses a stack-allocated `[u16; 2197]` grid (4,394 bytes, zero heap allocation).
 
 ## 6. Errors and Edge Cases
 
-- **No panics on runtime inputs:** Every coordinate offset uses `BlockPos::checked_offset`, `is_in_bounds()`, and `World::contains_chunk(...)`, including at `i32::MIN` / `i32::MAX` and `MIN_Y` / `MAX_Y`.
-- **Unloaded chunks & world Y bounds:** Calling `scheduled_update` at an unloaded chunk or `y` outside `MIN_Y..=MAX_Y` returns an empty `BehaviorOutcome`. Fluid spread, falling blocks, and redstone never write or schedule across unloaded chunk borders or outside `MIN_Y..=MAX_Y`. Wire at `MIN_Y` has no solid block below it and pops cleanly to `AIR`.
-- **Unknown `BlockStateId` & custom registries:**
-  - Treated as inert by `update_delay`/`scheduled_update`, non-replaceable by fluids, and non-conductive / non-supporting by redstone.
-  - Conservatively treated as **support (`true`)** by falling blocks and **non-support (`false`)** by infinite-water checks.
-- **Queue saturation:** `zc-sim::ScheduledQueue` caps at `MAX_SCHEDULED_UPDATES` (`65_536`). Callers bridging `BehaviorOutcome::schedule` into `Sim::schedule_update` should handle `Err(ScheduleError::QueueFull)` gracefully.
+- **No panics on runtime inputs:** Every coordinate offset uses `BlockPos::checked_offset` / `checked_add`, `is_in_bounds()`, and `World::contains_chunk(...)`, including at `i32::MIN` / `i32::MAX` and `MIN_Y` / `MAX_Y`.
+- **Unloaded chunks & world Y bounds:** Explosions clip at unloaded chunk borders and Y bounds; pistons abort silently (zero partial edits) if any cell in the push line or target destination is unloaded or out of bounds.
+- **Unknown `BlockStateId` & custom registries:** Conservatively survive TNT blasts and act as immovable for pistons; piston extend/retract checks `registry.contains_id` for target piston states before mutating the world.
+- **Queue saturation:** `zc-sim::ScheduledQueue` caps at `MAX_SCHEDULED_UPDATES` (`65_536`); callers bridging `BehaviorOutcome::schedule` should handle `Err(ScheduleError::QueueFull)` gracefully.
 
 ## 7. Testing
 
-Total test suite: **39 tests** (`27` unchanged fluid/falling integration tests in `tests/behavior_tests.rs` + `11` redstone integration tests in `tests/redstone_tests.rs` + `1` crate doc-test in `src/lib.rs`), all passing.
+Total test suite: **49 tests** (`27` unchanged fluid/falling integration tests in `tests/behavior_tests.rs` + `11` unchanged redstone integration tests in `tests/redstone_tests.rs` + `10` TNT/piston integration tests in `tests/tnt_piston_tests.rs` + `1` crate doc-test in `src/lib.rs`), all passing.
 
-Redstone integration tests in `crates/zc-behavior/tests/redstone_tests.rs`:
-- `lever_straight_wire_line_exact_15_to_0_decay_and_lamp_toggle` — verifies exact `15..=0` decay across cells `1..=16`, lamp at cell 15 lights while lamp at cell 16 stays off, and toggling lever off depowers everything to 0 and unlights the lamp.
-- `wire_t_junction_and_ring_reach_fixed_point_on_power_and_depower` — verifies T-junction powers and closed 4×4 wire ring reach stable fixed points (queue empties) on both power-on and power-off.
-- `wire_grid_5x5_converges_on_power_and_depower` — verifies a dense 5×5 wire grid settles to exact Manhattan-decay powers and depowers cleanly to 0.
-- `strong_power_through_solid_and_weak_power_no_chaining` — verifies lever -> stone -> wire (power 15), breaking lever wakes wire through stone via `neighbor_changed`, weak wire -> stone never powers far wire or lamp, and lit/unlit lamps are non-conductors.
-- `torch_inverter_under_stone_and_directional_power_rules` — verifies torch on stone with lever-powered wire under the stone turns off and relights when power is removed, and verifies a lit torch powers adjacent wire to 15 but never powers the cell directly below it.
-- `torch_feedback_oscillator_deterministic_2_tick_half_period_and_bounded` — verifies minimal self-inhibiting loop `T -> S -> W -> B -> T` toggles every 2 ticks (4-tick full cycle) over 40 ticks with bounded edits (`<= 1`) and bounded queue length (`<= 4`).
-- `wire_pops_when_support_broken_and_stops_at_unloaded_chunk_border` — verifies breaking support pops wire to `AIR` and depowers downstream wire, non-full slab pops wire, unloaded chunk borders are never crossed, and out-of-bounds/extreme coordinates never panic.
-- `lamp_lit_by_source_weak_wire_and_strong_solid_then_unlights` — verifies lamp lights from direct source, weak wire, and strongly powered solid, and unlights cleanly when each input is removed.
-- `timing_priority_and_worst_case_schedule_bounds` — verifies 1-tick delay and `-5` priority for all redstone states, `-10 < -5 < 0` queue ordering, lever immutability, exact worst-case `18 <= 19` redstone schedules, and exact worst-case `25` deduplicated `neighbor_changed` schedules.
-- `non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop` — verifies glass/leaves/slab non-conduction, lit torch above vs. below lamp, wire pop at `MIN_Y`, and wire popping when supporting sand falls away.
-- `redstone_determinism_scripted_sequence_identical_edits_and_hash` — verifies identical edit streams and `world_hash()` across repeated scripted build/toggle/break sequences.
+TNT & piston integration tests in `crates/zc-behavior/tests/tnt_piston_tests.rs`:
+- `lever_powers_tnt_exact_80_tick_fuse_crater_radius_and_hardness_rules` — verifies priming on tick 1, explosion on exact tick 81 (80 ticks later), mid-fuse lever toggles ignored, exact radius-4 sphere destruction, obsidian/bedrock/water survival, and queue settling.
+- `tnt_chain_priming_deterministic_short_fuse_and_outside_radius_untouched` — verifies chain TNT primes at blast tick with exact `tnt_chain_fuse_ticks(pos)` (`10..=30`), already-primed TNT keeps its original fuse, and TNT outside radius is untouched.
+- `breaking_primed_tnt_cancels_explosion` — verifies breaking `TNT_PRIMED` mid-fuse cancels detonation with zero crater edits.
+- `explosion_wakes_sand_above_and_fluid_beside_and_clips_at_unloaded_border` — verifies sand above crater wakes and falls, water beside crater flows in, and border detonation never writes or schedules into unloaded chunks.
+- `piston_push_1_and_12_blocks_and_fail_on_13_or_immovable` — verifies 1-block push, 12-block push with poppable wire in 13th cell, silent zero-edit refusal on 13 movable blocks, and silent zero-edit refusal on obsidian, bedrock, primed TNT, extended piston, and piston head.
+- `piston_pushes_sand_column_which_falls_and_pops_wire_in_line` — verifies pushed sand falls to the floor and wire in front of a piston pops to air without pushing blocks behind it.
+- `piston_retract_normal_leaves_block_sticky_pulls_and_skips_obsidian` — verifies normal retract leaves block, sticky retract pulls movable block back, and sticky retract with obsidian in front retracts without pulling.
+- `piston_strong_solid_power_depower_retract_and_head_cell_no_self_power` — verifies strong solid power/depower cycle, head-cell power ignored (no self-power), and pushed retracted piston preserves its sticky/facing/retracted state.
+- `r6b2_timing_priority_caps_helpers_and_extreme_coords` — verifies delays, priority ordering (`-10 < -6 < -5 < -4 < 0`), non-conductor exclusions, worst-case 12-push (14 edits <= 26, schedules <= 96), worst-case solid-sphere blast (257 edits <= 300, schedules <= 512), and extreme coordinates.
+- `tnt_and_piston_determinism_scripted_sequence_identical_edits_and_hash` — verifies identical edit streams and `world_hash()` across repeated scripted piston + TNT + chain + sand sequences.
 
 ### Benchmark (`crates/zc-behavior/examples/bench_behavior.rs`)
 
@@ -290,21 +216,22 @@ Measured in `--release` on sandbox VM (`Intel(R) Xeon(R) Platinum 8481C`, 2 vCPU
 
 | Operation | Ops | Total | Measured Latency |
 |---|---|---|---|
-| `fluid_step (4-way spread + reset)` | `500,000` | `89.922 ms` | `179.84 ns/op` |
-| `fluid_step (stable ocean no-op)` | `500,000` | `29.777 ms` | `59.55 ns/op` |
-| `falling_step (1-cell fall + reset)` | `500,000` | `182.890 ms` | `365.78 ns/op` |
-| `redstone_wire_line_settle (16-cell + lamp + reset)` | `50,000` | `523.613 ms` | `10,472.26 ns/settle` |
+| `fluid_step (4-way spread + reset)` | `500,000` | `97.949 ms` | `195.90 ns/op` |
+| `fluid_step (stable ocean no-op)` | `500,000` | `31.939 ms` | `63.88 ns/op` |
+| `falling_step (1-cell fall + reset)` | `500,000` | `189.122 ms` | `378.24 ns/op` |
+| `redstone_wire_line_settle (16-cell + lamp + reset)` | `50,000` | `518.722 ms` | `10,374.45 ns/settle` |
+| `tnt_explosion (r=4 solid stone, 257 cells + reset)` | `10,000` | `246.447 ms` | `24,644.65 ns/op` |
+| `piston_12_push (12 distinct + head + base + reset)` | `200,000` | `386.445 ms` | `1,932.22 ns/op` |
 
 ## 8. Known Limits and Extension Points
 
-- **Deferred redstone devices:** TNT, pistons, repeaters, buttons, pressure plates, observers, comparators, and command blocks are deferred to R6b2+ / `zc-commands`.
-- **No block orientation in v1:** Levers have no wall/floor facing (`LEVER_ON` powers all 6 directions); redstone torches always inspect `pos + Down` as their support/inhibition block.
-- **No torch/lever support pop in v1:** Only wire support is enforced; torch and lever support pop wait for directional attachment states.
-- **No wire step-up/step-down diagonals:** v1 wire connects across the 6 cardinal neighbors only.
-- **No torch burnout:** Self-inhibiting torch oscillators run deterministically at their natural cadence, bounded by the composition root's per-tick update budget (`8,192` in `viewer.rs`).
-- **No slope-seeking shortest-path fluid flow or item drops:** Unchanged from R6a.
+- **Deferred redstone devices:** Repeaters, buttons, pressure plates, observers, comparators, and command blocks are deferred to later R6b+ / `zc-commands` stages.
+- **No entity damage, knockback, or drops in v1:** TNT explosions and piston pops remove blocks with no item drops or entity impulses (`zc-entities` stage).
+- **No fluid blast shielding in v1:** Fluids survive TNT blasts and do not attenuate blast radius.
+- **No piston quasi-connectivity or slime/honey glue blocks in v1:** Pistons check direct cardinal power only (excluding their own head cell) and push a single collinear line up to 12 blocks.
+- **No moving-block transition animation states:** Piston shifts are atomic per scheduled update.
 
 ## 9. Versioning
 
-- **Breaking changes:** Changing tick delays (`WATER_TICK_DELAY`, `LAVA_TICK_DELAY`, `FALLING_TICK_DELAY`, `REDSTONE_TICK_DELAY`), priority ordering (`PRIORITY_FALLING < PRIORITY_REDSTONE < PRIORITY_FLUID`), `NEIGHBOR_ORDER`, `HORIZONTAL_DIRECTIONS`, fluid/falling/redstone rules, or public struct fields/signatures.
+- **Breaking changes:** Changing tick delays (`WATER_TICK_DELAY`, `LAVA_TICK_DELAY`, `FALLING_TICK_DELAY`, `REDSTONE_TICK_DELAY`, `PISTON_TICK_DELAY`, `TNT_FUSE_TICKS`, `TNT_CHAIN_FUSE_MIN`, `TNT_CHAIN_FUSE_MOD`), priority ordering (`PRIORITY_FALLING < PRIORITY_TNT_PRIME < PRIORITY_REDSTONE < PRIORITY_PISTON < PRIORITY_FLUID`), `TNT_EXPLOSION_RADIUS`, `PISTON_PUSH_LIMIT`, `tnt_chain_fuse_ticks` hash formula, explosion scan order, or public struct fields/signatures.
 - **On-disk/wire formats:** None defined by `zc-behavior`.

@@ -1,6 +1,6 @@
 [package]
 name = "zc-behavior"
-description = "Deterministic fluid flow and falling-block behavior rules for ZaCraftntion"
+description = "Deterministic fluid, falling-block, redstone, TNT, and piston behavior rules for ZaCraftntion"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

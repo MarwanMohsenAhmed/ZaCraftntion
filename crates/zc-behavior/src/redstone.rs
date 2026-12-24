@@ -2,15 +2,19 @@ use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
 use zc_world::{BlockPos, Direction, World};
 
 use crate::{
-    commit_edit, is_lever, is_loaded_in_bounds, is_redstone_lamp, is_redstone_torch,
-    BehaviorEngine, BehaviorOutcome, MAX_REDSTONE_POWER, NEIGHBOR_ORDER,
+    commit_edit, is_lever, is_loaded_in_bounds, is_redstone_lamp, is_redstone_torch, is_tnt,
+    is_tnt_primed, BehaviorEngine, BehaviorOutcome, MAX_REDSTONE_POWER, NEIGHBOR_ORDER,
 };
 
-/// Returns `true` if `state` is a redstone block that reacts to power updates
-/// (wire, redstone torch, or redstone lamp). Levers are excluded because levers
-/// never change state inside `zc-behavior`.
+/// Returns `true` if `state` is a block that reacts to redstone power updates
+/// (wire, redstone torch, redstone lamp, unprimed TNT, or piston base).
+/// Levers are excluded because levers never change state inside `zc-behavior`.
 pub(crate) const fn is_redstone_reactive(state: BlockStateId) -> bool {
-    builtin::is_redstone_wire(state) || is_redstone_torch(state) || is_redstone_lamp(state)
+    builtin::is_redstone_wire(state)
+        || is_redstone_torch(state)
+        || is_redstone_lamp(state)
+        || is_tnt(state)
+        || builtin::is_piston_base(state)
 }
 
 /// Returns `true` if `source_state` emits strong power (`15`) in
@@ -35,12 +39,17 @@ pub(crate) const fn source_powers_direction(
 /// Returns `true` if `state` is a full-cube opaque solid conductor in the v1
 /// redstone model.
 ///
-/// Redstone lamps (`REDSTONE_LAMP` and `REDSTONE_LAMP_LIT`) are explicitly
-/// non-conductors so lamps never relay power to adjacent wires or other lamps
-/// and never emit a 1-tick transient pulse before lighting.
+/// Redstone lamps (`REDSTONE_LAMP` and `REDSTONE_LAMP_LIT`), piston bases,
+/// piston heads, and primed TNT are explicitly non-conductors so devices never
+/// relay power to adjacent components as solid conductors.
 #[must_use]
 pub fn is_redstone_conductor(state: BlockStateId, registry: &Registry) -> bool {
-    if state.is_air() || is_redstone_lamp(state) {
+    if state.is_air()
+        || is_redstone_lamp(state)
+        || is_tnt_primed(state)
+        || builtin::is_piston_base(state)
+        || builtin::is_piston_head(state)
+    {
         return false;
     }
     match registry.get(state) {
@@ -125,6 +134,29 @@ pub fn is_weakly_powered_solid(world: &World, registry: &Registry, pos: BlockPos
     false
 }
 
+/// Shared single-neighbor power check used by lamps, TNT priming, and pistons.
+///
+/// Returns `true` if loaded, in-bounds `n_pos` powers an adjacent target in
+/// `dir_from_neighbor_to_target` via an active source, a powered wire (`> 0`),
+/// or a strongly powered solid conductor.
+pub(crate) fn is_neighbor_powering(
+    world: &World,
+    registry: &Registry,
+    n_pos: BlockPos,
+    dir_from_neighbor_to_target: Direction,
+) -> bool {
+    let n_state = world.get_block(n_pos);
+    if source_powers_direction(n_state, dir_from_neighbor_to_target) {
+        return true;
+    }
+    if let Some(w) = builtin::redstone_wire_power(n_state) {
+        if w > 0 {
+            return true;
+        }
+    }
+    is_strongly_powered_solid(world, registry, n_pos)
+}
+
 /// Computes the target wire power (`0..=15`) for a wire cell at `pos`.
 ///
 /// Exact v1 formula:
@@ -175,16 +207,7 @@ pub fn is_lamp_powered(world: &World, registry: &Registry, pos: BlockPos) -> boo
             Some(p) if is_loaded_in_bounds(world, p) => p,
             _ => continue,
         };
-        let n_state = world.get_block(n_pos);
-        if source_powers_direction(n_state, dir.opposite()) {
-            return true;
-        }
-        if let Some(w) = builtin::redstone_wire_power(n_state) {
-            if w > 0 {
-                return true;
-            }
-        }
-        if is_strongly_powered_solid(world, registry, n_pos) {
+        if is_neighbor_powering(world, registry, n_pos, dir.opposite()) {
             return true;
         }
     }
@@ -359,7 +382,7 @@ fn schedule_direct_reactive_neighbors(
 
 /// Schedules redstone torches sitting directly on top (`S + Up`) of any solid
 /// conductor `S` adjacent to `center` (for weak-power changes from wire).
-fn schedule_torches_on_adjacent_conductors(
+pub(crate) fn schedule_torches_on_adjacent_conductors(
     engine: &BehaviorEngine,
     world: &World,
     registry: &Registry,

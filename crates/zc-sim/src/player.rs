@@ -17,7 +17,9 @@ pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE] = [
     builtin::LEVER_OFF,
     builtin::REDSTONE_WIRE_0,
     builtin::REDSTONE_LAMP,
-    builtin::SAND,
+    // Retracted normal piston; placement reorients it to the look
+    // direction (facing stored here is only the hotbar placeholder).
+    builtin::PISTON_BASE_FIRST,
     builtin::TNT,
 ];
 
