@@ -43,6 +43,7 @@ use zc_render::{
     load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, ProceduralAtlas,
     Renderer, RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
 };
+use zc_replay::{BlockEditFrame, EntityFrame, PlayerFrame, Recorder, Replay, ReplayFrame};
 use zc_save::{CommandBlockSave, EntitySave, PlayerSave, SaveMetadata};
 use zc_sim::{InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
@@ -108,6 +109,20 @@ struct ViewerApp {
     player_health: f32,
     /// Day-time ticks for `/time` (0..24000; 1000 = morning).
     day_ticks: u64,
+    /// Active replay recorder (F6), if recording.
+    recorder: Option<Recorder>,
+    /// Ticks recorded so far in the active recording.
+    record_tick: u64,
+    /// Loaded replay in playback mode (F7), if any.
+    playback: Option<Replay>,
+    /// Current playback tick.
+    playback_tick: u64,
+    /// Whether playback auto-advances.
+    playback_playing: bool,
+    /// Entity frames of the current playback tick (for rendering).
+    playback_entities: Vec<EntityFrame>,
+    /// Save bytes of the live world captured before playback.
+    pre_playback_save: Option<Vec<u8>>,
 
     day_factor: f32,
     target_day_factor: f32,
@@ -162,6 +177,13 @@ impl ViewerApp {
             entity_events: Vec::new(),
             player_health: 20.0,
             day_ticks: 1000,
+            recorder: None,
+            record_tick: 0,
+            playback: None,
+            playback_tick: 0,
+            playback_playing: false,
+            playback_entities: Vec::new(),
+            pre_playback_save: None,
             look_yaw: 0.35,
             look_pitch: -0.30,
             day_factor: 1.0,
@@ -372,6 +394,7 @@ impl ViewerApp {
         println!("  U edit targeted command block (slot 7; lever slot 5, wire slot 6)");
         println!("  Mobs spawn around you; left-click hits them; /summon pig|zombie|villager");
         println!("  F5 save world to saves/world.zcsave, F9 load it");
+        println!("  F6 start/stop recording to saves/replay.zcrep, F7 playback (Space play/pause, arrows scrub)");
     }
 
     fn set_captured(&mut self, capture: bool) {
@@ -435,6 +458,7 @@ impl ViewerApp {
         let mut edits: Vec<(zc_world::BlockPos, BlockStateId, BlockStateId)> = Vec::new();
         let mut triggers: Vec<zc_world::BlockPos> = Vec::new();
         for tick_index in 0..ticks {
+            let edits_start = edits.len();
             let input = InputFrame {
                 forward: self.play_keys.forward,
                 back: self.play_keys.back,
@@ -532,6 +556,96 @@ impl ViewerApp {
                 }
                 // Keep the allocation for the next drain (roast D4).
                 self.due_updates = due;
+            }
+
+            // Replay recording: one delta frame per sim tick.
+            if self.recorder.is_some() {
+                self.record_tick += 1;
+                let tick = self.record_tick;
+                let player = sim.player();
+                let frame = ReplayFrame {
+                    tick,
+                    day_ticks: self.day_ticks,
+                    player: PlayerFrame {
+                        feet: [player.feet.x, player.feet.y, player.feet.z],
+                        yaw: self.look_yaw,
+                        pitch: self.look_pitch,
+                        fly: player.mode == MoveMode::Fly,
+                        selected_slot: player.selected_slot,
+                        health: self.player_health,
+                    },
+                    entities: self
+                        .entities
+                        .snapshots()
+                        .map(|snap| EntityFrame {
+                            id: snap.id.get(),
+                            kind_key: snap.kind.key().to_owned(),
+                            feet: [snap.feet.x, snap.feet.y, snap.feet.z],
+                            yaw: snap.yaw,
+                            health: snap.health,
+                            hurt_flash: snap.hurt_flash_ticks,
+                        })
+                        .collect(),
+                    edits: edits[edits_start..]
+                        .iter()
+                        .filter_map(|(pos, _old, new_state)| {
+                            self.registry.get(*new_state).map(|def| BlockEditFrame {
+                                pos: *pos,
+                                new_state_key: def.key.to_owned(),
+                            })
+                        })
+                        .collect(),
+                };
+                if let Some(recorder) = self.recorder.as_mut() {
+                    if let Err(err) = recorder.push_frame(frame) {
+                        println!("[replay] Recording stopped: {err}");
+                        self.recorder = None;
+                    }
+                }
+                if tick.is_multiple_of(600) && self.recorder.is_some() {
+                    // Checkpoint after this tick; frame edits at the
+                    // checkpoint tick are already inside the save.
+                    let meta = SaveMetadata {
+                        seed: self.seeds.current(),
+                        day_ticks: self.day_ticks,
+                        game_tick: sim.tick(),
+                        player: PlayerSave {
+                            feet: [player.feet.x, player.feet.y, player.feet.z],
+                            velocity: [player.velocity.x, player.velocity.y, player.velocity.z],
+                            yaw: self.look_yaw,
+                            pitch: self.look_pitch,
+                            fly: player.mode == MoveMode::Fly,
+                            selected_slot: player.selected_slot,
+                            hotbar: player.hotbar,
+                            health: self.player_health,
+                        },
+                    };
+                    let commands: Vec<CommandBlockSave> = self
+                        .command_store
+                        .iter()
+                        .map(|(pos, command)| CommandBlockSave {
+                            pos: [pos.x, pos.y, pos.z],
+                            command: command.clone(),
+                        })
+                        .collect();
+                    let entities: Vec<EntitySave> = self
+                        .entities
+                        .snapshots()
+                        .map(|snap| EntitySave {
+                            kind_key: snap.kind.key().to_owned(),
+                            feet: [snap.feet.x, snap.feet.y, snap.feet.z],
+                            yaw: snap.yaw,
+                            health: snap.health,
+                        })
+                        .collect();
+                    if let Ok(bytes) =
+                        zc_save::save_world(world, &self.registry, &meta, &commands, &entities)
+                    {
+                        if let Some(recorder) = self.recorder.as_mut() {
+                            let _ = recorder.push_checkpoint(tick, bytes);
+                        }
+                    }
+                }
             }
         }
         self.apply_world_edits(&edits);
@@ -661,27 +775,48 @@ impl ViewerApp {
     /// Placeholder mob bodies: shaded boxes (body + head) per snapshot.
     fn entity_boxes(&self) -> Vec<EntityBox> {
         let mut boxes = Vec::new();
-        for snap in self.entities.snapshots() {
-            let (half, height, color): (f32, f32, [f32; 4]) = match snap.kind {
+        // Playback renders recorded entity frames; live play renders
+        // the entity store. Both normalize to (kind, feet, yaw, flash).
+        let snaps: Vec<(EntityKind, PhysicsVec3, f64, u8)> = if self.playback.is_some() {
+            self.playback_entities
+                .iter()
+                .map(|e| {
+                    (
+                        EntityKind::from_key(&e.kind_key).unwrap_or(EntityKind::Pig),
+                        PhysicsVec3::new(e.feet[0], e.feet[1], e.feet[2]),
+                        e.yaw,
+                        e.hurt_flash,
+                    )
+                })
+                .collect()
+        } else {
+            self.entities
+                .snapshots()
+                .map(|snap| (snap.kind, snap.feet, snap.yaw, snap.hurt_flash_ticks))
+                .collect()
+        };
+        for (kind, feet, yaw, hurt_flash) in snaps {
+            let snap_kind = kind;
+            let (half, height, color): (f32, f32, [f32; 4]) = match snap_kind {
                 EntityKind::Pig => (0.45, 0.9, [0.95, 0.62, 0.70, 1.0]),
                 EntityKind::Zombie => (0.3, 1.95, [0.25, 0.55, 0.30, 1.0]),
                 EntityKind::Villager => (0.3, 1.95, [0.55, 0.40, 0.25, 1.0]),
                 EntityKind::ItemDrop => (0.125, 0.25, [0.9, 0.8, 0.3, 1.0]),
             };
-            let color = if snap.hurt_flash_ticks > 0 {
+            let color = if hurt_flash > 0 {
                 [1.0, 0.25, 0.25, 1.0]
             } else {
                 color
             };
-            let (fx, fy, fz) = (snap.feet.x as f32, snap.feet.y as f32, snap.feet.z as f32);
+            let (fx, fy, fz) = (feet.x as f32, feet.y as f32, feet.z as f32);
             boxes.push(EntityBox {
                 min: [fx - half, fy, fz - half],
                 max: [fx + half, fy + height * 0.72, fz + half],
                 color,
             });
             let head_half = half * 0.85;
-            let look_x = snap.yaw.sin() as f32 * half * 0.4;
-            let look_z = -snap.yaw.cos() as f32 * half * 0.4;
+            let look_x = yaw.sin() as f32 * half * 0.4;
+            let look_z = -yaw.cos() as f32 * half * 0.4;
             boxes.push(EntityBox {
                 min: [
                     fx + look_x - head_half,
@@ -709,13 +844,10 @@ impl ViewerApp {
         PathBuf::from("saves").join("world.zcsave")
     }
 
-    /// F5: writes the world/player/commands/entities atomically
-    /// (temp file + rename) to saves/world.zcsave.
-    fn save_to_disk(&mut self) {
-        let (Some(world), Some(sim)) = (self.world.as_ref(), self.sim.as_ref()) else {
-            println!("[save] No world to save yet.");
-            return;
-        };
+    /// Encodes the current live state as zc-save bytes (shared by
+    /// F5 save, replay checkpoints, and pre-playback capture).
+    fn encode_save_bytes(&self) -> Option<Vec<u8>> {
+        let (world, sim) = (self.world.as_ref()?, self.sim.as_ref()?);
         let player = sim.player();
         let meta = SaveMetadata {
             seed: self.seeds.current(),
@@ -750,8 +882,20 @@ impl ViewerApp {
                 health: snap.health,
             })
             .collect();
-        match zc_save::save_world(world, &self.registry, &meta, &commands, &entities) {
-            Ok(bytes) => {
+        zc_save::save_world(world, &self.registry, &meta, &commands, &entities).ok()
+    }
+
+    /// F5: writes the world/player/commands/entities atomically
+    /// (temp file + rename) to saves/world.zcsave.
+    fn save_to_disk(&mut self) {
+        let (Some(_world), Some(_sim)) = (self.world.as_ref(), self.sim.as_ref()) else {
+            println!("[save] No world to save yet.");
+            return;
+        };
+        let commands_len = self.command_store.len();
+        let entities_len = self.entities.snapshots().count();
+        match self.encode_save_bytes() {
+            Some(bytes) => {
                 let path = Self::save_path();
                 let tmp = path.with_extension("zcsave.tmp");
                 let write = std::fs::create_dir_all("saves")
@@ -762,19 +906,18 @@ impl ViewerApp {
                         "[save] Saved {} KiB to {} ({} commands, {} mobs)",
                         bytes.len() / 1024,
                         path.display(),
-                        commands.len(),
-                        entities.len()
+                        commands_len,
+                        entities_len
                     ),
                     Err(err) => println!("[save] Write failed: {err}"),
                 }
             }
-            Err(err) => println!("[save] Encode failed: {err}"),
+            None => println!("[save] Encode failed."),
         }
     }
 
     /// F9: loads saves/world.zcsave, relights, remeshes, restores
     /// player/commands/entities.
-    #[allow(clippy::too_many_lines)]
     fn load_from_disk(&mut self) {
         let path = Self::save_path();
         let bytes = match std::fs::read(&path) {
@@ -791,6 +934,14 @@ impl ViewerApp {
                 return;
             }
         };
+        println!("[save] Loading {}", path.display());
+        self.apply_loaded_save(loaded);
+    }
+
+    /// Applies a decoded save/replay state: relight, remesh,
+    /// restore player/commands/entities.
+    #[allow(clippy::too_many_lines)]
+    fn apply_loaded_save(&mut self, loaded: zc_save::LoadedSave) {
         let mut world = loaded.world;
         let chunks = world.sorted_chunk_positions();
         self.lighting = LightEngine::new();
@@ -875,13 +1026,134 @@ impl ViewerApp {
         }
         self.world = Some(world);
         println!(
-            "[save] Loaded {} (seed {}, {} chunks, {} commands, {restored} mobs)",
-            path.display(),
+            "[save] Loaded (seed {}, {} chunks, {} commands, {restored} mobs)",
             meta.seed,
             chunks.len(),
             self.command_store.len()
         );
         self.update_window_title();
+    }
+
+    /// F6: start/stop recording gameplay to saves/replay.zcrep.
+    fn toggle_recording(&mut self) {
+        if let Some(recorder) = self.recorder.take() {
+            match recorder.finish() {
+                Ok(bytes) => {
+                    let path = PathBuf::from("saves").join("replay.zcrep");
+                    let write = std::fs::create_dir_all("saves")
+                        .and_then(|()| std::fs::write(&path, &bytes));
+                    match write {
+                        Ok(()) => println!(
+                            "[replay] Recorded {} ticks, {} KiB to {} (F7 to watch)",
+                            self.record_tick,
+                            bytes.len() / 1024,
+                            path.display()
+                        ),
+                        Err(err) => println!("[replay] Write failed: {err}"),
+                    }
+                }
+                Err(err) => println!("[replay] Recording failed: {err}"),
+            }
+            self.record_tick = 0;
+            return;
+        }
+        let Some(checkpoint) = self.encode_save_bytes() else {
+            println!("[replay] No world to record yet.");
+            return;
+        };
+        let mut recorder = Recorder::new(600);
+        if let Err(err) = recorder.push_checkpoint(0, checkpoint) {
+            println!("[replay] Cannot start recording: {err}");
+            return;
+        }
+        self.recorder = Some(recorder);
+        self.record_tick = 0;
+        println!("[replay] Recording... F6 again to stop and save.");
+    }
+
+    /// F7: enter/leave replay playback of saves/replay.zcrep.
+    /// Entering captures the live world; leaving restores it.
+    fn toggle_playback(&mut self) {
+        if self.playback.take().is_some() {
+            self.playback_playing = false;
+            self.playback_entities.clear();
+            if let Some(bytes) = self.pre_playback_save.take() {
+                if let Ok(loaded) = zc_save::load_world(&bytes, &self.registry) {
+                    self.apply_loaded_save(loaded);
+                }
+            }
+            println!("[replay] Playback off, live world restored.");
+            return;
+        }
+        let path = PathBuf::from("saves").join("replay.zcrep");
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                println!(
+                    "[replay] Cannot read {}: {err} (record with F6 first)",
+                    path.display()
+                );
+                return;
+            }
+        };
+        match Replay::load(&bytes, &self.registry) {
+            Ok(replay) => {
+                println!(
+                    "[replay] Playback: {} ticks ({:.1} s). Space play/pause, Left/Right scrub 1 s, F7 exit.",
+                    replay.duration_ticks(),
+                    replay.duration_ticks() as f64 / 20.0
+                );
+                self.pre_playback_save = self.encode_save_bytes();
+                self.playback = Some(replay);
+                self.playback_playing = true;
+                self.playback_seek(0);
+            }
+            Err(err) => println!("[replay] Load failed: {err}"),
+        }
+    }
+
+    /// Seeks playback to `tick` (clamped) and applies the state.
+    fn playback_seek(&mut self, tick: u64) {
+        let Some(replay) = self.playback.as_ref() else {
+            return;
+        };
+        let tick = tick.min(replay.duration_ticks());
+        if tick == replay.duration_ticks() {
+            self.playback_playing = false;
+        }
+        let state = match replay.seek(tick) {
+            Ok(state) => state,
+            Err(err) => {
+                println!("[replay] Seek failed: {err}");
+                return;
+            }
+        };
+        self.playback_tick = tick;
+        self.playback_entities.clone_from(&state.entities);
+        let player = state.player.clone();
+        let loaded = zc_save::LoadedSave {
+            world: state.world,
+            meta: state.meta,
+            commands: Vec::new(),
+            entities: Vec::new(),
+        };
+        self.apply_loaded_save(loaded);
+        self.day_ticks = state.day_ticks % 24_000;
+        self.look_yaw = player.yaw;
+        self.look_pitch = player.pitch;
+        self.player_health = player.health.clamp(1.0, 20.0);
+        if let Some(sim) = self.sim.as_mut() {
+            let p = sim.player_mut();
+            p.feet = PhysicsVec3::new(player.feet[0], player.feet[1], player.feet[2]);
+            p.yaw = player.yaw;
+            p.pitch = player.pitch;
+            p.mode = if player.fly {
+                MoveMode::Fly
+            } else {
+                MoveMode::Walk
+            };
+            p.selected_slot = player.selected_slot.min(8);
+        }
     }
 
     /// Opens the command editor for the command block under the
@@ -1363,8 +1635,23 @@ impl ApplicationHandler for ViewerApp {
                             self.play_keys.right = pressed;
                         }
                         KeyCode::Space => {
-                            self.input.up = pressed;
-                            self.play_keys.jump = pressed;
+                            if self.playback.is_some() {
+                                if pressed && !event.repeat {
+                                    self.playback_playing = !self.playback_playing;
+                                    println!(
+                                        "[replay] {} at tick {}",
+                                        if self.playback_playing {
+                                            "Playing"
+                                        } else {
+                                            "Paused"
+                                        },
+                                        self.playback_tick
+                                    );
+                                }
+                            } else {
+                                self.input.up = pressed;
+                                self.play_keys.jump = pressed;
+                            }
                         }
                         KeyCode::KeyE => self.input.up = pressed,
                         KeyCode::KeyQ => self.input.down = pressed,
@@ -1501,6 +1788,20 @@ impl ApplicationHandler for ViewerApp {
                         KeyCode::F9 if pressed && !event.repeat => {
                             self.load_from_disk();
                         }
+                        KeyCode::F6 if pressed && !event.repeat => {
+                            self.toggle_recording();
+                        }
+                        KeyCode::F7 if pressed && !event.repeat => {
+                            self.toggle_playback();
+                        }
+                        KeyCode::ArrowRight if pressed && self.playback.is_some() => {
+                            let next = self.playback_tick.saturating_add(20);
+                            self.playback_seek(next);
+                        }
+                        KeyCode::ArrowLeft if pressed && self.playback.is_some() => {
+                            let next = self.playback_tick.saturating_sub(20);
+                            self.playback_seek(next);
+                        }
                         KeyCode::F3 if pressed && !event.repeat => {
                             let fps = if self.fps_accum_time > 0.0 {
                                 f64::from(self.fps_accum_frames) / self.fps_accum_time
@@ -1519,7 +1820,14 @@ impl ApplicationHandler for ViewerApp {
                 self.last_frame = now;
 
                 if self.play_mode {
-                    self.step_play(f64::from(dt));
+                    if self.playback.is_some() {
+                        if self.playback_playing {
+                            let next = self.playback_tick + 1;
+                            self.playback_seek(next);
+                        }
+                    } else {
+                        self.step_play(f64::from(dt));
+                    }
                     if let Some(sim) = self.sim.as_ref() {
                         let eye = sim.interpolated_eye(self.accumulator.alpha());
                         self.camera.position = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);

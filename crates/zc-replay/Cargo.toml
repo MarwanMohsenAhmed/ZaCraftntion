@@ -1,0 +1,14 @@
+[package]
+name = "zc-replay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic replay format (ZCREP001 v1), recorder, exact seek, camera spline, and time remap for ZaCraftntion."
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+zc-save = { path = "../zc-save" }
+zc-world = { path = "../zc-world" }
+
+[lints]
+workspace = true

@@ -26,6 +26,7 @@ zc-behavior = { path = "../zc-behavior" }
 zc-commands = { path = "../zc-commands" }
 zc-entities = { path = "../zc-entities" }
 zc-save = { path = "../zc-save" }
+zc-replay = { path = "../zc-replay" }
 winit = "=0.30.13"
 naga = { version = "=31.0.1", features = ["wgsl-in"] }
 

@@ -13,6 +13,7 @@ members = [
     "crates/zc-commands",
     "crates/zc-entities",
     "crates/zc-save",
+    "crates/zc-replay",
     "crates/zc-web-preview",
 ]
 

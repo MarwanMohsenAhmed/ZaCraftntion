@@ -2659,9 +2659,19 @@ dependencies = [
  "zc-meshing",
  "zc-physics",
  "zc-registry",
+ "zc-replay",
  "zc-save",
  "zc-sim",
  "zc-terrain",
+ "zc-world",
+]
+
+[[package]]
+name = "zc-replay"
+version = "0.1.0"
+dependencies = [
+ "zc-registry",
+ "zc-save",
  "zc-world",
 ]
 
