@@ -68,6 +68,7 @@ pub const REDSTONE_LAMP_ON: u16 = 27;
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
 /// Unknown/custom block states outside the 25 builtin IDs return [`MISSING`].
+#[must_use]
 pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
     match id {
         builtin::STONE => STONE,
@@ -111,6 +112,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
 }
 
 /// Resolves the [`TintChannel`] for a block state and outward face direction.
+#[must_use]
 pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,

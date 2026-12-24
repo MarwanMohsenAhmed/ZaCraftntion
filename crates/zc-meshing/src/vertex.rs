@@ -35,11 +35,13 @@ pub enum TintChannel {
 
 impl TintChannel {
     /// Converts the tint channel into its 4-bit `u8` representation.
+    #[must_use]
     pub const fn as_u8(self) -> u8 {
         self as u8
     }
 
     /// Decodes a [`TintChannel`] from the low 4 bits of [`Vertex::flags`].
+    #[must_use]
     pub const fn from_flags(flags: u8) -> Self {
         match flags & TINT_MASK {
             1 => Self::Grass,
@@ -51,6 +53,7 @@ impl TintChannel {
 }
 
 /// Packs a [`TintChannel`] and emissive hint into [`Vertex::flags`].
+#[must_use]
 pub const fn pack_flags(tint: TintChannel, emissive: bool) -> u8 {
     let mut f = tint.as_u8() & TINT_MASK;
     if emissive {
@@ -60,6 +63,7 @@ pub const fn pack_flags(tint: TintChannel, emissive: bool) -> u8 {
 }
 
 /// Converts a discrete `0..=15` light level to its exact `0..=255` vertex encoding.
+#[must_use]
 pub const fn light_to_u8(level: u8) -> u8 {
     if level >= 15 {
         MAX_LIGHT_U8
@@ -70,6 +74,7 @@ pub const fn light_to_u8(level: u8) -> u8 {
 
 /// Computes integer round-half-up smooth light (`0..=255`) from a sum of `count` (`1..=4`)
 /// discrete `0..=15` light samples.
+#[must_use]
 pub const fn smooth_light_u8(sum: u16, count: u8) -> u8 {
     if count == 0 {
         return 0;
@@ -80,7 +85,10 @@ pub const fn smooth_light_u8(sum: u16, count: u8) -> u8 {
     if rounded > 255 {
         255
     } else {
-        rounded as u8
+        #[allow(clippy::cast_possible_truncation)] // guarded by `rounded > 255` above
+        {
+            rounded as u8
+        }
     }
 }
 
@@ -125,16 +133,19 @@ impl Vertex {
     pub const STRIDE: usize = 28;
 
     /// Returns the decoded [`TintChannel`] from [`Self::flags`].
+    #[must_use]
     pub const fn tint_channel(self) -> TintChannel {
         TintChannel::from_flags(self.flags)
     }
 
     /// Returns `true` if the emissive hint bit is set in [`Self::flags`].
+    #[must_use]
     pub const fn is_emissive(self) -> bool {
         (self.flags & FLAG_EMISSIVE) != 0
     }
 
     /// Serializes this vertex into its canonical 28-byte little-endian representation.
+    #[must_use]
     pub fn to_le_bytes(self) -> [u8; Self::STRIDE] {
         let mut out = [0u8; Self::STRIDE];
         out[0..4].copy_from_slice(&self.position[0].to_le_bytes());

@@ -5,6 +5,7 @@
 
 #![allow(clippy::cast_precision_loss)] // exact small-integer geometry in fixtures
 #![allow(clippy::float_cmp)] // fixture positions are exact binary fractions by construction
+#![allow(clippy::cast_possible_truncation)] // small section/direction indices in test fixtures
 use zc_lighting::LightEngine;
 use zc_meshing::{
     light_to_u8, smooth_light_u8, tiles, Mesher, TintChannel, Vertex, LANTERN_EXTENTS,
@@ -1017,4 +1018,419 @@ fn contract_builtin_tiles_and_vertex_binary_layout() {
     assert_eq!(bytes[25], 255);
     assert_eq!(bytes[26], 221);
     assert_eq!(bytes[27], 0);
+}
+
+#[test]
+fn regression_c1_flat_slab_floor_and_ceiling_ao_and_smooth_light() {
+    let reg = Registry::builtin();
+    let mut mesher = Mesher::new();
+
+    // 3x3 flat floor of OAK_SLAB_BOTTOM at y=2 under open sky (sky=15).
+    // Previously, coplanar SlabBottom neighbors occluded NEG_Y and caused ao=0 on every vertex.
+    let mut w_floor = uniform_sky_world(ChunkPos::new(0, 0));
+    for dz in 0..3 {
+        for dx in 0..3 {
+            w_floor
+                .set_block(
+                    BlockPos::new(4 + dx, 2, 4 + dz),
+                    builtin::OAK_SLAB_BOTTOM,
+                    &reg,
+                )
+                .unwrap();
+        }
+    }
+    // Add a smooth block-light gradient across the 3x3 slab floor: (5,2,5)=12, neighbors=8.
+    let sec = w_floor
+        .get_chunk_mut(ChunkPos::new(0, 0))
+        .unwrap()
+        .section_mut(4)
+        .unwrap();
+    for dz in 0..3_usize {
+        for dx in 0..3_usize {
+            sec.set_block_light(4 + dx, 2, 4 + dz, 8).unwrap();
+        }
+    }
+    sec.set_block_light(5, 2, 5, 12).unwrap();
+
+    let snap_floor = w_floor
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    let mesh_floor = mesher.mesh_section(&snap_floor, &reg);
+
+    // Find center slab (5, 2, 5) Up face at y = 2.5.
+    let center_up = mesh_floor
+        .opaque
+        .vertices
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .find(|q| q[0].face_dir == Direction::Up.index() as u8 && q[0].position == [5.0, 2.5, 6.0])
+        .expect("center bottom slab Up face");
+
+    // All 4 corners must have ao == 3 (no self-AO on flat slab floor) and smooth averaged block light
+    // of {12, 8, 8, 8} -> sum=36, count=4 -> avg=9.0 -> 9 * 17 = 153 (not flat 12*17 = 204).
+    for v in center_up {
+        assert_eq!(v.ao, 3, "flat SlabBottom floor must not self-occlude AO");
+        assert_eq!(v.sky_light, light_to_u8(15));
+        assert_eq!(v.block_light, smooth_light_u8(12 + 8 + 8 + 8, 4));
+    }
+
+    // Placing a STONE wall (or SlabTop) beside the center slab at (4, 2, 5) MUST cast AO onto its -X edge.
+    w_floor
+        .set_block(BlockPos::new(4, 2, 5), builtin::OAK_SLAB_TOP, &reg)
+        .unwrap();
+    let snap_overhang = w_floor
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    let mesh_overhang = mesher.mesh_section(&snap_overhang, &reg);
+    let center_up_overhang = mesh_overhang
+        .opaque
+        .vertices
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .find(|q| q[0].face_dir == Direction::Up.index() as u8 && q[0].position == [5.0, 2.5, 6.0])
+        .expect("center bottom slab Up face with overhang");
+    // -X corners (c0, c3) are adjacent to SlabTop -> ao = 2; +X corners (c1, c2) remain ao = 3.
+    assert_eq!(
+        [
+            center_up_overhang[0].ao,
+            center_up_overhang[1].ao,
+            center_up_overhang[2].ao,
+            center_up_overhang[3].ao,
+        ],
+        [2, 3, 3, 2]
+    );
+
+    // Mirrored check: 3x3 flat ceiling of OAK_SLAB_TOP at y=4 -> center Down face has ao == 3.
+    let mut w_ceil = uniform_sky_world(ChunkPos::new(0, 0));
+    for dz in 0..3 {
+        for dx in 0..3 {
+            w_ceil
+                .set_block(
+                    BlockPos::new(4 + dx, 4, 4 + dz),
+                    builtin::OAK_SLAB_TOP,
+                    &reg,
+                )
+                .unwrap();
+        }
+    }
+    let snap_ceil = w_ceil
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    let mesh_ceil = mesher.mesh_section(&snap_ceil, &reg);
+    let center_down = mesh_ceil
+        .opaque
+        .vertices
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .find(|q| {
+            q[0].face_dir == Direction::Down.index() as u8 && q[0].position == [5.0, 4.5, 5.0]
+        })
+        .expect("center top slab Down face");
+    for v in center_down {
+        assert_eq!(v.ao, 3, "flat SlabTop ceiling must not self-occlude AO");
+    }
+}
+
+#[test]
+fn regression_c2_empty_mesh_stats_default_clear_and_is_empty() {
+    use zc_meshing::{MeshStats, SectionMesh};
+
+    // Fresh defaults must report is_empty == true.
+    assert!(MeshStats::default().is_empty);
+    assert!(SectionMesh::default().is_empty());
+    assert!(SectionMesh::default().stats.is_empty);
+    assert!(SectionMesh::with_capacities([64, 16, 8, 8]).is_empty());
+    assert!(Mesher::new().last_mesh().is_empty());
+
+    // After meshing a non-empty section, clear() must reset pos and restore is_empty == true.
+    let reg = Registry::builtin();
+    let mut world = uniform_sky_world(ChunkPos::new(0, 0));
+    world
+        .set_block(BlockPos::new(4, 4, 4), builtin::STONE, &reg)
+        .unwrap();
+    let snap = world
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    let mut mesher = Mesher::new();
+    let mut mesh = mesher.mesh_section(&snap, &reg).clone();
+    assert!(!mesh.is_empty());
+    assert_eq!(mesh.pos, SectionPos::new(0, 4, 0));
+
+    mesh.clear();
+    assert!(mesh.is_empty());
+    assert!(mesh.stats.is_empty);
+    assert_eq!(mesh.pos, SectionPos::default());
+    assert_eq!(mesh.total_vertex_bytes(), 0);
+    assert_eq!(mesh.total_index_bytes(), 0);
+}
+
+#[test]
+fn regression_c3_fluid_up_face_under_occluding_ceiling_not_pitch_black() {
+    let reg = Registry::builtin();
+    let mut world = World::new();
+    world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+
+    // Build a 3x3 stone roof at y=3 over a water pool at y=2, with a torch at (6, 2, 5).
+    for dz in 0..3 {
+        for dx in 0..3 {
+            world
+                .set_block(BlockPos::new(4 + dx, 1, 4 + dz), builtin::STONE, &reg)
+                .unwrap();
+            world
+                .set_block(BlockPos::new(4 + dx, 3, 4 + dz), builtin::STONE, &reg)
+                .unwrap();
+        }
+    }
+    world
+        .set_block(BlockPos::new(5, 2, 5), builtin::WATER, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(6, 2, 5), builtin::TORCH, &reg)
+        .unwrap();
+
+    let mut lighting = LightEngine::new();
+    lighting.relight_chunk(&mut world, &reg, ChunkPos::new(0, 0));
+
+    let snap = world
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    // Water cell (5, 2, 5) receives block light 13 from adjacent torch (14 - 1).
+    assert_eq!(snap.get_block_light(5, 2, 5), 13);
+
+    let mut mesher = Mesher::new();
+    let mesh = mesher.mesh_section(&snap, &reg);
+    let water_top = mesh
+        .fluid
+        .vertices
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .find(|q| q[0].face_dir == Direction::Up.index() as u8)
+        .expect("recessed water Up face under stone ceiling");
+
+    // Previously sampled inside the stone roof at y=3 -> ao=0, sky=0, block=0 (pitch black).
+    // Now samples from the water's own plane at y=2 -> ao=3 and non-zero smooth block light.
+    for v in water_top {
+        assert_eq!(v.ao, 3);
+        assert!(
+            v.block_light >= light_to_u8(12),
+            "water under stone roof should not be pitch black, got block_light={}",
+            v.block_light
+        );
+    }
+}
+
+#[test]
+fn regression_m2_custom_non_opaque_slab_does_not_cull_opaque_slab() {
+    use zc_registry::{face_mask, BlockDef, BlockShape, ToolTag};
+
+    let mut builder = Registry::builder();
+    let base_reg = Registry::builtin();
+    for (id, def) in base_reg.iter() {
+        if id.is_air() {
+            continue;
+        }
+        builder.register(*def).unwrap();
+    }
+    let glass_slab = builder
+        .register(BlockDef {
+            key: "zc:glass_slab_bottom",
+            opacity: 0,
+            emission: 0,
+            face_occlusion: face_mask::NONE,
+            render_layer: RenderLayer::Translucent,
+            shape: BlockShape::SlabBottom,
+            has_collision: true,
+            hardness: 0.3,
+            tool: ToolTag::None,
+        })
+        .unwrap();
+    let reg = builder.build();
+
+    let mut world = uniform_sky_world(ChunkPos::new(0, 0));
+    world
+        .set_block(BlockPos::new(4, 4, 4), builtin::OAK_SLAB_BOTTOM, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(5, 4, 4), glass_slab, &reg)
+        .unwrap();
+
+    let snap = world
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    let mut mesher = Mesher::new();
+    let mesh = mesher.mesh_section(&snap, &reg);
+
+    // Opaque oak slab must emit all 6 faces (its East face toward translucent glass slab is NOT culled).
+    // Translucent glass slab emits 5 faces (its West face toward opaque oak slab IS culled).
+    assert_eq!(mesh.stats.opaque.quads, 6);
+    assert_eq!(mesh.stats.translucent.quads, 5);
+
+    // Two adjacent identical translucent slabs cull their shared side face: 5 + 5 = 10 translucent quads.
+    let mut w2 = uniform_sky_world(ChunkPos::new(0, 0));
+    w2.set_block(BlockPos::new(4, 4, 4), glass_slab, &reg)
+        .unwrap();
+    w2.set_block(BlockPos::new(5, 4, 4), glass_slab, &reg)
+        .unwrap();
+    let m2 = mesher.mesh_section(
+        &w2.build_section_snapshot(SectionPos::new(0, 4, 0)).unwrap(),
+        &reg,
+    );
+    assert_eq!(m2.stats.translucent.quads, 10);
+}
+
+#[test]
+fn regression_m4_mesh_section_into_matches_mesh_section_and_reuses_buffers() {
+    use zc_meshing::SectionMesh;
+
+    let reg = Registry::builtin();
+    let mut w_large = uniform_sky_world(ChunkPos::new(0, 0));
+    for y in 0..8 {
+        for z in 0..8 {
+            for x in 0..8 {
+                w_large
+                    .set_block(BlockPos::new(x, y, z), builtin::STONE, &reg)
+                    .unwrap();
+            }
+        }
+    }
+    let snap_large = w_large
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+
+    let mut w_small = uniform_sky_world(ChunkPos::new(0, 0));
+    w_small
+        .set_block(BlockPos::new(2, 2, 2), builtin::STONE, &reg)
+        .unwrap();
+    let snap_small = w_small
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+
+    let mut mesher = Mesher::new();
+    let mut owned = SectionMesh::with_capacities([512, 0, 0, 0]);
+    let cap_before = owned.opaque.vertices.capacity();
+
+    mesher.mesh_section_into(&snap_large, &reg, &mut owned);
+    let expected_large = mesher.mesh_section(&snap_large, &reg).clone();
+    assert_eq!(owned, expected_large);
+    assert_eq!(owned.mesh_hash(), expected_large.mesh_hash());
+    assert!(owned.opaque.vertices.capacity() >= cap_before);
+
+    // Reuse owned buffer for tiny section -> zero stale data, capacity retained.
+    let peak_cap = owned.opaque.vertices.capacity();
+    mesher.mesh_section_into(&snap_small, &reg, &mut owned);
+    let expected_small = mesher.mesh_section(&snap_small, &reg).clone();
+    assert_eq!(owned, expected_small);
+    assert_eq!(owned.mesh_hash(), expected_small.mesh_hash());
+    assert_eq!(owned.opaque.vertices.capacity(), peak_cap);
+
+    owned.shrink_to_fit();
+    assert!(owned.opaque.vertices.capacity() < peak_cap);
+}
+
+#[test]
+fn edge_cases_unknown_id_fallback_non_full_lava_and_light_helpers() {
+    use zc_meshing::{non_full_extents, FALLBACK_NON_FULL_EXTENTS};
+    use zc_registry::{face_mask, BlockDef, BlockShape, BlockStateId, ToolTag};
+
+    // Light helper edge cases.
+    assert_eq!(smooth_light_u8(0, 0), 0);
+    assert_eq!(smooth_light_u8(1000, 1), 255);
+    assert_eq!(light_to_u8(0), 0);
+    assert_eq!(light_to_u8(15), 255);
+    assert_eq!(light_to_u8(20), 255);
+    assert_eq!(
+        non_full_extents(BlockStateId::new(999)),
+        FALLBACK_NON_FULL_EXTENTS
+    );
+
+    // Custom registered NonFull block uses FALLBACK_NON_FULL_EXTENTS and tiles::MISSING.
+    let mut builder = Registry::builder();
+    let base_reg = Registry::builtin();
+    for (id, def) in base_reg.iter() {
+        if id.is_air() {
+            continue;
+        }
+        builder.register(*def).unwrap();
+    }
+    let custom_prop = builder
+        .register(BlockDef {
+            key: "zc:custom_prop",
+            opacity: 0,
+            emission: 0,
+            face_occlusion: face_mask::NONE,
+            render_layer: RenderLayer::Cutout,
+            shape: BlockShape::NonFull,
+            has_collision: false,
+            hardness: 0.5,
+            tool: ToolTag::None,
+        })
+        .unwrap();
+    let reg = builder.build();
+
+    let mut world = uniform_sky_world(ChunkPos::new(0, 0));
+    world
+        .set_block(BlockPos::new(4, 4, 4), custom_prop, &reg)
+        .unwrap();
+    // Place lava beside water: both emit their shared face, lava is emissive + TintChannel::None.
+    world
+        .set_block(BlockPos::new(8, 4, 8), builtin::LAVA, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(9, 4, 8), builtin::WATER, &reg)
+        .unwrap();
+    // Inject an unregistered BlockStateId directly into a ChunkSection; mesher must skip cleanly.
+    world
+        .get_chunk_mut(ChunkPos::new(0, 0))
+        .unwrap()
+        .section_mut(4)
+        .unwrap()
+        .set_block(1, 1, 1, BlockStateId::new(50_000));
+
+    let snap = world
+        .build_section_snapshot(SectionPos::new(0, 4, 0))
+        .unwrap();
+    let mut mesher = Mesher::new();
+    let mesh = mesher.mesh_section(&snap, &reg);
+
+    assert_eq!(mesh.stats.cutout.quads, 6);
+    assert!(mesh
+        .cutout
+        .vertices
+        .iter()
+        .all(|v| v.tile_id == tiles::MISSING));
+    let (min_p, max_p) = bounding_box(&mesh.cutout.vertices);
+    assert_eq!(
+        min_p,
+        [
+            4.0 + FALLBACK_NON_FULL_EXTENTS.min[0],
+            4.0 + FALLBACK_NON_FULL_EXTENTS.min[1],
+            4.0 + FALLBACK_NON_FULL_EXTENTS.min[2],
+        ]
+    );
+    assert_eq!(
+        max_p,
+        [
+            4.0 + FALLBACK_NON_FULL_EXTENTS.max[0],
+            4.0 + FALLBACK_NON_FULL_EXTENTS.max[1],
+            4.0 + FALLBACK_NON_FULL_EXTENTS.max[2],
+        ]
+    );
+
+    // Lava (6 quads) + Water (6 quads) = 12 Fluid quads (different fluids do not cull each other).
+    assert_eq!(mesh.stats.fluid.quads, 12);
+    let lava_verts: Vec<&Vertex> = mesh
+        .fluid
+        .vertices
+        .iter()
+        .filter(|v| v.tile_id == tiles::LAVA)
+        .collect();
+    assert_eq!(lava_verts.len(), 6 * 4);
+    assert!(lava_verts
+        .iter()
+        .all(|v| v.is_emissive() && v.tint_channel() == TintChannel::None));
+    assert_ne!(mesh.fluid.hash_bytes(), 0);
 }

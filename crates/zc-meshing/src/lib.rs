@@ -5,6 +5,29 @@
 //! with per-vertex ambient occlusion and smooth sky/block lighting.
 //!
 //! Portable (`std`-only, `wasm32`-ready), `#![forbid(unsafe_code)]`, zero GPU or OS APIs.
+//!
+//! # Example
+//!
+//! ```
+//! use zc_meshing::Mesher;
+//! use zc_registry::{builtin, Registry};
+//! use zc_world::{BlockPos, ChunkColumn, ChunkPos, SectionPos, World};
+//!
+//! let registry = Registry::builtin();
+//! let mut world = World::new();
+//! world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+//! world
+//!     .set_block(BlockPos::new(4, 4, 4), builtin::STONE, &registry)
+//!     .unwrap();
+//!
+//! let snap = world
+//!     .build_section_snapshot(SectionPos::new(0, 4, 0))
+//!     .unwrap();
+//! let mut mesher = Mesher::new();
+//! let mesh = mesher.mesh_section(&snap, &registry);
+//! assert_eq!(mesh.stats.opaque.quads, 6);
+//! assert!(!mesh.is_empty());
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

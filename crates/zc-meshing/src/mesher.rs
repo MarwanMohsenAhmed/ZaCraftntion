@@ -1,6 +1,6 @@
 //! Core section mesher: culling, sub-block geometry, per-vertex AO, and smooth lighting.
 
-use zc_registry::{builtin, BlockDef, BlockShape, BlockStateId, Registry, RenderLayer};
+use zc_registry::{builtin, face_mask, BlockDef, BlockShape, BlockStateId, Registry, RenderLayer};
 use zc_world::{Direction, SectionSnapshot};
 
 use crate::mesh::{LayerStats, MeshStats, SectionMesh};
@@ -56,6 +56,7 @@ pub const FALLBACK_NON_FULL_EXTENTS: BoxExtents = BoxExtents {
 };
 
 /// Returns the documented [`BoxExtents`] for a [`BlockShape::NonFull`] non-fluid block.
+#[must_use]
 pub const fn non_full_extents(id: BlockStateId) -> BoxExtents {
     match id {
         builtin::TORCH => TORCH_EXTENTS,
@@ -64,186 +65,248 @@ pub const fn non_full_extents(id: BlockStateId) -> BoxExtents {
     }
 }
 
-/// Corner selector (`0` = box min, `1` = box max) plus tangent AO offsets in the outer face plane.
+/// Corner selector (`0` = box min, `1` = box max) plus indices into the 3×3 face plane.
 #[derive(Copy, Clone)]
 struct FaceCornerSpec {
     /// `[x_is_max, y_is_max, z_is_max]` (`0` selects `min`, `1` selects `max`).
     selector: [u8; 3],
-    /// First tangent neighbour offset `(dx, dy, dz)` in the face plane.
-    t1: [i32; 3],
-    /// Second tangent neighbour offset `(dx, dy, dz)` in the face plane.
-    t2: [i32; 3],
+    /// Edge and corner indices in the 3×3 face-plane sample grid.
+    s1_idx: usize,
+    s2_idx: usize,
+    c_idx: usize,
     /// Base tile-local UV `[u, v]` for a full face (`v = 0` top, `v = 1` bottom).
     uv: [f32; 2],
+}
+
+/// Per-face basis vectors `(u_axis, v_axis)` defining the 3×3 sampling plane around `base`.
+///
+/// Grid indices for `(du, dv) in {-1, 0, +1}^2`:
+/// ```text
+///   0: (-1,-1)   1: ( 0,-1)   2: (+1,-1)
+///   3: (-1, 0)   4: ( 0, 0)   5: (+1, 0)
+///   6: (-1,+1)   7: ( 0,+1)   8: (+1,+1)
+/// ```
+struct FacePlaneBasis {
+    u_axis: [i32; 3],
+    v_axis: [i32; 3],
+    corners: [FaceCornerSpec; 4],
 }
 
 /// Plain const face table indexed by `Direction::index()` (`Up, Down, South, North, East, West`).
 ///
 /// Corners `0..4` are ordered strictly counter-clockwise (CCW) when viewed from outside
 /// the face in our right-handed Y-up coordinate system (`+X` East, `+Y` Up, `+Z` South).
-const FACE_CORNERS: [[FaceCornerSpec; 4]; 6] = [
-    // 0: Up (+Y)
-    [
-        FaceCornerSpec {
-            selector: [0, 1, 1],
-            t1: [-1, 0, 0],
-            t2: [0, 0, 1],
-            uv: [0.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 1, 1],
-            t1: [1, 0, 0],
-            t2: [0, 0, 1],
-            uv: [1.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 1, 0],
-            t1: [1, 0, 0],
-            t2: [0, 0, -1],
-            uv: [1.0, 0.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 1, 0],
-            t1: [-1, 0, 0],
-            t2: [0, 0, -1],
-            uv: [0.0, 0.0],
-        },
-    ],
-    // 1: Down (-Y)
-    [
-        FaceCornerSpec {
-            selector: [0, 0, 0],
-            t1: [-1, 0, 0],
-            t2: [0, 0, -1],
-            uv: [0.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 0, 0],
-            t1: [1, 0, 0],
-            t2: [0, 0, -1],
-            uv: [1.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 0, 1],
-            t1: [1, 0, 0],
-            t2: [0, 0, 1],
-            uv: [1.0, 0.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 0, 1],
-            t1: [-1, 0, 0],
-            t2: [0, 0, 1],
-            uv: [0.0, 0.0],
-        },
-    ],
-    // 2: South (+Z)
-    [
-        FaceCornerSpec {
-            selector: [0, 0, 1],
-            t1: [-1, 0, 0],
-            t2: [0, -1, 0],
-            uv: [0.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 0, 1],
-            t1: [1, 0, 0],
-            t2: [0, -1, 0],
-            uv: [1.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 1, 1],
-            t1: [1, 0, 0],
-            t2: [0, 1, 0],
-            uv: [1.0, 0.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 1, 1],
-            t1: [-1, 0, 0],
-            t2: [0, 1, 0],
-            uv: [0.0, 0.0],
-        },
-    ],
-    // 3: North (-Z)
-    [
-        FaceCornerSpec {
-            selector: [1, 0, 0],
-            t1: [1, 0, 0],
-            t2: [0, -1, 0],
-            uv: [0.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 0, 0],
-            t1: [-1, 0, 0],
-            t2: [0, -1, 0],
-            uv: [1.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 1, 0],
-            t1: [-1, 0, 0],
-            t2: [0, 1, 0],
-            uv: [1.0, 0.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 1, 0],
-            t1: [1, 0, 0],
-            t2: [0, 1, 0],
-            uv: [0.0, 0.0],
-        },
-    ],
-    // 4: East (+X)
-    [
-        FaceCornerSpec {
-            selector: [1, 0, 1],
-            t1: [0, 0, 1],
-            t2: [0, -1, 0],
-            uv: [0.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 0, 0],
-            t1: [0, 0, -1],
-            t2: [0, -1, 0],
-            uv: [1.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 1, 0],
-            t1: [0, 0, -1],
-            t2: [0, 1, 0],
-            uv: [1.0, 0.0],
-        },
-        FaceCornerSpec {
-            selector: [1, 1, 1],
-            t1: [0, 0, 1],
-            t2: [0, 1, 0],
-            uv: [0.0, 0.0],
-        },
-    ],
-    // 5: West (-X)
-    [
-        FaceCornerSpec {
-            selector: [0, 0, 0],
-            t1: [0, 0, -1],
-            t2: [0, -1, 0],
-            uv: [0.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 0, 1],
-            t1: [0, 0, 1],
-            t2: [0, -1, 0],
-            uv: [1.0, 1.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 1, 1],
-            t1: [0, 0, 1],
-            t2: [0, 1, 0],
-            uv: [1.0, 0.0],
-        },
-        FaceCornerSpec {
-            selector: [0, 1, 0],
-            t1: [0, 0, -1],
-            t2: [0, 1, 0],
-            uv: [0.0, 0.0],
-        },
-    ],
+const FACE_PLANES: [FacePlaneBasis; 6] = [
+    // 0: Up (+Y): u = +X, v = +Z
+    FacePlaneBasis {
+        u_axis: [1, 0, 0],
+        v_axis: [0, 0, 1],
+        corners: [
+            FaceCornerSpec {
+                selector: [0, 1, 1],
+                s1_idx: 3,
+                s2_idx: 7,
+                c_idx: 6,
+                uv: [0.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 1, 1],
+                s1_idx: 5,
+                s2_idx: 7,
+                c_idx: 8,
+                uv: [1.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 1, 0],
+                s1_idx: 5,
+                s2_idx: 1,
+                c_idx: 2,
+                uv: [1.0, 0.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 1, 0],
+                s1_idx: 3,
+                s2_idx: 1,
+                c_idx: 0,
+                uv: [0.0, 0.0],
+            },
+        ],
+    },
+    // 1: Down (-Y): u = +X, v = +Z
+    FacePlaneBasis {
+        u_axis: [1, 0, 0],
+        v_axis: [0, 0, 1],
+        corners: [
+            FaceCornerSpec {
+                selector: [0, 0, 0],
+                s1_idx: 3,
+                s2_idx: 1,
+                c_idx: 0,
+                uv: [0.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 0, 0],
+                s1_idx: 5,
+                s2_idx: 1,
+                c_idx: 2,
+                uv: [1.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 0, 1],
+                s1_idx: 5,
+                s2_idx: 7,
+                c_idx: 8,
+                uv: [1.0, 0.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 0, 1],
+                s1_idx: 3,
+                s2_idx: 7,
+                c_idx: 6,
+                uv: [0.0, 0.0],
+            },
+        ],
+    },
+    // 2: South (+Z): u = +X, v = +Y
+    FacePlaneBasis {
+        u_axis: [1, 0, 0],
+        v_axis: [0, 1, 0],
+        corners: [
+            FaceCornerSpec {
+                selector: [0, 0, 1],
+                s1_idx: 3,
+                s2_idx: 1,
+                c_idx: 0,
+                uv: [0.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 0, 1],
+                s1_idx: 5,
+                s2_idx: 1,
+                c_idx: 2,
+                uv: [1.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 1, 1],
+                s1_idx: 5,
+                s2_idx: 7,
+                c_idx: 8,
+                uv: [1.0, 0.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 1, 1],
+                s1_idx: 3,
+                s2_idx: 7,
+                c_idx: 6,
+                uv: [0.0, 0.0],
+            },
+        ],
+    },
+    // 3: North (-Z): u = +X, v = +Y
+    FacePlaneBasis {
+        u_axis: [1, 0, 0],
+        v_axis: [0, 1, 0],
+        corners: [
+            FaceCornerSpec {
+                selector: [1, 0, 0],
+                s1_idx: 5,
+                s2_idx: 1,
+                c_idx: 2,
+                uv: [0.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 0, 0],
+                s1_idx: 3,
+                s2_idx: 1,
+                c_idx: 0,
+                uv: [1.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 1, 0],
+                s1_idx: 3,
+                s2_idx: 7,
+                c_idx: 6,
+                uv: [1.0, 0.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 1, 0],
+                s1_idx: 5,
+                s2_idx: 7,
+                c_idx: 8,
+                uv: [0.0, 0.0],
+            },
+        ],
+    },
+    // 4: East (+X): u = +Z, v = +Y
+    FacePlaneBasis {
+        u_axis: [0, 0, 1],
+        v_axis: [0, 1, 0],
+        corners: [
+            FaceCornerSpec {
+                selector: [1, 0, 1],
+                s1_idx: 5,
+                s2_idx: 1,
+                c_idx: 2,
+                uv: [0.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 0, 0],
+                s1_idx: 3,
+                s2_idx: 1,
+                c_idx: 0,
+                uv: [1.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 1, 0],
+                s1_idx: 3,
+                s2_idx: 7,
+                c_idx: 6,
+                uv: [1.0, 0.0],
+            },
+            FaceCornerSpec {
+                selector: [1, 1, 1],
+                s1_idx: 5,
+                s2_idx: 7,
+                c_idx: 8,
+                uv: [0.0, 0.0],
+            },
+        ],
+    },
+    // 5: West (-X): u = +Z, v = +Y
+    FacePlaneBasis {
+        u_axis: [0, 0, 1],
+        v_axis: [0, 1, 0],
+        corners: [
+            FaceCornerSpec {
+                selector: [0, 0, 0],
+                s1_idx: 3,
+                s2_idx: 1,
+                c_idx: 0,
+                uv: [0.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 0, 1],
+                s1_idx: 5,
+                s2_idx: 1,
+                c_idx: 2,
+                uv: [1.0, 1.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 1, 1],
+                s1_idx: 5,
+                s2_idx: 7,
+                c_idx: 8,
+                uv: [1.0, 0.0],
+            },
+            FaceCornerSpec {
+                selector: [0, 1, 0],
+                s1_idx: 3,
+                s2_idx: 7,
+                c_idx: 6,
+                uv: [0.0, 0.0],
+            },
+        ],
+    },
 ];
 
 /// Returns `true` if the face `dir` of `extents` sits flush on the `[0, 1]^3` cell boundary.
@@ -260,16 +323,15 @@ fn is_face_flush(extents: BoxExtents, dir: Direction) -> bool {
     }
 }
 
-/// Returns `true` if `cell_id` occludes the face facing toward `face_dir`.
+/// Returns `true` if `cell_id` occludes the given `occ_mask` bit.
 #[inline]
-fn is_ao_occluder(registry: &Registry, cell_id: BlockStateId, face_dir: Direction) -> bool {
+fn is_ao_occluder_mask(registry: &Registry, cell_id: BlockStateId, occ_mask: u8) -> bool {
     if cell_id.is_air() {
         return false;
     }
-    let Some(def) = registry.get(cell_id) else {
-        return false;
-    };
-    def.occludes_face(face_dir.opposite().face_mask())
+    registry
+        .get(cell_id)
+        .is_some_and(|def| def.occludes_face(occ_mask))
 }
 
 /// Determines whether a face in `dir` should be emitted (returns `false` when culled).
@@ -280,11 +342,9 @@ fn should_emit_face(
     extents: BoxExtents,
     neighbor_id: BlockStateId,
     neighbor_def: Option<&BlockDef>,
+    n_occ: bool,
     dir: Direction,
 ) -> bool {
-    let entry_mask = dir.opposite().face_mask();
-    let n_occ = neighbor_def.is_some_and(|nd| nd.occludes_face(entry_mask));
-
     if def.render_layer == RenderLayer::Fluid {
         if neighbor_id == block_id {
             return false;
@@ -306,14 +366,32 @@ fn should_emit_face(
             Direction::Up => true,
             Direction::Down => !n_occ,
             Direction::South | Direction::North | Direction::East | Direction::West => {
-                !n_occ && neighbor_def.is_none_or(|nd| nd.shape != BlockShape::SlabBottom)
+                if n_occ {
+                    return false;
+                }
+                match neighbor_def {
+                    Some(nd) if nd.shape == BlockShape::SlabBottom => {
+                        nd.render_layer != RenderLayer::Opaque
+                            && (def.render_layer == RenderLayer::Opaque || neighbor_id != block_id)
+                    }
+                    _ => true,
+                }
             }
         },
         BlockShape::SlabTop => match dir {
             Direction::Down => true,
             Direction::Up => !n_occ,
             Direction::South | Direction::North | Direction::East | Direction::West => {
-                !n_occ && neighbor_def.is_none_or(|nd| nd.shape != BlockShape::SlabTop)
+                if n_occ {
+                    return false;
+                }
+                match neighbor_def {
+                    Some(nd) if nd.shape == BlockShape::SlabTop => {
+                        nd.render_layer != RenderLayer::Opaque
+                            && (def.render_layer == RenderLayer::Opaque || neighbor_id != block_id)
+                    }
+                    _ => true,
+                }
             }
         },
         BlockShape::NonFull => {
@@ -326,85 +404,125 @@ fn should_emit_face(
     }
 }
 
-/// Samples `(ao, sky_light_u8, block_light_u8)` for one corner of a face.
-///
-/// When `include_base_always` is `true` (used for a slab's recessed `y = 0.5` face whose
-/// sampling base is the slab's own open half), `base` is always included in the smooth
-/// light average without testing `base` itself as an occluder.
-#[inline]
-fn sample_vertex_ao_and_light(
-    snapshot: &SectionSnapshot,
-    registry: &Registry,
-    base: [i32; 3],
-    t1: [i32; 3],
-    t2: [i32; 3],
-    face_dir: Direction,
-    include_base_always: bool,
-) -> (u8, u8, u8) {
-    let bx = base[0];
-    let by = base[1];
-    let bz = base[2];
+/// Cached 3×3 sample in a face's AO/smooth-light plane (sampled once per emitted face).
+struct PlaneSample {
+    occ: [bool; 9],
+    sky: [u8; 9],
+    blk: [u8; 9],
+}
 
-    let s1x = bx + t1[0];
-    let s1y = by + t1[1];
-    let s1z = bz + t1[2];
+impl PlaneSample {
+    /// Unrolled 3×3 plane sampler: fetches center + 4 edges + 4 corners (skipping corner
+    /// light reads whenever blocked by both adjacent edges).
+    #[inline]
+    fn sample(
+        snapshot: &SectionSnapshot,
+        registry: &Registry,
+        base: [i32; 3],
+        basis: &FacePlaneBasis,
+        occ_mask: u8,
+        base_occ: bool,
+    ) -> Self {
+        let mut occ = [false; 9];
+        let mut sky = [0u8; 9];
+        let mut blk = [0u8; 9];
 
-    let s2x = bx + t2[0];
-    let s2y = by + t2[1];
-    let s2z = bz + t2[2];
+        let [bx, by, bz] = base;
+        let [ux, uy, uz] = basis.u_axis;
+        let [vx, vy, vz] = basis.v_axis;
 
-    let cx = bx + t1[0] + t2[0];
-    let cy = by + t1[1] + t2[1];
-    let cz = bz + t1[2] + t2[2];
+        occ[4] = base_occ;
+        sky[4] = snapshot.get_sky_light(bx, by, bz);
+        blk[4] = snapshot.get_block_light(bx, by, bz);
 
-    let s1_occ = is_ao_occluder(registry, snapshot.get_block(s1x, s1y, s1z), face_dir);
-    let s2_occ = is_ao_occluder(registry, snapshot.get_block(s2x, s2y, s2z), face_dir);
-    let c_occ = is_ao_occluder(registry, snapshot.get_block(cx, cy, cz), face_dir);
+        let sample_one = |x: i32, y: i32, z: i32| -> (bool, u8, u8) {
+            let is_occ = is_ao_occluder_mask(registry, snapshot.get_block(x, y, z), occ_mask);
+            if is_occ {
+                (true, 0, 0)
+            } else {
+                (
+                    false,
+                    snapshot.get_sky_light(x, y, z),
+                    snapshot.get_block_light(x, y, z),
+                )
+            }
+        };
 
-    let ao: u8 = if s1_occ && s2_occ {
-        0
-    } else {
-        3 - (u8::from(s1_occ) + u8::from(s2_occ) + u8::from(c_occ))
-    };
+        (occ[1], sky[1], blk[1]) = sample_one(bx - vx, by - vy, bz - vz);
+        (occ[3], sky[3], blk[3]) = sample_one(bx - ux, by - uy, bz - uz);
+        (occ[5], sky[5], blk[5]) = sample_one(bx + ux, by + uy, bz + uz);
+        (occ[7], sky[7], blk[7]) = sample_one(bx + vx, by + vy, bz + vz);
 
-    let mut sky_sum: u16 = 0;
-    let mut blk_sum: u16 = 0;
-    let mut count: u8 = 0;
+        if !(occ[3] && occ[1]) {
+            (occ[0], sky[0], blk[0]) = sample_one(bx - ux - vx, by - uy - vy, bz - uz - vz);
+        }
+        if !(occ[5] && occ[1]) {
+            (occ[2], sky[2], blk[2]) = sample_one(bx + ux - vx, by + uy - vy, bz + uz - vz);
+        }
+        if !(occ[3] && occ[7]) {
+            (occ[6], sky[6], blk[6]) = sample_one(bx - ux + vx, by - uy + vy, bz - uz + vz);
+        }
+        if !(occ[5] && occ[7]) {
+            (occ[8], sky[8], blk[8]) = sample_one(bx + ux + vx, by + uy + vy, bz + uz + vz);
+        }
 
-    let base_occ =
-        !include_base_always && is_ao_occluder(registry, snapshot.get_block(bx, by, bz), face_dir);
-    if !base_occ {
-        sky_sum += u16::from(snapshot.get_sky_light(bx, by, bz));
-        blk_sum += u16::from(snapshot.get_block_light(bx, by, bz));
-        count += 1;
-    }
-    if !s1_occ {
-        sky_sum += u16::from(snapshot.get_sky_light(s1x, s1y, s1z));
-        blk_sum += u16::from(snapshot.get_block_light(s1x, s1y, s1z));
-        count += 1;
-    }
-    if !s2_occ {
-        sky_sum += u16::from(snapshot.get_sky_light(s2x, s2y, s2z));
-        blk_sum += u16::from(snapshot.get_block_light(s2x, s2y, s2z));
-        count += 1;
-    }
-    if (!s1_occ || !s2_occ) && !c_occ {
-        sky_sum += u16::from(snapshot.get_sky_light(cx, cy, cz));
-        blk_sum += u16::from(snapshot.get_block_light(cx, cy, cz));
-        count += 1;
+        Self { occ, sky, blk }
     }
 
-    if count == 0 {
-        sky_sum = u16::from(snapshot.get_sky_light(bx, by, bz));
-        blk_sum = u16::from(snapshot.get_block_light(bx, by, bz));
-        count = 1;
-    }
+    /// Evaluates `(ao, sky_light_u8, block_light_u8)` for one corner from the cached 3×3 plane.
+    #[inline]
+    fn corner_ao_and_light(&self, spec: &FaceCornerSpec) -> (u8, u8, u8) {
+        let s1 = spec.s1_idx;
+        let s2 = spec.s2_idx;
+        let c = spec.c_idx;
 
-    (
-        ao,
-        smooth_light_u8(sky_sum, count),
-        smooth_light_u8(blk_sum, count),
-    )
+        let s1_occ = self.occ[s1];
+        let s2_occ = self.occ[s2];
+        let c_occ = self.occ[c];
+
+        let ao: u8 = if s1_occ && s2_occ {
+            0
+        } else {
+            3 - (u8::from(s1_occ) + u8::from(s2_occ) + u8::from(c_occ))
+        };
+
+        let mut sky_sum: u16 = 0;
+        let mut blk_sum: u16 = 0;
+        let mut count: u8 = 0;
+
+        if !self.occ[4] {
+            sky_sum += u16::from(self.sky[4]);
+            blk_sum += u16::from(self.blk[4]);
+            count += 1;
+        }
+        if !s1_occ {
+            sky_sum += u16::from(self.sky[s1]);
+            blk_sum += u16::from(self.blk[s1]);
+            count += 1;
+        }
+        if !s2_occ {
+            sky_sum += u16::from(self.sky[s2]);
+            blk_sum += u16::from(self.blk[s2]);
+            count += 1;
+        }
+        if (!s1_occ || !s2_occ) && !c_occ {
+            sky_sum += u16::from(self.sky[c]);
+            blk_sum += u16::from(self.blk[c]);
+            count += 1;
+        }
+
+        if count == 0 {
+            sky_sum = u16::from(self.sky[4]);
+            blk_sum = u16::from(self.blk[4]);
+            count = 1;
+        }
+
+        (
+            ao,
+            smooth_light_u8(sky_sum, count),
+            smooth_light_u8(blk_sum, count),
+        )
+    }
 }
 
 /// Computes cropped side UVs for slabs and fluids while keeping top/bottom UVs full `[0, 1]`.
@@ -413,7 +531,6 @@ fn adjust_uv(base_uv: [f32; 2], extents: BoxExtents, dir: Direction) -> [f32; 2]
     match dir {
         Direction::Up | Direction::Down => base_uv,
         Direction::South | Direction::North | Direction::East | Direction::West => {
-            // base_uv[1] == 0.0 is the top edge (max_y), 1.0 is the bottom edge (min_y).
             let v = if base_uv[1] == 0.0 {
                 1.0 - extents.max[1]
             } else {
@@ -435,6 +552,7 @@ pub struct Mesher {
 
 impl Mesher {
     /// Creates a new [`Mesher`] with empty output buffers.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             output: SectionMesh::default(),
@@ -443,6 +561,7 @@ impl Mesher {
 
     /// Creates a new [`Mesher`] with pre-allocated per-layer quad capacities
     /// in order `[Opaque, Cutout, Translucent, Fluid]`.
+    #[must_use]
     pub fn with_capacity(quads_per_layer: [usize; 4]) -> Self {
         Self {
             output: SectionMesh::with_capacities(quads_per_layer),
@@ -450,6 +569,7 @@ impl Mesher {
     }
 
     /// Returns the most recently generated [`SectionMesh`].
+    #[must_use]
     pub fn last_mesh(&self) -> &SectionMesh {
         &self.output
     }
@@ -459,211 +579,314 @@ impl Mesher {
         self.output.shrink_to_fit();
     }
 
-    /// Meshes one 16×16×16 [`SectionSnapshot`] into per-layer culled quads with per-vertex
-    /// ambient occlusion and smooth sky/block lighting.
+    /// Meshes one 16×16×16 [`SectionSnapshot`] into `self`'s reusable internal buffer.
     ///
     /// Iteration order is strictly deterministic: YZX (`ly in 0..16`, `lz in 0..16`,
     /// `lx in 0..16`), then [`Direction::ALL`], then fixed CCW corner order `0..4`.
-    #[allow(clippy::too_many_lines)] // one cohesive section-meshing pass
     pub fn mesh_section(
         &mut self,
         snapshot: &SectionSnapshot,
         registry: &Registry,
     ) -> &SectionMesh {
-        self.output.clear();
-        self.output.pos = snapshot.pos();
-
-        let mut faces_culled: u32 = 0;
-        let mut non_air_blocks: u16 = 0;
-
-        for ly in 0..16_i32 {
-            for lz in 0..16_i32 {
-                for lx in 0..16_i32 {
-                    let block_id = snapshot.get_block(lx, ly, lz);
-                    if block_id.is_air() {
-                        continue;
-                    }
-                    let Some(def) = registry.get(block_id) else {
-                        continue;
-                    };
-                    if def.shape == BlockShape::Empty && def.render_layer != RenderLayer::Fluid {
-                        continue;
-                    }
-                    non_air_blocks += 1;
-
-                    let extents = if def.render_layer == RenderLayer::Fluid {
-                        let above_same = snapshot.get_block(lx, ly + 1, lz) == block_id;
-                        let top_y = if above_same {
-                            1.0
-                        } else {
-                            FLUID_SURFACE_HEIGHT
-                        };
-                        BoxExtents {
-                            min: [0.0, 0.0, 0.0],
-                            max: [1.0, top_y, 1.0],
-                        }
-                    } else {
-                        match def.shape {
-                            BlockShape::FullCube => FULL_CUBE_EXTENTS,
-                            BlockShape::SlabBottom => SLAB_BOTTOM_EXTENTS,
-                            BlockShape::SlabTop => SLAB_TOP_EXTENTS,
-                            BlockShape::NonFull => non_full_extents(block_id),
-                            BlockShape::Empty => continue,
-                        }
-                    };
-
-                    let is_non_full_prop =
-                        def.render_layer != RenderLayer::Fluid && def.shape == BlockShape::NonFull;
-                    let emissive = def.emission > 0;
-                    let layer = def.render_layer;
-
-                    for dir in Direction::ALL {
-                        let (dx, dy, dz) = dir.offset();
-                        let nx = lx + dx;
-                        let ny = ly + dy;
-                        let nz = lz + dz;
-                        let neighbor_id = snapshot.get_block(nx, ny, nz);
-                        let neighbor_def = registry.get(neighbor_id);
-
-                        if !should_emit_face(block_id, def, extents, neighbor_id, neighbor_def, dir)
-                        {
-                            faces_culled += 1;
-                            continue;
-                        }
-
-                        let tile_id = tile_for_face(block_id, dir);
-                        let flags = pack_flags(tint_for_face(block_id, dir), emissive);
-                        let face_idx = dir.index();
-                        let corners = &FACE_CORNERS[face_idx];
-
-                        let is_recessed_slab = (def.shape == BlockShape::SlabBottom
-                            && dir == Direction::Up)
-                            || (def.shape == BlockShape::SlabTop && dir == Direction::Down);
-                        let is_inset_prop_face = is_non_full_prop && !is_face_flush(extents, dir);
-
-                        let layer_mesh = self.output.layer_mut(layer);
-                        let base_vertex = layer_mesh.vertices.len() as u32;
-                        let mut aos = [3u8; 4];
-
-                        for (ci, spec) in corners.iter().enumerate() {
-                            let px = lx as f32
-                                + if spec.selector[0] == 0 {
-                                    extents.min[0]
-                                } else {
-                                    extents.max[0]
-                                };
-                            let py = ly as f32
-                                + if spec.selector[1] == 0 {
-                                    extents.min[1]
-                                } else {
-                                    extents.max[1]
-                                };
-                            let pz = lz as f32
-                                + if spec.selector[2] == 0 {
-                                    extents.min[2]
-                                } else {
-                                    extents.max[2]
-                                };
-
-                            let (ao, sky_light, block_light) = if is_inset_prop_face {
-                                (
-                                    3u8,
-                                    light_to_u8(snapshot.get_sky_light(lx, ly, lz)),
-                                    light_to_u8(snapshot.get_block_light(lx, ly, lz)),
-                                )
-                            } else if is_recessed_slab {
-                                sample_vertex_ao_and_light(
-                                    snapshot,
-                                    registry,
-                                    [lx, ly, lz],
-                                    spec.t1,
-                                    spec.t2,
-                                    dir,
-                                    true,
-                                )
-                            } else {
-                                sample_vertex_ao_and_light(
-                                    snapshot,
-                                    registry,
-                                    [nx, ny, nz],
-                                    spec.t1,
-                                    spec.t2,
-                                    dir,
-                                    false,
-                                )
-                            };
-
-                            aos[ci] = ao;
-                            let uv = if is_non_full_prop {
-                                spec.uv
-                            } else {
-                                adjust_uv(spec.uv, extents, dir)
-                            };
-
-                            layer_mesh.vertices.push(Vertex {
-                                position: [px, py, pz],
-                                uv,
-                                tile_id,
-                                face_dir: face_idx as u8,
-                                flags,
-                                ao,
-                                sky_light,
-                                block_light,
-                                _pad: 0,
-                            });
-                        }
-
-                        // Quad diagonal flip rule: compare opposite-corner AO sums.
-                        // Flip to diagonal 1-3 iff a0 + a2 < a1 + a3; ties keep default 0-2.
-                        if u16::from(aos[0]) + u16::from(aos[2])
-                            < u16::from(aos[1]) + u16::from(aos[3])
-                        {
-                            layer_mesh.indices.extend_from_slice(&[
-                                base_vertex + 1,
-                                base_vertex + 2,
-                                base_vertex + 3,
-                                base_vertex + 1,
-                                base_vertex + 3,
-                                base_vertex,
-                            ]);
-                        } else {
-                            layer_mesh.indices.extend_from_slice(&[
-                                base_vertex,
-                                base_vertex + 1,
-                                base_vertex + 2,
-                                base_vertex,
-                                base_vertex + 2,
-                                base_vertex + 3,
-                            ]);
-                        }
-                    }
-                }
-            }
-        }
-
-        let opaque = LayerStats::from_layer(&self.output.opaque);
-        let cutout = LayerStats::from_layer(&self.output.cutout);
-        let translucent = LayerStats::from_layer(&self.output.translucent);
-        let fluid = LayerStats::from_layer(&self.output.fluid);
-
-        let total_quads = opaque.quads + cutout.quads + translucent.quads + fluid.quads;
-        let total_vertices =
-            opaque.vertices + cutout.vertices + translucent.vertices + fluid.vertices;
-        let total_indices = opaque.indices + cutout.indices + translucent.indices + fluid.indices;
-
-        self.output.stats = MeshStats {
-            opaque,
-            cutout,
-            translucent,
-            fluid,
-            total_quads,
-            total_vertices,
-            total_indices,
-            faces_culled,
-            non_air_blocks,
-            is_empty: total_quads == 0,
-        };
-
+        mesh_section_impl(snapshot, registry, &mut self.output);
         &self.output
     }
+
+    /// Meshes one 16×16×16 [`SectionSnapshot`] directly into a caller-owned [`SectionMesh`],
+    /// clearing and reusing its existing heap allocations.
+    ///
+    /// Designed for worker-thread chunk streaming and remesh-on-edit pools that transfer
+    /// owned [`SectionMesh`] buffers to `zc-render` without cloning.
+    pub fn mesh_section_into(
+        &mut self,
+        snapshot: &SectionSnapshot,
+        registry: &Registry,
+        out: &mut SectionMesh,
+    ) {
+        mesh_section_impl(snapshot, registry, out);
+    }
+}
+
+#[allow(clippy::too_many_lines)] // one cohesive section-meshing pass
+fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut SectionMesh) {
+    out.clear();
+    out.pos = snapshot.pos();
+
+    let mut faces_culled: u32 = 0;
+    let mut non_air_blocks: u16 = 0;
+
+    // 1-entry MRU cache for consecutive identical blocks along X in YZX order.
+    let mut cached_id = BlockStateId::AIR;
+    let mut cached_def: Option<&BlockDef> = None;
+
+    for ly in 0..16_i32 {
+        let origin_y = ly as f32;
+        for lz in 0..16_i32 {
+            let origin_z = lz as f32;
+            // Sliding X scanline: reuse west/cur/east across consecutive lx cells.
+            let mut west_id = snapshot.get_block(-1, ly, lz);
+            let mut block_id = snapshot.get_block(0, ly, lz);
+
+            for lx in 0..16_i32 {
+                let east_id = snapshot.get_block(lx + 1, ly, lz);
+
+                if block_id.is_air() {
+                    west_id = block_id;
+                    block_id = east_id;
+                    continue;
+                }
+
+                let def = if block_id == cached_id {
+                    cached_def
+                } else {
+                    cached_id = block_id;
+                    cached_def = registry.get(block_id);
+                    cached_def
+                };
+                let Some(def) = def else {
+                    west_id = block_id;
+                    block_id = east_id;
+                    continue;
+                };
+
+                let is_fluid = def.render_layer == RenderLayer::Fluid;
+                if def.shape == BlockShape::Empty && !is_fluid {
+                    west_id = block_id;
+                    block_id = east_id;
+                    continue;
+                }
+                non_air_blocks += 1;
+
+                let up_id = snapshot.get_block(lx, ly + 1, lz);
+                let extents = if is_fluid {
+                    let top_y = if up_id == block_id {
+                        1.0
+                    } else {
+                        FLUID_SURFACE_HEIGHT
+                    };
+                    BoxExtents {
+                        min: [0.0, 0.0, 0.0],
+                        max: [1.0, top_y, 1.0],
+                    }
+                } else {
+                    match def.shape {
+                        BlockShape::FullCube => FULL_CUBE_EXTENTS,
+                        BlockShape::SlabBottom => SLAB_BOTTOM_EXTENTS,
+                        BlockShape::SlabTop => SLAB_TOP_EXTENTS,
+                        BlockShape::NonFull => non_full_extents(block_id),
+                        BlockShape::Empty => {
+                            west_id = block_id;
+                            block_id = east_id;
+                            continue;
+                        }
+                    }
+                };
+
+                let is_non_full_prop = !is_fluid && def.shape == BlockShape::NonFull;
+                let emissive = def.emission > 0;
+                let layer = def.render_layer;
+                let self_culls_same = is_fluid
+                    || (def.shape == BlockShape::FullCube
+                        && (layer != RenderLayer::Opaque || def.face_occlusion == face_mask::ALL));
+
+                let down_id = snapshot.get_block(lx, ly - 1, lz);
+                let south_id = snapshot.get_block(lx, ly, lz + 1);
+                let north_id = snapshot.get_block(lx, ly, lz - 1);
+
+                // Fast path for completely buried identical blocks (dominant case in terrain).
+                if self_culls_same
+                    && up_id == block_id
+                    && down_id == block_id
+                    && south_id == block_id
+                    && north_id == block_id
+                    && east_id == block_id
+                    && west_id == block_id
+                {
+                    faces_culled += 6;
+                    west_id = block_id;
+                    block_id = east_id;
+                    continue;
+                }
+
+                let neighbors = [up_id, down_id, south_id, north_id, east_id, west_id];
+
+                let origin_x = lx as f32;
+
+                for (face_idx, dir) in Direction::ALL.into_iter().enumerate() {
+                    let neighbor_id = neighbors[face_idx];
+
+                    if neighbor_id == block_id && self_culls_same {
+                        faces_culled += 1;
+                        continue;
+                    }
+
+                    let (neighbor_def, n_occ) = if neighbor_id.is_air() {
+                        (None, false)
+                    } else {
+                        let nd = registry.get(neighbor_id);
+                        let entry_mask = dir.opposite().face_mask();
+                        let occ = nd.is_some_and(|d| d.occludes_face(entry_mask));
+                        (nd, occ)
+                    };
+
+                    if !should_emit_face(
+                        block_id,
+                        def,
+                        extents,
+                        neighbor_id,
+                        neighbor_def,
+                        n_occ,
+                        dir,
+                    ) {
+                        faces_culled += 1;
+                        continue;
+                    }
+
+                    let (dx, dy, dz) = dir.offset();
+                    let nx = lx + dx;
+                    let ny = ly + dy;
+                    let nz = lz + dz;
+
+                    let tile_id = tile_for_face(block_id, dir);
+                    let flags = pack_flags(tint_for_face(block_id, dir), emissive);
+                    let face_dir_u8 = u8::try_from(face_idx).unwrap_or(0);
+                    let basis = &FACE_PLANES[face_idx];
+
+                    let is_recessed_slab = (def.shape == BlockShape::SlabBottom
+                        && dir == Direction::Up)
+                        || (def.shape == BlockShape::SlabTop && dir == Direction::Down);
+                    let is_recessed_fluid_top = is_fluid && dir == Direction::Up && n_occ;
+                    let is_inset_prop_face = is_non_full_prop && !is_face_flush(extents, dir);
+
+                    let plane = if is_inset_prop_face {
+                        None
+                    } else if is_recessed_slab || is_recessed_fluid_top {
+                        Some(PlaneSample::sample(
+                            snapshot,
+                            registry,
+                            [lx, ly, lz],
+                            basis,
+                            dir.face_mask(),
+                            false,
+                        ))
+                    } else {
+                        Some(PlaneSample::sample(
+                            snapshot,
+                            registry,
+                            [nx, ny, nz],
+                            basis,
+                            dir.opposite().face_mask(),
+                            n_occ,
+                        ))
+                    };
+
+                    let inset_sky = if is_inset_prop_face {
+                        light_to_u8(snapshot.get_sky_light(lx, ly, lz))
+                    } else {
+                        0
+                    };
+                    let inset_blk = if is_inset_prop_face {
+                        light_to_u8(snapshot.get_block_light(lx, ly, lz))
+                    } else {
+                        0
+                    };
+
+                    let layer_mesh = out.layer_mut(layer);
+                    let base_vertex = u32::try_from(layer_mesh.vertices.len()).unwrap_or(u32::MAX);
+                    layer_mesh.vertices.reserve(4);
+                    let mut aos = [3u8; 4];
+
+                    for (ci, spec) in basis.corners.iter().enumerate() {
+                        let px = origin_x
+                            + if spec.selector[0] == 0 {
+                                extents.min[0]
+                            } else {
+                                extents.max[0]
+                            };
+                        let py = origin_y
+                            + if spec.selector[1] == 0 {
+                                extents.min[1]
+                            } else {
+                                extents.max[1]
+                            };
+                        let pz = origin_z
+                            + if spec.selector[2] == 0 {
+                                extents.min[2]
+                            } else {
+                                extents.max[2]
+                            };
+
+                        let (ao, sky_light, block_light) = match &plane {
+                            Some(p) => p.corner_ao_and_light(spec),
+                            None => (3u8, inset_sky, inset_blk),
+                        };
+                        aos[ci] = ao;
+
+                        let uv = if is_non_full_prop {
+                            spec.uv
+                        } else {
+                            adjust_uv(spec.uv, extents, dir)
+                        };
+
+                        layer_mesh.vertices.push(Vertex {
+                            position: [px, py, pz],
+                            uv,
+                            tile_id,
+                            face_dir: face_dir_u8,
+                            flags,
+                            ao,
+                            sky_light,
+                            block_light,
+                            _pad: 0,
+                        });
+                    }
+
+                    if aos[0] + aos[2] < aos[1] + aos[3] {
+                        layer_mesh.indices.extend_from_slice(&[
+                            base_vertex + 1,
+                            base_vertex + 2,
+                            base_vertex + 3,
+                            base_vertex + 1,
+                            base_vertex + 3,
+                            base_vertex,
+                        ]);
+                    } else {
+                        layer_mesh.indices.extend_from_slice(&[
+                            base_vertex,
+                            base_vertex + 1,
+                            base_vertex + 2,
+                            base_vertex,
+                            base_vertex + 2,
+                            base_vertex + 3,
+                        ]);
+                    }
+                }
+
+                west_id = block_id;
+                block_id = east_id;
+            }
+        }
+    }
+
+    let opaque = LayerStats::from_layer(&out.opaque);
+    let cutout = LayerStats::from_layer(&out.cutout);
+    let translucent = LayerStats::from_layer(&out.translucent);
+    let fluid = LayerStats::from_layer(&out.fluid);
+
+    let total_quads = opaque.quads + cutout.quads + translucent.quads + fluid.quads;
+    let total_vertices = opaque.vertices + cutout.vertices + translucent.vertices + fluid.vertices;
+    let total_indices = opaque.indices + cutout.indices + translucent.indices + fluid.indices;
+
+    out.stats = MeshStats {
+        opaque,
+        cutout,
+        translucent,
+        fluid,
+        total_quads,
+        total_vertices,
+        total_indices,
+        faces_culled,
+        non_air_blocks,
+        is_empty: total_quads == 0,
+    };
 }

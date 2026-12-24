@@ -7,7 +7,7 @@
 - Per-face texture tile ID assignment (`tiles::*`, `tile_for_face`) and tint-channel tagging (`TintChannel`, `tint_for_face`) for all 25 builtin block states.
 - Face culling across `Opaque`, `Cutout`, `Translucent`, and `Fluid` layers plus sub-block geometry (`SlabBottom`, `SlabTop`, fluid `14/16` surface, `torch`, `lantern`).
 - Per-vertex ambient occlusion (`0..=3`), smooth sky/block lighting (`0..=255`), and quad diagonal flipping.
-- Reusable output buffer management (`Mesher`, `SectionMesh`, `LayerMesh`, `MeshStats`) and deterministic byte hashing (`SectionMesh::mesh_hash`).
+- Reusable output buffer management (`Mesher`, `SectionMesh`, `LayerMesh`, `MeshStats`), caller-owned buffer meshing (`Mesher::mesh_section_into`), and deterministic byte hashing (`SectionMesh::mesh_hash`).
 
 `zc-meshing` deliberately does **not** own:
 - `wgpu` device, pipelines, GPU buffers, texture atlases, shaders, or sky/post-processing (`zc-render`).
@@ -18,14 +18,14 @@
 ## 2. Dependencies
 
 - Internal runtime crate dependencies:
-  - `zc-registry` — `BlockStateId`, `BlockDef`, `BlockShape`, `RenderLayer`, `Registry`, `builtin::*`.
+  - `zc-registry` — `BlockStateId`, `BlockDef`, `BlockShape`, `RenderLayer`, `Registry`, `face_mask`, `builtin::*`.
   - `zc-world` — `SectionSnapshot`, `SectionPos`, `Direction`.
 - Internal dev-dependencies (tests and benchmark example only):
-  - `zc-lighting` — `LightEngine` (Fixture 10 smooth-light gradient, Fixture 13, `bench_meshing`).
+  - `zc-lighting` — `LightEngine` (Fixture 10 smooth-light gradient, Fixture 13, regression C3, `bench_meshing`).
   - `zc-terrain` — `TerrainGenerator`, `TerrainConfig` (Fixture 13, `bench_meshing`).
 - External crate dependencies: **none** (`std` only, including tests and examples).
 - Platform portability: compiles on native targets and `wasm32`; no GPU, window, DOM, filesystem, thread, or OS APIs.
-- Safety & lints: `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]`.
+- Safety & lints: `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]`, clean under `cargo clippy --all-targets -- -D warnings -W clippy::pedantic`.
 
 ## 3. Concepts and Invariants
 
@@ -36,7 +36,7 @@
 - Tile-local UVs are `[0.0, 1.0]` with `v = 0.0` at the top edge of the face and `v = 1.0` at the bottom edge.
 
 ### Deterministic Iteration Order
-`Mesher::mesh_section` iterates strictly in:
+`Mesher::mesh_section` and `Mesher::mesh_section_into` iterate strictly in:
 1. YZX cell order: `ly in 0..16`, then `lz in 0..16`, then `lx in 0..16`.
 2. Canonical face order: `zc_world::Direction::ALL` (`Up, Down, South, North, East, West`).
 3. Fixed CCW corner order `c0, c1, c2, c3` (bottom-left, bottom-right, top-right, top-left).
@@ -52,8 +52,8 @@ Let `entry_mask = dir.opposite().face_mask()` and `n_occ = neighbor_def.occludes
 | Cutout (`zc:oak_leaves`) | `Cutout` | `!n_occ && neighbor_id != block_id` (leaf-to-leaf internal faces culled; leaf-to-air/glass/water faces emit) |
 | Translucent (`zc:glass`) | `Translucent` | `!n_occ && neighbor_id != block_id` (glass-to-glass culled; opaque toward glass still emits) |
 | Fluid (`zc:water`, `zc:lava`) | `Fluid` | `Up`: `neighbor_id != block_id`; `Down`/sides: `neighbor_id != block_id && !n_occ` |
-| `zc:oak_slab_bottom` | `Opaque` | `Up`: always (recessed at `y = 0.5`); `Down`: `!n_occ`; sides: `!n_occ && neighbor_shape != SlabBottom` |
-| `zc:oak_slab_top` | `Opaque` | `Down`: always (recessed at `y = 0.5`); `Up`: `!n_occ`; sides: `!n_occ && neighbor_shape != SlabTop` |
+| `SlabBottom` (`zc:oak_slab_bottom`) | `Opaque` (or custom) | `Up`: always (recessed at `y = 0.5`); `Down`: `!n_occ`; sides: `!n_occ` and not culled by a matching `Opaque` `SlabBottom` (or identical `neighbor_id` for non-opaque slabs) |
+| `SlabTop` (`zc:oak_slab_top`) | `Opaque` (or custom) | `Down`: always (recessed at `y = 0.5`); `Up`: `!n_occ`; sides: `!n_occ` and not culled by a matching `Opaque` `SlabTop` (or identical `neighbor_id` for non-opaque slabs) |
 | `zc:torch`, `zc:lantern`, custom `NonFull` | registry `render_layer` (`Cutout` for torch/lantern) | Face is inset (not flush with `[0, 1]^3`), OR `!n_occ` |
 
 ### Sub-Block Geometry Extents (Block-Local `[0, 1]^3`)
@@ -65,18 +65,20 @@ Let `entry_mask = dir.opposite().face_mask()` and `n_occ = neighbor_def.occludes
 - **Unknown `NonFull` fallback:** `[4/16, 12/16]^3` (no flush faces).
 
 ### Ambient Occlusion, Smooth Light & Quad Diagonal Flip
-- **Occluder predicate:** A sampled cell occludes a face with outward direction `dir` iff `cell_def.occludes_face(dir.opposite().face_mask())`. Full opaque cubes occlude on all 6 directions; `SlabBottom` occludes upward faces below it (`NEG_Y`); `SlabTop` occludes downward faces above it (`POS_Y`); leaves, glass, water, lava, air, torch, and lantern do not occlude.
-- **Per-vertex AO (`0..=3`):** In the sampling plane `F = (lx, ly, lz) + dir.offset()`, let `s1 = is_occluder(F + t1)`, `s2 = is_occluder(F + t2)`, `c = is_occluder(F + t1 + t2)`:
+- **Occluder predicate:**
+  - **Flush faces** (outer plane `F = (lx, ly, lz) + dir.offset()`): a sampled cell occludes iff `cell_def.occludes_face(dir.opposite().face_mask())`. Full opaque cubes occlude on all 6 directions; `SlabBottom` occludes upward faces below it (`NEG_Y`); `SlabTop` occludes downward faces above it (`POS_Y`); leaves, glass, water, lava, air, torch, and lantern do not occlude.
+  - **Recessed horizontal faces** (`SlabBottom` `Up`, `SlabTop` `Down`, and `Fluid` `Up` when the cell above is an occluder): sampled in `(lx, ly, lz)`'s own plane with the own cell always included in smooth lighting (`base_occ = false`) and in-plane neighbors tested against `dir.face_mask()` (the half being faced *into*, so coplanar `SlabBottom` floors and `SlabTop` ceilings do not self-occlude, while adjacent `FullCube` walls or opposite-half slabs still cast AO).
+- **Per-vertex AO (`0..=3`):** For each corner in the 3×3 sampling plane, let `s1`, `s2`, `c` be the two adjacent edge occluders and diagonal corner occluder:
   - `ao = if s1 && s2 { 0 } else { 3 - (s1 + s2 + c) }`.
 - **Smooth sky & block light (`0..=255`):**
-  - Sample `{F, F + t1, F + t2, F + t1 + t2}` independently for sky and block light. Exclude any occluding cell, and exclude `F + t1 + t2` whenever `s1 && s2` (blocks diagonal light leaks through solid L-corners).
-  - If all 4 cells occlude (`count == 0`), fall back to `F` (`count = 1`).
+  - Sample `{base, s1, s2, c}` independently for sky and block light. Exclude any occluding cell, and exclude `c` whenever `s1 && s2` (blocks diagonal light leaks through solid L-corners).
+  - If all 4 cells occlude (`count == 0`), fall back to `base` (`count = 1`).
   - Integer round-half-up: `((sum * 17) + (count / 2)) / count`. Because `15 * 17 == 255`, discrete light levels `0..=15` map exactly to `L * 17`, while quarter-level smooth averages remain distinct.
-  - **No emitter self-leakage:** Full cubes (including glowstone, lit lamp), fluids, glass, leaves, and flush slab/prop faces sample strictly from the outer plane `F`, never from `(lx, ly, lz)`. Recessed slab `y = 0.5` faces sample from `(lx, ly, lz)` (always including the slab's own open half); inset `NonFull` prop faces use `(ao = 3, light_to_u8(cell_sky), light_to_u8(cell_block))`.
+  - **No emitter self-leakage:** Full cubes (including glowstone, lit lamp), open-air fluids, glass, leaves, and flush slab/prop faces sample strictly from the outer plane `F`, never from `(lx, ly, lz)`. Inset `NonFull` prop faces use `(ao = 3, light_to_u8(cell_sky), light_to_u8(cell_block))`.
 - **Quad diagonal flip:** Compare opposite-corner AO sums:
   - If `a0 + a2 < a1 + a3`: emit triangles `(v1, v2, v3)` and `(v1, v3, v0)` (diagonal `1–3`).
   - Otherwise (`a0 + a2 >= a1 + a3`, deterministic tie rule): emit `(v0, v1, v2)` and `(v0, v2, v3)` (diagonal `0–2`).
-- **No greedy meshing:** Intentionally omitted in R3 so per-vertex AO, smooth lighting, and per-block tile variation remain exact; greedy merging is a later measured optimization if vertex counts demand it.
+- **No greedy meshing:** Intentionally omitted in R3 so per-vertex AO, smooth lighting, and per-block tile variation remain exact under the 2D tile-local UV contract.
 
 ### Tile-ID Assignment Table (All 25 Builtin Blocks)
 
@@ -129,12 +131,12 @@ pub const TORCH_EXTENTS: BoxExtents;
 pub const LANTERN_EXTENTS: BoxExtents;
 pub const FALLBACK_NON_FULL_EXTENTS: BoxExtents;
 
-pub const fn pack_flags(tint: TintChannel, emissive: bool) -> u8;
-pub const fn light_to_u8(level: u8) -> u8;
-pub const fn smooth_light_u8(sum: u16, count: u8) -> u8;
-pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16;
-pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel;
-pub const fn non_full_extents(id: BlockStateId) -> BoxExtents;
+#[must_use] pub const fn pack_flags(tint: TintChannel, emissive: bool) -> u8;
+#[must_use] pub const fn light_to_u8(level: u8) -> u8;
+#[must_use] pub const fn smooth_light_u8(sum: u16, count: u8) -> u8;
+#[must_use] pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16;
+#[must_use] pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel;
+#[must_use] pub const fn non_full_extents(id: BlockStateId) -> BoxExtents;
 ```
 
 ### `TintChannel` & `Vertex`
@@ -143,8 +145,8 @@ pub const fn non_full_extents(id: BlockStateId) -> BoxExtents;
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TintChannel { None = 0, Grass = 1, Foliage = 2, Water = 3 }
 impl TintChannel {
-    pub const fn as_u8(self) -> u8;
-    pub const fn from_flags(flags: u8) -> Self;
+    #[must_use] pub const fn as_u8(self) -> u8;
+    #[must_use] pub const fn from_flags(flags: u8) -> Self;
 }
 
 #[repr(C)]
@@ -162,9 +164,9 @@ pub struct Vertex {
 }
 impl Vertex {
     pub const STRIDE: usize = 28;
-    pub const fn tint_channel(self) -> TintChannel;
-    pub const fn is_emissive(self) -> bool;
-    pub fn to_le_bytes(self) -> [u8; Self::STRIDE];
+    #[must_use] pub const fn tint_channel(self) -> TintChannel;
+    #[must_use] pub const fn is_emissive(self) -> bool;
+    #[must_use] pub fn to_le_bytes(self) -> [u8; Self::STRIDE];
 }
 ```
 
@@ -176,20 +178,20 @@ pub struct BoxExtents { pub min: [f32; 3], pub max: [f32; 3] }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LayerMesh { pub vertices: Vec<Vertex>, pub indices: Vec<u32> }
 impl LayerMesh {
-    pub fn with_quad_capacity(quads: usize) -> Self;
+    #[must_use] pub fn with_quad_capacity(quads: usize) -> Self;
     pub fn clear(&mut self);
     pub fn shrink_to_fit(&mut self);
-    pub fn is_empty(&self) -> bool;
-    pub fn quad_count(&self) -> usize;
-    pub fn vertex_bytes(&self) -> usize;
-    pub fn index_bytes(&self) -> usize;
-    pub fn hash_bytes(&self) -> u64;
+    #[must_use] pub fn is_empty(&self) -> bool;
+    #[must_use] pub fn quad_count(&self) -> usize;
+    #[must_use] pub fn vertex_bytes(&self) -> usize;
+    #[must_use] pub fn index_bytes(&self) -> usize;
+    #[must_use] pub fn hash_bytes(&self) -> u64;
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct LayerStats { pub quads: u32, pub vertices: u32, pub indices: u32 }
 
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct MeshStats {
     pub opaque: LayerStats,
     pub cutout: LayerStats,
@@ -200,8 +202,9 @@ pub struct MeshStats {
     pub total_indices: u32,
     pub faces_culled: u32,
     pub non_air_blocks: u16,
-    pub is_empty: bool,
+    pub is_empty: bool, // Default::default().is_empty == true
 }
+impl Default for MeshStats { ... }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SectionMesh {
@@ -213,23 +216,24 @@ pub struct SectionMesh {
     pub stats: MeshStats,
 }
 impl SectionMesh {
-    pub fn with_capacities(quads_per_layer: [usize; 4]) -> Self;
-    pub fn clear(&mut self);
+    #[must_use] pub fn with_capacities(quads_per_layer: [usize; 4]) -> Self;
+    pub fn clear(&mut self); // clears buffers, resets pos and stats (is_empty = true)
     pub fn shrink_to_fit(&mut self);
-    pub fn layer(&self, layer: RenderLayer) -> &LayerMesh;
-    pub fn is_empty(&self) -> bool;
-    pub fn total_vertex_bytes(&self) -> usize;
-    pub fn total_index_bytes(&self) -> usize;
-    pub fn mesh_hash(&self) -> u64;
+    #[must_use] pub fn layer(&self, layer: RenderLayer) -> &LayerMesh;
+    #[must_use] pub fn is_empty(&self) -> bool; // checks all 4 layers directly
+    #[must_use] pub fn total_vertex_bytes(&self) -> usize;
+    #[must_use] pub fn total_index_bytes(&self) -> usize;
+    #[must_use] pub fn mesh_hash(&self) -> u64;
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Mesher { /* private */ }
 impl Mesher {
-    pub fn new() -> Self;
-    pub fn with_capacity(quads_per_layer: [usize; 4]) -> Self;
+    #[must_use] pub fn new() -> Self;
+    #[must_use] pub fn with_capacity(quads_per_layer: [usize; 4]) -> Self;
     pub fn mesh_section(&mut self, snapshot: &SectionSnapshot, registry: &Registry) -> &SectionMesh;
-    pub fn last_mesh(&self) -> &SectionMesh;
+    pub fn mesh_section_into(&mut self, snapshot: &SectionSnapshot, registry: &Registry, out: &mut SectionMesh);
+    #[must_use] pub fn last_mesh(&self) -> &SectionMesh;
     pub fn shrink_to_fit(&mut self);
 }
 ```
@@ -237,7 +241,7 @@ impl Mesher {
 
 ### Usage Example
 ```rust
-use zc_meshing::Mesher;
+use zc_meshing::{Mesher, SectionMesh};
 use zc_registry::Registry;
 use zc_world::{SectionPos, World};
 
@@ -249,6 +253,10 @@ if let Ok(snap) = world.build_section_snapshot(SectionPos::new(0, 4, 0)) {
     if !mesh.is_empty() {
         // Upload mesh.opaque, mesh.cutout, mesh.translucent, mesh.fluid to GPU.
     }
+
+    // Or for worker-thread streaming without cloning:
+    let mut owned = SectionMesh::with_capacities([2048, 256, 64, 256]);
+    mesher.mesh_section_into(&snap, &registry, &mut owned);
 }
 ```
 
@@ -262,18 +270,18 @@ if let Ok(snap) = world.build_section_snapshot(SectionPos::new(0, 4, 0)) {
     - `@location(2)` `packed_meta`: `Uint32` at offset `20` (`tile_id = m & 0xFFFF`, `face_dir = (m >> 16) & 0xFF`, `flags = (m >> 24) & 0xFF`)
     - `@location(3)` `lighting`: `Uint8x4` at offset `24` (`x = ao (0..=3)`, `y = sky_light (0..=255)`, `z = block_light (0..=255)`, `w = 0`)
 - **Per-quad GPU cost:** `4 × 28 = 112` vertex bytes + `6 × 4 = 24` index bytes = **136 bytes/quad**.
-- **Allocation & reuse:** `Mesher` owns one `SectionMesh` whose 4 `LayerMesh` buffers are cleared (`.clear()`, preserving heap capacity) at the start of every `mesh_section` call. After warm-up (or via `Mesher::with_capacity`), repeated calls perform **zero heap allocations**. Call `shrink_to_fit()` only if reclaiming peak memory after unusually dense sections.
-- **Complexity:** O(4,096) per section; empty sections skip all registry, neighbour, AO, and light work in one tight `is_air()` loop.
+- **Allocation & reuse:** `Mesher` owns one `SectionMesh` whose 4 `LayerMesh` buffers are cleared (`.clear()`, preserving heap capacity) at the start of every `mesh_section` call; `mesh_section_into` similarly reuses a caller-owned `SectionMesh`. After warm-up (or via `with_capacity` / `with_capacities`), repeated calls perform **zero heap allocations**. Call `shrink_to_fit()` only if reclaiming peak memory after unusually dense sections.
+- **Complexity:** O(4,096) per section; empty sections skip all registry, neighbour, AO, and light work in a tight `is_air()` scanline; buried identical solid blocks fast-skip face emission via a 6-neighbour check; emitted faces cache their 3×3 AO/light plane once per quad.
 
 ## 6. Errors and Edge Cases
 
 - **Unknown `BlockStateId`:** If `registry.get(id)` returns `None`, the cell is skipped cleanly as air (never panics). Unknown non-air custom IDs that are registered map to `tiles::MISSING` (`0`) and `TintChannel::None`.
 - **Section borders:** All border culling, AO, and smooth-light lookups read the `SectionSnapshot`'s `-1..=16` padding directly; every tangent sample for `0..=15` is guaranteed in bounds of `-1..=16`.
-- **Empty vs. fully occluded sections:** Both set `stats.is_empty == true` and emit 0 quads; `stats.non_air_blocks` distinguishes all-air (`0`) from fully occluded solid sections (`4096`).
+- **Empty vs. fully occluded sections:** Both set `stats.is_empty == true` and emit 0 quads (`SectionMesh::is_empty() == true`); `stats.non_air_blocks` distinguishes all-air (`0`) from fully occluded solid sections (`4096`).
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-meshing/tests/meshing_tests.rs` (**14 tests, all passing**):
+Test suite in `crates/zc-meshing/tests/meshing_tests.rs` plus crate doc-test in `src/lib.rs` (**21 tests total: 20 integration + 1 doc-test, all passing**):
 - `fixture_01_single_stone_cube_winding_and_lighting` — 6 Opaque quads, 24 verts, 36 indices, AO=3, sky=255, block=0, exact unit cube bounds, outward CCW winding verified per triangle.
 - `fixture_02_two_adjacent_stone_cubes` — 10 Opaque quads, 2 internal faces culled.
 - `fixture_03_solid_air_padded_solid_stone_padded_and_empty` — empty = 0 quads (`non_air_blocks = 0`), solid air-padded = 1,536 quads, solid stone-padded = 0 quads (`is_empty = true`, `faces_culled = 24,576`).
@@ -288,19 +296,26 @@ Integration test suite in `crates/zc-meshing/tests/meshing_tests.rs` (**14 tests
 - `fixture_12_determinism_and_buffer_reuse` — identical `mesh_hash()` across repeated/fresh `Mesher` calls; large-to-small reuse leaks zero stale geometry.
 - `fixture_13_terrain_5x5_integration_and_sanity_bounds` — 5×5 fixed-seed terrain + relight, all 400 sections validated for index bounds, finite `[0, 16]` positions, layer sums, empty upper sections, and sane quad averages.
 - `contract_builtin_tiles_and_vertex_binary_layout` — all 25 builtin blocks mapped cleanly and `Vertex::to_le_bytes()` byte offsets verified.
+- `regression_c1_flat_slab_floor_and_ceiling_ao_and_smooth_light` — 3×3 flat `SlabBottom` floor and `SlabTop` ceiling retain `ao = 3` and smooth-light averaging across neighbor slabs, while adjacent `SlabTop` overhangs still cast AO.
+- `regression_c2_empty_mesh_stats_default_clear_and_is_empty` — `MeshStats::default().is_empty`, `SectionMesh::default().is_empty()`, `with_capacities`, `last_mesh`, and `clear()` (including `pos` reset).
+- `regression_c3_fluid_up_face_under_occluding_ceiling_not_pitch_black` — torch-lit water under a solid stone roof retains `ao = 3` and smooth block light instead of sampling dark inside the stone roof.
+- `regression_m2_custom_non_opaque_slab_does_not_cull_opaque_slab` — custom `Translucent` `SlabBottom` beside `OAK_SLAB_BOTTOM` does not cull the opaque slab's side face, while identical translucent slabs cull each other.
+- `regression_m4_mesh_section_into_matches_mesh_section_and_reuses_buffers` — `mesh_section_into` matches `mesh_section` byte-for-byte, preserves capacity across large-to-small reuse, and shrinks on `shrink_to_fit()`.
+- `edge_cases_unknown_id_fallback_non_full_lava_and_light_helpers` — unregistered `BlockStateId` skipped cleanly, custom `NonFull` fallback extents + `tiles::MISSING`, `LAVA` emissive + water-vs-lava culling, and `smooth_light_u8`/`light_to_u8` boundary cases.
+- Crate-level doc-test in `src/lib.rs` — exercises `Mesher::mesh_section` end-to-end.
 
 ### Benchmark (`crates/zc-meshing/examples/bench_meshing.rs`)
-Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linux `6.12.105+`, `rustc 1.100.1`; **not** the owner's Ryzen 5 3400G / Vega hardware, using test-double `zc-terrain` / `zc-lighting`):
+Measured in `--release` on sandbox VM (`Intel(R) Xeon(R) Platinum 8481C`, 2 vCPU, Linux `6.12.105+`, `rustc 1.100.1`; **not** the owner's Ryzen 5 3400G / Vega hardware; standalone build against labelled minimal test doubles of `zc-registry`, `zc-world`, `zc-lighting`, and `zc-terrain` — real workspace totals will reflect post-roast `zc-terrain` hash `0xd16282174e7ec524`):
 - Workload: 5×5 chunks (400 sections: 225 non-empty, 175 empty), seed `0x5a43523220260001`.
-- Quads: `Opaque=93,470`, `Cutout=2,525`, `Translucent=0`, `Fluid=3,194` -> **99,189 quads**, **396,756 vertices**, **595,134 indices**.
-- Memory (5×5): **10.595 MiB** vertex buffer (`28 B/vertex`) + **2.270 MiB** index buffer.
-- Extrapolated 9×9 view distance (81 chunks): **34.326 MiB** vertex + **7.356 MiB** index = **41.682 MiB** total GPU geometry.
-- Timing (10× full region): **58.278 ms/region** | **145.69 µs/section** (all) | **259.01 µs/non-empty section**.
-- Region mesh hash (FNV-1a 64): `0xd36d2aa8d238a080`.
+- Quads: `Opaque=155,090`, `Cutout=517`, `Translucent=0`, `Fluid=5,140` → **160,747 quads**, **642,988 vertices**, **964,482 indices**.
+- Memory (5×5): **17.170 MiB** vertex buffer (`28 B/vertex`) + **3.679 MiB** index buffer = **20.849 MiB**.
+- Extrapolated 9×9 view distance (81 chunks): **55.630 MiB** vertex + **11.921 MiB** index = **67.550 MiB** total GPU geometry.
+- Timing (10× full region): **27.676 ms/region** | **69.19 µs/section** (all) | **123.00 µs/non-empty section** (down from `37.165 ms/region` / `165.18 µs/non-empty` pre-fix, **−25.5%**).
+- Region mesh hash (FNV-1a 64, test-double terrain): `0xc3bb73ad0709616b`.
 
 ## 8. Known Limits and Extension Points
 
-- **No greedy meshing:** Naive culled quads only; greedy merging is a future measured optimization if vertex budgets require it.
+- **No greedy meshing:** Naive culled quads only; measured interior-terrain exact-preserving greedy saves ~22% while breaking 2D atlas UVs/mipmapping (requiring `Texture2DArray` in `zc-render`). Vertex packing (28 B → 16 B) is a higher-ROI, lossless bandwidth optimization if radius 8+ demands it.
 - **No cross-plane plant models:** `zc-registry` lacks a cross-plane/model descriptor; deferred to a registry/model extension.
 - **No biome tinting:** `TintChannel` tags eligible faces (`Grass`, `Foliage`, `Water`), but per-column biome colours are deferred until biome data flows into `SectionSnapshot`.
 - **No animated water or flowing fluid levels:** Static `14/16` surface water/lava only.
