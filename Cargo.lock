@@ -2595,6 +2595,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zc-commands"
+version = "0.1.0"
+dependencies = [
+ "zc-registry",
+ "zc-world",
+]
+
+[[package]]
 name = "zc-lighting"
 version = "0.1.0"
 dependencies = [
@@ -2636,6 +2644,7 @@ dependencies = [
  "wgpu",
  "winit",
  "zc-behavior",
+ "zc-commands",
  "zc-lighting",
  "zc-meshing",
  "zc-physics",

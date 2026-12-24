@@ -23,6 +23,7 @@ zc-terrain = { path = "../zc-terrain" }
 zc-physics = { path = "../zc-physics" }
 zc-sim = { path = "../zc-sim" }
 zc-behavior = { path = "../zc-behavior" }
+zc-commands = { path = "../zc-commands" }
 winit = "=0.30.13"
 naga = { version = "=31.0.1", features = ["wgsl-in"] }
 

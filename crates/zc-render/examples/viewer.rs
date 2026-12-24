@@ -29,6 +29,10 @@ use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{CursorGrabMode, Window, WindowId};
 
 use zc_behavior::BehaviorEngine;
+use zc_commands::{
+    complete, execute, parse, CallerContext, CommandEffect, Gamemode, LookAngles, PermissionLevel,
+    Pos3, TargetId, WorldTime,
+};
 use zc_lighting::LightEngine;
 use zc_meshing::{tiles, Mesher};
 use zc_physics::Vec3 as PhysicsVec3;
@@ -86,6 +90,10 @@ struct ViewerApp {
     pending_hotbar: Option<u8>,
     look_yaw: f64,
     look_pitch: f64,
+    /// Some(buffer) while typing a `/` command in-window.
+    command_input: Option<String>,
+    /// Day-time ticks for `/time` (0..24000; 1000 = morning).
+    day_ticks: u64,
 
     day_factor: f32,
     target_day_factor: f32,
@@ -133,6 +141,8 @@ impl ViewerApp {
             place_held: false,
             pending_toggle_fly: false,
             pending_hotbar: None,
+            command_input: None,
+            day_ticks: 1000,
             look_yaw: 0.35,
             look_pitch: -0.30,
             day_factor: 1.0,
@@ -151,6 +161,12 @@ impl ViewerApp {
         let Some(window) = self.window.as_ref() else {
             return;
         };
+        if let Some(buffer) = self.command_input.as_ref() {
+            window.set_title(&format!(
+                "/{buffer}_  (Enter=run, Tab=complete, Esc=cancel) | ZaCraftntion"
+            ));
+            return;
+        }
         if self.seeds.is_editing() {
             window.set_title(&format!(
                 "Enter seed: {}_  (Enter=apply, Esc=cancel) | ZaCraftntion R4",
@@ -315,6 +331,7 @@ impl ViewerApp {
         println!("  R               : Next seed (seed + 1) | Shift+R random | B previous");
         println!("  G               : Type a custom seed in-window (Enter=apply, Esc=cancel)");
         println!("  T day/night | P screenshot.ppm | F3 stats | Esc release mouse / quit");
+        println!("  / command (help, tp, time, gamemode, give, setblock, fill, seed, say)");
     }
 
     fn set_captured(&mut self, capture: bool) {
@@ -439,13 +456,19 @@ impl ViewerApp {
                 self.due_updates = due;
             }
         }
+        self.apply_world_edits(&edits);
+    }
+
+    /// Relights and remeshes after committed world edits (sim ticks,
+    /// behavior outcomes, or `/setblock`/`/fill` command edits).
+    fn apply_world_edits(&mut self, edits: &[(zc_world::BlockPos, BlockStateId, BlockStateId)]) {
         if edits.is_empty() {
             return;
         }
         let Some(world) = self.world.as_mut() else {
             return;
         };
-        relight_edits(&mut self.lighting, &self.registry, world, &edits);
+        relight_edits(&mut self.lighting, &self.registry, world, edits);
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
@@ -460,6 +483,118 @@ impl ViewerApp {
                     }
                 }
                 Err(_) => renderer.remove_section(spos),
+            }
+        }
+    }
+
+    /// Runs one typed `/` command through zc-commands and applies its
+    /// messages, effects, and world edits (behavior wake-ups included).
+    fn run_command(&mut self, text: &str) {
+        let command = match parse(text) {
+            Ok(command) => command,
+            Err(err) => {
+                println!("[cmd] {err}");
+                return;
+            }
+        };
+        let (pos, yaw, pitch) =
+            self.sim
+                .as_ref()
+                .map_or((Pos3::new(0.0, 64.0, 0.0), 0.0, 0.0), |sim| {
+                    let player = sim.player();
+                    (
+                        Pos3::new(player.feet.x, player.feet.y, player.feet.z),
+                        player.yaw,
+                        player.pitch,
+                    )
+                });
+        let ctx = ViewerCaller {
+            pos,
+            yaw,
+            pitch,
+            seed: self.seeds.current(),
+            day_ticks: self.day_ticks,
+        };
+        let Some(world) = self.world.as_mut() else {
+            return;
+        };
+        let outcome = match execute(&command, &ctx, world, &self.registry) {
+            Ok(outcome) => outcome,
+            Err(err) => {
+                println!("[cmd] {err}");
+                return;
+            }
+        };
+        for message in &outcome.messages {
+            println!("[cmd] {message}");
+        }
+        for effect in &outcome.effects {
+            self.apply_command_effect(effect);
+        }
+        if !outcome.edits.is_empty() {
+            // Wake behavior (fluids, falling, redstone, TNT, pistons)
+            // exactly like player edits, then relight/remesh.
+            let edits: Vec<(zc_world::BlockPos, BlockStateId, BlockStateId)> = outcome
+                .edits
+                .iter()
+                .map(|edit| (edit.pos, edit.old_state, edit.new_state))
+                .collect();
+            if let (Some(world), Some(sim)) = (self.world.as_ref(), self.sim.as_mut()) {
+                for &(pos, _, _) in &edits {
+                    for req in self.behavior.neighbor_changed(world, pos) {
+                        let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                    }
+                }
+            }
+            self.apply_world_edits(&edits);
+        }
+    }
+
+    fn apply_command_effect(&mut self, effect: &CommandEffect) {
+        match effect {
+            CommandEffect::Teleport {
+                pos, yaw, pitch, ..
+            } => {
+                if let Some(sim) = self.sim.as_mut() {
+                    let player = sim.player_mut();
+                    player.feet = PhysicsVec3::new(pos.x, pos.y, pos.z);
+                    player.velocity = PhysicsVec3::ZERO;
+                    if let Some(yaw) = yaw {
+                        self.look_yaw = *yaw;
+                    }
+                    if let Some(pitch) = pitch {
+                        self.look_pitch = *pitch;
+                    }
+                }
+            }
+            CommandEffect::TimeSet { ticks } => {
+                self.day_ticks = ticks % 24_000;
+                self.target_day_factor = if self.day_ticks < 12_000 { 1.0 } else { 0.0 };
+            }
+            CommandEffect::TimeAdd { ticks } => {
+                self.day_ticks = (self.day_ticks + ticks) % 24_000;
+                self.target_day_factor = if self.day_ticks < 12_000 { 1.0 } else { 0.0 };
+            }
+            CommandEffect::GamemodeChange { mode, .. } => {
+                if let Some(sim) = self.sim.as_mut() {
+                    sim.player_mut().mode = match mode {
+                        Gamemode::Creative | Gamemode::Spectator => MoveMode::Fly,
+                        Gamemode::Survival | Gamemode::Adventure => MoveMode::Walk,
+                    };
+                }
+            }
+            CommandEffect::GiveItem { block_state, .. } => {
+                if let Some(sim) = self.sim.as_mut() {
+                    let player = sim.player_mut();
+                    let slot = usize::from(player.selected_slot);
+                    player.hotbar[slot] = *block_state;
+                }
+            }
+            CommandEffect::Broadcast { sender, message } => {
+                println!("<{sender}> {message}");
+            }
+            CommandEffect::BlockDestroyed { pos, .. } => {
+                println!("[cmd] destroyed block at {pos}");
             }
         }
     }
@@ -629,6 +764,53 @@ impl ApplicationHandler for ViewerApp {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 let pressed = event.state == ElementState::Pressed;
+                if self.command_input.is_some() {
+                    if !pressed {
+                        return;
+                    }
+                    match event.physical_key {
+                        PhysicalKey::Code(KeyCode::Escape) => {
+                            self.command_input = None;
+                            println!("[cmd] Command entry cancelled.");
+                        }
+                        PhysicalKey::Code(KeyCode::Backspace) => {
+                            if let Some(buffer) = self.command_input.as_mut() {
+                                buffer.pop();
+                            }
+                        }
+                        PhysicalKey::Code(KeyCode::Tab) => {
+                            let buffer = self.command_input.clone().unwrap_or_default();
+                            let keys: Vec<&str> =
+                                self.registry.iter().map(|(_, def)| def.key).collect();
+                            let options = complete(&format!("/{buffer}"), &keys);
+                            if options.len() == 1 {
+                                let cut = buffer.rfind(' ').map_or(0, |i| i + 1);
+                                self.command_input =
+                                    Some(format!("{}{} ", &buffer[..cut], options[0]));
+                            } else if !options.is_empty() {
+                                println!("[cmd] {}", options.join("  "));
+                            }
+                        }
+                        PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                            let text = self.command_input.take().unwrap_or_default();
+                            if !text.trim().is_empty() {
+                                println!("[cmd] /{text}");
+                                self.run_command(&format!("/{text}"));
+                            }
+                        }
+                        _ => {
+                            if let Key::Character(ref text) = event.logical_key {
+                                if let Some(buffer) = self.command_input.as_mut() {
+                                    for ch in text.chars().filter(|c| !c.is_control()) {
+                                        buffer.push(ch);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    self.update_window_title();
+                    return;
+                }
                 if self.seeds.is_editing() {
                     if !pressed {
                         return;
@@ -818,6 +1000,12 @@ impl ApplicationHandler for ViewerApp {
                                 }
                             }
                         }
+                        KeyCode::Slash if pressed && !event.repeat && self.play_mode => {
+                            self.play_keys = PlayKeys::default();
+                            self.command_input = Some(String::new());
+                            println!("[cmd] Type a command (try: help), Enter=run, Tab=complete, Esc=cancel.");
+                            self.update_window_title();
+                        }
                         KeyCode::KeyF if pressed && !event.repeat && self.play_mode => {
                             self.pending_toggle_fly = true;
                         }
@@ -912,6 +1100,49 @@ impl ApplicationHandler for ViewerApp {
         if let Some(window) = self.window.as_ref() {
             window.request_redraw();
         }
+    }
+}
+
+/// `zc-commands` caller context for the single local player (owner level).
+struct ViewerCaller {
+    pos: Pos3,
+    yaw: f64,
+    pitch: f64,
+    seed: u64,
+    day_ticks: u64,
+}
+
+impl CallerContext for ViewerCaller {
+    #[allow(clippy::unnecessary_literal_bound)] // trait signature fixes the lifetime
+    fn caller_name(&self) -> &str {
+        "mark"
+    }
+
+    fn caller_position(&self) -> Pos3 {
+        self.pos
+    }
+
+    fn caller_look(&self) -> LookAngles {
+        LookAngles::new(self.yaw, self.pitch)
+    }
+
+    fn permission_level(&self) -> PermissionLevel {
+        PermissionLevel::OWNER
+    }
+
+    fn world_seed(&self) -> u64 {
+        self.seed
+    }
+
+    fn world_time(&self) -> WorldTime {
+        WorldTime {
+            day_time: self.day_ticks,
+            game_time: self.day_ticks,
+        }
+    }
+
+    fn resolve_player(&self, name: &str) -> Option<TargetId> {
+        (name == "mark" || name == "player").then(|| TargetId::new("mark"))
     }
 }
 

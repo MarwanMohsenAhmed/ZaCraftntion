@@ -1,0 +1,13 @@
+[package]
+name = "zc-commands"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure command parser, coordinate resolver, target selector AST, permission-checked dispatcher, and execution core for ZaCraftntion"
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+zc-world = { path = "../zc-world" }
+
+[lints]
+workspace = true

@@ -10,6 +10,7 @@ members = [
     "crates/zc-physics",
     "crates/zc-sim",
     "crates/zc-behavior",
+    "crates/zc-commands",
     "crates/zc-web-preview",
 ]
 
