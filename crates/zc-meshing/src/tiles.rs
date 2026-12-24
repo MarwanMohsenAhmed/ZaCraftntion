@@ -1,0 +1,121 @@
+//! Texture tile ID assignment table and per-face material selection for builtin blocks.
+
+use zc_registry::{builtin, BlockStateId};
+use zc_world::Direction;
+
+use crate::vertex::TintChannel;
+
+/// Total number of builtin tile IDs (`0..=27`).
+pub const BUILTIN_TILE_COUNT: usize = 28;
+
+/// Fallback / missing texture tile (`0`).
+pub const MISSING: u16 = 0;
+/// Stone (`zc:stone`).
+pub const STONE: u16 = 1;
+/// Dirt (`zc:dirt`, and `zc:grass_block` bottom).
+pub const DIRT: u16 = 2;
+/// Grass top (`zc:grass_block` `+Y`, tint-eligible).
+pub const GRASS_TOP: u16 = 3;
+/// Grass side (`zc:grass_block` horizontal faces).
+pub const GRASS_SIDE: u16 = 4;
+/// Sand (`zc:sand`).
+pub const SAND: u16 = 5;
+/// Gravel (`zc:gravel`).
+pub const GRAVEL: u16 = 6;
+/// Bedrock (`zc:bedrock`).
+pub const BEDROCK: u16 = 7;
+/// Cobblestone (`zc:cobblestone`).
+pub const COBBLESTONE: u16 = 8;
+/// Oak log end grain (`zc:oak_log` `+Y`/`-Y`).
+pub const OAK_LOG_END: u16 = 9;
+/// Oak log bark (`zc:oak_log` horizontal faces).
+pub const OAK_LOG_SIDE: u16 = 10;
+/// Oak leaves (`zc:oak_leaves`, tint-eligible).
+pub const OAK_LEAVES: u16 = 11;
+/// Oak planks (`zc:oak_planks`, `zc:oak_slab_bottom`, `zc:oak_slab_top`).
+pub const OAK_PLANKS: u16 = 12;
+/// Glass (`zc:glass`).
+pub const GLASS: u16 = 13;
+/// Water (`zc:water`, tint-eligible).
+pub const WATER: u16 = 14;
+/// Lava (`zc:lava`).
+pub const LAVA: u16 = 15;
+/// Coal ore (`zc:coal_ore`).
+pub const COAL_ORE: u16 = 16;
+/// Iron ore (`zc:iron_ore`).
+pub const IRON_ORE: u16 = 17;
+/// Gold ore (`zc:gold_ore`).
+pub const GOLD_ORE: u16 = 18;
+/// Diamond ore (`zc:diamond_ore`).
+pub const DIAMOND_ORE: u16 = 19;
+/// Torch flame tip (`zc:torch` `+Y`).
+pub const TORCH_TOP: u16 = 20;
+/// Torch shaft side (`zc:torch` horizontal faces).
+pub const TORCH_SIDE: u16 = 21;
+/// Torch base (`zc:torch` `-Y`).
+pub const TORCH_BOTTOM: u16 = 22;
+/// Lantern cap/base (`zc:lantern` `+Y`/`-Y`).
+pub const LANTERN_CAP: u16 = 23;
+/// Lantern glowing side (`zc:lantern` horizontal faces).
+pub const LANTERN_SIDE: u16 = 24;
+/// Glowstone (`zc:glowstone`).
+pub const GLOWSTONE: u16 = 25;
+/// Unlit redstone lamp (`zc:redstone_lamp`).
+pub const REDSTONE_LAMP_OFF: u16 = 26;
+/// Lit redstone lamp (`zc:redstone_lamp_lit`).
+pub const REDSTONE_LAMP_ON: u16 = 27;
+
+/// Resolves the texture tile ID for a block state and outward face direction.
+///
+/// Unknown/custom block states outside the 25 builtin IDs return [`MISSING`].
+pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
+    match id {
+        builtin::STONE => STONE,
+        builtin::DIRT => DIRT,
+        builtin::GRASS_BLOCK => match dir {
+            Direction::Up => GRASS_TOP,
+            Direction::Down => DIRT,
+            Direction::South | Direction::North | Direction::East | Direction::West => GRASS_SIDE,
+        },
+        builtin::SAND => SAND,
+        builtin::GRAVEL => GRAVEL,
+        builtin::BEDROCK => BEDROCK,
+        builtin::COBBLESTONE => COBBLESTONE,
+        builtin::OAK_LOG => match dir {
+            Direction::Up | Direction::Down => OAK_LOG_END,
+            Direction::South | Direction::North | Direction::East | Direction::West => OAK_LOG_SIDE,
+        },
+        builtin::OAK_LEAVES => OAK_LEAVES,
+        builtin::OAK_PLANKS | builtin::OAK_SLAB_BOTTOM | builtin::OAK_SLAB_TOP => OAK_PLANKS,
+        builtin::GLASS => GLASS,
+        builtin::WATER => WATER,
+        builtin::LAVA => LAVA,
+        builtin::COAL_ORE => COAL_ORE,
+        builtin::IRON_ORE => IRON_ORE,
+        builtin::GOLD_ORE => GOLD_ORE,
+        builtin::DIAMOND_ORE => DIAMOND_ORE,
+        builtin::TORCH => match dir {
+            Direction::Up => TORCH_TOP,
+            Direction::Down => TORCH_BOTTOM,
+            Direction::South | Direction::North | Direction::East | Direction::West => TORCH_SIDE,
+        },
+        builtin::LANTERN => match dir {
+            Direction::Up | Direction::Down => LANTERN_CAP,
+            Direction::South | Direction::North | Direction::East | Direction::West => LANTERN_SIDE,
+        },
+        builtin::GLOWSTONE => GLOWSTONE,
+        builtin::REDSTONE_LAMP => REDSTONE_LAMP_OFF,
+        builtin::REDSTONE_LAMP_LIT => REDSTONE_LAMP_ON,
+        _ => MISSING,
+    }
+}
+
+/// Resolves the [`TintChannel`] for a block state and outward face direction.
+pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
+    match id {
+        builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
+        builtin::OAK_LEAVES => TintChannel::Foliage,
+        builtin::WATER => TintChannel::Water,
+        _ => TintChannel::None,
+    }
+}

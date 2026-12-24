@@ -1,0 +1,15 @@
+[package]
+name = "zc-meshing"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }
+zc-world = { path = "../zc-world" }
+
+[dev-dependencies]
+zc-lighting = { path = "../zc-lighting" }
+zc-terrain = { path = "../zc-terrain" }
+
+[lints]
+workspace = true

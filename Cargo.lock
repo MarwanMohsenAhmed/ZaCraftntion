@@ -11,6 +11,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "zc-meshing"
+version = "0.1.0"
+dependencies = [
+ "zc-lighting",
+ "zc-registry",
+ "zc-terrain",
+ "zc-world",
+]
+
+[[package]]
 name = "zc-registry"
 version = "0.1.0"
 

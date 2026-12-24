@@ -307,3 +307,23 @@ Added after `zc-lighting` was built from this guide alone. Exact
   `zc:lantern`: `0 / 15 / NONE`.
   `zc:oak_slab_bottom`: `0 / 0 / NEG_Y`.
   `zc:oak_slab_top`: `0 / 0 / POS_Y`.
+
+## R3 integration clarifications: builtin shapes and layers
+
+Added after `zc-meshing` integration exposed two guide ambiguities:
+
+- `BlockShape` by builtin: `zc:air`, `zc:water`, and `zc:lava` are
+  `BlockShape::Empty`; `zc:torch` and `zc:lantern` are
+  `BlockShape::NonFull`; `zc:oak_slab_bottom` is `SlabBottom` and
+  `zc:oak_slab_top` is `SlabTop`; every other builtin is `FullCube`.
+  **Fluid dispatch must check `render_layer == Fluid` before treating
+  `Empty` as "nothing to mesh"** — water/lava are `Empty`-shaped but
+  absolutely render.
+- `RenderLayer` by builtin: `zc:oak_leaves`, `zc:torch`, and `zc:lantern`
+  are `Cutout`; `zc:glass` is `Translucent`; `zc:water` and `zc:lava`
+  are `Fluid`; `zc:air` is `Opaque` by convention (never meshed); every
+  other builtin is `Opaque`. Torch/lantern geometry therefore lands in
+  the mesher's cutout layer, not opaque.
+- `BlockDef::is_full_cube()` checks `shape == FullCube` only; it does not
+  imply face occlusion. Lighting/meshing occlusion decisions must use
+  `occludes_face` / `face_occlusion` directly.
