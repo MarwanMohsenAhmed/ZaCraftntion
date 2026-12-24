@@ -1,4 +1,4 @@
-//! Deterministic fluid flow and falling-block behavior rules for `ZaCraftntion`.
+//! Deterministic fluid flow, falling-block, and redstone behavior rules for `ZaCraftntion`.
 //!
 //! `zc-behavior` depends only on `zc-registry` and `zc-world`. It never owns
 //! the world or scheduled-update queue, and never calls lighting or meshing.
@@ -32,10 +32,16 @@
 
 mod falling;
 mod fluid;
+mod redstone;
 
 use zc_registry::builtin::{self, FluidKind};
 use zc_registry::{BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
+
+pub use redstone::{
+    compute_wire_power, is_lamp_powered, is_redstone_conductor, is_strongly_powered_solid,
+    is_torch_inhibited, is_weakly_powered_solid,
+};
 
 /// Scheduled update delay for water blocks (in 20 TPS ticks).
 pub const WATER_TICK_DELAY: u64 = 5;
@@ -45,6 +51,12 @@ pub const LAVA_TICK_DELAY: u64 = 15;
 
 /// Scheduled update delay for falling sand and gravel blocks (in 20 TPS ticks).
 pub const FALLING_TICK_DELAY: u64 = 2;
+
+/// Scheduled update delay for redstone blocks (in 20 TPS ticks).
+pub const REDSTONE_TICK_DELAY: u64 = 1;
+
+/// Maximum redstone signal power level (`0..=15`).
+pub const MAX_REDSTONE_POWER: u8 = 15;
 
 /// Horizontal level decay per cell for water.
 pub const WATER_DECAY: u8 = 1;
@@ -62,7 +74,10 @@ pub const LAVA_FALLING_LEVEL: u8 = 3;
 /// in `zc-sim`'s min-heap `ScheduledQueue`.
 pub const PRIORITY_FALLING: i8 = -10;
 
-/// Queue priority for fluid updates (runs after falling blocks on the same tick).
+/// Queue priority for redstone updates (runs after falling blocks and before fluids).
+pub const PRIORITY_REDSTONE: i8 = -5;
+
+/// Queue priority for fluid updates (runs after falling blocks and redstone on the same tick).
 pub const PRIORITY_FLUID: i8 = 0;
 
 /// Fixed 6-neighbor iteration order (`Up, Down, South, North, East, West`),
@@ -79,16 +94,19 @@ pub const HORIZONTAL_DIRECTIONS: [Direction; 4] = [
 ];
 
 /// Maximum number of world edits a single [`BehaviorEngine::scheduled_update`]
-/// call can commit (1 self level update + 4 horizontal fluid spread/interaction edits).
+/// call can commit (1 self level update + 4 horizontal fluid spread/interaction edits;
+/// redstone updates commit at most 1 edit).
 pub const MAX_EDITS_PER_UPDATE: usize = 5;
 
 /// Maximum number of deduplicated [`ScheduleRequest`]s a single
-/// [`BehaviorEngine::scheduled_update`] call can return.
+/// [`BehaviorEngine::scheduled_update`] call can return (worst-case fluid step is 19;
+/// worst-case redstone step is 18).
 pub const MAX_SCHEDULES_PER_UPDATE: usize = 19;
 
-/// Maximum number of [`ScheduleRequest`]s [`BehaviorEngine::neighbor_changed`]
-/// can return (`pos` plus its 6 cardinal neighbors).
-pub const MAX_SCHEDULES_PER_NEIGHBOR_CHANGE: usize = 7;
+/// Maximum number of deduplicated [`ScheduleRequest`]s [`BehaviorEngine::neighbor_changed`]
+/// can return (`pos` + 6 cardinal neighbors + up to 18 distance-2 redstone cells
+/// reachable through adjacent solid conductors).
+pub const MAX_SCHEDULES_PER_NEIGHBOR_CHANGE: usize = 25;
 
 /// A single committed block state mutation produced by a behavior step.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -129,17 +147,21 @@ impl BehaviorOutcome {
     }
 
     pub(crate) fn push_schedule(&mut self, req: ScheduleRequest) {
-        for existing in &mut self.schedule {
-            if existing.pos == req.pos {
-                if (req.delay_ticks, req.priority) < (existing.delay_ticks, existing.priority) {
-                    existing.delay_ticks = req.delay_ticks;
-                    existing.priority = req.priority;
-                }
-                return;
-            }
-        }
-        self.schedule.push(req);
+        push_schedule_dedup(&mut self.schedule, req);
     }
+}
+
+fn push_schedule_dedup(list: &mut Vec<ScheduleRequest>, req: ScheduleRequest) {
+    for existing in list.iter_mut() {
+        if existing.pos == req.pos {
+            if (req.delay_ticks, req.priority) < (existing.delay_ticks, existing.priority) {
+                existing.delay_ticks = req.delay_ticks;
+                existing.priority = req.priority;
+            }
+            return;
+        }
+    }
+    list.push(req);
 }
 
 /// Configuration for [`BehaviorEngine`].
@@ -156,7 +178,7 @@ pub struct BehaviorConfig {
 }
 
 impl BehaviorConfig {
-    /// Returns the pinned R6a default configuration.
+    /// Returns the pinned default configuration.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -180,12 +202,49 @@ pub const fn is_falling_block(state: BlockStateId) -> bool {
     state.get() == builtin::SAND.get() || state.get() == builtin::GRAVEL.get()
 }
 
+/// Returns `true` if `state` is an active redstone power source (`LEVER_ON` or lit `REDSTONE_TORCH`).
+#[must_use]
+pub const fn is_redstone_source(state: BlockStateId) -> bool {
+    state.get() == builtin::LEVER_ON.get() || state.get() == builtin::REDSTONE_TORCH.get()
+}
+
+/// Returns `true` if `state` is a redstone torch (lit or unlit).
+#[must_use]
+pub const fn is_redstone_torch(state: BlockStateId) -> bool {
+    state.get() == builtin::REDSTONE_TORCH.get() || state.get() == builtin::REDSTONE_TORCH_OFF.get()
+}
+
+/// Returns `true` if `state` is a lever (off or on).
+#[must_use]
+pub const fn is_lever(state: BlockStateId) -> bool {
+    state.get() == builtin::LEVER_OFF.get() || state.get() == builtin::LEVER_ON.get()
+}
+
+/// Returns `true` if `state` is a redstone lamp (unlit or lit).
+#[must_use]
+pub const fn is_redstone_lamp(state: BlockStateId) -> bool {
+    state.get() == builtin::REDSTONE_LAMP.get() || state.get() == builtin::REDSTONE_LAMP_LIT.get()
+}
+
+/// Returns `true` if `state` participates in redstone scheduled updates
+/// (wire, redstone torch, lever, or redstone lamp).
+#[must_use]
+pub const fn is_redstone_block(state: BlockStateId) -> bool {
+    builtin::is_redstone_wire(state)
+        || is_redstone_torch(state)
+        || is_lever(state)
+        || is_redstone_lamp(state)
+}
+
 /// Returns the default scheduled update delay (in ticks) for `state`, or `None`
-/// if the block has no scheduled behavior in R6a.
+/// if the block has no scheduled behavior.
 #[must_use]
 pub const fn update_delay(state: BlockStateId) -> Option<u64> {
     if is_falling_block(state) {
         return Some(FALLING_TICK_DELAY);
+    }
+    if is_redstone_block(state) {
+        return Some(REDSTONE_TICK_DELAY);
     }
     match builtin::fluid_kind(state) {
         Some(FluidKind::Water) => Some(WATER_TICK_DELAY),
@@ -195,11 +254,14 @@ pub const fn update_delay(state: BlockStateId) -> Option<u64> {
 }
 
 /// Returns the scheduled queue priority for `state`, or `None` if the block has
-/// no scheduled behavior in R6a. Lower values run first on the same tick.
+/// no scheduled behavior. Lower values run first on the same tick.
 #[must_use]
 pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
+    }
+    if is_redstone_block(state) {
+        return Some(PRIORITY_REDSTONE);
     }
     match builtin::fluid_kind(state) {
         Some(FluidKind::Water | FluidKind::Lava) => Some(PRIORITY_FLUID),
@@ -236,14 +298,15 @@ pub const fn next_horizontal_level(kind: FluidKind, level: u8) -> u8 {
     }
 }
 
-/// Stateless/configurable engine executing deterministic R6a block behaviors.
+/// Stateless/configurable engine executing deterministic block behaviors
+/// (fluids, falling blocks, and redstone).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BehaviorEngine {
     config: BehaviorConfig,
 }
 
 impl BehaviorEngine {
-    /// Creates a new `BehaviorEngine` with the pinned R6a default configuration.
+    /// Creates a new `BehaviorEngine` with the pinned default configuration.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -268,6 +331,9 @@ impl BehaviorEngine {
     pub const fn update_delay(&self, state: BlockStateId) -> Option<u64> {
         if is_falling_block(state) {
             return Some(self.config.falling_tick_delay);
+        }
+        if is_redstone_block(state) {
+            return Some(REDSTONE_TICK_DELAY);
         }
         match builtin::fluid_kind(state) {
             Some(FluidKind::Water) => Some(self.config.water_tick_delay),
@@ -302,6 +368,7 @@ impl BehaviorEngine {
     /// - If `pos` is out of vertical bounds or in an unloaded chunk, returns an
     ///   empty [`BehaviorOutcome`] without mutating `world`.
     /// - If `pos` holds sand or gravel, runs one falling-block step.
+    /// - If `pos` holds a redstone block (wire, torch, lamp, lever), runs one redstone step.
     /// - If `pos` holds a built-in water or lava state, runs one fluid-flow step.
     /// - Otherwise returns an empty [`BehaviorOutcome`].
     pub fn scheduled_update(
@@ -318,6 +385,9 @@ impl BehaviorEngine {
         if is_falling_block(state) {
             return falling::step_falling(self, world, registry, pos, state);
         }
+        if is_redstone_block(state) {
+            return redstone::step_redstone(self, world, registry, pos, state);
+        }
         if let Some(kind) = builtin::fluid_kind(state) {
             if let Some(level) = builtin::fluid_level(state) {
                 return fluid::step_fluid(self, world, registry, pos, kind, level);
@@ -326,9 +396,11 @@ impl BehaviorEngine {
         BehaviorOutcome::default()
     }
 
-    /// Returns deterministic [`ScheduleRequest`]s for `pos` and each of its 6
-    /// cardinal neighbors (in [`NEIGHBOR_ORDER`]) that are loaded, in-bounds,
-    /// and have a scheduled behavior.
+    /// Returns deterministic, deduplicated [`ScheduleRequest`]s for `pos`, its 6
+    /// cardinal neighbors (in [`NEIGHBOR_ORDER`]), and any reactive redstone blocks
+    /// (wire, torch, lamp) adjacent to non-air, non-fluid, non-redstone cardinal
+    /// neighbors (so placing, toggling, or breaking a source or wire beside a solid
+    /// wakes redstone components on the other faces of that solid).
     ///
     /// Call this from the viewer/composition root after any player or external
     /// block edit at `pos`, and enqueue every returned request into `zc-sim`.
@@ -337,14 +409,41 @@ impl BehaviorEngine {
         let mut requests = Vec::new();
         if is_loaded_in_bounds(world, pos) {
             if let Some(req) = self.schedule_request_for(pos, world.get_block(pos)) {
-                requests.push(req);
+                push_schedule_dedup(&mut requests, req);
             }
         }
         for dir in NEIGHBOR_ORDER {
             if let Some(n_pos) = pos.checked_offset(dir) {
                 if is_loaded_in_bounds(world, n_pos) {
                     if let Some(req) = self.schedule_request_for(n_pos, world.get_block(n_pos)) {
-                        requests.push(req);
+                        push_schedule_dedup(&mut requests, req);
+                    }
+                }
+            }
+        }
+        // Second-hop wakeup through adjacent potential solid conductors for
+        // reactive redstone blocks (wires, torches, lamps).
+        for dir in NEIGHBOR_ORDER {
+            let n_pos = match pos.checked_offset(dir) {
+                Some(p) if is_loaded_in_bounds(world, p) => p,
+                _ => continue,
+            };
+            let n_state = world.get_block(n_pos);
+            if n_state.is_air()
+                || builtin::fluid_kind(n_state).is_some()
+                || is_redstone_block(n_state)
+            {
+                continue;
+            }
+            for dir2 in NEIGHBOR_ORDER {
+                if let Some(outer_pos) = n_pos.checked_offset(dir2) {
+                    if outer_pos != pos && is_loaded_in_bounds(world, outer_pos) {
+                        let outer_state = world.get_block(outer_pos);
+                        if redstone::is_redstone_reactive(outer_state) {
+                            if let Some(req) = self.schedule_request_for(outer_pos, outer_state) {
+                                push_schedule_dedup(&mut requests, req);
+                            }
+                        }
                     }
                 }
             }
