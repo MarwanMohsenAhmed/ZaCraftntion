@@ -18,7 +18,7 @@ pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE] = [
     builtin::REDSTONE_WIRE_0,
     builtin::REDSTONE_LAMP,
     builtin::SAND,
-    builtin::TORCH,
+    builtin::TNT,
 ];
 
 /// Player movement mode.

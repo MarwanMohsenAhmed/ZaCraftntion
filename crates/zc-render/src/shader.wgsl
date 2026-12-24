@@ -2,7 +2,7 @@
 //
 // Bindings:
 //   @group(0) @binding(0): FrameUniforms (view_proj, camera_pos, sky_color, fog, day_factor, atlas_params)
-//   @group(1) @binding(0): texture_2d<f32> (256x128 procedural/resource-pack 8x4 atlas, 32x32 padded cells, 4 mips)
+//   @group(1) @binding(0): texture_2d<f32> (256x256 procedural/resource-pack 8x8 atlas, 32x32 padded cells, 4 mips)
 //   @group(1) @binding(1): sampler (mag=nearest, min=linear, mipmap=linear, clamp-to-edge)
 //   @group(2) @binding(0): SectionUniform (dynamic offset per visible section)
 
@@ -11,7 +11,7 @@ struct FrameUniforms {
     camera_pos: vec4<f32>,   // xyz = camera world position, w = day_factor (0..=1)
     sky_color: vec4<f32>,    // rgb = current sky/fog colour, w = fog_start
     fog_params: vec4<f32>,   // x = fog_end, y = atlas_cols, z = atlas_rows, w = tile_pad
-    atlas_params: vec4<u32>, // x = untinted_tile_mask (bit i == 1 skips vertex tint for tile i)
+    atlas_params: vec4<u32>, // xy = untinted_tile_mask lo/hi (bit i skips vertex tint for tile i)
 };
 
 struct SectionUniform {
@@ -101,7 +101,8 @@ fn shade_fragment(in: VertexOutput, cutout: bool) -> vec4<f32> {
         discard;
     }
 
-    let untinted = in.tile_id < 32u && ((frame.atlas_params.x & (1u << in.tile_id)) != 0u);
+    let mask_word = select(frame.atlas_params.x, frame.atlas_params.y, in.tile_id >= 32u);
+    let untinted = in.tile_id < 64u && ((mask_word & (1u << (in.tile_id % 32u))) != 0u);
     let tint = select(tint_color(in.flags & 0x0Fu), vec3<f32>(1.0, 1.0, 1.0), untinted);
     let emissive = (in.flags & 0x10u) != 0u;
     let albedo = tex.rgb * tint;

@@ -29,7 +29,7 @@ pub const CELL_SIZE: u32 = TILE_SIZE + 2 * TILE_PAD;
 pub const ATLAS_COLS: u32 = 8;
 
 /// Number of tile rows in the atlas grid (`8 * 4 = 32 >= 28`).
-pub const ATLAS_ROWS: u32 = 4;
+pub const ATLAS_ROWS: u32 = 8;
 
 /// Total atlas texture width in pixels at mip level 0.
 pub const ATLAS_WIDTH: u32 = ATLAS_COLS * CELL_SIZE;
@@ -72,11 +72,11 @@ pub struct ProceduralAtlas {
     /// Complete mip chain (`0..ATLAS_MIP_LEVELS`), where index `0` mirrors `pixels`.
     mip_levels: Vec<AtlasMipLevel>,
     /// Bitmask of tile IDs (`0..32`) that opt out of vertex biome-tint multiplication.
-    untinted_tile_mask: u32,
+    untinted_tile_mask: u64,
 }
 
 impl ProceduralAtlas {
-    /// Generates the complete 28-tile procedural atlas and its 4-level mip chain
+    /// Generates the complete 37-tile procedural atlas and its 4-level mip chain
     /// deterministically on the CPU.
     #[must_use]
     pub fn generate() -> Self {
@@ -100,19 +100,19 @@ impl ProceduralAtlas {
         crate::resource_pack::load_resource_pack(dir)
     }
 
-    /// Builds a complete 28-tile mipmapped atlas from 28 `16×16` RGBA8 tile buffers
+    /// Builds a complete 37-tile mipmapped atlas from 37 `16×16` RGBA8 tile buffers
     /// with default shader tinting enabled on all tiles.
     #[must_use]
     pub(crate) fn from_tiles(tiles: &[[[u8; 4]; 256]]) -> Self {
         Self::from_tiles_with_tint_mask(tiles, 0)
     }
 
-    /// Builds a complete 28-tile mipmapped atlas from 28 `16×16` RGBA8 tile buffers
+    /// Builds a complete 37-tile mipmapped atlas from 37 `16×16` RGBA8 tile buffers
     /// and a per-tile `untinted_tile_mask` (`bit i == 1` disables vertex tinting for tile `i`).
     #[must_use]
     pub(crate) fn from_tiles_with_tint_mask(
         tiles: &[[[u8; 4]; 256]],
-        untinted_tile_mask: u32,
+        untinted_tile_mask: u64,
     ) -> Self {
         let mut mip_levels: Vec<AtlasMipLevel> = (0..ATLAS_MIP_LEVELS)
             .map(|level| {
@@ -202,17 +202,17 @@ impl ProceduralAtlas {
     ///
     /// Returns `0` for [`ProceduralAtlas::generate()`].
     #[must_use]
-    pub const fn untinted_tile_mask(&self) -> u32 {
+    pub const fn untinted_tile_mask(&self) -> u64 {
         self.untinted_tile_mask
     }
 
     /// Returns `true` if shader vertex biome tinting is enabled for `tile_id`.
     #[must_use]
     pub const fn is_tile_tinted(&self, tile_id: u16) -> bool {
-        if tile_id >= 32 {
+        if tile_id >= 64 {
             true
         } else {
-            (self.untinted_tile_mask & (1u32 << tile_id)) == 0
+            (self.untinted_tile_mask & (1u64 << tile_id)) == 0
         }
     }
 
@@ -748,6 +748,32 @@ fn generate_tile(tile_id: u16) -> [[u8; 4]; 256] {
                         [0, 0, 0, 0]
                     }
                 }
+                tiles::TNT_SIDE => {
+                    if (6..=9).contains(&y) {
+                        shade([232, 222, 200], n / 2, 255)
+                    } else if x % 4 == 3 {
+                        shade([120, 22, 18], n / 2, 255)
+                    } else {
+                        shade([196, 44, 32], n / 2, 255)
+                    }
+                }
+                tiles::TNT_TOP => {
+                    let ring = x <= 2 || x >= 13 || y <= 2 || y >= 13;
+                    if ring {
+                        shade([196, 44, 32], n / 2, 255)
+                    } else {
+                        shade([214, 196, 160], n / 2, 255)
+                    }
+                }
+                tiles::PISTON_SIDE => {
+                    if y < 4 {
+                        shade([168, 140, 96], n / 2, 255)
+                    } else {
+                        shade([128, 130, 136], n / 2, 255)
+                    }
+                }
+                tiles::PISTON_TOP => shade([176, 148, 102], n / 2, 255),
+                tiles::PISTON_HEAD => shade([188, 158, 110], n / 2, 255),
                 _ => [255, 0, 255, 255],
             };
             out[(y * 16 + x) as usize] = px;

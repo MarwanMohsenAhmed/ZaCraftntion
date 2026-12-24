@@ -427,7 +427,7 @@ fn test_09_atlas_mip_chain_padding_and_zero_bleed() {
     assert_eq!(TILE_PAD, 8);
     assert_eq!(CELL_SIZE, 32);
     assert_eq!(ATLAS_WIDTH, 256);
-    assert_eq!(ATLAS_HEIGHT, 128);
+    assert_eq!(ATLAS_HEIGHT, 256);
 
     for level in 0..ATLAS_MIP_LEVELS {
         let mip = &atlas.mip_levels()[level as usize];
@@ -1186,7 +1186,7 @@ fn test_22_bundled_kenney_cc0_pack_loads_cleanly() {
     assert_eq!(summary.name, "Kenney Voxel Pack (CC0)");
     assert_eq!(summary.license, "CC0-1.0");
     assert_eq!(summary.replaced_count, 17);
-    assert_eq!(summary.fallback_count, 15); // obsidian + wire + redstone torch + lever procedural (R6b)
+    assert_eq!(summary.fallback_count, 20); // + tnt/piston procedural tiles (R6b2)
     assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
 
     // Leaves must retain cutout holes and solid pixels after 128->16 downsampling.
@@ -1697,7 +1697,7 @@ fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
     let (disk_atlas, disk_summary) =
         load_resource_pack(&pack_dir).expect("bundled Kenney pack loads from disk");
     let expected_mask =
-        (1u32 << tiles::GRASS_TOP) | (1u32 << tiles::OAK_LEAVES) | (1u32 << tiles::WATER);
+        (1u64 << tiles::GRASS_TOP) | (1u64 << tiles::OAK_LEAVES) | (1u64 << tiles::WATER);
     assert_eq!(disk_atlas.untinted_tile_mask(), expected_mask);
     assert!(!disk_atlas.is_tile_tinted(tiles::GRASS_TOP));
     assert!(!disk_atlas.is_tile_tinted(tiles::OAK_LEAVES));

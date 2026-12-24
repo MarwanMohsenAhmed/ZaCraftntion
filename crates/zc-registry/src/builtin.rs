@@ -4,9 +4,9 @@ use crate::{
     face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
 };
 
-/// Total number of block states in [`Registry::builtin`] (air + 55 blocks,
-/// including flowing-fluid levels, obsidian, and redstone wire power states).
-pub const BUILTIN_COUNT: usize = 56;
+/// Total number of block states in [`Registry::builtin`] (air + 87 blocks,
+/// including fluid levels, redstone wire powers, and piston orientations).
+pub const BUILTIN_COUNT: usize = 88;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -94,6 +94,78 @@ pub const REDSTONE_TORCH_OFF: BlockStateId = BlockStateId::new(53);
 pub const LEVER_OFF: BlockStateId = BlockStateId::new(54);
 /// Lever, on (`"zc:lever_on"`, power source).
 pub const LEVER_ON: BlockStateId = BlockStateId::new(55);
+/// TNT (`"zc:tnt"`); primed by redstone power or a nearby explosion.
+pub const TNT: BlockStateId = BlockStateId::new(56);
+/// Primed TNT (`"zc:tnt_primed"`), counting down to explosion.
+pub const TNT_PRIMED: BlockStateId = BlockStateId::new(57);
+/// First piston base state; layout: normal retracted 58..=63, normal
+/// extended 64..=69, sticky retracted 70..=75, sticky extended 76..=81,
+/// each ordered by facing `0=Up 1=Down 2=South 3=North 4=East 5=West`
+/// (matching `zc_world::Direction::index`). Use the `piston_*` helpers.
+pub const PISTON_BASE_FIRST: BlockStateId = BlockStateId::new(58);
+/// First piston head state; heads 82..=87 by facing, sticky-ness lives on
+/// the base. Use [`piston_head_state`] / [`is_piston_head`].
+pub const PISTON_HEAD_FIRST: BlockStateId = BlockStateId::new(82);
+
+/// Returns the piston base state for `sticky`/`extended`/`facing` (0..=5).
+#[must_use]
+pub const fn piston_state(sticky: bool, extended: bool, facing: u8) -> Option<BlockStateId> {
+    if facing > 5 {
+        return None;
+    }
+    let group = (sticky as u16) * 12 + (extended as u16) * 6;
+    Some(BlockStateId::new(
+        PISTON_BASE_FIRST.get() + group + facing as u16,
+    ))
+}
+
+/// Returns `true` for any piston base state (not heads).
+#[must_use]
+pub const fn is_piston_base(id: BlockStateId) -> bool {
+    id.get() >= PISTON_BASE_FIRST.get() && id.get() < PISTON_HEAD_FIRST.get()
+}
+
+/// Facing index (0..=5) of a piston base or head state, else `None`.
+#[must_use]
+pub const fn piston_facing(id: BlockStateId) -> Option<u8> {
+    if is_piston_base(id) {
+        #[allow(clippy::cast_possible_truncation)]
+        Some(((id.get() - PISTON_BASE_FIRST.get()) % 6) as u8)
+    } else if is_piston_head(id) {
+        #[allow(clippy::cast_possible_truncation)]
+        Some((id.get() - PISTON_HEAD_FIRST.get()) as u8)
+    } else {
+        None
+    }
+}
+
+/// Returns `true` if a piston base state is sticky.
+#[must_use]
+pub const fn piston_is_sticky(id: BlockStateId) -> bool {
+    is_piston_base(id) && id.get() >= PISTON_BASE_FIRST.get() + 12
+}
+
+/// Returns `true` if a piston base state is extended.
+#[must_use]
+pub const fn piston_is_extended(id: BlockStateId) -> bool {
+    is_piston_base(id) && ((id.get() - PISTON_BASE_FIRST.get()) % 12) >= 6
+}
+
+/// Returns the piston head state for `facing` (0..=5).
+#[must_use]
+pub const fn piston_head_state(facing: u8) -> Option<BlockStateId> {
+    if facing > 5 {
+        None
+    } else {
+        Some(BlockStateId::new(PISTON_HEAD_FIRST.get() + facing as u16))
+    }
+}
+
+/// Returns `true` for any piston head state.
+#[must_use]
+pub const fn is_piston_head(id: BlockStateId) -> bool {
+    id.get() >= PISTON_HEAD_FIRST.get() && id.get() < PISTON_HEAD_FIRST.get() + 6
+}
 
 /// Returns the power level `0..=15` of a redstone wire state, or `None`
 /// for any other state.
@@ -228,7 +300,7 @@ const fn prop(key: &'static str, emission: u8) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 55] = [
+const BUILTIN_DEFS: [BlockDef; 87] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -398,6 +470,41 @@ const BUILTIN_DEFS: [BlockDef; 55] = [
     // 54/55 lever off / on.
     prop("zc:lever_off", 0),
     prop("zc:lever_on", 0),
+    // 56/57 TNT and primed TNT.
+    opaque_cube("zc:tnt", 0.0, ToolTag::None),
+    opaque_cube("zc:tnt_primed", 0.0, ToolTag::None),
+    // 58..=81 piston bases (normal/sticky x retracted/extended x 6 facings).
+    opaque_cube("zc:piston_up", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_down", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_south", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_north", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_east", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_west", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_extended_up", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_extended_down", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_extended_south", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_extended_north", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_extended_east", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_extended_west", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_up", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_down", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_south", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_north", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_east", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_west", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_extended_up", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_extended_down", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_extended_south", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_extended_north", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_extended_east", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sticky_piston_extended_west", 1.5, ToolTag::Pickaxe),
+    // 82..=87 piston heads by facing.
+    opaque_cube("zc:piston_head_up", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_head_down", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_head_south", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_head_north", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_head_east", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:piston_head_west", 1.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the

@@ -781,6 +781,125 @@ mod tests {
             (builtin::REDSTONE_TORCH_OFF, "zc:redstone_torch_off"),
             (builtin::LEVER_OFF, "zc:lever_off"),
             (builtin::LEVER_ON, "zc:lever_on"),
+            (builtin::TNT, "zc:tnt"),
+            (builtin::TNT_PRIMED, "zc:tnt_primed"),
+            (
+                builtin::piston_state(false, false, 0).unwrap(),
+                "zc:piston_up",
+            ),
+            (
+                builtin::piston_state(false, false, 1).unwrap(),
+                "zc:piston_down",
+            ),
+            (
+                builtin::piston_state(false, false, 2).unwrap(),
+                "zc:piston_south",
+            ),
+            (
+                builtin::piston_state(false, false, 3).unwrap(),
+                "zc:piston_north",
+            ),
+            (
+                builtin::piston_state(false, false, 4).unwrap(),
+                "zc:piston_east",
+            ),
+            (
+                builtin::piston_state(false, false, 5).unwrap(),
+                "zc:piston_west",
+            ),
+            (
+                builtin::piston_state(false, true, 0).unwrap(),
+                "zc:piston_extended_up",
+            ),
+            (
+                builtin::piston_state(false, true, 1).unwrap(),
+                "zc:piston_extended_down",
+            ),
+            (
+                builtin::piston_state(false, true, 2).unwrap(),
+                "zc:piston_extended_south",
+            ),
+            (
+                builtin::piston_state(false, true, 3).unwrap(),
+                "zc:piston_extended_north",
+            ),
+            (
+                builtin::piston_state(false, true, 4).unwrap(),
+                "zc:piston_extended_east",
+            ),
+            (
+                builtin::piston_state(false, true, 5).unwrap(),
+                "zc:piston_extended_west",
+            ),
+            (
+                builtin::piston_state(true, false, 0).unwrap(),
+                "zc:sticky_piston_up",
+            ),
+            (
+                builtin::piston_state(true, false, 1).unwrap(),
+                "zc:sticky_piston_down",
+            ),
+            (
+                builtin::piston_state(true, false, 2).unwrap(),
+                "zc:sticky_piston_south",
+            ),
+            (
+                builtin::piston_state(true, false, 3).unwrap(),
+                "zc:sticky_piston_north",
+            ),
+            (
+                builtin::piston_state(true, false, 4).unwrap(),
+                "zc:sticky_piston_east",
+            ),
+            (
+                builtin::piston_state(true, false, 5).unwrap(),
+                "zc:sticky_piston_west",
+            ),
+            (
+                builtin::piston_state(true, true, 0).unwrap(),
+                "zc:sticky_piston_extended_up",
+            ),
+            (
+                builtin::piston_state(true, true, 1).unwrap(),
+                "zc:sticky_piston_extended_down",
+            ),
+            (
+                builtin::piston_state(true, true, 2).unwrap(),
+                "zc:sticky_piston_extended_south",
+            ),
+            (
+                builtin::piston_state(true, true, 3).unwrap(),
+                "zc:sticky_piston_extended_north",
+            ),
+            (
+                builtin::piston_state(true, true, 4).unwrap(),
+                "zc:sticky_piston_extended_east",
+            ),
+            (
+                builtin::piston_state(true, true, 5).unwrap(),
+                "zc:sticky_piston_extended_west",
+            ),
+            (builtin::piston_head_state(0).unwrap(), "zc:piston_head_up"),
+            (
+                builtin::piston_head_state(1).unwrap(),
+                "zc:piston_head_down",
+            ),
+            (
+                builtin::piston_head_state(2).unwrap(),
+                "zc:piston_head_south",
+            ),
+            (
+                builtin::piston_head_state(3).unwrap(),
+                "zc:piston_head_north",
+            ),
+            (
+                builtin::piston_head_state(4).unwrap(),
+                "zc:piston_head_east",
+            ),
+            (
+                builtin::piston_head_state(5).unwrap(),
+                "zc:piston_head_west",
+            ),
         ];
         assert_eq!(checks.len(), builtin::BUILTIN_COUNT);
         for (id, key) in checks {
@@ -1018,9 +1137,9 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        assert!(!reg.contains_id(BlockStateId::new(56)));
+        assert!(!reg.contains_id(BlockStateId::new(88)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(56)).is_none());
+        assert!(reg.get(BlockStateId::new(88)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

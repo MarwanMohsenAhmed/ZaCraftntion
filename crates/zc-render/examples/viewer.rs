@@ -355,7 +355,7 @@ impl ViewerApp {
             builtin::REDSTONE_LAMP_LIT => tiles::REDSTONE_LAMP_ON,
             id if builtin::is_redstone_wire(id) => tiles::REDSTONE_WIRE,
             builtin::SAND => tiles::SAND,
-            builtin::TORCH => tiles::TORCH_SIDE,
+            builtin::TNT | builtin::TNT_PRIMED => tiles::TNT_SIDE,
             _ => tiles::MISSING,
         };
         let player = sim.player();
@@ -442,13 +442,13 @@ impl ViewerApp {
         if edits.is_empty() {
             return;
         }
-        let (Some(world), Some(renderer)) = (self.world.as_mut(), self.renderer.as_mut()) else {
+        let Some(world) = self.world.as_mut() else {
             return;
         };
-        for &(pos, old_state, new_state) in &edits {
-            self.lighting
-                .on_block_changed(world, &self.registry, pos, old_state, new_state);
-        }
+        relight_edits(&mut self.lighting, &self.registry, world, &edits);
+        let Some(renderer) = self.renderer.as_mut() else {
+            return;
+        };
         for spos in world.consume_dirty() {
             match world.build_section_snapshot(spos) {
                 Ok(snap) => {
@@ -911,6 +911,35 @@ impl ApplicationHandler for ViewerApp {
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         if let Some(window) = self.window.as_ref() {
             window.request_redraw();
+        }
+    }
+}
+
+/// Relights after an edit batch: per-edit incremental for small batches,
+/// one chunk-region relight for explosion-scale batches (>24 edits).
+fn relight_edits(
+    lighting: &mut LightEngine,
+    registry: &Registry,
+    world: &mut World,
+    edits: &[(zc_world::BlockPos, BlockStateId, BlockStateId)],
+) {
+    if edits.len() > 24 {
+        let mut chunks: Vec<ChunkPos> = Vec::new();
+        for &(pos, _, _) in edits {
+            let c = pos.chunk_pos();
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    let n = ChunkPos::new(c.x + dx, c.z + dz);
+                    if world.contains_chunk(n) && !chunks.contains(&n) {
+                        chunks.push(n);
+                    }
+                }
+            }
+        }
+        lighting.relight_chunks(world, registry, &chunks);
+    } else {
+        for &(pos, old_state, new_state) in edits {
+            lighting.on_block_changed(world, registry, pos, old_state, new_state);
         }
     }
 }

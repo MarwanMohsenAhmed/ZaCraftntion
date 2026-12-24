@@ -5,7 +5,7 @@
 `zc-render` is the `wgpu`-based voxel renderer for ZaCraftntion (R4a: first picture + R4b: resource-pack loader). It owns:
 - `wgpu` instance/surface/adapter/device setup, depth buffer (`Depth32Float`), and resize/suboptimal/surface-loss recovery (`Renderer`, `RendererConfig`, `AdapterSummary`, `RenderError`).
 - Exact 28-byte vertex layout matching `zc-meshing`'s `Vertex` contract (`VERTEX_ATTRIBUTES`, `vertex_buffer_layout`).
-- 28-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×4` grid of `32×32` cells = `256×128` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`), populated either procedurally (default) or from a folder/in-memory resource pack (`load_resource_pack`, `load_resource_pack_from_memory`, `ProceduralAtlas::from_resource_pack`) with per-tile procedural fallback and optional per-tile shader tint opt-out.
+- 37-tile mipmapped texture atlas (`ProceduralAtlas`, `AtlasMipLevel`, `16×16` tiles with `8`-px extruded borders packed into an `8×8` grid of `32×32` cells = `256×256` RGBA8, 4 CPU-generated mip levels with cutout RGB dilation and alpha-coverage preservation for `OAK_LEAVES`), populated either procedurally (default) or from a folder/in-memory resource pack (`load_resource_pack`, `load_resource_pack_from_memory`, `ProceduralAtlas::from_resource_pack`) with per-tile procedural fallback and optional per-tile shader tint opt-out.
 - Three render pipelines executed in a single render pass: `Opaque` (depth write on), `Cutout` (alpha-test `discard`, depth write on), and `Translucent` + `Fluid` (depth write off, alpha blend, back-to-front sorted).
 - WGSL shader (`SHADER_SOURCE`) with directional face shading, AO curve, day/night sky light + warm block light (clamped to `1.0`), emissive boost, linearized tint channels with per-tile opt-out bitmask (`atlas_params.x`), dynamic atlas padding, and sky-matched distance fog.
 - Right-handed Y-up fly camera (`Camera`, `CameraInput`) with `NaN`/`Inf` resilience, Gribb-Hartmann 6-plane frustum culling (`Frustum`, `SectionAabb`), and CPU-side section bookkeeping (`SectionBookkeeping`, `VisiblePlan`, `WorldGeometryStats`, `FrameStats`).
@@ -63,8 +63,8 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
 | 3 | `Translucent`, `Fluid` | `fs_translucent` | Off | `LessEqual` | `ALPHA_BLENDING` | `Ccw`, `None` | Back-to-front |
 
 ### Procedural Atlas, Mipmaps & UV Mapping
-- 32 tiles (`0..=31`) matching `zc_meshing::tiles::*`, `16×16` pixels each, packed into `8×4` cells (`32×32` with `8`-pixel extruded border padding → `256×128` `Rgba8UnormSrgb`).
-- **4 CPU-generated mip levels** (`ATLAS_MIP_LEVELS = 4`): `256×128` (pad 8), `128×64` (pad 4), `64×32` (pad 2), `32×16` (pad 1). Every mip maintains an integer cell size and at least `1px` extruded gutter for zero cross-tile bleed.
+- 37 tiles (`0..=36`) matching `zc_meshing::tiles::*`, `16×16` pixels each, packed into `8×8` cells (`32×32` with `8`-pixel extruded border padding → `256×256` `Rgba8UnormSrgb`).
+- **4 CPU-generated mip levels** (`ATLAS_MIP_LEVELS = 4`): `256×256` (pad 8), `128×128` (pad 4), `64×64` (pad 2), `32×32` (pad 1). Every mip maintains an integer cell size and at least `1px` extruded gutter for zero cross-tile bleed.
 - **Sampler:** `mag_filter: Nearest` (crisp up-close voxel pixels), `min_filter: Linear`, `mipmap_filter: Linear`, `AddressMode::ClampToEdge`.
 - **Leaf cutout quality:** Transparent holes in `OAK_LEAVES` are RGB-dilated from opaque leaf neighbors before downsampling (preventing black fringes under linear filtering), and each mip level applies binary-search alpha scaling (`[0.5, 4.0]`) to preserve base-level `alpha >= 128` cutout coverage.
 
@@ -132,7 +132,7 @@ pub const TILE_SIZE: u32 = 16;
 pub const TILE_PAD: u32 = 8;
 pub const CELL_SIZE: u32 = 32;
 pub const ATLAS_COLS: u32 = 8;
-pub const ATLAS_ROWS: u32 = 4;
+pub const ATLAS_ROWS: u32 = 8;
 pub const ATLAS_WIDTH: u32 = 256;
 pub const ATLAS_HEIGHT: u32 = 128;
 pub const ATLAS_MIP_LEVELS: u32 = 4;
@@ -169,7 +169,7 @@ impl ProceduralAtlas {
     pub fn from_resource_pack(dir: &Path) -> Result<(Self, ResourcePackSummary), ResourcePackError>;
     pub fn mip_levels(&self) -> &[AtlasMipLevel];
     pub fn mip_level_count(&self) -> u32;
-    pub const fn untinted_tile_mask(&self) -> u32;
+    pub const fn untinted_tile_mask(&self) -> u64;
     pub const fn is_tile_tinted(&self, tile_id: u16) -> bool;
     pub fn tile_pixel(&self, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
     pub fn tile_mip_pixel(&self, level: u32, tile_id: u16, tx: u32, ty: u32) -> [u8; 4];
@@ -254,7 +254,7 @@ pub fn load_resource_pack_from_memory<F>(manifest_toml: &str, read_tile_bytes: F
 pub struct ResourcePackManifest { pub format_version: u32, pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub tiles: BTreeMap<u16, String>, pub tint_overrides: BTreeMap<u16, bool> }
 impl ResourcePackManifest {
     pub fn parse(input: &str) -> Result<Self, ResourcePackError>;
-    pub fn untinted_tile_mask(&self) -> u32;
+    pub fn untinted_tile_mask(&self) -> u64;
 }
 pub struct ResourcePackSummary { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub replaced_count: usize, pub fallback_count: usize, pub replaced_tiles: [bool; 28] }
 pub enum ResourcePackError { Io { .. }, FileTooLarge { .. }, ManifestSyntax { .. }, MissingManifestField(&'static str), UnsupportedFormatVersion { .. }, UnknownTileName { .. }, DuplicateTile { .. }, InvalidTilePath { .. }, PngDecode { .. }, UnsupportedTileSize { .. } }
@@ -342,7 +342,7 @@ CPU-side test suite in `crates/zc-render/tests/render_tests.rs` plus crate doc-t
 1. `test_01_vertex_layout_matches_meshing_contract` — verifies 28-byte stride, offsets `0/12/20/24`, formats, and little-endian byte packing.
 2. `test_02_camera_movement_pitch_clamp_and_matrices` — verifies forward/right basis, `±89°` pitch clamp, sprint movement, and finite matrices (including degenerate aspect).
 3. `test_03_frustum_culling_front_back_and_edges` — verifies in-front drawn, containing kept, behind/side culled, near-plane straddling kept conservatively.
-4. `test_04_procedural_atlas_dimensions_and_tile_patterns` — verifies `256×128` dimensions, 32 tiles, leaf alpha=0 cutout holes, mostly-transparent glass interior, bright glowstone, and green-over-dirt grass side.
+4. `test_04_procedural_atlas_dimensions_and_tile_patterns` — verifies `256×256` dimensions, 37 tiles, leaf alpha=0 cutout holes, mostly-transparent glass interior, bright glowstone, and green-over-dirt grass side.
 5. `test_05_wgsl_shader_parses_and_validates_with_naga` — checks documented WGSL bindings/attributes and runs full `naga 31.0.1` parse + validation.
 6. `test_06_cli_arg_parsing_and_clamping` — verifies defaults, hex/dec seed, radius clamping `1..=6`, `--help`, and error messages with usage text.
 7. `test_07_section_bookkeeping_and_visible_plan` — verifies empty skip, upload/replace/remove byte accounting, frustum culling counts, and front-to-back vs back-to-front ordering.

@@ -401,7 +401,7 @@ pub struct Renderer {
     frame_uniform_buf: wgpu::Buffer,
     frame_bind_group: wgpu::BindGroup,
     atlas_bind_group: wgpu::BindGroup,
-    untinted_tile_mask: u32,
+    untinted_tile_mask: u64,
 
     section_bgl: wgpu::BindGroupLayout,
     section_uniform_buf: wgpu::Buffer,
@@ -1145,7 +1145,12 @@ impl Renderer {
                 ATLAS_ROWS as f32,
                 TILE_PAD as f32,
             ],
-            atlas_params: [self.untinted_tile_mask, 0, 0, 0],
+            atlas_params: [
+                self.untinted_tile_mask as u32,
+                (self.untinted_tile_mask >> 32) as u32,
+                0,
+                0,
+            ],
         };
         self.queue
             .write_buffer(&self.frame_uniform_buf, 0, bytemuck::bytes_of(&frame_u));

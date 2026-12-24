@@ -5,8 +5,8 @@ use zc_world::Direction;
 
 use crate::vertex::TintChannel;
 
-/// Total number of builtin tile IDs (`0..=31`, the 32-bit tint-mask limit).
-pub const BUILTIN_TILE_COUNT: usize = 32;
+/// Total number of builtin tile IDs (`0..=36`; tint mask is 64-bit, atlas 8x8).
+pub const BUILTIN_TILE_COUNT: usize = 37;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -72,6 +72,16 @@ pub const REDSTONE_WIRE: u16 = 29;
 pub const REDSTONE_TORCH: u16 = 30;
 /// Lever (`zc:lever_off` / `zc:lever_on`).
 pub const LEVER: u16 = 31;
+/// TNT side (`zc:tnt` / `zc:tnt_primed` horizontal faces).
+pub const TNT_SIDE: u16 = 32;
+/// TNT top/bottom (`zc:tnt` vertical faces).
+pub const TNT_TOP: u16 = 33;
+/// Piston base side (all faces except the facing face).
+pub const PISTON_SIDE: u16 = 34;
+/// Piston base facing face.
+pub const PISTON_TOP: u16 = 35;
+/// Piston head.
+pub const PISTON_HEAD: u16 = 36;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -128,6 +138,25 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::REDSTONE_TORCH | builtin::REDSTONE_TORCH_OFF => REDSTONE_TORCH,
         builtin::LEVER_OFF | builtin::LEVER_ON => LEVER,
         id if builtin::is_redstone_wire(id) => REDSTONE_WIRE,
+        builtin::TNT | builtin::TNT_PRIMED => match dir {
+            Direction::Up | Direction::Down => TNT_TOP,
+            Direction::South | Direction::North | Direction::East | Direction::West => TNT_SIDE,
+        },
+        id if builtin::is_piston_base(id) => {
+            let dir_index = match dir {
+                Direction::Up => 0,
+                Direction::Down => 1,
+                Direction::South => 2,
+                Direction::North => 3,
+                Direction::East => 4,
+                Direction::West => 5,
+            };
+            match builtin::piston_facing(id) {
+                Some(facing) if facing == dir_index => PISTON_TOP,
+                _ => PISTON_SIDE,
+            }
+        }
+        id if builtin::is_piston_head(id) => PISTON_HEAD,
         _ => MISSING,
     }
 }

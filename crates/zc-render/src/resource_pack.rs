@@ -114,13 +114,18 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "redstone_wire",
     "redstone_torch",
     "lever",
+    "tnt_side",
+    "tnt_top",
+    "piston_side",
+    "piston_top",
+    "piston_head",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 32-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 32);
-    assert!(BUILTIN_TILE_COUNT <= 32);
+    assert!(BUILTIN_TILE_COUNT == 37);
+    assert!(BUILTIN_TILE_COUNT <= 64);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
     assert!(tiles::DIRT == 2);
@@ -153,6 +158,11 @@ const _: () = {
     assert!(tiles::REDSTONE_WIRE == 29);
     assert!(tiles::REDSTONE_TORCH == 30);
     assert!(tiles::LEVER == 31);
+    assert!(tiles::TNT_SIDE == 32);
+    assert!(tiles::TNT_TOP == 33);
+    assert!(tiles::PISTON_SIDE == 34);
+    assert!(tiles::PISTON_TOP == 35);
+    assert!(tiles::PISTON_HEAD == 36);
 };
 
 /// Resolves a manifest tile name (e.g. `"stone"`, `"oak_leaves"`) to its
@@ -570,11 +580,11 @@ impl ResourcePackManifest {
     /// Computes the bitmask of tiles with shader tinting disabled (`bit i == 1`
     /// means tile `i` skips vertex biome-tint multiplication).
     #[must_use]
-    pub fn untinted_tile_mask(&self) -> u32 {
-        let mut mask = 0u32;
+    pub fn untinted_tile_mask(&self) -> u64 {
+        let mut mask = 0u64;
         for (&tile_id, &enabled) in &self.tint_overrides {
             if !enabled && usize::from(tile_id) < BUILTIN_TILE_COUNT {
-                mask |= 1u32 << tile_id;
+                mask |= 1u64 << tile_id;
             }
         }
         mask

@@ -66,7 +66,7 @@ pub const FLY_SPEED_MULTIPLIER: f64 = 2.5;
 pub const INTERACT_REACH: f64 = 5.0;
 pub const ACTION_COOLDOWN_TICKS: u8 = 5;
 pub const HOTBAR_SIZE: usize = 9;
-pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE]; // grass, dirt, stone, WATER source, LEVER_OFF, REDSTONE_WIRE_0, REDSTONE_LAMP, sand, torch (R6b redstone test palette; right-click toggles a lever instead of placing)
+pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE]; // grass, dirt, stone, WATER source, LEVER_OFF, REDSTONE_WIRE_0, REDSTONE_LAMP, sand, TNT (R6b redstone test palette; right-click toggles a lever instead of placing)
 pub const MAX_PITCH: f64 = 1.569_050_997_542_902_3;
 pub const MAX_SCHEDULED_UPDATES: usize = 65_536;
 pub const DEFAULT_RANDOM_TICKS_PER_SECTION: u32 = 3;
