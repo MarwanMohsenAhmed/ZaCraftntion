@@ -1434,3 +1434,64 @@ fn edge_cases_unknown_id_fallback_non_full_lava_and_light_helpers() {
         .all(|v| v.is_emissive() && v.tint_channel() == TintChannel::None));
     assert_ne!(mesh.fluid.hash_bytes(), 0);
 }
+
+#[test]
+fn fixture_flowing_fluid_levels_scale_height_and_step_faces() {
+    let reg = Registry::builtin();
+    let mut mesher = Mesher::new();
+    let mut world = uniform_sky_world(ChunkPos::new(0, 0));
+    for x in 4..=6 {
+        world
+            .set_block(BlockPos::new(x, 1, 4), builtin::STONE, &reg)
+            .unwrap();
+    }
+    world
+        .set_block(BlockPos::new(4, 2, 4), builtin::WATER, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(5, 2, 4), builtin::WATER_LEVEL_4, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(6, 2, 4), builtin::WATER_LEVEL_1, &reg)
+        .unwrap();
+    let mesh = mesher.mesh_section(
+        &world
+            .build_section_snapshot(SectionPos::new(0, 4, 0))
+            .unwrap(),
+        &reg,
+    );
+    let ys: Vec<f32> = mesh.fluid.vertices.iter().map(|v| v.position[1]).collect();
+    // Source top 2 + 14/16, level 4 top 2 + 14/16 * 4/8, level 1 top 2 + 14/16 / 8.
+    assert!(ys.contains(&(2.0 + 14.0 / 16.0)), "source height in {ys:?}");
+    assert!(ys.contains(&(2.0 + 7.0 / 16.0)), "level-4 height in {ys:?}");
+    assert!(
+        ys.contains(&(2.0 + 1.75 / 16.0)),
+        "level-1 height in {ys:?}"
+    );
+    // Every flowing vertex keeps the water tile and tint.
+    assert!(mesh
+        .fluid
+        .vertices
+        .iter()
+        .all(|v| v.tile_id == tiles::WATER && v.tint_channel() == TintChannel::Water));
+    // Step faces: taller cells emit toward shorter neighbours (east faces at
+    // x=5 and x=6 planes), shorter cells cull toward taller ones (no west
+    // face at x=5 from the level-4 cell, none at x=6 from level-1).
+    let east_planes: Vec<f32> = mesh
+        .fluid
+        .vertices
+        .iter()
+        .filter(|v| v.face_dir == Direction::East.index() as u8)
+        .map(|v| v.position[0])
+        .collect();
+    assert!(east_planes.contains(&5.0) && east_planes.contains(&6.0) && east_planes.contains(&7.0));
+    let west_planes: Vec<f32> = mesh
+        .fluid
+        .vertices
+        .iter()
+        .filter(|v| v.face_dir == Direction::West.index() as u8)
+        .map(|v| v.position[0])
+        .collect();
+    assert_eq!(west_planes.iter().filter(|&&x| x == 4.0).count(), 4);
+    assert!(!west_planes.contains(&5.0) && !west_planes.contains(&6.0));
+}

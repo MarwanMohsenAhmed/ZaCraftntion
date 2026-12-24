@@ -670,6 +670,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)] // one contract test over the whole builtin palette
     fn builtin_covers_property_space_and_matches_constants() {
         let reg = Registry::builtin();
         assert_eq!(reg.len(), builtin::BUILTIN_COUNT);
@@ -701,6 +702,16 @@ mod tests {
             (builtin::OAK_SLAB_TOP, "zc:oak_slab_top"),
             (builtin::REDSTONE_LAMP, "zc:redstone_lamp"),
             (builtin::REDSTONE_LAMP_LIT, "zc:redstone_lamp_lit"),
+            (builtin::WATER_LEVEL_7, "zc:water_level_7"),
+            (builtin::WATER_LEVEL_6, "zc:water_level_6"),
+            (builtin::WATER_LEVEL_5, "zc:water_level_5"),
+            (builtin::WATER_LEVEL_4, "zc:water_level_4"),
+            (builtin::WATER_LEVEL_3, "zc:water_level_3"),
+            (builtin::WATER_LEVEL_2, "zc:water_level_2"),
+            (builtin::WATER_LEVEL_1, "zc:water_level_1"),
+            (builtin::LAVA_LEVEL_3, "zc:lava_level_3"),
+            (builtin::LAVA_LEVEL_2, "zc:lava_level_2"),
+            (builtin::LAVA_LEVEL_1, "zc:lava_level_1"),
         ];
         assert_eq!(checks.len(), builtin::BUILTIN_COUNT);
         for (id, key) in checks {
@@ -746,6 +757,40 @@ mod tests {
         // Bedrock unbreakable
         let bedrock = reg.get(builtin::BEDROCK).unwrap();
         assert!(!bedrock.is_breakable());
+
+        // Fluid kind/level contract (R6a): source = 8, water 7..=1,
+        // lava 3..=1, round-trip through fluid_state, non-fluids are None.
+        assert_eq!(
+            builtin::fluid_kind(builtin::WATER),
+            Some(builtin::FluidKind::Water)
+        );
+        assert_eq!(
+            builtin::fluid_kind(builtin::WATER_LEVEL_1),
+            Some(builtin::FluidKind::Water)
+        );
+        assert_eq!(
+            builtin::fluid_kind(builtin::LAVA_LEVEL_3),
+            Some(builtin::FluidKind::Lava)
+        );
+        assert_eq!(builtin::fluid_kind(builtin::STONE), None);
+        assert_eq!(builtin::fluid_level(builtin::WATER), Some(8));
+        assert_eq!(builtin::fluid_level(builtin::LAVA), Some(8));
+        assert_eq!(builtin::fluid_level(builtin::WATER_LEVEL_7), Some(7));
+        assert_eq!(builtin::fluid_level(builtin::LAVA_LEVEL_1), Some(1));
+        assert_eq!(builtin::fluid_level(builtin::AIR), None);
+        for level in 1..=8_u8 {
+            let id = builtin::fluid_state(builtin::FluidKind::Water, level).unwrap();
+            assert_eq!(builtin::fluid_level(id), Some(level));
+            assert_eq!(builtin::fluid_kind(id), Some(builtin::FluidKind::Water));
+        }
+        assert_eq!(
+            builtin::fluid_state(builtin::FluidKind::Lava, 8),
+            Some(builtin::LAVA)
+        );
+        assert_eq!(builtin::fluid_state(builtin::FluidKind::Lava, 7), None);
+        assert_eq!(builtin::fluid_state(builtin::FluidKind::Water, 0), None);
+        assert!(builtin::is_fluid_source(builtin::WATER));
+        assert!(!builtin::is_fluid_source(builtin::WATER_LEVEL_7));
     }
 
     #[test]
@@ -904,9 +949,9 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        assert!(!reg.contains_id(BlockStateId::new(25)));
+        assert!(!reg.contains_id(BlockStateId::new(35)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(25)).is_none());
+        assert!(reg.get(BlockStateId::new(35)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

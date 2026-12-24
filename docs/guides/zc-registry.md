@@ -6,7 +6,7 @@
 - `BlockStateId` (`u16` newtype with `AIR = 0`).
 - Static block metadata (`BlockDef`, `RenderLayer`, `BlockShape`, `ToolTag`, `face_mask`).
 - Build-once, read-many `Registry` construction (`RegistryBuilder` -> `Registry`) with validation and O(1) ID/key lookups.
-- The built-in 25-state seed set (`Registry::builtin()` and `builtin::*` constants).
+- The built-in 35-state seed set (`Registry::builtin()` and `builtin::*` constants).
 
 `zc-registry` deliberately does **not** own:
 - World storage, coordinates, chunks, or light arrays (`zc-world`).
@@ -194,7 +194,7 @@ impl Registry {
 
 ```rust
 pub mod builtin {
-    pub const BUILTIN_COUNT: usize = 25;
+    pub const BUILTIN_COUNT: usize = 35;
     pub const AIR: BlockStateId;             // 0  "zc:air"
     pub const STONE: BlockStateId;           // 1  "zc:stone"
     pub const DIRT: BlockStateId;            // 2  "zc:dirt"
@@ -220,6 +220,23 @@ pub mod builtin {
     pub const OAK_SLAB_TOP: BlockStateId;    // 22 "zc:oak_slab_top"
     pub const REDSTONE_LAMP: BlockStateId;   // 23 "zc:redstone_lamp"
     pub const REDSTONE_LAMP_LIT: BlockStateId; // 24 "zc:redstone_lamp_lit"
+    pub const WATER_LEVEL_7: BlockStateId;   // 25 "zc:water_level_7"
+    pub const WATER_LEVEL_6: BlockStateId;   // 26 "zc:water_level_6"
+    pub const WATER_LEVEL_5: BlockStateId;   // 27 "zc:water_level_5"
+    pub const WATER_LEVEL_4: BlockStateId;   // 28 "zc:water_level_4"
+    pub const WATER_LEVEL_3: BlockStateId;   // 29 "zc:water_level_3"
+    pub const WATER_LEVEL_2: BlockStateId;   // 30 "zc:water_level_2"
+    pub const WATER_LEVEL_1: BlockStateId;   // 31 "zc:water_level_1"
+    pub const LAVA_LEVEL_3: BlockStateId;    // 32 "zc:lava_level_3"
+    pub const LAVA_LEVEL_2: BlockStateId;    // 33 "zc:lava_level_2"
+    pub const LAVA_LEVEL_1: BlockStateId;    // 34 "zc:lava_level_1"
+
+    pub enum FluidKind { Water, Lava }
+    pub const FLUID_SOURCE_LEVEL: u8 = 8;
+    pub const fn fluid_kind(id: BlockStateId) -> Option<FluidKind>;
+    pub const fn fluid_level(id: BlockStateId) -> Option<u8>; // 8 source, 7..=1 flowing
+    pub const fn fluid_state(kind: FluidKind, level: u8) -> Option<BlockStateId>;
+    pub const fn is_fluid_source(id: BlockStateId) -> bool;
 }
 ```
 
@@ -227,6 +244,7 @@ pub mod builtin {
 - `zc:air`: `opacity = 0`, `emission = 0`, `face_occlusion = NONE`, `render_layer = Opaque` (by convention; never meshed), `shape = Empty`, `has_collision = false`, `hardness = -1.0` (`is_breakable() = false`), `tool = ToolTag::None`.
 - `zc:water`: `opacity = 1` (matches modern Minecraft Java 1.14+ where water attenuates sky light by 1 per block; older editions used 3), `hardness = 100.0`, `has_collision = false`, `is_motion_blocking() = true`. Gameplay mining checks must filter `render_layer != RenderLayer::Fluid` rather than relying solely on `is_breakable()`.
 - `zc:lava`: `opacity = 15`, `emission = 15`, `face_occlusion = NONE`, `hardness = 100.0`, `has_collision = false`, `is_motion_blocking() = true`. Same mining caveat as water.
+- Flowing fluids (R6a): level scale `8` = source, `7..=1` = flowing strength. Water exists at every level 7..=1 (decays 1 per horizontal cell); lava only at 3, 2, 1 (decays 2 per cell, spreads less). Flow states share their source's properties exactly; only the id/level differs. Consumers must classify fluids via `builtin::fluid_kind` / `fluid_level` / `fluid_state`, never by key string or hardcoded source ids. Custom-registry fluids have no builtin identity (`fluid_kind` returns `None`).
 - `zc:oak_leaves`: `opacity = 1`, `face_occlusion = NONE`, `render_layer = Cutout`, `tool = ToolTag::Hoe`.
 - `zc:oak_slab_bottom` / `zc:oak_slab_top`: `opacity = 0`, `face_occlusion = NEG_Y` / `POS_Y` respectively (light passes horizontally and from the open half, while the solid face occludes light).
 - `zc:lantern`: `emission = 15`, `has_collision = true`, `shape = BlockShape::NonFull`, `hardness = 3.5`.
@@ -263,7 +281,7 @@ Measured and test-enforced sizes on `x86_64` Linux (`rustc 1.100.1`):
 - `BlockStateId`: **2 bytes** (`#[repr(transparent)]` over `u16`).
 - `RenderLayer`, `BlockShape`, `ToolTag`: **1 byte** each.
 - `BlockDef`: **32 bytes** (`&'static str` = 16 B, `f32` = 4 B, seven 1-byte fields + 5 B padding).
-- `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (25 states), `defs` is 800 bytes and fits in L1 cache.
+- `Registry`: **64 bytes** inline + `defs` (`Box<[BlockDef]>`, 32 B × `len`) + `by_key` (`HashMap<&'static str, BlockStateId>`). For `Registry::builtin()` (35 states), `defs` is 1120 bytes and fits in L1 cache.
 - Hot-path rule: downstream loops (`zc-lighting`, `zc-meshing`, `zc-world`) must look up properties by `BlockStateId` via `Registry::get` (single bounds-checked slice index, zero hashing or allocation), never by string key.
 
 ## 6. Errors and Edge Cases
@@ -280,7 +298,7 @@ Unit tests in `crates/zc-registry/src/lib.rs` (13 unit tests + 1 doc-test, all p
 - `sequential_ids_and_lookup_agreement` — verifies sequential ID assignment `1, 2, 3`, `iter()` order, and exact agreement between `get`, `id_by_key`, and `get_by_key`.
 - `rejects_duplicate_key_and_preserves_state` — verifies `"zc:air"` and user duplicate keys fail with `DuplicateKey` without mutating builder length.
 - `rejects_invalid_properties` — verifies `EmptyKey`, `OpacityOutOfRange`, `EmissionOutOfRange`, `InvalidFaceOcclusion`, and `InvalidHardness` (`-2.0`, `NaN`).
-- `builtin_covers_property_space_and_matches_constants` — verifies all 25 `builtin::*` constants match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
+- `builtin_covers_property_space_and_matches_constants` — verifies all 35 `builtin::*` constants match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
 - `rejects_malformed_keys_and_accepts_valid_namespaced_keys` — verifies `InvalidKey` for missing colon, empty parts, uppercase, whitespace, and control characters, while accepting valid `<namespace>:<name>` keys.
 - `hardness_edge_cases_and_negative_zero_canonicalization` — verifies `±inf` and negative values near `0.0` / `-1.0` are rejected, and `-0.0` is canonicalized to `+0.0`.
 - `face_occlusion_validation_and_predicate_edge_cases` — verifies invalid high bits (`0x80`, `0xC0`, `0xFF`) are rejected and tests `occludes_face` on `NONE`, `ALL`, multi-bit masks, and invalid masks.

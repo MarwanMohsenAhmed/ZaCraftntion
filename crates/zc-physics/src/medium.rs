@@ -57,10 +57,12 @@ fn classify_block_medium(id: BlockStateId, registry: &Registry) -> Medium {
     if !matches!(def.render_layer, RenderLayer::Fluid) {
         return Medium::Air;
     }
-    if id == builtin::LAVA || def.key == "zc:lava" {
-        Medium::Lava
-    } else {
-        Medium::Water
+    // Builtin fluid identity (source + flowing levels) is authoritative;
+    // custom-registry fluids fall back to the key convention.
+    match builtin::fluid_kind(id) {
+        Some(builtin::FluidKind::Lava) => Medium::Lava,
+        None if def.key == "zc:lava" => Medium::Lava,
+        Some(builtin::FluidKind::Water) | None => Medium::Water,
     }
 }
 

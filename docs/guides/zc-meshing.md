@@ -57,7 +57,7 @@ Let `entry_mask = dir.opposite().face_mask()` and `n_occ = neighbor_def.occludes
 | `zc:torch`, `zc:lantern`, custom `NonFull` | registry `render_layer` (`Cutout` for torch/lantern) | Face is inset (not flush with `[0, 1]^3`), OR `!n_occ` |
 
 ### Sub-Block Geometry Extents (Block-Local `[0, 1]^3`)
-- **Fluid (`water`, `lava`):** `[0, 1] × [0, h] × [0, 1]` where `h = 1.0` if the cell above is the same fluid, else `14/16 = 0.875`. Side UVs span `v in [1.0 - h, 1.0]`.
+- **Fluid (`water`, `lava`, flowing levels):** `[0, 1] × [0, h] × [0, 1]` where `h = 1.0` if the cell above is the same fluid kind, else `fluid_surface_height(id) = 14/16 * level / 8` (source level 8 → `0.875`, level 1 → `~0.109`). Same-kind neighbours at different levels: the taller cell emits its step side face, the shorter culls. Side UVs span `v in [1.0 - h, 1.0]`.
 - **`oak_slab_bottom`:** `[0, 1] × [0.0, 0.5] × [0, 1]`, side UVs cropped to `v in [0.5, 1.0]`.
 - **`oak_slab_top`:** `[0, 1] × [0.5, 1.0] × [0, 1]`, side UVs cropped to `v in [0.0, 0.5]`.
 - **`torch`:** `[7/16, 9/16] × [0.0, 10/16] × [7/16, 9/16]` (`2/16` wide, `10/16` tall, `Down` face flush at `y = 0`).
@@ -318,7 +318,7 @@ Measured in `--release` on sandbox VM (`Intel(R) Xeon(R) Platinum 8481C`, 2 vCPU
 - **No greedy meshing:** Naive culled quads only; measured interior-terrain exact-preserving greedy saves ~22% while breaking 2D atlas UVs/mipmapping (requiring `Texture2DArray` in `zc-render`). Vertex packing (28 B → 16 B) is a higher-ROI, lossless bandwidth optimization if radius 8+ demands it.
 - **No cross-plane plant models:** `zc-registry` lacks a cross-plane/model descriptor; deferred to a registry/model extension.
 - **No biome tinting:** `TintChannel` tags eligible faces (`Grass`, `Foliage`, `Water`), but per-column biome colours are deferred until biome data flows into `SectionSnapshot`.
-- **No animated water or flowing fluid levels:** Static `14/16` surface water/lava only.
+- **No animated water UVs:** Flowing levels render at scaled heights (R6a); texture animation is still deferred.
 - **What `zc-render` (R4) may rely on:**
   - Exact 28-byte `#[repr(C)]` `Vertex` layout and 4-byte alignment.
   - Strictly CCW outward winding (safe for backface culling).

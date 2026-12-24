@@ -344,7 +344,7 @@ impl ViewerApp {
             builtin::GRASS_BLOCK => tiles::GRASS_SIDE,
             builtin::DIRT => tiles::DIRT,
             builtin::STONE => tiles::STONE,
-            builtin::COBBLESTONE => tiles::COBBLESTONE,
+            builtin::WATER => tiles::WATER,
             builtin::OAK_PLANKS => tiles::OAK_PLANKS,
             builtin::OAK_LOG => tiles::OAK_LOG_SIDE,
             builtin::GLASS => tiles::GLASS,

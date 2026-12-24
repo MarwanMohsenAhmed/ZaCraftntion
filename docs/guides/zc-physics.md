@@ -321,7 +321,7 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 ## 8. Known Limits and Extension Points
 
 - **`BlockShape::NonFull` collision deferred:** `zc:lantern` (`has_collision = true, shape = NonFull`) has no collision box in R5a. **Future `zc-registry` extension:** add a collision bounds descriptor (e.g. `collision_bounds: Option<[f32; 6]>` or multi-box `CollisionShape`) to `BlockDef` so `collision_shape` and `targeting_shape` read exact sub-block extents for lanterns, stairs, fences, and doors.
-- **Fluid classification:** Distinguishes lava via `id == builtin::LAVA || def.key == "zc:lava"` and treats all other `RenderLayer::Fluid` blocks as water. Future custom fluids should add a `FluidKind` field to `BlockDef`.
+- **Fluid classification:** Uses `builtin::fluid_kind(id)` (source + flowing levels, R6a); custom-registry fluids fall back to the `def.key == "zc:lava"` convention, everything else `RenderLayer::Fluid` is water.
 - **Unloaded-chunk barrier seam:** Unloaded chunks currently act as solid walls for collision and opaque stops for raycasts. When chunk streaming arrives, `zc-sim` should pause entity simulation near streaming borders or supply a chunk-readiness predicate.
 - **No entity-vs-entity collision:** Deferred to `zc-entities`.
 - **Chunk-lookup batching:** `block_collision_aabb` currently calls `world.contains_chunk` followed by `world.get_block`; if `zc-world` adds `try_get_block(BlockPos) -> Option<BlockStateId>`, physics can halve chunk-map lookups.

@@ -735,6 +735,8 @@ fn place_against_face_overlap_refused_replace_water_out_of_reach_and_hotbar_sele
     assert_eq!(world.get_block(BlockPos::new(4, 2, 4)), builtin::GLASS);
 
     // 3. Place inside player -> refused with OverlapsPlayer.
+    // (Slot 2 = stone; slot 3 is now a water source, and fluid placement
+    // is exempt from the player-overlap refusal by design.)
     sim.step(&mut world, &reg, &InputFrame::default());
     let r3 = sim.step(
         &mut world,
@@ -742,7 +744,7 @@ fn place_against_face_overlap_refused_replace_water_out_of_reach_and_hotbar_sele
         &InputFrame {
             yaw: 0.0,
             pitch: -0.05,
-            hotbar_select: Some(3),
+            hotbar_select: Some(2),
             place_held: true,
             ..InputFrame::default()
         },

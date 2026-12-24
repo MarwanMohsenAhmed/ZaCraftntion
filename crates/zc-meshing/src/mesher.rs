@@ -34,8 +34,18 @@ pub const SLAB_TOP_EXTENTS: BoxExtents = BoxExtents {
     max: [1.0, 1.0, 1.0],
 };
 
-/// Fluid surface height when the cell above is not the same fluid (`14/16 = 0.875`).
+/// Fluid surface height of a source block (level 8) when the cell above is
+/// not the same fluid kind (`14/16 = 0.875`). Flowing levels scale linearly:
+/// `height = FLUID_SURFACE_HEIGHT * level / 8`.
 pub const FLUID_SURFACE_HEIGHT: f32 = 14.0 / 16.0;
+
+/// Surface height of a builtin fluid state by level; non-builtin fluids
+/// (custom registry) render at source height.
+#[must_use]
+pub fn fluid_surface_height(id: BlockStateId) -> f32 {
+    let level = zc_registry::builtin::fluid_level(id).unwrap_or(8);
+    FLUID_SURFACE_HEIGHT * f32::from(level) / 8.0
+}
 
 /// Torch box extents (`2/16` wide, `10/16` tall, resting flush on floor `y = 0`).
 pub const TORCH_EXTENTS: BoxExtents = BoxExtents {
@@ -349,6 +359,18 @@ fn should_emit_face(
         if neighbor_id == block_id {
             return false;
         }
+        // Same fluid kind at a different level: the taller cell shows its
+        // step face against the shorter one; the shorter cell culls against
+        // the taller. Top faces show unless the same kind continues above.
+        let own_kind = zc_registry::builtin::fluid_kind(block_id);
+        if own_kind.is_some() && own_kind == zc_registry::builtin::fluid_kind(neighbor_id) {
+            let own_level = zc_registry::builtin::fluid_level(block_id).unwrap_or(8);
+            let neighbor_level = zc_registry::builtin::fluid_level(neighbor_id).unwrap_or(8);
+            return match dir {
+                Direction::Up | Direction::Down => false,
+                _ => own_level > neighbor_level,
+            };
+        }
         return match dir {
             Direction::Up => true,
             _ => !n_occ,
@@ -659,10 +681,13 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
 
                 let up_id = snapshot.get_block(lx, ly + 1, lz);
                 let extents = if is_fluid {
-                    let top_y = if up_id == block_id {
+                    let same_kind_above = zc_registry::builtin::fluid_kind(block_id).is_some()
+                        && zc_registry::builtin::fluid_kind(block_id)
+                            == zc_registry::builtin::fluid_kind(up_id);
+                    let top_y = if same_kind_above || up_id == block_id {
                         1.0
                     } else {
-                        FLUID_SURFACE_HEIGHT
+                        fluid_surface_height(block_id)
                     };
                     BoxExtents {
                         min: [0.0, 0.0, 0.0],

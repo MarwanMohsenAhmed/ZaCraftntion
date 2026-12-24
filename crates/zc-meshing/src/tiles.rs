@@ -89,8 +89,17 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::OAK_LEAVES => OAK_LEAVES,
         builtin::OAK_PLANKS | builtin::OAK_SLAB_BOTTOM | builtin::OAK_SLAB_TOP => OAK_PLANKS,
         builtin::GLASS => GLASS,
-        builtin::WATER => WATER,
-        builtin::LAVA => LAVA,
+        builtin::WATER
+        | builtin::WATER_LEVEL_7
+        | builtin::WATER_LEVEL_6
+        | builtin::WATER_LEVEL_5
+        | builtin::WATER_LEVEL_4
+        | builtin::WATER_LEVEL_3
+        | builtin::WATER_LEVEL_2
+        | builtin::WATER_LEVEL_1 => WATER,
+        builtin::LAVA | builtin::LAVA_LEVEL_3 | builtin::LAVA_LEVEL_2 | builtin::LAVA_LEVEL_1 => {
+            LAVA
+        }
         builtin::COAL_ORE => COAL_ORE,
         builtin::IRON_ORE => IRON_ORE,
         builtin::GOLD_ORE => GOLD_ORE,
@@ -117,7 +126,14 @@ pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
         builtin::OAK_LEAVES => TintChannel::Foliage,
-        builtin::WATER => TintChannel::Water,
+        builtin::WATER
+        | builtin::WATER_LEVEL_7
+        | builtin::WATER_LEVEL_6
+        | builtin::WATER_LEVEL_5
+        | builtin::WATER_LEVEL_4
+        | builtin::WATER_LEVEL_3
+        | builtin::WATER_LEVEL_2
+        | builtin::WATER_LEVEL_1 => TintChannel::Water,
         _ => TintChannel::None,
     }
 }

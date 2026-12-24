@@ -4,8 +4,9 @@ use crate::{
     face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
 };
 
-/// Total number of block states in [`Registry::builtin`] (air + 24 blocks).
-pub const BUILTIN_COUNT: usize = 25;
+/// Total number of block states in [`Registry::builtin`] (air + 34 blocks,
+/// including flowing-fluid level states).
+pub const BUILTIN_COUNT: usize = 35;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -57,6 +58,100 @@ pub const OAK_SLAB_TOP: BlockStateId = BlockStateId::new(22);
 pub const REDSTONE_LAMP: BlockStateId = BlockStateId::new(23);
 /// Redstone lamp, lit (`"zc:redstone_lamp_lit"`).
 pub const REDSTONE_LAMP_LIT: BlockStateId = BlockStateId::new(24);
+/// Flowing water, level 7 (strongest flow; source [`WATER`] is level 8).
+pub const WATER_LEVEL_7: BlockStateId = BlockStateId::new(25);
+/// Flowing water, level 6.
+pub const WATER_LEVEL_6: BlockStateId = BlockStateId::new(26);
+/// Flowing water, level 5.
+pub const WATER_LEVEL_5: BlockStateId = BlockStateId::new(27);
+/// Flowing water, level 4.
+pub const WATER_LEVEL_4: BlockStateId = BlockStateId::new(28);
+/// Flowing water, level 3.
+pub const WATER_LEVEL_3: BlockStateId = BlockStateId::new(29);
+/// Flowing water, level 2.
+pub const WATER_LEVEL_2: BlockStateId = BlockStateId::new(30);
+/// Flowing water, level 1 (weakest flow, one cell from drying up).
+pub const WATER_LEVEL_1: BlockStateId = BlockStateId::new(31);
+/// Flowing lava, level 3 (strongest lava flow; source [`LAVA`] is level 8
+/// by the shared level scale, lava just decays faster and spreads less).
+pub const LAVA_LEVEL_3: BlockStateId = BlockStateId::new(32);
+/// Flowing lava, level 2.
+pub const LAVA_LEVEL_2: BlockStateId = BlockStateId::new(33);
+/// Flowing lava, level 1 (weakest lava flow).
+pub const LAVA_LEVEL_1: BlockStateId = BlockStateId::new(34);
+
+/// Which fluid a builtin state belongs to. This is the discriminator the
+/// R5 physics guide recorded as missing: consumers must use this instead of
+/// comparing keys or hardcoding [`WATER`]/[`LAVA`] ids.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FluidKind {
+    /// Water: source [`WATER`] plus levels 7..=1.
+    Water,
+    /// Lava: source [`LAVA`] plus levels 3..=1.
+    Lava,
+}
+
+/// Fluid level scale shared by both fluids: `8` is a source block,
+/// `7..=1` are flowing strengths (higher = taller/stronger). Water decays
+/// by 1 per horizontal cell, lava by 2, so lava flow states only exist at
+/// levels 3, 2, 1 below the source.
+pub const FLUID_SOURCE_LEVEL: u8 = 8;
+
+/// Returns the fluid kind of a builtin state, or `None` for non-fluids and
+/// for custom-registry states (which have no builtin fluid identity).
+#[must_use]
+pub const fn fluid_kind(id: BlockStateId) -> Option<FluidKind> {
+    match id {
+        WATER | WATER_LEVEL_7 | WATER_LEVEL_6 | WATER_LEVEL_5 | WATER_LEVEL_4 | WATER_LEVEL_3
+        | WATER_LEVEL_2 | WATER_LEVEL_1 => Some(FluidKind::Water),
+        LAVA | LAVA_LEVEL_3 | LAVA_LEVEL_2 | LAVA_LEVEL_1 => Some(FluidKind::Lava),
+        _ => None,
+    }
+}
+
+/// Returns the fluid level (`8` source, `7..=1` flowing) of a builtin
+/// state, or `None` for non-fluids.
+#[must_use]
+pub const fn fluid_level(id: BlockStateId) -> Option<u8> {
+    match id {
+        WATER | LAVA => Some(FLUID_SOURCE_LEVEL),
+        WATER_LEVEL_7 => Some(7),
+        WATER_LEVEL_6 => Some(6),
+        WATER_LEVEL_5 => Some(5),
+        WATER_LEVEL_4 => Some(4),
+        WATER_LEVEL_3 | LAVA_LEVEL_3 => Some(3),
+        WATER_LEVEL_2 | LAVA_LEVEL_2 => Some(2),
+        WATER_LEVEL_1 | LAVA_LEVEL_1 => Some(1),
+        _ => None,
+    }
+}
+
+/// Returns the builtin state for `kind` at `level`, or `None` when that
+/// combination does not exist (level 0, level above 8, lava levels 4..=7).
+#[must_use]
+pub const fn fluid_state(kind: FluidKind, level: u8) -> Option<BlockStateId> {
+    match (kind, level) {
+        (FluidKind::Water, 8) => Some(WATER),
+        (FluidKind::Water, 7) => Some(WATER_LEVEL_7),
+        (FluidKind::Water, 6) => Some(WATER_LEVEL_6),
+        (FluidKind::Water, 5) => Some(WATER_LEVEL_5),
+        (FluidKind::Water, 4) => Some(WATER_LEVEL_4),
+        (FluidKind::Water, 3) => Some(WATER_LEVEL_3),
+        (FluidKind::Water, 2) => Some(WATER_LEVEL_2),
+        (FluidKind::Water, 1) => Some(WATER_LEVEL_1),
+        (FluidKind::Lava, 8) => Some(LAVA),
+        (FluidKind::Lava, 3) => Some(LAVA_LEVEL_3),
+        (FluidKind::Lava, 2) => Some(LAVA_LEVEL_2),
+        (FluidKind::Lava, 1) => Some(LAVA_LEVEL_1),
+        _ => None,
+    }
+}
+
+/// True when `id` is a fluid source block (water or lava, level 8).
+#[must_use]
+pub const fn is_fluid_source(id: BlockStateId) -> bool {
+    matches!(id, WATER | LAVA)
+}
 
 const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDef {
     BlockDef {
@@ -72,7 +167,7 @@ const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDe
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 24] = [
+const BUILTIN_DEFS: [BlockDef; 34] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -197,7 +292,48 @@ const BUILTIN_DEFS: [BlockDef; 24] = [
         hardness: 0.3,
         tool: ToolTag::None,
     },
+    water_flow("zc:water_level_7"),
+    water_flow("zc:water_level_6"),
+    water_flow("zc:water_level_5"),
+    water_flow("zc:water_level_4"),
+    water_flow("zc:water_level_3"),
+    water_flow("zc:water_level_2"),
+    water_flow("zc:water_level_1"),
+    lava_flow("zc:lava_level_3"),
+    lava_flow("zc:lava_level_2"),
+    lava_flow("zc:lava_level_1"),
 ];
+
+/// Flowing-water definition: identical properties to source water; only the
+/// state id (and therefore the level) differs.
+const fn water_flow(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 1,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Fluid,
+        shape: BlockShape::Empty,
+        has_collision: false,
+        hardness: 100.0,
+        tool: ToolTag::None,
+    }
+}
+
+/// Flowing-lava definition: identical properties to source lava.
+const fn lava_flow(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 15,
+        emission: 15,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Fluid,
+        shape: BlockShape::Empty,
+        has_collision: false,
+        hardness: 100.0,
+        tool: ToolTag::None,
+    }
+}
 
 const _: () = assert!(BUILTIN_DEFS.len() + 1 == BUILTIN_COUNT);
 
