@@ -701,7 +701,8 @@ impl ViewerApp {
                     Some(player_feet),
                     &mut self.entity_events,
                 );
-                for event in &self.entity_events {
+                let events_snapshot = self.entity_events.clone();
+                for event in &events_snapshot {
                     match event {
                         EntityEvent::AttackPlayer { damage, .. } => {
                             if self.hurt_cooldown_ticks > 0 {
@@ -723,6 +724,28 @@ impl ViewerApp {
                                 self.place_held = false;
                             }
                         }
+                        EntityEvent::FallingLanded { pos, state, .. } => {
+                            let cell =
+                                zc_world::BlockPos::new(pos.x as i32, pos.y as i32, pos.z as i32);
+                            let state = BlockStateId::new(*state);
+                            let old = world.get_block(cell);
+                            if world.set_block(cell, state, &self.registry).is_ok() {
+                                edits.push((cell, old, state));
+                                for req in self.behavior.neighbor_changed(world, cell) {
+                                    let _ =
+                                        sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                                }
+                            }
+                        }
+                        EntityEvent::FallingBroke { pos, state, .. } => {
+                            // Occupant survives; block breaks into its
+                            // own item with NO loot roll (gravel: no flint).
+                            if let Some(def) = self.registry.get(BlockStateId::new(*state)) {
+                                if let Some(item) = item_by_key(def.key) {
+                                    let _ = self.entities.spawn_item_drop(*pos, item.0, 1);
+                                }
+                            }
+                        }
                         EntityEvent::Died { kind, pos, .. } => {
                             println!(
                                 "[entities] {kind:?} died at ({:.0}, {:.0}, {:.0})",
@@ -731,6 +754,27 @@ impl ViewerApp {
                         }
                         _ => {}
                     }
+                }
+            }
+            // Suffocation: eye inside an opaque full cube (e.g. sand
+            // landed on your head) = 1 HP per 10 ticks (Minecraft).
+            if self.survival && sim.tick() % 10 == 0 {
+                let eye = sim.player().eye_position();
+                let cell = zc_world::BlockPos::new(
+                    eye.x.floor() as i32,
+                    eye.y.floor() as i32,
+                    eye.z.floor() as i32,
+                );
+                let suffocating = self
+                    .registry
+                    .get(world.get_block(cell))
+                    .is_some_and(|d| d.opacity >= 15 && d.has_collision);
+                if suffocating && self.player_health > 0.0 {
+                    self.player_health -= 1.0;
+                    println!(
+                        "[survival] Suffocating! health {:.0}/20",
+                        self.player_health.max(0.0)
+                    );
                 }
             }
             // Item pickup into inventory.
@@ -779,6 +823,14 @@ impl ViewerApp {
                         let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                     }
                     triggers.extend(outcome.triggers);
+                    for spawn in outcome.falling_spawns {
+                        let center = PhysicsVec3::new(
+                            f64::from(spawn.pos.x) + 0.5,
+                            f64::from(spawn.pos.y),
+                            f64::from(spawn.pos.z) + 0.5,
+                        );
+                        let _ = self.entities.spawn_falling_block(center, spawn.state.get());
+                    }
                 }
                 // Keep the allocation for the next drain (roast D4).
                 self.due_updates = due;
@@ -1068,6 +1120,7 @@ impl ViewerApp {
                 EntityKind::Zombie => (0.3, 1.95, [0.25, 0.55, 0.30, 1.0]),
                 EntityKind::Villager => (0.3, 1.95, [0.55, 0.40, 0.25, 1.0]),
                 EntityKind::ItemDrop => (0.125, 0.25, [0.9, 0.8, 0.3, 1.0]),
+                EntityKind::FallingBlock => (0.49, 0.98, [0.85, 0.75, 0.55, 1.0]),
             };
             let color = if hurt_flash > 0 {
                 [1.0, 0.25, 0.25, 1.0]

@@ -302,22 +302,24 @@ fn f03_piston_retract_does_not_destroy_foreign_piston_head() {
     assert_eq!(outcome.edits.len(), 1);
 }
 
-/// F-04: Falling sand/gravel must wake redstone/TNT/piston devices at its destination
-/// cell (both when completing a solid conductor bridge and when crushing a source/wire).
+/// F-04 (revised for falling-entity model): unsupported sand converts
+/// to a falling entity; it no longer crushes lever/wire occupants
+/// (Minecraft: occupant survives, sand breaks into an item on landing).
+/// Redstone wakeups happen on conversion (vacated cell) and again when
+/// the composition root lands the block and calls `neighbor_changed`.
 #[test]
-fn f04_falling_sand_wakes_destination_redstone_bridge_and_crushed_source() {
+fn f04_falling_sand_converts_occupants_survive() {
     let registry = Registry::builtin();
     let mut world = make_flat_world(&registry, 1, 0);
     let mut engine = BehaviorEngine::new();
     let mut queue = TestScheduleQueue::default();
 
-    // Case A: Sand at (2, 2, 0) falls into (2, 1, 0), bridging LEVER_ON at (1, 1, 0)
-    // and REDSTONE_LAMP at (3, 1, 0). The lamp must wake and light up.
+    // Case A: sand above an empty bridge cell converts; landing cell
+    // stays air until the entity lands (viewer places + wakes).
     let lever_a = BlockPos::new(1, 1, 0);
     let sand_a = BlockPos::new(2, 2, 0);
     let land_a = BlockPos::new(2, 1, 0);
     let lamp_a = BlockPos::new(3, 1, 0);
-
     world
         .set_block(lever_a, builtin::LEVER_ON, &registry)
         .unwrap();
@@ -325,79 +327,46 @@ fn f04_falling_sand_wakes_destination_redstone_bridge_and_crushed_source() {
         .set_block(lamp_a, builtin::REDSTONE_LAMP, &registry)
         .unwrap();
     world.set_block(sand_a, builtin::SAND, &registry).unwrap();
-
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, sand_a));
-    let t1 = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 30);
-    assert!(queue.is_empty());
-    assert_eq!(world.get_block(land_a), builtin::SAND);
+    let out = engine.scheduled_update(&mut world, &registry, sand_a, 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    assert_eq!(world.get_block(sand_a), builtin::AIR);
+    assert_eq!(world.get_block(land_a), builtin::AIR);
+    // Simulate composition-root landing: place + neighbor wake.
+    world.set_block(land_a, builtin::SAND, &registry).unwrap();
+    queue.enqueue_all(0, &engine.neighbor_changed(&world, land_a));
+    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 30);
     assert_eq!(
         world.get_block(lamp_a),
         builtin::REDSTONE_LAMP_LIT,
-        "lamp must light up when falling sand completes a strong conductor bridge"
+        "lamp must light when landed sand completes the conductor bridge"
     );
 
-    // Case B: Sand at (8, 2, 0) falls onto LEVER_ON at (8, 1, 0), crushing it.
-    // LEVER_ON was powering a direct lamp at (7, 1, 0) AND a lamp at (10, 1, 0)
-    // through STONE conductor at (9, 1, 0). Both lamps must unlight.
+    // Case B: sand above LEVER_ON converts; lever and its lamps survive.
     let sand_b = BlockPos::new(8, 2, 0);
-    let crushed_lever = BlockPos::new(8, 1, 0);
+    let lever_b = BlockPos::new(8, 1, 0);
     let direct_lamp = BlockPos::new(7, 1, 0);
-    let cond_b = BlockPos::new(9, 1, 0);
-    let bridged_lamp = BlockPos::new(10, 1, 0);
-
     world
-        .set_block(crushed_lever, builtin::LEVER_ON, &registry)
+        .set_block(lever_b, builtin::LEVER_ON, &registry)
         .unwrap();
     world
         .set_block(direct_lamp, builtin::REDSTONE_LAMP_LIT, &registry)
         .unwrap();
-    world.set_block(cond_b, builtin::STONE, &registry).unwrap();
-    world
-        .set_block(bridged_lamp, builtin::REDSTONE_LAMP_LIT, &registry)
-        .unwrap();
     world.set_block(sand_b, builtin::SAND, &registry).unwrap();
+    let out = engine.scheduled_update(&mut world, &registry, sand_b, 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    assert_eq!(world.get_block(lever_b), builtin::LEVER_ON);
+    assert_eq!(world.get_block(direct_lamp), builtin::REDSTONE_LAMP_LIT);
 
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, sand_b));
-    let t2 = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 30);
-    assert!(queue.is_empty());
-    assert_eq!(world.get_block(crushed_lever), builtin::SAND);
-    assert_eq!(
-        world.get_block(direct_lamp),
-        builtin::REDSTONE_LAMP,
-        "direct lamp must unlight when sand crushes LEVER_ON"
-    );
-    assert_eq!(
-        world.get_block(bridged_lamp),
-        builtin::REDSTONE_LAMP,
-        "conductor-bridged lamp must unlight when sand crushes LEVER_ON"
-    );
-
-    // Case C: Sand at (2, 2, 6) falls onto REDSTONE_WIRE_15 at (2, 1, 6), crushing it.
-    // Wire was weakly powering STONE at (3, 1, 6), inhibiting REDSTONE_TORCH_OFF at (3, 2, 6).
-    // Torch must wake and relight.
+    // Case C: sand above wire converts; wire survives.
     let sand_c = BlockPos::new(2, 2, 6);
-    let crushed_wire = BlockPos::new(2, 1, 6);
-    let cond_c = BlockPos::new(3, 1, 6);
-    let torch_c = BlockPos::new(3, 2, 6);
-
+    let wire_c = BlockPos::new(2, 1, 6);
     world
-        .set_block(crushed_wire, builtin::REDSTONE_WIRE_15, &registry)
-        .unwrap();
-    world.set_block(cond_c, builtin::STONE, &registry).unwrap();
-    world
-        .set_block(torch_c, builtin::REDSTONE_TORCH_OFF, &registry)
+        .set_block(wire_c, builtin::REDSTONE_WIRE_15, &registry)
         .unwrap();
     world.set_block(sand_c, builtin::SAND, &registry).unwrap();
-
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, sand_c));
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 30);
-    assert!(queue.is_empty());
-    assert_eq!(world.get_block(crushed_wire), builtin::SAND);
-    assert_eq!(
-        world.get_block(torch_c),
-        builtin::REDSTONE_TORCH,
-        "torch on weakly powered solid must relight when sand crushes the feeding wire"
-    );
+    let out = engine.scheduled_update(&mut world, &registry, sand_c, 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    assert_eq!(world.get_block(wire_c), builtin::REDSTONE_WIRE_15);
 }
 
 /// Cap honesty regression: worst-case falling step crushing `LEVER_ON` surrounded by
@@ -438,7 +407,9 @@ fn worst_case_caps_hold_for_falling_and_piston_source_pop() {
         }
     }
     let fall_out = engine.scheduled_update(&mut world, &registry, pos, 2);
-    assert_eq!(fall_out.edits.len(), 2);
+    // Conversion model: one clear edit + one falling spawn.
+    assert_eq!(fall_out.edits.len(), 1);
+    assert_eq!(fall_out.falling_spawns.len(), 1);
     assert!(fall_out.edits.len() <= MAX_EDITS_PER_UPDATE);
     assert!(
         fall_out.schedule.len() <= MAX_SCHEDULES_PER_UPDATE,

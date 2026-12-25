@@ -1450,3 +1450,103 @@ fn hostile_natural_spawn_respects_exclusion_zone() {
         }
     }
 }
+
+#[test]
+fn falling_block_lands_as_block_and_breaks_on_torch_and_slab() {
+    use zc_entities::EntityEvent;
+    use zc_registry::builtin;
+    let registry = Registry::builtin();
+    let mut world = make_flat_world(&registry, 0, 0);
+    let mut store = EntityStore::new(7);
+    let mut events = Vec::new();
+    // Sand falls 5 blocks onto stone floor (top y=1): lands cell y=1.
+    store
+        .spawn_falling_block(Vec3::new(4.5, 6.0, 4.5), builtin::SAND.get())
+        .unwrap();
+    let mut landed = None;
+    for _ in 0..60 {
+        store.tick(&world, &registry, None, &mut events);
+        for e in events.drain(..) {
+            if let EntityEvent::FallingLanded { pos, state, .. } = e {
+                landed = Some((pos, state));
+            }
+        }
+        if landed.is_some() {
+            break;
+        }
+    }
+    let (pos, state) = landed.expect("sand must land");
+    assert_eq!((pos.x, pos.y, pos.z), (4.0, 1.0, 4.0));
+    assert_eq!(state, builtin::SAND.get());
+    assert_eq!(store.len(), 0);
+
+    // Gravel onto torch: breaks, torch cell is the landing cell.
+    world
+        .set_block(BlockPos::new(8, 1, 8), builtin::TORCH, &registry)
+        .unwrap();
+    store
+        .spawn_falling_block(Vec3::new(8.5, 5.0, 8.5), builtin::GRAVEL.get())
+        .unwrap();
+    let mut broke = false;
+    for _ in 0..60 {
+        store.tick(&world, &registry, None, &mut events);
+        for e in events.drain(..) {
+            if let EntityEvent::FallingBroke { state, .. } = e {
+                assert_eq!(state, builtin::GRAVEL.get());
+                broke = true;
+            }
+        }
+        if broke {
+            break;
+        }
+    }
+    assert!(broke, "gravel on torch must break into item");
+    assert_eq!(world.get_block(BlockPos::new(8, 1, 8)), builtin::TORCH);
+
+    // Sand onto bottom slab: breaks (slab top is not a full surface).
+    world
+        .set_block(
+            BlockPos::new(12, 1, 12),
+            builtin::OAK_SLAB_BOTTOM,
+            &registry,
+        )
+        .unwrap();
+    store
+        .spawn_falling_block(Vec3::new(12.5, 5.0, 12.5), builtin::SAND.get())
+        .unwrap();
+    let mut broke = false;
+    for _ in 0..60 {
+        store.tick(&world, &registry, None, &mut events);
+        for e in events.drain(..) {
+            if matches!(e, EntityEvent::FallingBroke { .. }) {
+                broke = true;
+            }
+        }
+        if broke {
+            break;
+        }
+    }
+    assert!(broke, "sand on bottom slab must break into item");
+
+    // Fall timing: 10 blocks takes ~24 ticks (Minecraft accel/drag),
+    // not 20 (constant 10 b/s) and not instant.
+    store
+        .spawn_falling_block(Vec3::new(4.5, 11.0, 4.5), builtin::SAND.get())
+        .unwrap();
+    let mut ticks = 0;
+    loop {
+        ticks += 1;
+        store.tick(&world, &registry, None, &mut events);
+        if events
+            .drain(..)
+            .any(|e| matches!(e, EntityEvent::FallingLanded { .. }))
+        {
+            break;
+        }
+        assert!(ticks < 60);
+    }
+    assert!(
+        (20..=28).contains(&ticks),
+        "10-block fall took {ticks} ticks"
+    );
+}

@@ -878,7 +878,7 @@ fn timing_priority_ordering_caps_type_sizes_and_determinism() {
     }
 
     // BehaviorOutcome size and is_empty contract.
-    assert_eq!(size_of::<BehaviorOutcome>(), 72);
+    assert_eq!(size_of::<BehaviorOutcome>(), 96); // +falling_spawns Vec
     let mut outcome = BehaviorOutcome::default();
     assert!(outcome.is_empty());
     outcome.triggers.push(BlockPos::new(0, 0, 0));

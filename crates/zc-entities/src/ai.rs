@@ -271,7 +271,7 @@ pub(crate) fn step_ai(
         EntityKind::Pig | EntityKind::Villager => {
             step_passive_ai(entity, world, registry, in_lava, rng)
         }
-        EntityKind::ItemDrop => SteeringIntent::IDLE,
+        EntityKind::ItemDrop | EntityKind::FallingBlock => SteeringIntent::IDLE,
     }
 }
 

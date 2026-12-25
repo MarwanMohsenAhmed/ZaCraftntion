@@ -40,8 +40,11 @@ pub enum EntityKind {
     Zombie,
     /// Placeholder villager body with wander/flee AI (trading deferred).
     Villager,
-    /// Reserved variant for dropped items; not spawned in R8a v1.
+    /// Dropped item entity (spawned via `spawn_item_drop`).
     ItemDrop,
+    /// Falling gravity block (sand/gravel/...), spawned via
+    /// `spawn_falling_block`; lands as a block or breaks into an item.
+    FallingBlock,
 }
 
 impl EntityKind {
@@ -56,6 +59,7 @@ impl EntityKind {
             Self::Zombie => "zc:zombie",
             Self::Villager => "zc:villager",
             Self::ItemDrop => "zc:item_drop",
+            Self::FallingBlock => "zc:falling_block",
         }
     }
 
@@ -68,6 +72,7 @@ impl EntityKind {
             "zombie" => Some(Self::Zombie),
             "villager" => Some(Self::Villager),
             "item_drop" => Some(Self::ItemDrop),
+            "falling_block" => Some(Self::FallingBlock),
             _ => None,
         }
     }
@@ -79,6 +84,7 @@ impl EntityKind {
             Self::Pig => 0.9,
             Self::Zombie | Self::Villager => 0.6,
             Self::ItemDrop => 0.25,
+            Self::FallingBlock => 0.98,
         }
     }
 
@@ -89,6 +95,7 @@ impl EntityKind {
             Self::Pig => 0.9,
             Self::Zombie | Self::Villager => 1.95,
             Self::ItemDrop => 0.25,
+            Self::FallingBlock => 0.98,
         }
     }
 
@@ -98,7 +105,7 @@ impl EntityKind {
         match self {
             Self::Pig => 10.0,
             Self::Zombie | Self::Villager => 20.0,
-            Self::ItemDrop => 5.0,
+            Self::ItemDrop | Self::FallingBlock => 5.0,
         }
     }
 
@@ -108,7 +115,7 @@ impl EntityKind {
         match self {
             Self::Pig => 2.2,
             Self::Zombie | Self::Villager => 2.0,
-            Self::ItemDrop => 0.0,
+            Self::ItemDrop | Self::FallingBlock => 0.0,
         }
     }
 
@@ -126,6 +133,7 @@ impl EntityKind {
             Self::Zombie => 2,
             Self::Villager => 3,
             Self::ItemDrop => 4,
+            Self::FallingBlock => 5,
         }
     }
 }
@@ -195,6 +203,8 @@ pub struct Entity {
     pub item_count: u8,
     /// Ticks before an `ItemDrop` can be picked up (Minecraft: 10 for mined drops).
     pub pickup_delay_ticks: u16,
+    /// Block payload for `FallingBlock` (raw `BlockStateId`; 0 otherwise).
+    pub block_state: u16,
 }
 
 impl Entity {
@@ -217,6 +227,7 @@ impl Entity {
             hurt_flash_ticks: self.hurt_flash_ticks,
             item_id: self.item_id,
             item_count: self.item_count,
+            block_state: self.block_state,
         }
     }
 }
@@ -242,6 +253,8 @@ pub struct EntitySnapshot {
     pub item_id: u16,
     /// Item payload count.
     pub item_count: u8,
+    /// Block payload for `FallingBlock`.
+    pub block_state: u16,
 }
 
 impl EntitySnapshot {
@@ -358,6 +371,27 @@ pub enum EntityEvent {
         id: EntityId,
         /// Blocks fallen before landing.
         fall_blocks: f64,
+    },
+    /// A falling block landed in a replaceable cell: composition root
+    /// places `state` at `pos` (cell coords as floats) and wakes neighbors.
+    FallingLanded {
+        /// Entity that landed (already removed).
+        id: EntityId,
+        /// Target cell (x, y, z as block coords).
+        pos: Vec3,
+        /// Raw block state to place.
+        state: u16,
+    },
+    /// A falling block landed on a non-supporting occupant (torch,
+    /// bottom slab, ...): occupant survives, block breaks into an item
+    /// with NO loot roll (gravel never rolls flint here).
+    FallingBroke {
+        /// Entity that broke (already removed).
+        id: EntityId,
+        /// Landing position (feet).
+        pos: Vec3,
+        /// Raw block state that broke.
+        state: u16,
     },
 }
 

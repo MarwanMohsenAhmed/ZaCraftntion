@@ -426,10 +426,12 @@ fn explosion_wakes_sand_above_and_fluid_beside_and_clips_at_unloaded_border() {
         builtin::AIR,
         "sand above crater must wake and fall"
     );
-    assert_eq!(
+    // Falling-entity model: behavior converts sand to an entity; the
+    // composition root lands it (zc-entities tests cover landing).
+    assert_ne!(
         world.get_block(BlockPos::new(8, 1, 8)),
         builtin::SAND,
-        "sand must land on the stone floor at y=1"
+        "behavior alone must not teleport sand to the floor"
     );
     assert!(
         builtin::fluid_kind(world.get_block(wall)).is_some(),
@@ -590,10 +592,12 @@ fn piston_pushes_sand_column_which_falls_and_pops_wire_in_line() {
 
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
     assert!(queue.is_empty());
+    // Pushed sand converts to a falling entity (landing is the
+    // composition root's job); its pushed cell is vacated.
     assert_eq!(
-        world.get_block(BlockPos::new(2, 1, 0)),
-        builtin::SAND,
-        "pushed sand must fall to the floor"
+        world.get_block(BlockPos::new(2, 5, 0)),
+        builtin::AIR,
+        "pushed sand must convert to a falling entity"
     );
 
     // Wire directly in front of a piston pops to air when pushed.

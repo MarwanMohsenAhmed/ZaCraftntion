@@ -1,8 +1,17 @@
-use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
+//! Gravity blocks: lose support -> become a falling-block entity.
+//!
+//! Minecraft model: the block converts to a `FallingBlock` entity
+//! (acceleration 0.04 b/tick^2, drag 0.98, terminal 39.2 b/s) and lands
+//! as a block in a replaceable cell, or breaks into an item (no loot
+//! roll) on a non-supporting occupant such as a torch or bottom slab.
+//! Behavior owns only the conversion decision; `zc-entities` owns the
+//! entity motion and the composition root applies landing outcomes.
+
+use zc_registry::{builtin, BlockShape, BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
 
 use crate::redstone::{schedule_direct_reactive_neighbors, schedule_removed_redstone_wakeups};
-use crate::{commit_edit, is_loaded_in_bounds, BehaviorEngine, BehaviorOutcome};
+use crate::{commit_edit, is_loaded_in_bounds, BehaviorEngine, BehaviorOutcome, FallingSpawn};
 
 pub(crate) fn step_falling(
     engine: &BehaviorEngine,
@@ -18,41 +27,38 @@ pub(crate) fn step_falling(
         _ => return outcome,
     };
 
-    let below_state = world.get_block(below);
-    if is_falling_support(below_state, registry) {
-        // Landed: notify adjacent fluids so they can react, without re-waking
-        // already-supported neighbor falling blocks.
+    if is_falling_support(world.get_block(below), registry) {
+        // Supported: notify adjacent fluids so they can react, without
+        // re-waking already-supported neighbor falling blocks.
         engine.schedule_fluid_neighbors(world, pos, &mut outcome);
         return outcome;
     }
 
-    // Ensure the target write can succeed before clearing `pos` so a custom
-    // registry missing `falling_state` can never delete the block in place.
+    // Ensure the spawn can succeed before clearing `pos` so a custom
+    // registry missing `falling_state` can never delete the block.
     if !registry.contains_id(falling_state) {
         return outcome;
     }
 
-    // Move down exactly one cell (overwriting air, fluid, or torch; no drops in R6a).
-    let cleared = commit_edit(world, registry, pos, builtin::AIR, &mut outcome);
-    let placed = commit_edit(world, registry, below, falling_state, &mut outcome);
-
-    if cleared || placed {
-        if let Some(req) = engine.schedule_request_for(below, falling_state) {
-            outcome.push_schedule(req);
-        }
-        // Wake neighbors of vacated cell (e.g., sand/gravel stacked above and adjacent fluids).
+    // Convert to entity: clear the cell, emit the spawn for the
+    // composition root. The entity decides landing vs item-break.
+    if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) {
+        outcome.falling_spawns.push(FallingSpawn {
+            pos,
+            state: falling_state,
+        });
+        // Wake neighbors of the vacated cell (stacked gravity blocks
+        // above convert next, adjacent fluids/redstone react).
         engine.schedule_eligible_neighbors(world, pos, &mut outcome);
-        // Wake fluids and reactive redstone/TNT/piston neighbors of the destination cell
-        // (sand/gravel is a solid conductor and can crush non-colliding sources/wires).
-        engine.schedule_fluid_neighbors(world, below, &mut outcome);
-        schedule_direct_reactive_neighbors(engine, world, below, true, &mut outcome);
+        engine.schedule_fluid_neighbors(world, pos, &mut outcome);
+        schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
         schedule_removed_redstone_wakeups(
             engine,
             world,
             registry,
-            below,
-            below_state,
-            Some(pos),
+            pos,
+            falling_state,
+            None,
             &mut outcome,
         );
     }
@@ -60,17 +66,20 @@ pub(crate) fn step_falling(
     outcome
 }
 
-/// Returns `true` when `state` supports a falling block above it.
-///
-/// Support = any block with collision that is not a fluid (full cubes, slabs,
-/// lantern). Unknown block states conservatively act as support so behavior
-/// never overwrites unrecognized data.
+/// Returns `true` when `state` keeps a gravity block resting above it
+/// without converting to an entity: a full top surface at the cell top
+/// (full cube or top slab). Bottom slabs, lanterns, torches and fluids
+/// do NOT support: the block converts, falls, and breaks into an item
+/// on them (Minecraft). Unknown states conservatively support so
+/// behavior never overwrites unrecognized data.
 pub(crate) fn is_falling_support(state: BlockStateId, registry: &Registry) -> bool {
     if state.is_air() {
         return false;
     }
     match registry.get(state) {
-        Some(def) => def.has_collision && !matches!(def.render_layer, RenderLayer::Fluid),
+        Some(def) => {
+            def.has_collision && matches!(def.shape, BlockShape::FullCube | BlockShape::SlabTop)
+        }
         None => true,
     }
 }

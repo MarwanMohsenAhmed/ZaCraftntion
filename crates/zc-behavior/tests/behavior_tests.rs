@@ -642,52 +642,48 @@ fn fluids_do_not_replace_solid_torch_slab_or_lantern() {
 }
 
 #[test]
-fn sand_column_drops_one_cell_per_step_and_lands_stacked() {
+fn sand_column_converts_to_falling_entities_bottom_first() {
+    // Minecraft model: unsupported gravity blocks convert to falling
+    // entities (zc-entities owns motion/landing), bottom of the column
+    // first; behavior emits one spawn per conversion and clears cells.
     let registry = Registry::builtin();
     let mut world = make_flat_world(&registry, 0, 0);
     let mut engine = BehaviorEngine::new();
-    let mut queue = TestScheduleQueue::default();
-
-    // Support block at y=3, sand column at y=4, 5, 6.
-    let support = BlockPos::new(4, 3, 4);
-    world.set_block(support, builtin::STONE, &registry).unwrap();
     for y in 4..=6 {
         world
             .set_block(BlockPos::new(4, y, 4), builtin::SAND, &registry)
             .unwrap();
     }
-
-    // Remove support at tick 0.
-    world.set_block(support, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, support));
-
-    // After tick 2 (first step), bottom sand moved from y=4 to y=3 (one cell).
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 3);
-    assert_eq!(world.get_block(BlockPos::new(4, 3, 4)), builtin::SAND);
+    // Supported column (floor at y=0..1 in flat world helper is below;
+    // y=4 has air below) -> bottom converts first.
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 4, 4), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    assert_eq!(out.falling_spawns[0].pos, BlockPos::new(4, 4, 4));
+    assert_eq!(out.falling_spawns[0].state, builtin::SAND);
     assert_eq!(world.get_block(BlockPos::new(4, 4, 4)), builtin::AIR);
     assert_eq!(world.get_block(BlockPos::new(4, 5, 4)), builtin::SAND);
-    assert_eq!(world.get_block(BlockPos::new(4, 6, 4)), builtin::SAND);
-
-    // Run until settled.
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 3, 100);
-    assert!(queue.is_empty());
-
-    // All 3 sand blocks landed stacked at y=1, 2, 3.
-    for y in 1..=3 {
-        assert_eq!(world.get_block(BlockPos::new(4, y, 4)), builtin::SAND);
-    }
-    for y in 4..=6 {
-        assert_eq!(world.get_block(BlockPos::new(4, y, 4)), builtin::AIR);
-    }
+    // Next conversions follow as support disappears.
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 5, 4), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 6, 4), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    // Resting on a full cube: no conversion.
+    world
+        .set_block(BlockPos::new(4, 1, 4), builtin::SAND, &registry)
+        .unwrap();
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 2);
+    assert!(out.falling_spawns.is_empty());
+    assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::SAND);
 }
 
 #[test]
-fn sand_falls_through_water_and_torch_and_rests_on_floor() {
+fn sand_over_water_and_torch_converts_occupants_survive() {
+    // Old cell-teleport model deleted the torch; Minecraft converts to
+    // an entity and the torch/water survive (entity breaks into an
+    // item on the torch cell - asserted in zc-entities tests).
     let registry = Registry::builtin();
     let mut world = make_flat_world(&registry, 0, 0);
     let mut engine = BehaviorEngine::new();
-    let mut queue = TestScheduleQueue::default();
-
     world
         .set_block(BlockPos::new(4, 1, 4), builtin::TORCH, &registry)
         .unwrap();
@@ -695,83 +691,64 @@ fn sand_falls_through_water_and_torch_and_rests_on_floor() {
         .set_block(BlockPos::new(4, 2, 4), builtin::WATER, &registry)
         .unwrap();
     world
-        .set_block(BlockPos::new(4, 3, 4), builtin::WATER_LEVEL_7, &registry)
+        .set_block(BlockPos::new(4, 3, 4), builtin::SAND, &registry)
         .unwrap();
-    world
-        .set_block(BlockPos::new(4, 4, 4), builtin::SAND, &registry)
-        .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(4, 4, 4)));
-
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
-    assert!(queue.is_empty());
-    assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::SAND);
-    assert_eq!(world.get_block(BlockPos::new(4, 2, 4)), builtin::AIR);
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 3, 4), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
     assert_eq!(world.get_block(BlockPos::new(4, 3, 4)), builtin::AIR);
-    assert_eq!(world.get_block(BlockPos::new(4, 4, 4)), builtin::AIR);
+    assert_eq!(world.get_block(BlockPos::new(4, 2, 4)), builtin::WATER);
+    assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::TORCH);
 }
 
 #[test]
-fn gravel_on_bottom_slab_and_lantern_rests_above_and_bounds_safe() {
+fn gravel_over_bottom_slab_and_lantern_converts_bounds_safe() {
+    // Bottom slab / lantern are NOT support in Minecraft: gravel
+    // converts to an entity and breaks into an item on them.
     let registry = Registry::builtin();
     let mut world = make_flat_world(&registry, 0, 0);
     let mut engine = BehaviorEngine::new();
-    let mut queue = TestScheduleQueue::default();
-
-    // Gravel above bottom slab.
     world
         .set_block(BlockPos::new(2, 1, 2), builtin::OAK_SLAB_BOTTOM, &registry)
         .unwrap();
     world
-        .set_block(BlockPos::new(2, 4, 2), builtin::GRAVEL, &registry)
+        .set_block(BlockPos::new(2, 2, 2), builtin::GRAVEL, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(2, 4, 2)));
-
-    // Gravel above lantern.
-    world
-        .set_block(BlockPos::new(6, 1, 2), builtin::LANTERN, &registry)
-        .unwrap();
-    world
-        .set_block(BlockPos::new(6, 3, 2), builtin::GRAVEL, &registry)
-        .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(6, 3, 2)));
-
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
-    assert!(queue.is_empty());
-
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(2, 2, 2), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
     assert_eq!(
         world.get_block(BlockPos::new(2, 1, 2)),
         builtin::OAK_SLAB_BOTTOM
     );
-    assert_eq!(world.get_block(BlockPos::new(2, 2, 2)), builtin::GRAVEL);
+    world
+        .set_block(BlockPos::new(6, 1, 2), builtin::LANTERN, &registry)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(6, 2, 2), builtin::GRAVEL, &registry)
+        .unwrap();
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(6, 2, 2), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
     assert_eq!(world.get_block(BlockPos::new(6, 1, 2)), builtin::LANTERN);
-    assert_eq!(world.get_block(BlockPos::new(6, 2, 2)), builtin::GRAVEL);
-
-    // Sand at MIN_Y (below is out of bounds) stays put with zero edits/schedules.
+    // Top slab IS support (full top surface).
+    world
+        .set_block(BlockPos::new(8, 1, 2), builtin::OAK_SLAB_TOP, &registry)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(8, 2, 2), builtin::SAND, &registry)
+        .unwrap();
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(8, 2, 2), 2);
+    assert!(out.falling_spawns.is_empty());
+    assert_eq!(world.get_block(BlockPos::new(8, 2, 2)), builtin::SAND);
+    // Bounds: MIN_Y and unloaded chunk are safe no-ops.
     let bottom = BlockPos::new(10, MIN_Y, 10);
     world.set_block(bottom, builtin::SAND, &registry).unwrap();
-    let out = engine.scheduled_update(&mut world, &registry, bottom, 10);
-    assert!(out.is_empty());
+    assert!(engine
+        .scheduled_update(&mut world, &registry, bottom, 10)
+        .is_empty());
     assert_eq!(world.get_block(bottom), builtin::SAND);
-
-    // Sand query in an unloaded chunk stays a safe no-op.
     let unloaded = BlockPos::new(100, 10, 100);
     assert!(engine
         .scheduled_update(&mut world, &registry, unloaded, 10)
         .is_empty());
-
-    // Landing sand schedules an adjacent fluid so fluids react.
-    world
-        .set_block(BlockPos::new(10, 1, 10), builtin::SAND, &registry)
-        .unwrap();
-    world
-        .set_block(BlockPos::new(11, 1, 10), builtin::WATER, &registry)
-        .unwrap();
-    let land_out = engine.scheduled_update(&mut world, &registry, BlockPos::new(10, 1, 10), 20);
-    assert!(land_out.edits.is_empty());
-    assert!(land_out
-        .schedule
-        .iter()
-        .any(|r| r.pos == BlockPos::new(11, 1, 10) && r.delay_ticks == WATER_TICK_DELAY));
 }
 
 #[test]
@@ -1535,71 +1512,39 @@ fn fluid_flow_non_replaceable_blocks_chunk_seams_and_y_edges() {
 }
 
 #[test]
-fn falling_blocks_slab_top_support_removed_mid_fall_and_out_of_order_column() {
+fn falling_conversion_order_and_support_removal() {
     let registry = Registry::builtin();
     let mut world = make_flat_world(&registry, 0, 0);
     let mut engine = BehaviorEngine::new();
-    let mut queue = TestScheduleQueue::default();
-
-    // 1. Sand lands above OAK_SLAB_TOP.
+    // Sand resting on top slab stays; removing the slab converts it.
     world
         .set_block(BlockPos::new(2, 1, 2), builtin::OAK_SLAB_TOP, &registry)
         .unwrap();
     world
-        .set_block(BlockPos::new(2, 4, 2), builtin::SAND, &registry)
+        .set_block(BlockPos::new(2, 2, 2), builtin::SAND, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(2, 4, 2)));
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
-    assert!(queue.is_empty());
-    assert_eq!(
-        world.get_block(BlockPos::new(2, 1, 2)),
-        builtin::OAK_SLAB_TOP
-    );
-    assert_eq!(world.get_block(BlockPos::new(2, 2, 2)), builtin::SAND);
-
-    // 2. Support removed mid-fall: sand falls through former support and lands on y=1.
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(2, 2, 2), 2);
+    assert!(out.falling_spawns.is_empty());
     world
-        .set_block(BlockPos::new(6, 3, 6), builtin::STONE, &registry)
+        .set_block(BlockPos::new(2, 1, 2), builtin::AIR, &registry)
         .unwrap();
-    world
-        .set_block(BlockPos::new(6, 5, 6), builtin::GRAVEL, &registry)
-        .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(6, 5, 6)));
-    // Step to tick 3 (gravel moved 5 -> 4).
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 3);
-    assert_eq!(world.get_block(BlockPos::new(6, 4, 6)), builtin::GRAVEL);
-    // Remove support at y=3 mid-fall.
-    world
-        .set_block(BlockPos::new(6, 3, 6), builtin::AIR, &registry)
-        .unwrap();
-    queue.enqueue_all(3, &engine.neighbor_changed(&world, BlockPos::new(6, 3, 6)));
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 3, 50);
-    assert!(queue.is_empty());
-    assert_eq!(world.get_block(BlockPos::new(6, 1, 6)), builtin::GRAVEL);
-
-    // 3. Upper sand scheduled before lower sand on the same tick still follows cleanly.
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(2, 2, 2), 2);
+    assert_eq!(out.falling_spawns.len(), 1);
+    assert_eq!(out.falling_spawns[0].state, builtin::SAND);
+    // Out-of-order column: upper scheduled first still rests on lower
+    // (lower is a full cube), then lower converts, then upper.
     world
         .set_block(BlockPos::new(10, 4, 10), builtin::SAND, &registry)
         .unwrap();
     world
         .set_block(BlockPos::new(10, 5, 10), builtin::GRAVEL, &registry)
         .unwrap();
-    queue.enqueue(
-        0,
-        engine
-            .schedule_request_for(BlockPos::new(10, 5, 10), builtin::GRAVEL)
-            .unwrap(),
-    );
-    queue.enqueue(
-        0,
-        engine
-            .schedule_request_for(BlockPos::new(10, 4, 10), builtin::SAND)
-            .unwrap(),
-    );
-    run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
-    assert!(queue.is_empty());
-    assert_eq!(world.get_block(BlockPos::new(10, 1, 10)), builtin::SAND);
-    assert_eq!(world.get_block(BlockPos::new(10, 2, 10)), builtin::GRAVEL);
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(10, 5, 10), 2);
+    assert!(out.falling_spawns.is_empty());
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(10, 4, 10), 2);
+    assert_eq!(out.falling_spawns[0].state, builtin::SAND);
+    let out = engine.scheduled_update(&mut world, &registry, BlockPos::new(10, 5, 10), 2);
+    assert_eq!(out.falling_spawns[0].state, builtin::GRAVEL);
 }
 
 #[test]

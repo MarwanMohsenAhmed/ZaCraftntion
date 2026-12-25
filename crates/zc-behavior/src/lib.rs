@@ -206,6 +206,17 @@ pub struct ScheduleRequest {
     pub priority: i8,
 }
 
+/// A gravity block that lost support: composition root spawns a
+/// falling-block entity (`zc-entities`) at this cell. Behavior itself
+/// never touches entities (dependency rule).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct FallingSpawn {
+    /// Cell the block vacated.
+    pub pos: BlockPos,
+    /// Block state that is now falling.
+    pub state: BlockStateId,
+}
+
 /// Deterministic, bounded output of one [`BehaviorEngine::scheduled_update`] call.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BehaviorOutcome {
@@ -216,13 +227,18 @@ pub struct BehaviorOutcome {
     /// Command-block positions triggered on this update (at most
     /// [`MAX_TRIGGERS_PER_UPDATE`] = `1`), for the composition root to execute.
     pub triggers: Vec<BlockPos>,
+    /// Falling-block entities to spawn (gravity blocks that lost support).
+    pub falling_spawns: Vec<FallingSpawn>,
 }
 
 impl BehaviorOutcome {
     /// Returns `true` when no edits, schedule requests, or triggers were produced.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.edits.is_empty() && self.schedule.is_empty() && self.triggers.is_empty()
+        self.edits.is_empty()
+            && self.schedule.is_empty()
+            && self.triggers.is_empty()
+            && self.falling_spawns.is_empty()
     }
 
     pub(crate) fn push_schedule(&mut self, req: ScheduleRequest) {

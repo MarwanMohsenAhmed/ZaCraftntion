@@ -170,6 +170,7 @@ impl EntityStore {
             item_id: 0,
             item_count: 0,
             pickup_delay_ticks: 0,
+            block_state: 0,
         };
         self.entities.push(entity);
         self.push_pending_event(EntityEvent::Spawned { id, kind, pos });
@@ -220,6 +221,53 @@ impl EntityStore {
             item_id,
             item_count: count,
             pickup_delay_ticks: 10,
+            block_state: 0,
+        });
+        Ok(id)
+    }
+
+    /// Spawns a falling-block entity carrying raw block state `state`
+    /// at feet-centre `pos` (cell centre x/z, cell bottom y).
+    /// Minecraft motion: `vy -= 0.04` b/tick^2, move, `vy *= 0.98`
+    /// (terminal ~39.2 b/s). Landing emits `FallingLanded` (replaceable
+    /// cell) or `FallingBroke` (torch/bottom-slab occupant survives,
+    /// no loot roll); the composition root applies the outcome.
+    ///
+    /// # Errors
+    /// `InvalidPosition`, `StoreFull`, or `IdExhausted` as in [`Self::spawn`].
+    pub fn spawn_falling_block(&mut self, pos: Vec3, state: u16) -> Result<EntityId, SpawnError> {
+        if !pos.is_finite() {
+            return Err(SpawnError::InvalidPosition);
+        }
+        if self.entities.len() >= self.capacity_limit {
+            return Err(SpawnError::StoreFull {
+                capacity: self.capacity_limit,
+            });
+        }
+        if self.next_id == u64::MAX {
+            return Err(SpawnError::IdExhausted);
+        }
+        let id = EntityId::new(self.next_id);
+        self.next_id += 1;
+        self.entities.push(Entity {
+            id,
+            kind: EntityKind::FallingBlock,
+            feet: pos,
+            velocity: Vec3::ZERO,
+            yaw: 0.0,
+            health: 5.0,
+            max_health: 5.0,
+            on_ground: false,
+            age_ticks: 0,
+            hurt_flash_ticks: 0,
+            attack_cooldown_ticks: 0,
+            fall_distance: 0.0,
+            ai_state: initial_ai_state(&mut self.rng),
+            blocked_horizontally: false,
+            item_id: 0,
+            item_count: 0,
+            pickup_delay_ticks: 0,
+            block_state: state,
         });
         Ok(id)
     }
@@ -649,6 +697,10 @@ fn tick_single_entity(
         return true;
     }
 
+    if entity.kind == EntityKind::FallingBlock {
+        return tick_falling_block(entity, world, registry, events, event_limit, dropped);
+    }
+
     let steering = step_ai(entity, world, registry, player_pos, medium.in_lava, rng);
     let phys = step_entity_physics(entity, world, registry, medium, steering);
 
@@ -680,6 +732,92 @@ fn tick_single_entity(
 
     maybe_zombie_attack(entity, player_pos, events, event_limit, dropped);
     false
+}
+
+/// One tick of Minecraft falling-block motion. `velocity.y` is in
+/// blocks/tick for this kind only. Returns true when the entity is
+/// finished (landed/broke/void) and must be removed.
+fn tick_falling_block(
+    entity: &mut Entity,
+    world: &World,
+    registry: &Registry,
+    events: &mut Vec<EntityEvent>,
+    event_limit: usize,
+    dropped: &mut usize,
+) -> bool {
+    // Minecraft: gravity 0.04 b/tick^2, then move, then drag 0.98.
+    entity.velocity.y -= 0.04;
+    let new_y = entity.feet.y + entity.velocity.y;
+    entity.velocity.y *= 0.98;
+
+    if new_y < f64::from(MIN_Y) - 1.0 {
+        entity.health = 0.0;
+        return true;
+    }
+
+    // Highest collision top crossed this tick under the 0.98 footprint.
+    let half = 0.49;
+    let x0 = (entity.feet.x - half).floor() as i32;
+    let x1 = (entity.feet.x + half).floor() as i32;
+    let z0 = (entity.feet.z - half).floor() as i32;
+    let z1 = (entity.feet.z + half).floor() as i32;
+    let y_lo = new_y.floor() as i32 - 1;
+    let y_hi = entity.feet.y.floor() as i32;
+    let mut land_top: Option<f64> = None;
+    for cy in y_lo..=y_hi {
+        for cx in x0..=x1 {
+            for cz in z0..=z1 {
+                let cell = BlockPos::new(cx, cy, cz);
+                if let Some(aabb) = block_collision_aabb(world, registry, cell) {
+                    let top = aabb.max.y;
+                    let overlaps_xz = aabb.min.x < entity.feet.x + half
+                        && aabb.max.x > entity.feet.x - half
+                        && aabb.min.z < entity.feet.z + half
+                        && aabb.max.z > entity.feet.z - half;
+                    if overlaps_xz && top <= entity.feet.y + 1e-9 && top >= new_y {
+                        land_top = Some(land_top.map_or(top, |t: f64| t.max(top)));
+                    }
+                }
+            }
+        }
+    }
+
+    let Some(top) = land_top else {
+        entity.feet.y = new_y;
+        entity.on_ground = false;
+        return false;
+    };
+
+    // Landed: target cell is the cell containing the resting feet.
+    // Full-cube/top-slab support -> feet on integer boundary -> cell
+    // above support. Bottom slab (top +0.5) or torch cell -> that cell
+    // is occupied non-replaceable -> breaks into an item, occupant stays.
+    entity.feet.y = top;
+    entity.on_ground = true;
+    let cell = BlockPos::new(
+        entity.feet.x.floor() as i32,
+        top.floor() as i32,
+        entity.feet.z.floor() as i32,
+    );
+    let occupant = world.get_block(cell);
+    let replaceable =
+        occupant.is_air() || registry.get(occupant).is_some_and(|d| d.props.replaceable);
+    let event = if replaceable {
+        EntityEvent::FallingLanded {
+            id: entity.id,
+            pos: Vec3::new(f64::from(cell.x), f64::from(cell.y), f64::from(cell.z)),
+            state: entity.block_state,
+        }
+    } else {
+        EntityEvent::FallingBroke {
+            id: entity.id,
+            pos: entity.feet,
+            state: entity.block_state,
+        }
+    };
+    push_bounded_event(events, event_limit, event, dropped);
+    entity.health = 0.0;
+    true
 }
 
 fn apply_and_emit_damage(

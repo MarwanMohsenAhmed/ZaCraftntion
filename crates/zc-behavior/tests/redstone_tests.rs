@@ -955,7 +955,9 @@ fn non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop() {
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 40);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(wire_on_sand), builtin::AIR);
-    assert_eq!(world.get_block(BlockPos::new(12, 1, 12)), builtin::SAND);
+    // Sand converted to a falling entity (composition root lands it);
+    // behavior alone leaves the column empty.
+    assert_eq!(world.get_block(sand_pos), builtin::AIR);
 }
 
 #[test]
