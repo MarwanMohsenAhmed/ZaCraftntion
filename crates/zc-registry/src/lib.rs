@@ -234,6 +234,10 @@ pub enum SoundGroup {
     Sponge,
     /// Wet sponge sound type (distinct hit volume).
     WetSponge,
+    /// Wool sound type.
+    Wool,
+    /// Cobweb sound type.
+    Cobweb,
     /// No sound (air, fluids).
     None,
 }

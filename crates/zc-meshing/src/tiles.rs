@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 142;
+pub const BUILTIN_TILE_COUNT: usize = 164;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -292,6 +292,52 @@ pub const CHISELED_SANDSTONE: u16 = 139;
 pub const CUT_SANDSTONE: u16 = 140;
 /// Tile `note_block`.
 pub const NOTE_BLOCK: u16 = 141;
+
+/// Tile `white_wool`.
+pub const WHITE_WOOL: u16 = 142;
+/// Tile `orange_wool`.
+pub const ORANGE_WOOL: u16 = 143;
+/// Tile `magenta_wool`.
+pub const MAGENTA_WOOL: u16 = 144;
+/// Tile `light_blue_wool`.
+pub const LIGHT_BLUE_WOOL: u16 = 145;
+/// Tile `yellow_wool`.
+pub const YELLOW_WOOL: u16 = 146;
+/// Tile `lime_wool`.
+pub const LIME_WOOL: u16 = 147;
+/// Tile `pink_wool`.
+pub const PINK_WOOL: u16 = 148;
+/// Tile `gray_wool`.
+pub const GRAY_WOOL: u16 = 149;
+/// Tile `light_gray_wool`.
+pub const LIGHT_GRAY_WOOL: u16 = 150;
+/// Tile `cyan_wool`.
+pub const CYAN_WOOL: u16 = 151;
+/// Tile `purple_wool`.
+pub const PURPLE_WOOL: u16 = 152;
+/// Tile `blue_wool`.
+pub const BLUE_WOOL: u16 = 153;
+/// Tile `brown_wool`.
+pub const BROWN_WOOL: u16 = 154;
+/// Tile `green_wool`.
+pub const GREEN_WOOL: u16 = 155;
+/// Tile `red_wool`.
+pub const RED_WOOL: u16 = 156;
+/// Tile `black_wool`.
+pub const BLACK_WOOL: u16 = 157;
+
+/// Tile `cobweb`.
+pub const COBWEB: u16 = 158;
+/// Tile `short_grass`.
+pub const SHORT_GRASS: u16 = 159;
+/// Tile `fern`.
+pub const FERN: u16 = 160;
+/// Tile `dead_bush`.
+pub const DEAD_BUSH: u16 = 161;
+/// Tile `bush`.
+pub const BUSH: u16 = 162;
+/// Tile `short_dry_grass`.
+pub const SHORT_DRY_GRASS: u16 = 163;
 
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
@@ -587,6 +633,28 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         },
         builtin::SMOOTH_SANDSTONE => SANDSTONE_TOP,
         builtin::NOTE_BLOCK => NOTE_BLOCK,
+        builtin::WHITE_WOOL => WHITE_WOOL,
+        builtin::ORANGE_WOOL => ORANGE_WOOL,
+        builtin::MAGENTA_WOOL => MAGENTA_WOOL,
+        builtin::LIGHT_BLUE_WOOL => LIGHT_BLUE_WOOL,
+        builtin::YELLOW_WOOL => YELLOW_WOOL,
+        builtin::LIME_WOOL => LIME_WOOL,
+        builtin::PINK_WOOL => PINK_WOOL,
+        builtin::GRAY_WOOL => GRAY_WOOL,
+        builtin::LIGHT_GRAY_WOOL => LIGHT_GRAY_WOOL,
+        builtin::CYAN_WOOL => CYAN_WOOL,
+        builtin::PURPLE_WOOL => PURPLE_WOOL,
+        builtin::BLUE_WOOL => BLUE_WOOL,
+        builtin::BROWN_WOOL => BROWN_WOOL,
+        builtin::GREEN_WOOL => GREEN_WOOL,
+        builtin::RED_WOOL => RED_WOOL,
+        builtin::BLACK_WOOL => BLACK_WOOL,
+        builtin::COBWEB => COBWEB,
+        builtin::SHORT_GRASS => SHORT_GRASS,
+        builtin::FERN => FERN,
+        builtin::DEAD_BUSH => DEAD_BUSH,
+        builtin::BUSH => BUSH,
+        builtin::SHORT_DRY_GRASS => SHORT_DRY_GRASS,
         _ => MISSING,
     }
 }
@@ -596,6 +664,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
 pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
+        builtin::SHORT_GRASS | builtin::FERN | builtin::BUSH => TintChannel::Foliage,
         id if builtin::is_leaves(id) => match builtin::leaves_tint(id) {
             builtin::LeavesTint::Biome => TintChannel::Foliage,
             builtin::LeavesTint::Fixed(0x0061_9961) => TintChannel::SpruceLeaves,

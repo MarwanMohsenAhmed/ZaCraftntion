@@ -229,6 +229,50 @@ cut_sandstone = "tiles/cut_sandstone.png"
 
 note_block = "tiles/note_block.png"
 
+white_wool = "tiles/white_wool.png"
+
+orange_wool = "tiles/orange_wool.png"
+
+magenta_wool = "tiles/magenta_wool.png"
+
+light_blue_wool = "tiles/light_blue_wool.png"
+
+yellow_wool = "tiles/yellow_wool.png"
+
+lime_wool = "tiles/lime_wool.png"
+
+pink_wool = "tiles/pink_wool.png"
+
+gray_wool = "tiles/gray_wool.png"
+
+light_gray_wool = "tiles/light_gray_wool.png"
+
+cyan_wool = "tiles/cyan_wool.png"
+
+purple_wool = "tiles/purple_wool.png"
+
+brown_wool = "tiles/brown_wool.png"
+
+green_wool = "tiles/green_wool.png"
+
+red_wool = "tiles/red_wool.png"
+
+black_wool = "tiles/black_wool.png"
+
+cobweb = "tiles/cobweb.png"
+
+short_grass = "tiles/short_grass.png"
+
+fern = "tiles/fern.png"
+
+dead_bush = "tiles/dead_bush.png"
+
+short_dry_grass = "tiles/short_dry_grass.png"
+
+bush = "tiles/bush.png"
+
+blue_wool = "tiles/blue_wool.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

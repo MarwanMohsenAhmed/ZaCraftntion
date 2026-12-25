@@ -403,7 +403,7 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
     }
-    if builtin::is_leaves(state) || builtin::is_sapling(state) {
+    if builtin::is_leaves(state) || builtin::is_sapling(state) || builtin::is_ground_plant(state) {
         return Some(PRIORITY_FLUID);
     }
     if is_tnt(state) {
@@ -489,7 +489,10 @@ impl BehaviorEngine {
         if registry.get(state).is_some_and(|d| d.props.gravity) {
             return Some(self.config.falling_tick_delay);
         }
-        if builtin::is_leaves(state) || builtin::is_sapling(state) {
+        if builtin::is_leaves(state)
+            || builtin::is_sapling(state)
+            || builtin::is_ground_plant(state)
+        {
             return Some(1);
         }
         if is_redstone_block(state) || is_tnt(state) {
@@ -610,6 +613,9 @@ impl BehaviorEngine {
         }
         if builtin::is_leaves(state) {
             return leaves::step_leaves(self, world, registry, pos);
+        }
+        if builtin::is_ground_plant(state) {
+            return step_ground_plant(world, registry, pos, state);
         }
         if builtin::is_sapling(state) {
             return sapling::step_sapling(world, registry, pos, state);
@@ -783,4 +789,29 @@ pub(crate) fn commit_edit(
         }
         Ok(_) | Err(_) => false,
     }
+}
+
+/// Ground plant support check: pops when soil below is gone.
+/// Dead/dry plants also survive on sand; loot-on-pop is simplified
+/// (dead bush drops a stick, grass seed roll needs RNG channel).
+fn step_ground_plant(
+    world: &mut World,
+    registry: &Registry,
+    pos: BlockPos,
+    state: BlockStateId,
+) -> BehaviorOutcome {
+    let mut outcome = BehaviorOutcome::default();
+    let Some(below) = pos.checked_offset(Direction::Down) else {
+        return outcome;
+    };
+    let support = world.get_block(below);
+    let sandy = matches!(support.get(), 4 | 204); // sand, red sand
+    let dry = matches!(state.get(), 623 | 625);
+    if builtin::sapling_can_survive_on(support) || (dry && sandy) {
+        return outcome;
+    }
+    if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) && state.get() == 623 {
+        outcome.drops.push((pos, "zc:stick"));
+    }
+    outcome
 }

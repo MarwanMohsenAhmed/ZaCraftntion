@@ -359,6 +359,30 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:note_block", builtin::NOTE_BLOCK),
     block_item("zc:lapis_ore", builtin::LAPIS_ORE),
     block_item("zc:deepslate_lapis_ore", builtin::DEEPSLATE_LAPIS_ORE),
+    block_item("zc:white_wool", builtin::WHITE_WOOL),
+    block_item("zc:orange_wool", builtin::ORANGE_WOOL),
+    block_item("zc:magenta_wool", builtin::MAGENTA_WOOL),
+    block_item("zc:light_blue_wool", builtin::LIGHT_BLUE_WOOL),
+    block_item("zc:yellow_wool", builtin::YELLOW_WOOL),
+    block_item("zc:lime_wool", builtin::LIME_WOOL),
+    block_item("zc:pink_wool", builtin::PINK_WOOL),
+    block_item("zc:gray_wool", builtin::GRAY_WOOL),
+    block_item("zc:light_gray_wool", builtin::LIGHT_GRAY_WOOL),
+    block_item("zc:cyan_wool", builtin::CYAN_WOOL),
+    block_item("zc:purple_wool", builtin::PURPLE_WOOL),
+    block_item("zc:blue_wool", builtin::BLUE_WOOL),
+    block_item("zc:brown_wool", builtin::BROWN_WOOL),
+    block_item("zc:green_wool", builtin::GREEN_WOOL),
+    block_item("zc:red_wool", builtin::RED_WOOL),
+    block_item("zc:black_wool", builtin::BLACK_WOOL),
+    block_item("zc:cobweb", builtin::COBWEB),
+    block_item("zc:short_grass", builtin::SHORT_GRASS),
+    block_item("zc:fern", builtin::FERN),
+    block_item("zc:dead_bush", builtin::DEAD_BUSH),
+    block_item("zc:bush", builtin::BUSH),
+    block_item("zc:short_dry_grass", builtin::SHORT_DRY_GRASS),
+    material("zc:string"),
+    material("zc:wheat_seeds"),
 ];
 
 /// Item definition by id.
@@ -548,6 +572,23 @@ pub fn resolve_loot(
             // 4-9 lapis lazuli uniform (Fortune later).
             let count = 4 + (next_bounded(6) as u8);
             item_by_key("zc:lapis_lazuli").map_or_else(Vec::new, |id| vec![(id, count)])
+        }
+        "zc:short_grass" | "zc:fern" => {
+            // Wheat seeds 12.5% (1/8).
+            if next_bounded(8) == 0 {
+                item_by_key("zc:wheat_seeds").map_or_else(Vec::new, |id| vec![(id, 1)])
+            } else {
+                Vec::new()
+            }
+        }
+        "zc:dead_bush" => {
+            // Sticks 0-2 uniform.
+            let count = next_bounded(3) as u8;
+            if count == 0 {
+                Vec::new()
+            } else {
+                item_by_key("zc:stick").map_or_else(Vec::new, |id| vec![(id, count)])
+            }
         }
         key if key.contains("_leaves") => {
             // Species loot: sapling 5% (jungle 2.5%, mangrove
@@ -916,14 +957,14 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 1,
         ingredients: &[("zc:sand", 4)],
         any_of: &[],
-        needs_table: true,
+        needs_table: false,
     },
     Recipe {
         result: "zc:cut_sandstone",
         result_count: 4,
         ingredients: &[("zc:sandstone", 4)],
         any_of: &[],
-        needs_table: true,
+        needs_table: false,
     },
     Recipe {
         result: "zc:note_block",

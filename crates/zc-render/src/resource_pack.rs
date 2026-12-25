@@ -224,12 +224,34 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "chiseled_sandstone",
     "cut_sandstone",
     "note_block",
+    "white_wool",
+    "orange_wool",
+    "magenta_wool",
+    "light_blue_wool",
+    "yellow_wool",
+    "lime_wool",
+    "pink_wool",
+    "gray_wool",
+    "light_gray_wool",
+    "cyan_wool",
+    "purple_wool",
+    "blue_wool",
+    "brown_wool",
+    "green_wool",
+    "red_wool",
+    "black_wool",
+    "cobweb",
+    "short_grass",
+    "fern",
+    "dead_bush",
+    "bush",
+    "short_dry_grass",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 142);
+    assert!(BUILTIN_TILE_COUNT == 164);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

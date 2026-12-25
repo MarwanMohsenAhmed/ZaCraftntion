@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 604;
+pub const BUILTIN_COUNT: usize = 626;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -195,6 +195,52 @@ pub const CUT_SANDSTONE: BlockStateId = BlockStateId::new(601);
 pub const SMOOTH_SANDSTONE: BlockStateId = BlockStateId::new(602);
 /// `note_block`.
 pub const NOTE_BLOCK: BlockStateId = BlockStateId::new(603);
+
+/// `white_wool`.
+pub const WHITE_WOOL: BlockStateId = BlockStateId::new(604);
+/// `orange_wool`.
+pub const ORANGE_WOOL: BlockStateId = BlockStateId::new(605);
+/// `magenta_wool`.
+pub const MAGENTA_WOOL: BlockStateId = BlockStateId::new(606);
+/// `light_blue_wool`.
+pub const LIGHT_BLUE_WOOL: BlockStateId = BlockStateId::new(607);
+/// `yellow_wool`.
+pub const YELLOW_WOOL: BlockStateId = BlockStateId::new(608);
+/// `lime_wool`.
+pub const LIME_WOOL: BlockStateId = BlockStateId::new(609);
+/// `pink_wool`.
+pub const PINK_WOOL: BlockStateId = BlockStateId::new(610);
+/// `gray_wool`.
+pub const GRAY_WOOL: BlockStateId = BlockStateId::new(611);
+/// `light_gray_wool`.
+pub const LIGHT_GRAY_WOOL: BlockStateId = BlockStateId::new(612);
+/// `cyan_wool`.
+pub const CYAN_WOOL: BlockStateId = BlockStateId::new(613);
+/// `purple_wool`.
+pub const PURPLE_WOOL: BlockStateId = BlockStateId::new(614);
+/// `blue_wool`.
+pub const BLUE_WOOL: BlockStateId = BlockStateId::new(615);
+/// `brown_wool`.
+pub const BROWN_WOOL: BlockStateId = BlockStateId::new(616);
+/// `green_wool`.
+pub const GREEN_WOOL: BlockStateId = BlockStateId::new(617);
+/// `red_wool`.
+pub const RED_WOOL: BlockStateId = BlockStateId::new(618);
+/// `black_wool`.
+pub const BLACK_WOOL: BlockStateId = BlockStateId::new(619);
+
+/// Cobweb.
+pub const COBWEB: BlockStateId = BlockStateId::new(620);
+/// Short grass.
+pub const SHORT_GRASS: BlockStateId = BlockStateId::new(621);
+/// Fern.
+pub const FERN: BlockStateId = BlockStateId::new(622);
+/// Dead bush.
+pub const DEAD_BUSH: BlockStateId = BlockStateId::new(623);
+/// Bush.
+pub const BUSH: BlockStateId = BlockStateId::new(624);
+/// Short dry grass.
+pub const SHORT_DRY_GRASS: BlockStateId = BlockStateId::new(625);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1205,6 +1251,23 @@ const fn roots_def(key: &'static str) -> BlockDef {
     }
 }
 
+/// Cobweb: full-cube shape, no collision, cutout, slow zone
+/// (movement slowdown deferred to physics medium query).
+const fn cobweb_def() -> BlockDef {
+    BlockDef {
+        key: "zc:cobweb",
+        hardness: 4.0,
+        opacity: 1,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::FullCube,
+        tool: ToolTag::Shears,
+        has_collision: false,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 const fn sapling_def(key: &'static str) -> BlockDef {
     BlockDef {
         key,
@@ -1250,7 +1313,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 603] = [
+static BUILTIN_DEFS: [BlockDef; 625] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2014,6 +2077,28 @@ static BUILTIN_DEFS: [BlockDef; 603] = [
     opaque_cube("zc:cut_sandstone", 0.8, ToolTag::Pickaxe),
     opaque_cube("zc:smooth_sandstone", 2.0, ToolTag::Pickaxe),
     opaque_cube("zc:note_block", 0.8, ToolTag::Axe),
+    opaque_cube("zc:white_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:orange_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:magenta_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:light_blue_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:yellow_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:lime_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:pink_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:gray_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:light_gray_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:cyan_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:purple_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:blue_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:brown_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:green_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:red_wool", 0.8, ToolTag::None),
+    opaque_cube("zc:black_wool", 0.8, ToolTag::None),
+    cobweb_def(),
+    sapling_def("zc:short_grass"),
+    sapling_def("zc:fern"),
+    sapling_def("zc:dead_bush"),
+    sapling_def("zc:bush"),
+    sapling_def("zc:short_dry_grass"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2066,6 +2151,34 @@ pub(crate) fn build_builtin_registry() -> Registry {
 /// per-state exceptions (map colour by log axis etc.) land with their
 /// family waves.
 #[allow(clippy::too_many_lines)] // one flat Minecraft data table
+/// Wool map colour by dye colour [verify against Wiki list].
+fn wool_map_color(key: &str) -> u8 {
+    match key {
+        "zc:white_wool" => 8,
+        "zc:orange_wool" => 15,
+        "zc:magenta_wool" => 24,
+        "zc:light_blue_wool" => 23,
+        "zc:yellow_wool" => 18,
+        "zc:lime_wool" | "zc:green_wool" => 19,
+        "zc:pink_wool" => 20,
+        "zc:gray_wool" => 21,
+        "zc:light_gray_wool" => 22,
+        "zc:cyan_wool" => 17,
+        "zc:purple_wool" => 26,
+        "zc:blue_wool" => 27,
+        "zc:brown_wool" => 34,
+        "zc:red_wool" => 28,
+        _ => 29, // black
+    }
+}
+
+/// Ground plants that pop without support (620..=624).
+#[must_use]
+pub const fn is_ground_plant(id: BlockStateId) -> bool {
+    id.get() >= 621 && id.get() <= 625
+}
+
+#[allow(clippy::too_many_lines)] // per-family data table, split by family later
 fn apply_minecraft_props(def: &mut BlockDef) {
     let key = def.key;
     let p: &mut BlockProps = &mut def.props;
@@ -2291,16 +2404,53 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.8;
             p.map_color = 2;
             p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         "zc:smooth_sandstone" => {
             p.blast_resistance = 6.0;
             p.map_color = 2;
             p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         "zc:note_block" => {
             p.blast_resistance = 0.8;
             p.map_color = 10;
             p.sound = SoundGroup::Wood;
+        }
+        _ if key.ends_with("_wool") => {
+            p.blast_resistance = 0.8;
+            p.map_color = wool_map_color(key);
+            p.sound = SoundGroup::Wool;
+            p.ignite_odds = 30;
+            p.burn_odds = 60;
+        }
+        "zc:cobweb" => {
+            p.blast_resistance = 4.0;
+            p.map_color = 8;
+            p.sound = SoundGroup::Cobweb;
+            p.spawn_surface = false;
+            p.drop = Some("zc:string");
+        }
+        _ if matches!(
+            key,
+            "zc:short_grass" | "zc:fern" | "zc:dead_bush" | "zc:bush" | "zc:short_dry_grass"
+        ) =>
+        {
+            p.blast_resistance = 0.0;
+            p.map_color = match key {
+                "zc:dead_bush" => 34,
+                "zc:short_dry_grass" => 18,
+                _ => 7,
+            };
+            p.sound = SoundGroup::Grass;
+            p.ignite_odds = 60;
+            p.burn_odds = 100;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+            p.drop = None; // seeds/sticks loot in items engine
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
