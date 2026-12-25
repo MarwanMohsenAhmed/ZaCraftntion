@@ -28,6 +28,7 @@ zc-entities = { path = "../zc-entities" }
 zc-save = { path = "../zc-save" }
 zc-replay = { path = "../zc-replay" }
 zc-ui = { path = "../zc-ui" }
+zc-items = { path = "../zc-items" }
 winit = "=0.30.13"
 naga = { version = "=31.0.1", features = ["wgsl-in"] }
 

@@ -1,0 +1,12 @@
+[package]
+name = "zc-items"
+description = "Item definitions, inventory, mining times and block loot for ZaCraftntion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zc-registry = { path = "../zc-registry" }

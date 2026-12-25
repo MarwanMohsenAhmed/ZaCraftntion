@@ -167,10 +167,83 @@ impl EntityStore {
             fall_distance: 0.0,
             ai_state,
             blocked_horizontally: false,
+            item_id: 0,
+            item_count: 0,
+            pickup_delay_ticks: 0,
         };
         self.entities.push(entity);
         self.push_pending_event(EntityEvent::Spawned { id, kind, pos });
         Ok(id)
+    }
+
+    /// Spawns an item-drop entity carrying (`item_id`, `count`).
+    /// `item_id` is the opaque raw `zc-items` id; this crate never
+    /// interprets it. Pickup delay 10 ticks, despawn at 6000 ticks
+    /// (5 minutes, Minecraft), small upward pop velocity.
+    ///
+    /// # Errors
+    /// `InvalidPosition`, `StoreFull`, or `IdExhausted` as in [`Self::spawn`].
+    pub fn spawn_item_drop(
+        &mut self,
+        pos: Vec3,
+        item_id: u16,
+        count: u8,
+    ) -> Result<EntityId, SpawnError> {
+        if !pos.is_finite() {
+            return Err(SpawnError::InvalidPosition);
+        }
+        if self.entities.len() >= self.capacity_limit {
+            return Err(SpawnError::StoreFull {
+                capacity: self.capacity_limit,
+            });
+        }
+        if self.next_id == u64::MAX {
+            return Err(SpawnError::IdExhausted);
+        }
+        let id = EntityId::new(self.next_id);
+        self.next_id += 1;
+        self.entities.push(Entity {
+            id,
+            kind: EntityKind::ItemDrop,
+            feet: pos,
+            velocity: Vec3::new(0.0, 2.0, 0.0),
+            yaw: 0.0,
+            health: 5.0,
+            max_health: 5.0,
+            on_ground: false,
+            age_ticks: 0,
+            hurt_flash_ticks: 0,
+            attack_cooldown_ticks: 0,
+            fall_distance: 0.0,
+            ai_state: initial_ai_state(&mut self.rng),
+            blocked_horizontally: false,
+            item_id,
+            item_count: count,
+            pickup_delay_ticks: 10,
+        });
+        Ok(id)
+    }
+
+    /// Collects item drops within pickup range of `player_feet`
+    /// (horizontal < 1.2, vertical < 1.5, delay elapsed), removing
+    /// them and returning `(item_id, count)` payloads in id order.
+    pub fn collect_item_drops(&mut self, player_feet: Vec3) -> Vec<(u16, u8)> {
+        let mut out = Vec::new();
+        self.entities.retain(|e| {
+            if e.kind != EntityKind::ItemDrop || e.pickup_delay_ticks > 0 {
+                return true;
+            }
+            let dx = e.feet.x - player_feet.x;
+            let dz = e.feet.z - player_feet.z;
+            let dy = (e.feet.y - player_feet.y).abs();
+            if dx * dx + dz * dz < 1.44 && dy < 1.5 {
+                out.push((e.item_id, e.item_count));
+                false
+            } else {
+                true
+            }
+        });
+        out
     }
 
     /// Removes an entity by `EntityId` without emitting a `Died` event.
@@ -538,6 +611,12 @@ fn tick_single_entity(
     }
 
     entity.age_ticks = entity.age_ticks.saturating_add(1);
+    entity.pickup_delay_ticks = entity.pickup_delay_ticks.saturating_sub(1);
+    // Item drops despawn after 5 minutes (6000 ticks).
+    if entity.kind == EntityKind::ItemDrop && entity.age_ticks > 6000 {
+        entity.health = 0.0;
+        return true;
+    }
     entity.hurt_flash_ticks = entity.hurt_flash_ticks.saturating_sub(1);
     entity.attack_cooldown_ticks = entity.attack_cooldown_ticks.saturating_sub(1);
 
@@ -584,6 +663,7 @@ fn tick_single_entity(
             dropped,
         );
         if phys.fall_damage > 0.0
+            && entity.kind != EntityKind::ItemDrop
             && apply_and_emit_damage(
                 entity,
                 phys.fall_damage,

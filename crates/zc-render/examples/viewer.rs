@@ -35,6 +35,7 @@ use zc_commands::{
     Pos3, TargetId, WorldTime,
 };
 use zc_entities::{DamageSource, EntityEvent, EntityKind, EntityStore};
+use zc_items::{break_ticks, item_by_key, item_def, resolve_loot, Inventory, ItemKind, ItemStack};
 use zc_lighting::LightEngine;
 use zc_meshing::{tiles, Mesher};
 use zc_physics::{raycast, Vec3 as PhysicsVec3};
@@ -63,6 +64,34 @@ struct PlayKeys {
 }
 
 #[allow(clippy::struct_excessive_bools)] // app mode/input flags, not a state machine
+/// Survival starter kit until crafting exists: wooden tools so mining
+/// is testable from minute one (documented deviation, remove with crafting).
+fn starter_inventory() -> Inventory {
+    let mut inv = Inventory::new();
+    for (slot, key) in ["zc:wooden_pickaxe", "zc:wooden_axe", "zc:wooden_shovel"]
+        .iter()
+        .enumerate()
+    {
+        if let Some(id) = item_by_key(key) {
+            inv.slots[slot] = Some(ItemStack::new(id, 1));
+        }
+    }
+    inv
+}
+
+/// Mirrors inventory hotbar slots into the sim hotbar (block items
+/// place their state; tools/materials/empty place nothing).
+fn sync_hotbar(inventory: &Inventory, sim: &mut Sim) {
+    for (slot, stack) in inventory.slots.iter().take(9).enumerate() {
+        sim.player_mut().hotbar[slot] = match stack.and_then(|st| item_def(st.item)).map(|d| d.kind)
+        {
+            Some(ItemKind::Block(state)) => state,
+            _ => BlockStateId::AIR,
+        };
+    }
+}
+
+#[allow(clippy::struct_excessive_bools)] // app state flags, one per feature toggle
 struct ViewerApp {
     args: ViewerArgs,
     atlas: ProceduralAtlas,
@@ -113,6 +142,13 @@ struct ViewerApp {
     /// Post-hit invulnerability ticks (Minecraft-style hurt cooldown,
     /// so a zombie pack cannot delete 20 HP in one tick).
     hurt_cooldown_ticks: u32,
+    /// Survival mode (F4): timed mining, drops, inventory consumption.
+    /// Creative (default) keeps instant break/place.
+    survival: bool,
+    /// Player inventory (hotbar slots 0..9 mirror into sim hotbar).
+    inventory: Inventory,
+    /// Current mining target + progress ticks (survival hold-to-mine).
+    mining: Option<(zc_world::BlockPos, BlockStateId, u32)>,
     /// Day-time ticks for `/time` (0..24000; 1000 = morning).
     day_ticks: u64,
     /// Active replay recorder (F6), if recording.
@@ -198,6 +234,9 @@ impl ViewerApp {
             player_health: 20.0,
             attack_cooldown_ticks: 0,
             hurt_cooldown_ticks: 0,
+            survival: false,
+            inventory: starter_inventory(),
+            mining: None,
             day_ticks: 1000,
             recorder: None,
             record_tick: 0,
@@ -447,6 +486,7 @@ impl ViewerApp {
         println!("  Mouse           : Look | Left click break | Right click place");
         println!("  W / A / S / D   : Move | Space jump/swim | Shift sprint | Ctrl/C sneak");
         println!("  F               : Toggle fly mode | 1-9 / wheel: hotbar slot");
+        println!("  F4              : Toggle Survival (timed mining/drops/inventory) / Creative");
         println!("  V               : Toggle free-fly camera (drag look, wheel speed)");
         println!("Seed Controls (also pass --seed <decimal | 0xHEX | \"text\"> on CLI):");
         println!("  R               : Next seed (seed + 1) | Shift+R random | B previous");
@@ -541,7 +581,7 @@ impl ViewerApp {
                 sneak: self.play_keys.sneak,
                 yaw: self.look_yaw,
                 pitch: self.look_pitch,
-                break_held: self.break_held && !suppress_break,
+                break_held: self.break_held && !suppress_break && !self.survival,
                 place_held: self.place_held,
                 hotbar_select: if tick_index == 0 {
                     self.pending_hotbar.take()
@@ -558,6 +598,97 @@ impl ViewerApp {
                 edits.push((edit.pos, edit.old_state, edit.new_state));
                 for req in self.behavior.neighbor_changed(world, edit.pos) {
                     let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                }
+            }
+            // Survival: placing consumes the held stack; mining is
+            // timed by tool/hardness and drops item entities.
+            if self.survival {
+                let placed = report.edits.iter().any(|e| {
+                    !e.new_state.is_air()
+                        && (e.old_state.is_air()
+                            || self
+                                .registry
+                                .get(e.old_state)
+                                .is_some_and(|d| d.props.replaceable))
+                });
+                if placed && self.place_held {
+                    let slot = usize::from(sim.player().selected_slot);
+                    self.inventory.consume_one(slot);
+                    sync_hotbar(&self.inventory, sim);
+                }
+                if self.break_held && !suppress_break {
+                    let eye = sim.player().eye_position();
+                    let dir = sim.player().look_direction();
+                    match raycast(world, &self.registry, eye, dir, 5.0) {
+                        Some(hit) => {
+                            let def = self.registry.get(hit.block_state).copied();
+                            let slot = usize::from(sim.player().selected_slot);
+                            let held = self.inventory.slots[slot].and_then(|st| item_def(st.item));
+                            let needed = def.and_then(|d| break_ticks(&d, held));
+                            match (def, needed) {
+                                (Some(def), Some(needed)) if def.is_breakable() => {
+                                    let progress = match self.mining {
+                                        Some((pos, state, p))
+                                            if pos == hit.block_pos && state == hit.block_state =>
+                                        {
+                                            p + 1
+                                        }
+                                        _ => 1,
+                                    };
+                                    if progress >= needed {
+                                        self.mining = None;
+                                        if world
+                                            .set_block(
+                                                hit.block_pos,
+                                                BlockStateId::AIR,
+                                                &self.registry,
+                                            )
+                                            .is_ok()
+                                        {
+                                            edits.push((
+                                                hit.block_pos,
+                                                hit.block_state,
+                                                BlockStateId::AIR,
+                                            ));
+                                            for req in
+                                                self.behavior.neighbor_changed(world, hit.block_pos)
+                                            {
+                                                let _ = sim.schedule_update(
+                                                    req.pos,
+                                                    req.delay_ticks,
+                                                    req.priority,
+                                                );
+                                            }
+                                            let center = PhysicsVec3::new(
+                                                f64::from(hit.block_pos.x) + 0.5,
+                                                f64::from(hit.block_pos.y) + 0.25,
+                                                f64::from(hit.block_pos.z) + 0.5,
+                                            );
+                                            let loot = resolve_loot(&def, held, &mut |b| {
+                                                u64::from(sim.rng_mut().next_bounded(b as u32))
+                                            });
+                                            for (item, count) in loot {
+                                                let _ = self
+                                                    .entities
+                                                    .spawn_item_drop(center, item.0, count);
+                                            }
+                                            if self.inventory.damage_tool(slot) {
+                                                println!("[items] Tool broke!");
+                                                sync_hotbar(&self.inventory, sim);
+                                            }
+                                        }
+                                    } else {
+                                        self.mining =
+                                            Some((hit.block_pos, hit.block_state, progress));
+                                    }
+                                }
+                                _ => self.mining = None,
+                            }
+                        }
+                        None => self.mining = None,
+                    }
+                } else {
+                    self.mining = None;
                 }
             }
             // Entities tick with the player position for zombie AI.
@@ -601,6 +732,22 @@ impl ViewerApp {
                         _ => {}
                     }
                 }
+            }
+            // Item pickup into inventory.
+            if self.survival {
+                let feet = sim.player().feet;
+                for (item_id, count) in self.entities.collect_item_drops(feet) {
+                    let leftover = self
+                        .inventory
+                        .add(ItemStack::new(zc_items::ItemId(item_id), count));
+                    if let Some(def) = item_def(zc_items::ItemId(item_id)) {
+                        println!("[items] Picked up {count}x {}", def.key);
+                    }
+                    if let Some(left) = leftover {
+                        let _ = self.entities.spawn_item_drop(feet, left.item.0, left.count);
+                    }
+                }
+                sync_hotbar(&self.inventory, sim);
             }
             // Drain due behavior updates; cap per tick so a huge fluid
             // cascade cannot spiral the frame (leftovers stay queued).
@@ -2130,6 +2277,25 @@ impl ApplicationHandler for ViewerApp {
                                 _ => 8,
                             };
                             self.pending_hotbar = Some(slot);
+                        }
+                        KeyCode::F4 if pressed && !event.repeat => {
+                            self.survival = !self.survival;
+                            self.mining = None;
+                            if let Some(sim) = self.sim.as_mut() {
+                                if self.survival {
+                                    sync_hotbar(&self.inventory, sim);
+                                } else {
+                                    sim.player_mut().hotbar = zc_sim::DEFAULT_HOTBAR;
+                                }
+                            }
+                            println!(
+                                "[gamemode] {}",
+                                if self.survival {
+                                    "Survival: timed mining, drops, inventory (wooden tools in slots 1-3)"
+                                } else {
+                                    "Creative: instant break/place"
+                                }
+                            );
                         }
                         KeyCode::KeyT if pressed && !event.repeat => {
                             let day_len = self.ui_settings.day_length_ticks.max(1);

@@ -2612,6 +2612,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "zc-items"
+version = "0.1.0"
+dependencies = [
+ "zc-registry",
+]
+
+[[package]]
 name = "zc-lighting"
 version = "0.1.0"
 dependencies = [
@@ -2655,6 +2662,7 @@ dependencies = [
  "zc-behavior",
  "zc-commands",
  "zc-entities",
+ "zc-items",
  "zc-lighting",
  "zc-meshing",
  "zc-physics",

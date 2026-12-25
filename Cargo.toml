@@ -15,6 +15,7 @@ members = [
     "crates/zc-save",
     "crates/zc-replay",
     "crates/zc-ui",
+    "crates/zc-items",
     "crates/zc-web-preview",
 ]
 

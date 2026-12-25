@@ -189,6 +189,12 @@ pub struct Entity {
     pub ai_state: AiState,
     /// Whether the previous physics step was horizontally blocked without stepping up.
     pub(crate) blocked_horizontally: bool,
+    /// Item payload for `ItemDrop` (opaque `zc-items` item id raw; 0 otherwise).
+    pub item_id: u16,
+    /// Item payload count for `ItemDrop`.
+    pub item_count: u8,
+    /// Ticks before an `ItemDrop` can be picked up (Minecraft: 10 for mined drops).
+    pub pickup_delay_ticks: u16,
 }
 
 impl Entity {
@@ -209,6 +215,8 @@ impl Entity {
             health: self.health,
             max_health: self.max_health,
             hurt_flash_ticks: self.hurt_flash_ticks,
+            item_id: self.item_id,
+            item_count: self.item_count,
         }
     }
 }
@@ -230,6 +238,10 @@ pub struct EntitySnapshot {
     pub max_health: f32,
     /// Hurt-flash countdown ticks for rendering.
     pub hurt_flash_ticks: u8,
+    /// Item payload for `ItemDrop`.
+    pub item_id: u16,
+    /// Item payload count.
+    pub item_count: u8,
 }
 
 impl EntitySnapshot {
