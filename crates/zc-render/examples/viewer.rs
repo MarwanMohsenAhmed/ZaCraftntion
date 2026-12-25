@@ -639,21 +639,15 @@ impl ViewerApp {
                         let eye = sim.player().eye_position();
                         let dir = sim.player().look_direction();
                         if let Some(hit) = raycast(world, &self.registry, eye, dir, 5.0) {
-                            if let Some((family, axis)) = builtin::oak_log_family(hit.block_state) {
-                                if family == 0 || family == 2 {
-                                    if let Some(stripped) =
-                                        builtin::oak_log_family_state(family + 1, axis)
-                                    {
-                                        if world
-                                            .set_block(hit.block_pos, stripped, &self.registry)
-                                            .is_ok()
-                                        {
-                                            edits.push((hit.block_pos, hit.block_state, stripped));
-                                            if self.inventory.damage_tool(slot) {
-                                                println!("[items] Axe broke!");
-                                                sync_hotbar(&self.inventory, sim);
-                                            }
-                                        }
+                            if let Some(stripped) = builtin::stripped_form(hit.block_state) {
+                                if world
+                                    .set_block(hit.block_pos, stripped, &self.registry)
+                                    .is_ok()
+                                {
+                                    edits.push((hit.block_pos, hit.block_state, stripped));
+                                    if self.inventory.damage_tool(slot) {
+                                        println!("[items] Axe broke!");
+                                        sync_hotbar(&self.inventory, sim);
                                     }
                                 }
                             }

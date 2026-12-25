@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 81;
+pub const BUILTIN_TILE_COUNT: usize = 85;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -157,6 +157,33 @@ pub const BAMBOO_PLANKS: u16 = 64;
 pub const BAMBOO_MOSAIC: u16 = 65;
 /// `pale_oak_log` tile.
 pub const PALE_OAK_WOOD: u16 = 66;
+/// Spruce log end grain.
+pub const SPRUCE_LOG_END: u16 = 81;
+/// Spruce log bark.
+pub const SPRUCE_LOG_SIDE: u16 = 82;
+/// Stripped spruce log end grain.
+pub const STRIPPED_SPRUCE_LOG_END: u16 = 83;
+/// Stripped spruce log side.
+pub const STRIPPED_SPRUCE_LOG_SIDE: u16 = 84;
+
+/// Per-species log tiles `[end, side, stripped_end, stripped_side]`,
+/// parallel to `builtin::WOOD_SPECIES` (oak, pale oak, spruce).
+/// Pale wood is bark on every face until its log form lands.
+const LOG_TILES: [[u16; 4]; 3] = [
+    [
+        OAK_LOG_END,
+        OAK_LOG_SIDE,
+        STRIPPED_OAK_LOG_END,
+        STRIPPED_OAK_LOG_SIDE,
+    ],
+    [PALE_OAK_WOOD, PALE_OAK_WOOD, PALE_OAK_WOOD, PALE_OAK_WOOD],
+    [
+        SPRUCE_LOG_END,
+        SPRUCE_LOG_SIDE,
+        STRIPPED_SPRUCE_LOG_END,
+        STRIPPED_SPRUCE_LOG_SIDE,
+    ],
+];
 /// `oak_sapling` tile.
 pub const OAK_SAPLING: u16 = 67;
 /// `spruce_sapling` tile.
@@ -212,18 +239,14 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::GRAVEL => GRAVEL,
         builtin::BEDROCK => BEDROCK,
         builtin::COBBLESTONE => COBBLESTONE,
-        builtin::OAK_LOG => match dir {
-            Direction::Up | Direction::Down => OAK_LOG_END,
-            Direction::South | Direction::North | Direction::East | Direction::West => OAK_LOG_SIDE,
-        },
         id if builtin::is_oak_leaves(id) => OAK_LEAVES,
-        id if builtin::oak_log_family(id).is_some() => {
-            let (family, axis) = match builtin::oak_log_family(id) {
+        id if builtin::log_family(id).is_some() => {
+            let (species, form, axis) = match builtin::log_family(id) {
                 Some(v) => v,
-                None => (0, 1),
+                None => (0, 0, 1),
             };
-            let stripped = family == 1 || family == 3;
-            let wood = family >= 2;
+            let stripped = form % 2 == 1;
+            let wood = form >= 2;
             let end_face = !wood
                 && matches!(
                     (axis, dir),
@@ -231,11 +254,12 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
                         | (0, Direction::East | Direction::West)
                         | (2, Direction::South | Direction::North)
                 );
+            let tiles = LOG_TILES[species];
             match (stripped, end_face) {
-                (false, true) => OAK_LOG_END,
-                (false, false) => OAK_LOG_SIDE,
-                (true, true) => STRIPPED_OAK_LOG_END,
-                (true, false) => STRIPPED_OAK_LOG_SIDE,
+                (false, true) => tiles[0],
+                (false, false) => tiles[1],
+                (true, true) => tiles[2],
+                (true, false) => tiles[3],
             }
         }
         builtin::CRAFTING_TABLE => match dir {
@@ -338,9 +362,6 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::BIRCH_SAPLING | builtin::BIRCH_SAPLING_STAGE1 => BIRCH_SAPLING,
         builtin::JUNGLE_SAPLING | builtin::JUNGLE_SAPLING_STAGE1 => JUNGLE_SAPLING,
         builtin::ACACIA_SAPLING | builtin::ACACIA_SAPLING_STAGE1 => ACACIA_SAPLING,
-        builtin::PALE_OAK_WOOD | builtin::PALE_OAK_WOOD_AXIS_X | builtin::PALE_OAK_WOOD_AXIS_Z => {
-            PALE_OAK_WOOD
-        }
         _ => MISSING,
     }
 }

@@ -110,6 +110,10 @@ deepslate_gold_ore = "tiles/deepslate_gold_ore.png"
 deepslate_iron_ore = "tiles/deepslate_iron_ore.png"
 deepslate_coal_ore = "tiles/deepslate_coal_ore.png"
 nether_gold_ore = "tiles/nether_gold_ore.png"
+spruce_log_top = "tiles/spruce_log_top.png"
+spruce_log = "tiles/spruce_log.png"
+stripped_spruce_log_top = "tiles/stripped_spruce_log_top.png"
+stripped_spruce_log = "tiles/stripped_spruce_log.png"
 
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).

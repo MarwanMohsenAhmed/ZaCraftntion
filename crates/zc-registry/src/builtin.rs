@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 209;
+pub const BUILTIN_COUNT: usize = 221;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -80,46 +80,142 @@ pub const OAK_LEAVES_FIRST: BlockStateId = BlockStateId::new(136);
 pub const OAK_LEAVES_LAST: BlockStateId = BlockStateId::new(162);
 /// Crafting table.
 pub const CRAFTING_TABLE: BlockStateId = BlockStateId::new(163);
+/// Spruce log axis=y (family 209..=220, form-major y/x/z).
+pub const SPRUCE_LOG: BlockStateId = BlockStateId::new(209);
+/// Stripped spruce log axis=y.
+pub const STRIPPED_SPRUCE_LOG: BlockStateId = BlockStateId::new(212);
+/// Spruce wood axis=y.
+pub const SPRUCE_WOOD: BlockStateId = BlockStateId::new(215);
+/// Stripped spruce wood axis=y.
+pub const STRIPPED_SPRUCE_WOOD: BlockStateId = BlockStateId::new(218);
 
-/// Axis encoding for log-family helpers: 0=x, 1=y, 2=z (Minecraft axis order in keys).
-#[must_use]
-pub const fn oak_log_family_state(family: u8, axis: u8) -> Option<BlockStateId> {
-    // family: 0 log, 1 stripped log, 2 wood, 3 stripped wood.
-    let id = match (family, axis) {
-        (0, 1) => 8,
-        (0, 0) => 125,
-        (0, 2) => 126,
-        (1, 1) => 127,
-        (1, 0) => 128,
-        (1, 2) => 129,
-        (2, 1) => 130,
-        (2, 0) => 131,
-        (2, 2) => 132,
-        (3, 1) => 133,
-        (3, 0) => 134,
-        (3, 2) => 135,
-        _ => return None,
-    };
-    Some(BlockStateId::new(id))
+/// One wood species in the log-family descriptor table.
+/// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
+/// 3 stripped wood; axis 0=x, 1=y, 2=z. Zero = form not allocated
+/// yet (pale oak wood-only sentinel cells). Map colours are
+/// per-form aware: inner (end grain / stripped) vs bark (lying
+/// unstripped) - stripped birch proves a bare pair is not enough
+/// without the form rule in `log_map_color`.
+#[derive(Debug, Clone, Copy)]
+pub struct WoodSpecies {
+    /// Species name (`"oak"`, `"spruce"`, ...).
+    pub name: &'static str,
+    /// State ids per form/axis, 0 = missing form.
+    pub states: [[u16; 3]; 4],
+    /// Map colour: end grain and all stripped forms.
+    pub map_inner: u8,
+    /// Map colour: lying unstripped bark.
+    pub map_bark: u8,
+    /// Sound group for the family.
+    pub sound: SoundGroup,
 }
 
-/// `(family, axis)` for any oak log/wood state, else `None`.
+/// All wood species with any log-family form allocated.
+/// Oak ids are legacy-scattered (8, 125..=135), pale is partial,
+/// spruce is contiguous 209..=220 - the table absorbs all three.
+pub const WOOD_SPECIES: &[WoodSpecies] = &[
+    WoodSpecies {
+        name: "oak",
+        states: [
+            [125, 8, 126],
+            [128, 127, 129],
+            [131, 130, 132],
+            [134, 133, 135],
+        ],
+        map_inner: 13,
+        map_bark: 34,
+        sound: SoundGroup::Wood,
+    },
+    WoodSpecies {
+        name: "pale_oak",
+        states: [[0, 0, 0], [0, 0, 0], [184, 183, 185], [0, 0, 0]],
+        map_inner: 14,
+        map_bark: 11,
+        sound: SoundGroup::Wood,
+    },
+    WoodSpecies {
+        name: "spruce",
+        states: [
+            [210, 209, 211],
+            [213, 212, 214],
+            [216, 215, 217],
+            [219, 218, 220],
+        ],
+        map_inner: 34,
+        map_bark: 26,
+        sound: SoundGroup::Wood,
+    },
+];
+
+/// `(species index, form, axis)` for any log-family state.
 #[must_use]
-pub const fn oak_log_family(id: BlockStateId) -> Option<(u8, u8)> {
-    match id.get() {
-        8 => Some((0, 1)),
-        125 => Some((0, 0)),
-        126 => Some((0, 2)),
-        127 => Some((1, 1)),
-        128 => Some((1, 0)),
-        129 => Some((1, 2)),
-        130 => Some((2, 1)),
-        131 => Some((2, 0)),
-        132 => Some((2, 2)),
-        133 => Some((3, 1)),
-        134 => Some((3, 0)),
-        135 => Some((3, 2)),
+pub const fn log_family(id: BlockStateId) -> Option<(usize, u8, u8)> {
+    if id.get() == 0 {
+        return None;
+    }
+    let mut si = 0;
+    while si < WOOD_SPECIES.len() {
+        let mut form = 0;
+        while form < 4 {
+            let mut axis = 0;
+            while axis < 3 {
+                if WOOD_SPECIES[si].states[form][axis] == id.get() {
+                    return Some((si, form as u8, axis as u8));
+                }
+                axis += 1;
+            }
+            form += 1;
+        }
+        si += 1;
+    }
+    None
+}
+
+/// State for `(species, form, axis)`, `None` for sentinel cells.
+#[must_use]
+pub const fn log_family_state(species: usize, form: u8, axis: u8) -> Option<BlockStateId> {
+    if species >= WOOD_SPECIES.len() || form >= 4 || axis >= 3 {
+        return None;
+    }
+    let state = WOOD_SPECIES[species].states[form as usize][axis as usize];
+    if state == 0 {
+        None
+    } else {
+        Some(BlockStateId::new(state))
+    }
+}
+
+/// True for any log/wood form of any species (Minecraft `#logs`).
+#[must_use]
+pub const fn is_log(id: BlockStateId) -> bool {
+    log_family(id).is_some()
+}
+
+/// Axe-strip target: log -> stripped log, wood -> stripped wood,
+/// same axis; `None` when already stripped or target unallocated.
+#[must_use]
+pub const fn stripped_form(id: BlockStateId) -> Option<BlockStateId> {
+    match log_family(id) {
+        Some((species, 0, axis)) => log_family_state(species, 1, axis),
+        Some((species, 2, axis)) => log_family_state(species, 3, axis),
         _ => None,
+    }
+}
+
+/// Map colour for a log-family state: stripped forms and end
+/// grain use `map_inner`, lying unstripped bark uses `map_bark`.
+#[must_use]
+pub const fn log_map_color(id: BlockStateId) -> Option<u8> {
+    match log_family(id) {
+        Some((species, form, axis)) => {
+            let sp = &WOOD_SPECIES[species];
+            Some(if form % 2 == 1 || axis == 1 {
+                sp.map_inner
+            } else {
+                sp.map_bark
+            })
+        }
+        None => None,
     }
 }
 
@@ -683,7 +779,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 208] = [
+const BUILTIN_DEFS: [BlockDef; 220] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1052,6 +1148,18 @@ const BUILTIN_DEFS: [BlockDef; 208] = [
     opaque_cube("zc:deepslate_iron_ore", 4.5, ToolTag::Pickaxe),
     opaque_cube("zc:deepslate_coal_ore", 4.5, ToolTag::Pickaxe),
     opaque_cube("zc:nether_gold_ore", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:spruce_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:spruce_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:spruce_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_spruce_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_spruce_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_spruce_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:spruce_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:spruce_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:spruce_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_spruce_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_spruce_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_spruce_wood/axis_z", 2.0, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1167,6 +1275,21 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.push = PushReaction::Block;
             p.spawn_surface = false; // Minecraft isValidSpawn false
             p.drop = None;
+        }
+        _ if key.starts_with("zc:spruce_log")
+            || key.starts_with("zc:stripped_spruce")
+            || key.starts_with("zc:spruce_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            // Descriptor rule: inner 34, lying bark 26.
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
+                34
+            } else {
+                26
+            };
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

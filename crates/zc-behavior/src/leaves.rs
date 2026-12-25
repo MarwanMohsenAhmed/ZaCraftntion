@@ -25,7 +25,7 @@ fn computed_distance(world: &World, pos: BlockPos) -> u8 {
             continue;
         }
         let state = world.get_block(n);
-        if builtin::oak_log_family(state).is_some() {
+        if builtin::is_log(state) {
             return 1;
         }
         if let Some((d, _, _)) = builtin::oak_leaves_props(state) {

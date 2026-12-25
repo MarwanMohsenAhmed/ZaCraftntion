@@ -163,6 +163,14 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:acacia_sapling", builtin::ACACIA_SAPLING, 100),
     fuel_block("zc:bamboo_mosaic", builtin::BAMBOO_MOSAIC, 300),
     fuel_block("zc:pale_oak_wood", builtin::PALE_OAK_WOOD, 300),
+    fuel_block("zc:spruce_log", builtin::SPRUCE_LOG, 300),
+    fuel_block("zc:stripped_spruce_log", builtin::STRIPPED_SPRUCE_LOG, 300),
+    fuel_block("zc:spruce_wood", builtin::SPRUCE_WOOD, 300),
+    fuel_block(
+        "zc:stripped_spruce_wood",
+        builtin::STRIPPED_SPRUCE_WOOD,
+        300,
+    ),
     block_item("zc:bedrock", builtin::BEDROCK),
     block_item("zc:red_sand", builtin::RED_SAND),
     block_item("zc:deepslate_gold_ore", builtin::DEEPSLATE_GOLD_ORE),
@@ -501,6 +509,14 @@ const LOGS: &[&str] = &[
     "zc:stripped_oak_wood",
 ];
 
+/// Species-exact: spruce forms craft spruce planks, never oak.
+const SPRUCE_LOGS: &[&str] = &[
+    "zc:spruce_log",
+    "zc:stripped_spruce_log",
+    "zc:spruce_wood",
+    "zc:stripped_spruce_wood",
+];
+
 /// Builtin recipes (Minecraft ratios). Order is craft priority for
 /// the viewer's one-key crafting until a grid UI exists.
 pub static RECIPES: &[Recipe] = &[
@@ -509,6 +525,13 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 4,
         ingredients: &[],
         any_of: &[(LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:spruce_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(SPRUCE_LOGS, 1)],
         needs_table: false,
     },
     Recipe {
