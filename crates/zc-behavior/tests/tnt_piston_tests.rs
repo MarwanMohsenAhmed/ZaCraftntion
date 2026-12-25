@@ -199,7 +199,7 @@ fn lever_powers_tnt_exact_80_tick_fuse_crater_radius_and_hardness_rules() {
         .unwrap();
     assert!(is_tnt_powered(&world, &registry, center));
 
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_pos));
 
     // Advance tick by tick to verify exact priming tick (1) and explosion tick (81 = 1 + 80).
     let mut due = Vec::new();
@@ -227,11 +227,11 @@ fn lever_powers_tnt_exact_80_tick_fuse_crater_radius_and_hardness_rules() {
             world
                 .set_block(lever_pos, builtin::LEVER_OFF, &registry)
                 .unwrap();
-            queue.enqueue_all(tick, &engine.neighbor_changed(&world, lever_pos));
+            queue.enqueue_all(tick, &engine.neighbor_changed(&registry, &world, lever_pos));
             world
                 .set_block(lever_pos, builtin::LEVER_ON, &registry)
                 .unwrap();
-            queue.enqueue_all(tick, &engine.neighbor_changed(&world, lever_pos));
+            queue.enqueue_all(tick, &engine.neighbor_changed(&registry, &world, lever_pos));
         }
     }
 
@@ -292,7 +292,7 @@ fn tnt_chain_priming_deterministic_short_fuse_and_outside_radius_untouched() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
 
     let (_end_tick, edits) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 250);
     assert!(queue.is_empty());
@@ -371,14 +371,14 @@ fn breaking_primed_tnt_cancels_explosion() {
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
 
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
     // Run up to tick 10 so TNT is primed.
     let (_t, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 10);
     assert_eq!(world.get_block(center), builtin::TNT_PRIMED);
 
     // Break primed TNT before its 80-tick fuse expires.
     world.set_block(center, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(10, &engine.neighbor_changed(&world, center));
+    queue.enqueue_all(10, &engine.neighbor_changed(&registry, &world, center));
 
     // Run past tick 81.
     let (_t2, edits) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 10, 100);
@@ -481,7 +481,7 @@ fn piston_push_1_and_12_blocks_and_fail_on_13_or_immovable() {
         .set_block(BlockPos::new(1, 1, 0), builtin::STONE, &registry)
         .unwrap();
     world.set_block(l1, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, l1));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, l1));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(p1), piston_extended);
@@ -501,7 +501,7 @@ fn piston_push_1_and_12_blocks_and_fail_on_13_or_immovable() {
         .set_block(BlockPos::new(13, 1, 4), builtin::REDSTONE_WIRE_0, &registry)
         .unwrap();
     world.set_block(l12, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, l12));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, l12));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 30);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(p12), piston_extended);
@@ -520,7 +520,7 @@ fn piston_push_1_and_12_blocks_and_fail_on_13_or_immovable() {
             .unwrap();
     }
     world.set_block(l13, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, l13));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, l13));
     let (t3, edits_fail) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 20);
     assert!(edits_fail.is_empty(), "13-block push must make zero edits");
     assert_eq!(world.get_block(p13), piston_retracted);
@@ -588,7 +588,7 @@ fn piston_pushes_sand_column_which_falls_and_pops_wire_in_line() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
 
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
     assert!(queue.is_empty());
@@ -613,7 +613,7 @@ fn piston_pushes_sand_column_which_falls_and_pops_wire_in_line() {
         .set_block(stone_behind, builtin::STONE, &registry)
         .unwrap();
     world.set_block(lw, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, lw));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lw));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 20);
     assert_eq!(
         world.get_block(wire_pos),
@@ -649,13 +649,13 @@ fn piston_retract_normal_leaves_block_sticky_pulls_and_skips_obsidian() {
         .set_block(BlockPos::new(1, 1, 0), builtin::STONE, &registry)
         .unwrap();
     world.set_block(nl, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, nl));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, nl));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert_eq!(world.get_block(np), normal_ext);
     assert_eq!(world.get_block(BlockPos::new(2, 1, 0)), builtin::STONE);
 
     world.set_block(nl, builtin::LEVER_OFF, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, nl));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, nl));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 20);
     assert_eq!(world.get_block(np), normal_ret);
     assert_eq!(world.get_block(BlockPos::new(1, 1, 0)), builtin::AIR);
@@ -669,13 +669,13 @@ fn piston_retract_normal_leaves_block_sticky_pulls_and_skips_obsidian() {
         .set_block(BlockPos::new(1, 1, 4), builtin::STONE, &registry)
         .unwrap();
     world.set_block(sl, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, sl));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, sl));
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 20);
     assert_eq!(world.get_block(sp), sticky_ext);
     assert_eq!(world.get_block(BlockPos::new(2, 1, 4)), builtin::STONE);
 
     world.set_block(sl, builtin::LEVER_OFF, &registry).unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, sl));
+    queue.enqueue_all(t3, &engine.neighbor_changed(&registry, &world, sl));
     let (t4, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 20);
     assert_eq!(world.get_block(sp), sticky_ret);
     assert_eq!(world.get_block(BlockPos::new(1, 1, 4)), builtin::STONE);
@@ -689,12 +689,12 @@ fn piston_retract_normal_leaves_block_sticky_pulls_and_skips_obsidian() {
         .set_block(BlockPos::new(2, 1, 8), builtin::OBSIDIAN, &registry)
         .unwrap();
     world.set_block(ol, builtin::LEVER_ON, &registry).unwrap();
-    queue.enqueue_all(t4, &engine.neighbor_changed(&world, ol));
+    queue.enqueue_all(t4, &engine.neighbor_changed(&registry, &world, ol));
     let (t5, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t4, 20);
     assert_eq!(world.get_block(op), sticky_ext);
 
     world.set_block(ol, builtin::LEVER_OFF, &registry).unwrap();
-    queue.enqueue_all(t5, &engine.neighbor_changed(&world, ol));
+    queue.enqueue_all(t5, &engine.neighbor_changed(&registry, &world, ol));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t5, 20);
     assert_eq!(world.get_block(op), sticky_ret);
     assert_eq!(world.get_block(BlockPos::new(1, 1, 8)), builtin::AIR);
@@ -722,14 +722,14 @@ fn piston_strong_solid_power_depower_retract_and_head_cell_no_self_power() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert_eq!(world.get_block(piston), piston_ext);
 
     world
         .set_block(lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lever));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 20);
     assert_eq!(world.get_block(piston), piston_ret);
 
@@ -744,7 +744,7 @@ fn piston_strong_solid_power_depower_retract_and_head_cell_no_self_power() {
         !is_piston_powered(&world, &registry, p_front, Direction::East),
         "power at head cell must not power piston"
     );
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, l_front));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, l_front));
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 20);
     assert_eq!(world.get_block(p_front), piston_ret);
 
@@ -760,7 +760,10 @@ fn piston_strong_solid_power_depower_retract_and_head_cell_no_self_power() {
     world
         .set_block(pusher_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, pusher_lever));
+    queue.enqueue_all(
+        t3,
+        &engine.neighbor_changed(&registry, &world, pusher_lever),
+    );
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 20);
     assert_eq!(
         world.get_block(BlockPos::new(2, 1, 9)),
@@ -926,7 +929,7 @@ fn tnt_and_piston_determinism_scripted_sequence_identical_edits_and_hash() {
         world
             .set_block(p_lever, builtin::LEVER_ON, &registry)
             .unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, p_lever));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, p_lever));
         let (t1, e1) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
         all_edits.extend(e1);
 
@@ -935,7 +938,7 @@ fn tnt_and_piston_determinism_scripted_sequence_identical_edits_and_hash() {
             world
                 .set_block(p_lever, builtin::LEVER_OFF, &registry)
                 .unwrap();
-            queue.enqueue_all(t1, &engine.neighbor_changed(&world, p_lever));
+            queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, p_lever));
             let (_t2, e2) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 50);
             all_edits.extend(e2);
         }

@@ -279,7 +279,7 @@ fn step_wire(
     // Wire without a solid full-cube below pops to AIR (no drops in v1).
     if !has_wire_support_below(world, registry, pos) {
         if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) {
-            engine.schedule_eligible_neighbors(world, pos, &mut outcome);
+            engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
             schedule_torches_on_adjacent_conductors(engine, world, registry, pos, &mut outcome);
         }
         return outcome;
@@ -292,7 +292,7 @@ fn step_wire(
 
     if let Some(new_state) = builtin::redstone_wire_state(desired) {
         if commit_edit(world, registry, pos, new_state, &mut outcome) {
-            schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+            schedule_direct_reactive_neighbors(engine, registry, world, pos, true, &mut outcome);
             schedule_torches_on_adjacent_conductors(engine, world, registry, pos, &mut outcome);
         }
     }
@@ -360,6 +360,7 @@ fn step_lever(
 
 pub(crate) fn schedule_direct_reactive_neighbors(
     engine: &BehaviorEngine,
+    registry: &Registry,
     world: &World,
     center: BlockPos,
     include_down: bool,
@@ -373,7 +374,7 @@ pub(crate) fn schedule_direct_reactive_neighbors(
             if is_loaded_in_bounds(world, n_pos) {
                 let n_state = world.get_block(n_pos);
                 if is_redstone_reactive(n_state) {
-                    if let Some(req) = engine.schedule_request_for(n_pos, n_state) {
+                    if let Some(req) = engine.schedule_request_for(registry, n_pos, n_state) {
                         outcome.push_schedule(req);
                     }
                 }
@@ -403,7 +404,7 @@ pub(crate) fn schedule_torches_on_adjacent_conductors(
             if above != center && is_loaded_in_bounds(world, above) {
                 let above_state = world.get_block(above);
                 if is_redstone_torch(above_state) {
-                    if let Some(req) = engine.schedule_request_for(above, above_state) {
+                    if let Some(req) = engine.schedule_request_for(registry, above, above_state) {
                         outcome.push_schedule(req);
                     }
                 }
@@ -458,7 +459,7 @@ pub(crate) fn schedule_source_neighborhood_except(
         let n_state = world.get_block(n_pos);
         if is_redstone_reactive(n_state) {
             if Some(n_pos) != skip_pos {
-                if let Some(req) = engine.schedule_request_for(n_pos, n_state) {
+                if let Some(req) = engine.schedule_request_for(registry, n_pos, n_state) {
                     outcome.push_schedule(req);
                 }
             }
@@ -471,7 +472,9 @@ pub(crate) fn schedule_source_neighborhood_except(
                     {
                         let outer_state = world.get_block(outer_pos);
                         if is_redstone_reactive(outer_state) {
-                            if let Some(req) = engine.schedule_request_for(outer_pos, outer_state) {
+                            if let Some(req) =
+                                engine.schedule_request_for(registry, outer_pos, outer_state)
+                            {
                                 outcome.push_schedule(req);
                             }
                         }

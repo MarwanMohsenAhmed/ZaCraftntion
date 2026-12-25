@@ -219,11 +219,11 @@ fn try_extend(
         let edit_pos = outcome.edits[i].pos;
         if edit_pos != pos {
             let new_state = world.get_block(edit_pos);
-            if let Some(req) = engine.schedule_request_for(edit_pos, new_state) {
+            if let Some(req) = engine.schedule_request_for(registry, edit_pos, new_state) {
                 outcome.push_schedule(req);
             }
         }
-        schedule_neighbors_except(engine, world, edit_pos, pos, &mut outcome);
+        schedule_neighbors_except(engine, registry, world, edit_pos, pos, &mut outcome);
     }
 
     if let Some(popped) = popped_state {
@@ -241,7 +241,7 @@ fn try_extend(
     // If extending depowered the piston itself (e.g. pushed away its own power conductor
     // or popped the wire powering it), schedule the piston to retract on the next cycle.
     if !is_piston_powered(world, registry, pos, facing) {
-        if let Some(req) = engine.schedule_request_for(pos, extended_base) {
+        if let Some(req) = engine.schedule_request_for(registry, pos, extended_base) {
             outcome.push_schedule(req);
         }
     }
@@ -313,17 +313,17 @@ fn retract(
         let edit_pos = outcome.edits[i].pos;
         if edit_pos != pos {
             let new_state = world.get_block(edit_pos);
-            if let Some(req) = engine.schedule_request_for(edit_pos, new_state) {
+            if let Some(req) = engine.schedule_request_for(registry, edit_pos, new_state) {
                 outcome.push_schedule(req);
             }
         }
-        schedule_neighbors_except(engine, world, edit_pos, pos, &mut outcome);
+        schedule_neighbors_except(engine, registry, world, edit_pos, pos, &mut outcome);
     }
 
     // If retracting re-powered the piston (e.g. sticky piston pulled a powered setup),
     // schedule the base to react.
     if is_piston_powered(world, registry, pos, facing) {
-        if let Some(req) = engine.schedule_request_for(pos, retracted_base) {
+        if let Some(req) = engine.schedule_request_for(registry, pos, retracted_base) {
             outcome.push_schedule(req);
         }
     }
@@ -333,6 +333,7 @@ fn retract(
 
 fn schedule_neighbors_except(
     engine: &BehaviorEngine,
+    registry: &Registry,
     world: &World,
     center: BlockPos,
     skip_pos: BlockPos,
@@ -345,7 +346,7 @@ fn schedule_neighbors_except(
         if n_pos == skip_pos || !is_loaded_in_bounds(world, n_pos) {
             continue;
         }
-        if let Some(req) = engine.schedule_request_for(n_pos, world.get_block(n_pos)) {
+        if let Some(req) = engine.schedule_request_for(registry, n_pos, world.get_block(n_pos)) {
             outcome.push_schedule(req);
         }
     }

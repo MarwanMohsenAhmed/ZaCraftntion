@@ -177,7 +177,7 @@ fn impulse_rising_edge_once_held_no_retrigger_depower_clears_and_retrigger() {
     world
         .set_block(lever_pos, builtin::LEVER_ON, &registry)
         .unwrap();
-    let reqs = engine.neighbor_changed(&world, lever_pos);
+    let reqs = engine.neighbor_changed(&registry, &world, lever_pos);
     queue.enqueue_all(0, &reqs);
 
     for tick in 1..=10 {
@@ -209,7 +209,7 @@ fn impulse_rising_edge_once_held_no_retrigger_depower_clears_and_retrigger() {
     world
         .set_block(lever_pos, builtin::LEVER_OFF, &registry)
         .unwrap();
-    let reqs = engine.neighbor_changed(&world, lever_pos);
+    let reqs = engine.neighbor_changed(&registry, &world, lever_pos);
     queue.enqueue_all(12, &reqs);
 
     for tick in 13..=20 {
@@ -233,7 +233,7 @@ fn impulse_rising_edge_once_held_no_retrigger_depower_clears_and_retrigger() {
     world
         .set_block(lever_pos, builtin::LEVER_ON, &registry)
         .unwrap();
-    let reqs = engine.neighbor_changed(&world, lever_pos);
+    let reqs = engine.neighbor_changed(&registry, &world, lever_pos);
     queue.enqueue_all(21, &reqs);
 
     for tick in 22..=30 {
@@ -279,7 +279,7 @@ fn repeat_triggers_exact_count_over_n_ticks_and_stops_on_depower() {
     world
         .set_block(lever_pos, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_pos));
 
     let n_ticks: u64 = 20;
     for tick in 1..=n_ticks {
@@ -316,7 +316,10 @@ fn repeat_triggers_exact_count_over_n_ticks_and_stops_on_depower() {
     world
         .set_block(lever_pos, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(n_ticks, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(
+        n_ticks,
+        &engine.neighbor_changed(&registry, &world, lever_pos),
+    );
 
     for tick in (n_ticks + 1)..=(n_ticks + 10) {
         run_one_tick(
@@ -365,7 +368,7 @@ fn chain_mirrors_powered_bit_and_never_triggers_from_power() {
     world
         .set_block(lever_pos, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_pos));
 
     for tick in 1..=10 {
         run_one_tick(
@@ -387,7 +390,7 @@ fn chain_mirrors_powered_bit_and_never_triggers_from_power() {
     world
         .set_block(lever_pos, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(10, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(10, &engine.neighbor_changed(&registry, &world, lever_pos));
 
     for tick in 11..=20 {
         run_one_tick(
@@ -451,7 +454,7 @@ fn lever_wire_impulse_strong_solid_power_and_non_conductor_no_oscillation() {
 
     let mut edits = Vec::new();
     let mut triggers = Vec::new();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_pos));
     for tick in 1..=20 {
         run_one_tick(
             &mut engine,
@@ -520,7 +523,10 @@ fn strong_solid_powers_impulse_weak_does_not_and_wire_loop_no_oscillation() {
     let mut s_queue = DedupScheduleQueue::default();
     let mut s_edits = Vec::new();
     let mut s_triggers = Vec::new();
-    s_queue.enqueue_all(0, &engine.neighbor_changed(&solid_world, s_lever));
+    s_queue.enqueue_all(
+        0,
+        &engine.neighbor_changed(&registry, &solid_world, s_lever),
+    );
     for tick in 1..=10 {
         run_one_tick(
             &mut engine,
@@ -576,7 +582,7 @@ fn strong_solid_powers_impulse_weak_does_not_and_wire_loop_no_oscillation() {
     let mut l_queue = DedupScheduleQueue::default();
     let mut l_edits = Vec::new();
     let mut l_triggers = Vec::new();
-    l_queue.enqueue_all(0, &engine.neighbor_changed(&loop_world, l_lever));
+    l_queue.enqueue_all(0, &engine.neighbor_changed(&registry, &loop_world, l_lever));
     for tick in 1..=20 {
         run_one_tick(
             &mut engine,
@@ -733,8 +739,8 @@ fn two_repeat_blocks_facing_each_other_settle_to_one_trigger_per_tick_each() {
 
     let mut edits = Vec::new();
     let mut triggers = Vec::new();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_a));
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_b));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_a));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_b));
 
     let n_ticks: u64 = 25;
     for tick in 1..=n_ticks {
@@ -766,8 +772,14 @@ fn two_repeat_blocks_facing_each_other_settle_to_one_trigger_per_tick_each() {
     world
         .set_block(lever_b, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(n_ticks, &engine.neighbor_changed(&world, lever_a));
-    queue.enqueue_all(n_ticks, &engine.neighbor_changed(&world, lever_b));
+    queue.enqueue_all(
+        n_ticks,
+        &engine.neighbor_changed(&registry, &world, lever_a),
+    );
+    queue.enqueue_all(
+        n_ticks,
+        &engine.neighbor_changed(&registry, &world, lever_b),
+    );
     for tick in (n_ticks + 1)..=(n_ticks + 5) {
         run_one_tick(
             &mut engine,
@@ -838,7 +850,7 @@ fn border_clip_unloaded_chunks_y_bounds_and_custom_registry_safety() {
         assert!(engine
             .scheduled_update(&mut world, &registry, extreme, 1)
             .is_empty());
-        assert_eq!(engine.neighbor_changed(&world, extreme).len(), 0);
+        assert_eq!(engine.neighbor_changed(&registry, &world, extreme).len(), 0);
     }
 
     // 4. Custom registry missing command-block states: safe empty outcome, no trigger.
@@ -871,7 +883,10 @@ fn timing_priority_ordering_caps_type_sizes_and_determinism() {
             for facing in 0..=5 {
                 let id = builtin::command_block_state(kind, powered, facing).unwrap();
                 assert_eq!(update_delay(id), Some(COMMAND_BLOCK_TICK_DELAY));
-                assert_eq!(engine.update_delay(id), Some(COMMAND_BLOCK_TICK_DELAY));
+                assert_eq!(
+                    engine.update_delay(&registry, id),
+                    Some(COMMAND_BLOCK_TICK_DELAY)
+                );
                 assert_eq!(update_priority(id), Some(PRIORITY_COMMAND_BLOCK));
             }
         }
@@ -912,7 +927,7 @@ fn timing_priority_ordering_caps_type_sizes_and_determinism() {
     // 5 reactive neighbors + 1 self-reschedule = 6 <= 7 <= 19.
     assert_eq!(worst.schedule.len(), 6);
 
-    let nc = engine.neighbor_changed(&cap_world, center);
+    let nc = engine.neighbor_changed(&registry, &cap_world, center);
     assert!(nc.len() <= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE);
 
     // Priority ordering vs TNT explosion (0) on the same tick:
@@ -974,7 +989,7 @@ fn command_block_determinism_identical_edits_triggers_and_world_hash() {
         )
         .unwrap();
         w.set_block(lev, builtin::LEVER_ON, &registry).unwrap();
-        q.enqueue_all(0, &eng.neighbor_changed(&w, lev));
+        q.enqueue_all(0, &eng.neighbor_changed(&registry, &w, lev));
 
         let mut e = Vec::new();
         let mut t = Vec::new();
@@ -982,7 +997,7 @@ fn command_block_determinism_identical_edits_triggers_and_world_hash() {
             run_one_tick(&mut eng, &mut w, &registry, &mut q, tick, &mut e, &mut t);
         }
         w.set_block(lev, builtin::LEVER_OFF, &registry).unwrap();
-        q.enqueue_all(8, &eng.neighbor_changed(&w, lev));
+        q.enqueue_all(8, &eng.neighbor_changed(&registry, &w, lev));
         for tick in 9..=12 {
             run_one_tick(&mut eng, &mut w, &registry, &mut q, tick, &mut e, &mut t);
         }

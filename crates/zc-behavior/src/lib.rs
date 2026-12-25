@@ -61,7 +61,7 @@ pub use tnt::{is_tnt_powered, tnt_chain_fuse_ticks};
 pub const WATER_TICK_DELAY: u64 = 5;
 
 /// Scheduled update delay for lava blocks (in 20 TPS ticks).
-pub const LAVA_TICK_DELAY: u64 = 15;
+pub const LAVA_TICK_DELAY: u64 = 30; // Minecraft overworld (10 ultrawarm)
 
 /// Scheduled update delay for falling sand and gravel blocks (in 20 TPS ticks).
 pub const FALLING_TICK_DELAY: u64 = 2;
@@ -483,11 +483,13 @@ impl BehaviorEngine {
 
     /// Returns the configured update delay for `state`, or `None` for inert blocks.
     #[must_use]
-    pub const fn update_delay(&self, state: BlockStateId) -> Option<u64> {
-        if is_falling_block(state) {
+    pub fn update_delay(&self, registry: &Registry, state: BlockStateId) -> Option<u64> {
+        // Gravity is schema data: any gravity-flagged block wakes
+        // (red sand, suspicious blocks, concrete powder, anvil).
+        if registry.get(state).is_some_and(|d| d.props.gravity) {
             return Some(self.config.falling_tick_delay);
         }
-        if builtin::is_oak_leaves(state) {
+        if builtin::is_oak_leaves(state) || builtin::is_sapling(state) {
             return Some(1);
         }
         if is_redstone_block(state) || is_tnt(state) {
@@ -509,16 +511,17 @@ impl BehaviorEngine {
     /// Returns the [`ScheduleRequest`] for `state` at `pos` using this engine's
     /// configured delays and priorities, or `None` if `state` is inert.
     #[must_use]
-    pub const fn schedule_request_for(
+    pub fn schedule_request_for(
         &self,
+        registry: &Registry,
         pos: BlockPos,
         state: BlockStateId,
     ) -> Option<ScheduleRequest> {
-        let Some(delay_ticks) = self.update_delay(state) else {
-            return None;
-        };
-        let Some(priority) = update_priority(state) else {
-            return None;
+        let delay_ticks = self.update_delay(registry, state)?;
+        let priority = if registry.get(state).is_some_and(|d| d.props.gravity) {
+            PRIORITY_FALLING
+        } else {
+            update_priority(state)?
         };
         Some(ScheduleRequest {
             pos,
@@ -647,17 +650,24 @@ impl BehaviorEngine {
     /// Call this from the viewer/composition root after any player or external
     /// block edit at `pos`, and enqueue every returned request into `zc-sim`.
     #[must_use]
-    pub fn neighbor_changed(&self, world: &World, pos: BlockPos) -> Vec<ScheduleRequest> {
+    pub fn neighbor_changed(
+        &self,
+        registry: &Registry,
+        world: &World,
+        pos: BlockPos,
+    ) -> Vec<ScheduleRequest> {
         let mut requests = Vec::new();
         if is_loaded_in_bounds(world, pos) {
-            if let Some(req) = self.schedule_request_for(pos, world.get_block(pos)) {
+            if let Some(req) = self.schedule_request_for(registry, pos, world.get_block(pos)) {
                 push_schedule_dedup(&mut requests, req);
             }
         }
         for dir in NEIGHBOR_ORDER {
             if let Some(n_pos) = pos.checked_offset(dir) {
                 if is_loaded_in_bounds(world, n_pos) {
-                    if let Some(req) = self.schedule_request_for(n_pos, world.get_block(n_pos)) {
+                    if let Some(req) =
+                        self.schedule_request_for(registry, n_pos, world.get_block(n_pos))
+                    {
                         push_schedule_dedup(&mut requests, req);
                     }
                 }
@@ -686,7 +696,9 @@ impl BehaviorEngine {
                     if outer_pos != pos && is_loaded_in_bounds(world, outer_pos) {
                         let outer_state = world.get_block(outer_pos);
                         if redstone::is_redstone_reactive(outer_state) {
-                            if let Some(req) = self.schedule_request_for(outer_pos, outer_state) {
+                            if let Some(req) =
+                                self.schedule_request_for(registry, outer_pos, outer_state)
+                            {
                                 push_schedule_dedup(&mut requests, req);
                             }
                         }
@@ -699,6 +711,7 @@ impl BehaviorEngine {
 
     pub(crate) fn schedule_eligible_neighbors(
         &self,
+        registry: &Registry,
         world: &World,
         center: BlockPos,
         outcome: &mut BehaviorOutcome,
@@ -706,7 +719,9 @@ impl BehaviorEngine {
         for dir in NEIGHBOR_ORDER {
             if let Some(n_pos) = center.checked_offset(dir) {
                 if is_loaded_in_bounds(world, n_pos) {
-                    if let Some(req) = self.schedule_request_for(n_pos, world.get_block(n_pos)) {
+                    if let Some(req) =
+                        self.schedule_request_for(registry, n_pos, world.get_block(n_pos))
+                    {
                         outcome.push_schedule(req);
                     }
                 }
@@ -716,6 +731,7 @@ impl BehaviorEngine {
 
     pub(crate) fn schedule_fluid_neighbors(
         &self,
+        registry: &Registry,
         world: &World,
         center: BlockPos,
         outcome: &mut BehaviorOutcome,
@@ -725,7 +741,7 @@ impl BehaviorEngine {
                 if is_loaded_in_bounds(world, n_pos) {
                     let n_state = world.get_block(n_pos);
                     if builtin::fluid_kind(n_state).is_some() {
-                        if let Some(req) = self.schedule_request_for(n_pos, n_state) {
+                        if let Some(req) = self.schedule_request_for(registry, n_pos, n_state) {
                             outcome.push_schedule(req);
                         }
                     }

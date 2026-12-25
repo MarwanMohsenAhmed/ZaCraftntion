@@ -30,7 +30,7 @@ pub(crate) fn step_falling(
     if is_falling_support(world.get_block(below), registry) {
         // Supported: notify adjacent fluids so they can react, without
         // re-waking already-supported neighbor falling blocks.
-        engine.schedule_fluid_neighbors(world, pos, &mut outcome);
+        engine.schedule_fluid_neighbors(registry, world, pos, &mut outcome);
         return outcome;
     }
 
@@ -49,9 +49,9 @@ pub(crate) fn step_falling(
         });
         // Wake neighbors of the vacated cell (stacked gravity blocks
         // above convert next, adjacent fluids/redstone react).
-        engine.schedule_eligible_neighbors(world, pos, &mut outcome);
-        engine.schedule_fluid_neighbors(world, pos, &mut outcome);
-        schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+        engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
+        engine.schedule_fluid_neighbors(registry, world, pos, &mut outcome);
+        schedule_direct_reactive_neighbors(engine, registry, world, pos, true, &mut outcome);
         schedule_removed_redstone_wakeups(
             engine,
             world,

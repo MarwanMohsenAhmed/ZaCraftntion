@@ -25,7 +25,7 @@ pub(crate) fn step_fluid(
         let desired = compute_desired_level(engine, world, registry, pos, kind, current_level);
         if desired == 0 {
             if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) {
-                engine.schedule_eligible_neighbors(world, pos, &mut outcome);
+                engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
             }
             return outcome;
         }
@@ -34,11 +34,11 @@ pub(crate) fn step_fluid(
                 let decayed = desired < current_level;
                 if commit_edit(world, registry, pos, new_state, &mut outcome) {
                     current_level = desired;
-                    if let Some(req) = engine.schedule_request_for(pos, new_state) {
+                    if let Some(req) = engine.schedule_request_for(registry, pos, new_state) {
                         outcome.push_schedule(req);
                     }
                     if decayed {
-                        engine.schedule_eligible_neighbors(world, pos, &mut outcome);
+                        engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
                         // Do not back-spread on the same tick a fluid cell decayed.
                         return outcome;
                     }
@@ -103,7 +103,7 @@ pub(crate) fn step_fluid(
     }
 
     if notify_pos_neighbors {
-        engine.schedule_eligible_neighbors(world, pos, &mut outcome);
+        engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
     }
 
     outcome
@@ -216,7 +216,7 @@ fn try_flow_down(
     if below_state.is_air() {
         if let Some(new_state) = builtin::fluid_state(kind, fall_lvl) {
             if commit_edit(world, registry, below, new_state, outcome) {
-                if let Some(req) = engine.schedule_request_for(below, new_state) {
+                if let Some(req) = engine.schedule_request_for(registry, below, new_state) {
                     outcome.push_schedule(req);
                 }
             }
@@ -234,7 +234,7 @@ fn try_flow_down(
             if below_level < fall_lvl {
                 if let Some(new_state) = builtin::fluid_state(kind, fall_lvl) {
                     if commit_edit(world, registry, below, new_state, outcome) {
-                        if let Some(req) = engine.schedule_request_for(below, new_state) {
+                        if let Some(req) = engine.schedule_request_for(registry, below, new_state) {
                             outcome.push_schedule(req);
                         }
                     }
@@ -247,7 +247,7 @@ fn try_flow_down(
         // stone in the water cell (Minecraft rule 2). Water above lava
         // was already resolved by the contact step.
         if kind == FluidKind::Lava && commit_edit(world, registry, below, builtin::STONE, outcome) {
-            engine.schedule_eligible_neighbors(world, below, outcome);
+            engine.schedule_eligible_neighbors(registry, world, below, outcome);
         }
         return true;
     }
@@ -272,7 +272,7 @@ fn try_flow_into_target(
     if target_state.is_air() {
         if let Some(new_state) = builtin::fluid_state(kind, spread_level) {
             if commit_edit(world, registry, target, new_state, outcome) {
-                if let Some(req) = engine.schedule_request_for(target, new_state) {
+                if let Some(req) = engine.schedule_request_for(registry, target, new_state) {
                     outcome.push_schedule(req);
                 }
             }
@@ -286,13 +286,14 @@ fn try_flow_into_target(
             if target_level < spread_level {
                 if let Some(new_state) = builtin::fluid_state(kind, spread_level) {
                     if commit_edit(world, registry, target, new_state, outcome) {
-                        if let Some(req) = engine.schedule_request_for(target, new_state) {
+                        if let Some(req) = engine.schedule_request_for(registry, target, new_state)
+                        {
                             outcome.push_schedule(req);
                         }
                     }
                 }
             }
-        } else if let Some(req) = engine.schedule_request_for(target, target_state) {
+        } else if let Some(req) = engine.schedule_request_for(registry, target, target_state) {
             // Opposite fluid: contact solidification owns conversion
             // (lava cell becomes cobble/obsidian, water survives).
             // Never overwrite the target cell by flowing into it.
@@ -339,7 +340,7 @@ fn contact_solidify(
                 builtin::COBBLESTONE
             };
             if commit_edit(world, registry, pos, solid, outcome) {
-                engine.schedule_eligible_neighbors(world, pos, outcome);
+                engine.schedule_eligible_neighbors(registry, world, pos, outcome);
             }
             true
         }
@@ -362,7 +363,7 @@ fn contact_solidify(
                     builtin::COBBLESTONE
                 };
                 if commit_edit(world, registry, n, solid, outcome) {
-                    engine.schedule_eligible_neighbors(world, n, outcome);
+                    engine.schedule_eligible_neighbors(registry, world, n, outcome);
                     converted = true;
                 }
             }

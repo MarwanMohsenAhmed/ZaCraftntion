@@ -51,7 +51,7 @@ pub(crate) fn step_leaves(
     if new_distance != distance {
         if let Some(new_state) = builtin::oak_leaves_state(new_distance, persistent, waterlogged) {
             if commit_edit(world, registry, pos, new_state, &mut outcome) {
-                engine.schedule_eligible_neighbors(world, pos, &mut outcome);
+                engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
             }
         }
     }

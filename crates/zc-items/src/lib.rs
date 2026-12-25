@@ -164,6 +164,7 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:bamboo_mosaic", builtin::BAMBOO_MOSAIC, 300),
     fuel_block("zc:pale_oak_wood", builtin::PALE_OAK_WOOD, 300),
     block_item("zc:bedrock", builtin::BEDROCK),
+    block_item("zc:red_sand", builtin::RED_SAND),
     block_item("zc:sticky_piston", BlockStateId::new(70)),
     fuel_material("zc:coal", 1600),
     material("zc:raw_iron"),

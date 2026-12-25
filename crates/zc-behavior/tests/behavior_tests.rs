@@ -137,7 +137,7 @@ fn water_flat_floor_exact_level_map_and_7_cell_reach() {
 
     let origin = BlockPos::new(0, 1, 0);
     world.set_block(origin, builtin::WATER, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, origin));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, origin));
 
     let (_end_tick, edits) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
     assert!(queue.is_empty(), "water should settle completely");
@@ -182,7 +182,7 @@ fn water_poured_off_ledge_falls_as_column_and_spreads_at_bottom() {
     }
     let source = BlockPos::new(0, 6, 0);
     world.set_block(source, builtin::WATER, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, source));
 
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
     assert!(queue.is_empty());
@@ -233,7 +233,7 @@ fn water_source_removed_decays_and_dries_completely() {
         .unwrap();
     let source = BlockPos::new(0, 4, 0);
     world.set_block(source, builtin::WATER, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, source));
 
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
     assert!(queue.is_empty());
@@ -244,7 +244,7 @@ fn water_source_removed_decays_and_dries_completely() {
 
     // Remove the source and notify neighbors.
     world.set_block(source, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, source));
 
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 500);
     assert!(queue.is_empty(), "drying should finish cleanly");
@@ -297,8 +297,8 @@ fn infinite_water_two_sources_over_solid_and_over_source() {
 
     world.set_block(s1, builtin::WATER, &registry).unwrap();
     world.set_block(s2, builtin::WATER, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, s1));
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, s2));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, s1));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, s2));
 
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
     assert_eq!(
@@ -354,7 +354,7 @@ fn lava_spreads_slower_and_shorter_levels_3_2_1_then_stop() {
 
     let origin = BlockPos::new(8, 1, 8);
     world.set_block(origin, builtin::LAVA, &registry).unwrap();
-    let reqs = engine.neighbor_changed(&world, origin);
+    let reqs = engine.neighbor_changed(&registry, &world, origin);
     assert_eq!(reqs.len(), 1);
     assert_eq!(reqs[0].delay_ticks, LAVA_TICK_DELAY);
     queue.enqueue_all(0, &reqs);
@@ -583,7 +583,7 @@ fn flow_stops_at_unloaded_chunk_border_without_writing_or_panicking() {
     world
         .set_block(border_pos, builtin::WATER, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, border_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, border_pos));
 
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
     assert!(queue.is_empty());
@@ -810,7 +810,7 @@ fn neighbor_changed_returns_deterministic_bounded_requests() {
         .set_block(BlockPos::new(5, 5, 4), builtin::STONE, &registry)
         .unwrap();
 
-    let reqs = engine.neighbor_changed(&world, center);
+    let reqs = engine.neighbor_changed(&registry, &world, center);
     assert!(reqs.len() <= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE);
     let positions: Vec<BlockPos> = reqs.iter().map(|r| r.pos).collect();
     // center, Up (sand), Down (gravel), South (lava). North (stone), East/West (air) excluded.
@@ -866,7 +866,7 @@ fn determinism_scripted_sequence_identical_edits_and_world_hash() {
             BlockPos::new(-3, 5, 2),
             BlockPos::new(-5, 4, -2),
         ] {
-            queue.enqueue_all(0, &engine.neighbor_changed(&world, p));
+            queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, p));
         }
 
         let (t1, mut edits) =
@@ -876,7 +876,10 @@ fn determinism_scripted_sequence_identical_edits_and_world_hash() {
         world
             .set_block(BlockPos::new(0, 1, 0), builtin::AIR, &registry)
             .unwrap();
-        queue.enqueue_all(t1, &engine.neighbor_changed(&world, BlockPos::new(0, 1, 0)));
+        queue.enqueue_all(
+            t1,
+            &engine.neighbor_changed(&registry, &world, BlockPos::new(0, 1, 0)),
+        );
         let (_t2, edits2) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 300);
         edits.extend(edits2);
         (edits, world.world_hash())
@@ -966,10 +969,13 @@ fn type_sizes_and_api_helpers() {
         falling_tick_delay: 3,
         infinite_water: false,
     });
-    assert_eq!(custom.update_delay(builtin::WATER), Some(7));
-    assert_eq!(custom.update_delay(builtin::LAVA), Some(20));
-    assert_eq!(custom.update_delay(builtin::SAND), Some(3));
-    assert_eq!(custom.update_delay(builtin::STONE), None);
+    let registry = Registry::builtin();
+    assert_eq!(custom.update_delay(&registry, builtin::WATER), Some(7));
+    assert_eq!(custom.update_delay(&registry, builtin::LAVA), Some(20));
+    assert_eq!(custom.update_delay(&registry, builtin::SAND), Some(3));
+    // Gravity wake is schema-driven: red sand wakes like sand.
+    assert_eq!(custom.update_delay(&registry, builtin::RED_SAND), Some(3));
+    assert_eq!(custom.update_delay(&registry, builtin::STONE), None);
 }
 
 // ============================================================================
@@ -998,7 +1004,7 @@ fn water_channel_dries_completely_and_partial_decay_re_spreads() {
 
     let source = BlockPos::new(0, 1, 0);
     world.set_block(source, builtin::WATER, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, source));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
     assert!(queue.is_empty());
     assert_eq!(
@@ -1012,7 +1018,7 @@ fn water_channel_dries_completely_and_partial_decay_re_spreads() {
 
     // Remove the source and verify the full 7-cell channel dries completely to AIR.
     world.set_block(source, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, source));
     let (_t2, dry_edits) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 400);
     assert!(queue.is_empty());
     assert!(!dry_edits.is_empty());
@@ -1025,13 +1031,16 @@ fn water_channel_dries_completely_and_partial_decay_re_spreads() {
     world
         .set_block(BlockPos::new(3, 1, 0), builtin::WATER, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, source));
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, BlockPos::new(3, 1, 0)));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, source));
+    queue.enqueue_all(
+        0,
+        &engine.neighbor_changed(&registry, &world, BlockPos::new(3, 1, 0)),
+    );
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
     assert!(queue.is_empty());
 
     world.set_block(source, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, source));
+    queue.enqueue_all(t3, &engine.neighbor_changed(&registry, &world, source));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 200);
     assert!(queue.is_empty());
     assert_eq!(
@@ -1072,12 +1081,16 @@ fn regression_falling_block_not_deleted_on_custom_registry_missing_state() {
 
 #[test]
 fn regression_schedule_request_for_is_const_fn() {
-    const ENGINE: BehaviorEngine = BehaviorEngine::new();
+    // No longer const: gravity wake reads the registry schema.
+    let engine = BehaviorEngine::new();
+    let registry = Registry::builtin();
     const POS: BlockPos = BlockPos::new(1, 2, 3);
-    const WATER_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::WATER);
-    const LAVA_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::LAVA);
-    const SAND_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::SAND);
-    const STONE_REQ: Option<ScheduleRequest> = ENGINE.schedule_request_for(POS, builtin::STONE);
+    let water_req = engine.schedule_request_for(&registry, POS, builtin::WATER);
+    let lava_req = engine.schedule_request_for(&registry, POS, builtin::LAVA);
+    let sand_req = engine.schedule_request_for(&registry, POS, builtin::SAND);
+    let stone_req = engine.schedule_request_for(&registry, POS, builtin::STONE);
+    #[allow(non_snake_case)]
+    let (WATER_REQ, LAVA_REQ, SAND_REQ, STONE_REQ) = (water_req, lava_req, sand_req, stone_req);
 
     assert_eq!(
         WATER_REQ,
@@ -1295,7 +1308,7 @@ fn exhaustive_water_lava_interaction_matrix_all_directions() {
         let bot = BlockPos::new(8, 1, 8);
         world.set_block(top, builtin::LAVA, &registry).unwrap();
         world.set_block(bot, builtin::WATER, &registry).unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, bot));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, bot));
         run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 40);
         assert_eq!(world.get_block(bot), builtin::STONE);
     }
@@ -1324,8 +1337,8 @@ fn infinite_water_edge_cases_and_config_toggle() {
         let s2 = BlockPos::new(5, 1, 5);
         world.set_block(s1, builtin::WATER, &registry).unwrap();
         world.set_block(s2, builtin::WATER, &registry).unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, s1));
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, s2));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, s1));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, s2));
         run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 60);
         assert!(queue.is_empty());
         for x in 4..=5 {
@@ -1455,8 +1468,8 @@ fn fluid_flow_non_replaceable_blocks_chunk_seams_and_y_edges() {
             .set_block(neg_seam, builtin::WATER, &registry)
             .unwrap();
         world.set_block(pos_seam, builtin::LAVA, &registry).unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, neg_seam));
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, pos_seam));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, neg_seam));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, pos_seam));
         run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 200);
         assert!(queue.is_empty());
         assert_eq!(
@@ -1478,7 +1491,7 @@ fn fluid_flow_non_replaceable_blocks_chunk_seams_and_y_edges() {
 
         // Remove lava source and verify lava dries completely across the seam.
         world.set_block(pos_seam, builtin::AIR, &registry).unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, pos_seam));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, pos_seam));
         run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 300);
         assert!(queue.is_empty());
         for dx in -4..=4 {
@@ -1565,7 +1578,7 @@ fn adversarial_checkerboard_fluids_full_chunk_ocean_and_extreme_coords() {
                 };
                 let p = BlockPos::new(x, 1, z);
                 world.set_block(p, state, registry).unwrap();
-                queue.enqueue(0, engine.schedule_request_for(p, state).unwrap());
+                queue.enqueue(0, engine.schedule_request_for(registry, p, state).unwrap());
             }
         }
         let (_t, edits) = run_until_idle(&mut engine, &mut world, registry, &mut queue, 0, 500);
@@ -1619,7 +1632,7 @@ fn adversarial_checkerboard_fluids_full_chunk_ocean_and_extreme_coords() {
             if pos.is_in_bounds() {
                 world.set_block(pos, builtin::WATER, &registry).unwrap();
             }
-            let reqs = engine.neighbor_changed(&world, pos);
+            let reqs = engine.neighbor_changed(&registry, &world, pos);
             assert!(reqs.len() <= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE);
             let out = engine.scheduled_update(&mut world, &registry, pos, 5);
             assert!(out.edits.len() <= MAX_EDITS_PER_UPDATE);

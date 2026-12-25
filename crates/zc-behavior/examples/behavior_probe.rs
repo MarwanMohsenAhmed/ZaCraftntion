@@ -38,7 +38,7 @@ fn run(
         }
     };
     for &seed in seeds {
-        for req in engine.neighbor_changed(world, seed) {
+        for req in engine.neighbor_changed(reg, world, seed) {
             push(&mut queue, req.delay_ticks, req.priority, req.pos);
         }
     }

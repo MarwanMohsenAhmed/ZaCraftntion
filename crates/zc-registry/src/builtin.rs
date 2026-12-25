@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 204;
+pub const BUILTIN_COUNT: usize = 205;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -402,6 +402,8 @@ pub const DARK_OAK_SAPLING: BlockStateId = BlockStateId::new(197);
 pub const PALE_OAK_SAPLING: BlockStateId = BlockStateId::new(198);
 /// `mangrove_propagule` (`"zc:mangrove_propagule"`).
 pub const MANGROVE_PROPAGULE: BlockStateId = BlockStateId::new(199);
+/// `red_sand` (`"zc:red_sand"`).
+pub const RED_SAND: BlockStateId = BlockStateId::new(204);
 
 /// True for any sapling state (186..=195, stage0 block then stage1 block).
 #[must_use]
@@ -673,7 +675,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 203] = [
+const BUILTIN_DEFS: [BlockDef; 204] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1037,6 +1039,7 @@ const BUILTIN_DEFS: [BlockDef; 203] = [
     sapling_def("zc:dark_oak_sapling/stage1"),
     sapling_def("zc:pale_oak_sapling/stage1"),
     sapling_def("zc:mangrove_propagule/stage1"),
+    opaque_cube("zc:red_sand", 0.5, ToolTag::Shovel),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1130,6 +1133,12 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:sand" => {
             p.blast_resistance = 0.5;
             p.map_color = 2;
+            p.sound = SoundGroup::Sand;
+            p.gravity = true;
+        }
+        "zc:red_sand" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 15; // COLOR_ORANGE, not sand's 2
             p.sound = SoundGroup::Sand;
             p.gravity = true;
         }

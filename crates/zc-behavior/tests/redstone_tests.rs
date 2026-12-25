@@ -169,7 +169,7 @@ fn lever_straight_wire_line_exact_15_to_0_decay_and_lamp_toggle() {
     world
         .set_block(lever_pos, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever_pos));
 
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
     assert!(queue.is_empty(), "straight line should settle completely");
@@ -189,7 +189,7 @@ fn lever_straight_wire_line_exact_15_to_0_decay_and_lamp_toggle() {
     world
         .set_block(lever_pos, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, lever_pos));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lever_pos));
 
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 100);
     assert!(queue.is_empty(), "depowering should settle completely");
@@ -227,7 +227,7 @@ fn wire_t_junction_and_ring_reach_fixed_point_on_power_and_depower() {
             .set_block(BlockPos::new(4, 1, z), builtin::REDSTONE_WIRE_0, &registry)
             .unwrap();
     }
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, t_lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, t_lever));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
     assert!(queue.is_empty());
     assert_eq!(
@@ -262,7 +262,7 @@ fn wire_t_junction_and_ring_reach_fixed_point_on_power_and_depower() {
     world
         .set_block(r_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, r_lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, r_lever));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 100);
     assert!(queue.is_empty(), "powered wire ring must reach fixed point");
     assert_eq!(
@@ -279,7 +279,7 @@ fn wire_t_junction_and_ring_reach_fixed_point_on_power_and_depower() {
     world
         .set_block(r_lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, r_lever));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, r_lever));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 100);
     assert!(
         queue.is_empty(),
@@ -312,7 +312,7 @@ fn strong_power_through_solid_and_weak_power_no_chaining() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
 
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
     assert!(queue.is_empty());
@@ -322,7 +322,7 @@ fn strong_power_through_solid_and_weak_power_no_chaining() {
 
     // Breaking the lever (leaving AIR) must still wake wires through the stone via neighbor_changed.
     world.set_block(lever, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lever));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 50);
     assert!(queue.is_empty());
     assert!(!is_strongly_powered_solid(&world, &registry, stone));
@@ -348,7 +348,7 @@ fn strong_power_through_solid_and_weak_power_no_chaining() {
     world
         .set_block(w_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, w_lever));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, w_lever));
 
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 50);
     assert!(queue.is_empty());
@@ -383,7 +383,7 @@ fn strong_power_through_solid_and_weak_power_no_chaining() {
     world
         .set_block(l_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, l_lever));
+    queue.enqueue_all(t3, &engine.neighbor_changed(&registry, &world, l_lever));
 
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 50);
     assert!(queue.is_empty());
@@ -434,7 +434,7 @@ fn torch_inverter_under_stone_and_directional_power_rules() {
         .unwrap();
 
     // Initial wakeup: torch is lit, so wire beside torch becomes 15.
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, torch));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, torch));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 40);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(torch), builtin::REDSTONE_TORCH);
@@ -444,7 +444,7 @@ fn torch_inverter_under_stone_and_directional_power_rules() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lever));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 40);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(wire_under), builtin::REDSTONE_WIRE_15);
@@ -456,7 +456,7 @@ fn torch_inverter_under_stone_and_directional_power_rules() {
     world
         .set_block(lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, lever));
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 40);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(torch), builtin::REDSTONE_TORCH);
@@ -471,7 +471,10 @@ fn torch_inverter_under_stone_and_directional_power_rules() {
     world
         .set_block(floating_torch, builtin::REDSTONE_TORCH, &registry)
         .unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, floating_torch));
+    queue.enqueue_all(
+        t3,
+        &engine.neighbor_changed(&registry, &world, floating_torch),
+    );
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 40);
     assert!(queue.is_empty());
     assert_eq!(
@@ -515,7 +518,7 @@ fn torch_feedback_oscillator_deterministic_2_tick_half_period_and_bounded() {
         .set_block(torch_pos, builtin::REDSTONE_TORCH, &registry)
         .unwrap();
 
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, torch_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, torch_pos));
 
     let mut torch_toggle_ticks = Vec::new();
     let mut max_queue_len = 0usize;
@@ -580,7 +583,7 @@ fn wire_pops_when_support_broken_and_stops_at_unloaded_chunk_border() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
 
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 30);
     assert_eq!(world.get_block(w1), builtin::REDSTONE_WIRE_15);
@@ -591,7 +594,7 @@ fn wire_pops_when_support_broken_and_stops_at_unloaded_chunk_border() {
 
     // Break support under w1.
     world.set_block(s1, builtin::AIR, &registry).unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, s1));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, s1));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 30);
     assert!(queue.is_empty());
     assert_eq!(
@@ -614,7 +617,7 @@ fn wire_pops_when_support_broken_and_stops_at_unloaded_chunk_border() {
     world
         .set_block(slab_wire, builtin::REDSTONE_WIRE_0, &registry)
         .unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, slab_wire));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, slab_wire));
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 10);
     assert_eq!(world.get_block(slab_wire), builtin::AIR);
 
@@ -627,7 +630,10 @@ fn wire_pops_when_support_broken_and_stops_at_unloaded_chunk_border() {
     world
         .set_block(border_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, border_lever));
+    queue.enqueue_all(
+        t3,
+        &engine.neighbor_changed(&registry, &world, border_lever),
+    );
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 30);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(border_wire), builtin::REDSTONE_WIRE_15);
@@ -640,7 +646,7 @@ fn wire_pops_when_support_broken_and_stops_at_unloaded_chunk_border() {
         BlockPos::new(0, MAX_Y + 1, 0),
         BlockPos::new(i32::MIN, 1, i32::MAX),
     ] {
-        let reqs = engine.neighbor_changed(&world, pos);
+        let reqs = engine.neighbor_changed(&registry, &world, pos);
         assert!(reqs.len() <= MAX_SCHEDULES_PER_NEIGHBOR_CHANGE);
         let out = engine.scheduled_update(&mut world, &registry, pos, 0);
         assert!(out.is_empty());
@@ -663,14 +669,14 @@ fn lamp_lit_by_source_weak_wire_and_strong_solid_then_unlights() {
     world
         .set_block(s_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, s_lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, s_lever));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert_eq!(world.get_block(s_lamp), builtin::REDSTONE_LAMP_LIT);
 
     world
         .set_block(s_lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, s_lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, s_lever));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 20);
     assert_eq!(world.get_block(s_lamp), builtin::REDSTONE_LAMP);
 
@@ -687,7 +693,7 @@ fn lamp_lit_by_source_weak_wire_and_strong_solid_then_unlights() {
     world
         .set_block(w_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t2, &engine.neighbor_changed(&world, w_lever));
+    queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, w_lever));
     let (t3, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 20);
     assert_eq!(world.get_block(w_lamp), builtin::REDSTONE_LAMP_LIT);
     assert!(is_lamp_powered(&world, &registry, w_lamp));
@@ -695,7 +701,7 @@ fn lamp_lit_by_source_weak_wire_and_strong_solid_then_unlights() {
     world
         .set_block(w_lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t3, &engine.neighbor_changed(&world, w_lever));
+    queue.enqueue_all(t3, &engine.neighbor_changed(&registry, &world, w_lever));
     let (t4, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t3, 20);
     assert_eq!(world.get_block(w_lamp), builtin::REDSTONE_LAMP);
 
@@ -710,14 +716,14 @@ fn lamp_lit_by_source_weak_wire_and_strong_solid_then_unlights() {
     world
         .set_block(c_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t4, &engine.neighbor_changed(&world, c_lever));
+    queue.enqueue_all(t4, &engine.neighbor_changed(&registry, &world, c_lever));
     let (t5, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t4, 20);
     assert_eq!(world.get_block(c_lamp), builtin::REDSTONE_LAMP_LIT);
 
     world
         .set_block(c_lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t5, &engine.neighbor_changed(&world, c_lever));
+    queue.enqueue_all(t5, &engine.neighbor_changed(&registry, &world, c_lever));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t5, 20);
     assert_eq!(world.get_block(c_lamp), builtin::REDSTONE_LAMP);
 }
@@ -738,7 +744,10 @@ fn timing_priority_and_worst_case_schedule_bounds() {
         assert!(is_redstone_block(wire));
         assert_eq!(update_delay(wire), Some(REDSTONE_TICK_DELAY));
         assert_eq!(update_priority(wire), Some(PRIORITY_REDSTONE));
-        assert_eq!(engine.update_delay(wire), Some(REDSTONE_TICK_DELAY));
+        assert_eq!(
+            engine.update_delay(&registry, wire),
+            Some(REDSTONE_TICK_DELAY)
+        );
     }
     for state in [
         builtin::REDSTONE_TORCH,
@@ -803,7 +812,7 @@ fn timing_priority_and_worst_case_schedule_bounds() {
     assert!(outcome.schedule.len() <= MAX_SCHEDULES_PER_UPDATE);
 
     // Worst-case neighbor_changed: center (lever) + 6 sand + 18 distance-2 wires = 25.
-    let reqs = engine.neighbor_changed(&world, center);
+    let reqs = engine.neighbor_changed(&registry, &world, center);
     assert_eq!(reqs.len(), MAX_SCHEDULES_PER_NEIGHBOR_CHANGE);
     for i in 0..reqs.len() {
         for j in (i + 1)..reqs.len() {
@@ -848,14 +857,14 @@ fn redstone_determinism_scripted_sequence_identical_edits_and_hash() {
         world
             .set_block(lever, builtin::LEVER_ON, &registry)
             .unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
         let (t1, e1) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 50);
         total_edits.extend(e1);
 
         // Step 2: break floor under wire (5, 1, 0) so wire pops.
         let floor_5 = BlockPos::new(5, 0, 0);
         world.set_block(floor_5, builtin::AIR, &registry).unwrap();
-        queue.enqueue_all(t1, &engine.neighbor_changed(&world, floor_5));
+        queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, floor_5));
         let (t2, e2) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 50);
         total_edits.extend(e2);
 
@@ -863,7 +872,7 @@ fn redstone_determinism_scripted_sequence_identical_edits_and_hash() {
         world
             .set_block(lever, builtin::LEVER_OFF, &registry)
             .unwrap();
-        queue.enqueue_all(t2, &engine.neighbor_changed(&world, lever));
+        queue.enqueue_all(t2, &engine.neighbor_changed(&registry, &world, lever));
         let (_t3, e3) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t2, 50);
         total_edits.extend(e3);
 
@@ -904,7 +913,7 @@ fn non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop() {
         world
             .set_block(lever, builtin::LEVER_ON, &registry)
             .unwrap();
-        queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+        queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
         run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
         assert!(!is_redstone_conductor(*block, &registry));
         assert_eq!(world.get_block(wire), builtin::REDSTONE_WIRE_0);
@@ -919,7 +928,7 @@ fn non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop() {
     world
         .set_block(torch_above, builtin::REDSTONE_TORCH, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, torch_above));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, torch_above));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert_eq!(world.get_block(lamp_under), builtin::REDSTONE_LAMP);
 
@@ -931,7 +940,7 @@ fn non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop() {
     world
         .set_block(lamp_above, builtin::REDSTONE_LAMP, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, torch_below));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, torch_below));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert_eq!(world.get_block(lamp_above), builtin::REDSTONE_LAMP_LIT);
 
@@ -940,7 +949,7 @@ fn non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop() {
     world
         .set_block(min_wire, builtin::REDSTONE_WIRE_0, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, min_wire));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, min_wire));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 10);
     assert_eq!(world.get_block(min_wire), builtin::AIR);
 
@@ -951,7 +960,7 @@ fn non_conductors_torch_above_lamp_min_y_pop_and_sand_support_drop() {
     world
         .set_block(wire_on_sand, builtin::REDSTONE_WIRE_0, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, sand_pos));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, sand_pos));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 40);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(wire_on_sand), builtin::AIR);
@@ -978,7 +987,7 @@ fn wire_grid_5x5_converges_on_power_and_depower() {
     world
         .set_block(lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 100);
     assert!(queue.is_empty(), "5x5 grid must reach fixed point");
     for x in 1..=5 {
@@ -995,7 +1004,7 @@ fn wire_grid_5x5_converges_on_power_and_depower() {
     world
         .set_block(lever, builtin::LEVER_OFF, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lever));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 100);
     assert!(queue.is_empty(), "5x5 grid must depower to fixed point");
     for x in 1..=5 {

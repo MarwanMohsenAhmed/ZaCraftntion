@@ -105,6 +105,7 @@ cherry_sapling = "tiles/cherry_sapling.png"
 dark_oak_sapling = "tiles/dark_oak_sapling.png"
 pale_oak_sapling = "tiles/pale_oak_sapling.png"
 mangrove_propagule = "tiles/mangrove_propagule.png"
+red_sand = "tiles/red_sand.png"
 
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).

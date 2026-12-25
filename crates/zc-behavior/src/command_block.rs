@@ -63,20 +63,41 @@ pub(crate) fn step_command_block(
             if is_powered && !was_powered {
                 if commit_edit(world, registry, pos, desired_state, &mut outcome) {
                     outcome.triggers.push(pos);
-                    schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+                    schedule_direct_reactive_neighbors(
+                        engine,
+                        registry,
+                        world,
+                        pos,
+                        true,
+                        &mut outcome,
+                    );
                 }
             } else if !is_powered
                 && was_powered
                 && commit_edit(world, registry, pos, desired_state, &mut outcome)
             {
-                schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+                schedule_direct_reactive_neighbors(
+                    engine,
+                    registry,
+                    world,
+                    pos,
+                    true,
+                    &mut outcome,
+                );
             }
         }
         COMMAND_BLOCK_KIND_CHAIN => {
             if desired_state != state
                 && commit_edit(world, registry, pos, desired_state, &mut outcome)
             {
-                schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+                schedule_direct_reactive_neighbors(
+                    engine,
+                    registry,
+                    world,
+                    pos,
+                    true,
+                    &mut outcome,
+                );
             }
         }
         COMMAND_BLOCK_KIND_REPEAT => {
@@ -84,7 +105,14 @@ pub(crate) fn step_command_block(
                 if desired_state != state
                     && commit_edit(world, registry, pos, desired_state, &mut outcome)
                 {
-                    schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+                    schedule_direct_reactive_neighbors(
+                        engine,
+                        registry,
+                        world,
+                        pos,
+                        true,
+                        &mut outcome,
+                    );
                 }
                 outcome.triggers.push(pos);
                 outcome.push_schedule(ScheduleRequest {
@@ -94,7 +122,14 @@ pub(crate) fn step_command_block(
                 });
             } else if was_powered && commit_edit(world, registry, pos, desired_state, &mut outcome)
             {
-                schedule_direct_reactive_neighbors(engine, world, pos, true, &mut outcome);
+                schedule_direct_reactive_neighbors(
+                    engine,
+                    registry,
+                    world,
+                    pos,
+                    true,
+                    &mut outcome,
+                );
             }
         }
         _ => {}

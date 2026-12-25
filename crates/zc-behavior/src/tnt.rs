@@ -77,7 +77,7 @@ pub(crate) fn step_tnt_unprimed(
             delay_ticks: TNT_FUSE_TICKS,
             priority: PRIORITY_TNT_EXPLOSION,
         });
-        engine.schedule_eligible_neighbors(world, pos, &mut outcome);
+        engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
     }
     outcome
 }
@@ -256,7 +256,7 @@ fn schedule_explosion_wakeups(
                 continue;
             }
             let n_state = world.get_block(n_pos);
-            if let Some(req) = engine.schedule_request_for(n_pos, n_state) {
+            if let Some(req) = engine.schedule_request_for(registry, n_pos, n_state) {
                 dedup.push(outcome, req);
             }
         }
@@ -289,7 +289,8 @@ fn schedule_explosion_wakeups(
                 }
                 let outer_state = world.get_block(outer_pos);
                 if is_redstone_reactive(outer_state) {
-                    if let Some(req) = engine.schedule_request_for(outer_pos, outer_state) {
+                    if let Some(req) = engine.schedule_request_for(registry, outer_pos, outer_state)
+                    {
                         dedup.push(outcome, req);
                     }
                 }

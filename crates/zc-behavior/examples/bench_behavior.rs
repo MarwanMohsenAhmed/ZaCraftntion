@@ -121,7 +121,7 @@ fn main() {
     let start_red = Instant::now();
     for iter in 0..wire_ops {
         queue.clear();
-        for req in engine.neighbor_changed(&red_world, lever_pos) {
+        for req in engine.neighbor_changed(&registry, &red_world, lever_pos) {
             queue.push_back((req.delay_ticks, req.pos));
         }
         while let Some((due_tick, pos)) = queue.pop_front() {

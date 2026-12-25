@@ -167,7 +167,7 @@ fn f01_piston_popping_lever_or_torch_wakes_conductor_bridged_devices() {
     world
         .set_block(pusher_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, pusher_lever));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, pusher_lever));
     let t1 = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 30);
     assert!(queue.is_empty());
     assert_eq!(world.get_block(popped_lever), builtin::STONE);
@@ -197,7 +197,7 @@ fn f01_piston_popping_lever_or_torch_wakes_conductor_bridged_devices() {
     world
         .set_block(p2_lever, builtin::LEVER_ON, &registry)
         .unwrap();
-    queue.enqueue_all(t1, &engine.neighbor_changed(&world, p2_lever));
+    queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, p2_lever));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 30);
     assert!(queue.is_empty());
     assert_eq!(
@@ -333,7 +333,7 @@ fn f04_falling_sand_converts_occupants_survive() {
     assert_eq!(world.get_block(land_a), builtin::AIR);
     // Simulate composition-root landing: place + neighbor wake.
     world.set_block(land_a, builtin::SAND, &registry).unwrap();
-    queue.enqueue_all(0, &engine.neighbor_changed(&world, land_a));
+    queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, land_a));
     run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 30);
     assert_eq!(
         world.get_block(lamp_a),

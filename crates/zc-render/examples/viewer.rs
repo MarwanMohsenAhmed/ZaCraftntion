@@ -597,7 +597,10 @@ impl ViewerApp {
             let report = sim.step(world, &self.registry, &input);
             for edit in &report.edits {
                 edits.push((edit.pos, edit.old_state, edit.new_state));
-                for req in self.behavior.neighbor_changed(world, edit.pos) {
+                for req in self
+                    .behavior
+                    .neighbor_changed(&self.registry, world, edit.pos)
+                {
                     let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                 }
             }
@@ -691,9 +694,11 @@ impl ViewerApp {
                                                 hit.block_state,
                                                 BlockStateId::AIR,
                                             ));
-                                            for req in
-                                                self.behavior.neighbor_changed(world, hit.block_pos)
-                                            {
+                                            for req in self.behavior.neighbor_changed(
+                                                &self.registry,
+                                                world,
+                                                hit.block_pos,
+                                            ) {
                                                 let _ = sim.schedule_update(
                                                     req.pos,
                                                     req.delay_ticks,
@@ -772,7 +777,9 @@ impl ViewerApp {
                             let old = world.get_block(cell);
                             if world.set_block(cell, state, &self.registry).is_ok() {
                                 edits.push((cell, old, state));
-                                for req in self.behavior.neighbor_changed(world, cell) {
+                                for req in
+                                    self.behavior.neighbor_changed(&self.registry, world, cell)
+                                {
                                     let _ =
                                         sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                                 }
@@ -814,6 +821,27 @@ impl ViewerApp {
                     self.player_health -= 1.0;
                     println!(
                         "[survival] Suffocating! health {:.0}/20",
+                        self.player_health.max(0.0)
+                    );
+                }
+            }
+            // Lava: feet or eye in lava = 4 HP per 10 ticks
+            // (Minecraft 4 damage per half second; fire ticks later).
+            if self.survival && sim.tick() % 10 == 0 && self.player_health > 0.0 {
+                let feet = sim.player().feet;
+                let eye = sim.player().eye_position();
+                let in_lava = [feet, eye].iter().any(|p| {
+                    let cell = zc_world::BlockPos::new(
+                        p.x.floor() as i32,
+                        p.y.floor() as i32,
+                        p.z.floor() as i32,
+                    );
+                    builtin::fluid_kind(world.get_block(cell)) == Some(builtin::FluidKind::Lava)
+                });
+                if in_lava {
+                    self.player_health -= 4.0;
+                    println!(
+                        "[survival] Burning in lava! health {:.0}/20",
                         self.player_health.max(0.0)
                     );
                 }
@@ -931,7 +959,10 @@ impl ViewerApp {
                             }
                         }
                         edits.push((edit.pos, edit.old_state, edit.new_state));
-                        for req in self.behavior.neighbor_changed(world, edit.pos) {
+                        for req in self
+                            .behavior
+                            .neighbor_changed(&self.registry, world, edit.pos)
+                        {
                             let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                         }
                     }
@@ -1911,7 +1942,7 @@ impl ViewerApp {
                 .collect();
             if let (Some(world), Some(sim)) = (self.world.as_ref(), self.sim.as_mut()) {
                 for &(pos, _, _) in &edits {
-                    for req in self.behavior.neighbor_changed(world, pos) {
+                    for req in self.behavior.neighbor_changed(&self.registry, world, pos) {
                         let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                     }
                 }

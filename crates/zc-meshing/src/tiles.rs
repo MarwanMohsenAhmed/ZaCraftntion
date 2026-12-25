@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 76;
+pub const BUILTIN_TILE_COUNT: usize = 77;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -175,6 +175,8 @@ pub const DARK_OAK_SAPLING: u16 = 73;
 pub const PALE_OAK_SAPLING: u16 = 74;
 /// `mangrove_propagule` tile.
 pub const MANGROVE_PROPAGULE: u16 = 75;
+/// `red_sand` tile.
+pub const RED_SAND: u16 = 76;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -314,6 +316,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::MANGROVE_PLANKS => MANGROVE_PLANKS,
         builtin::BAMBOO_PLANKS => BAMBOO_PLANKS,
         builtin::BAMBOO_MOSAIC => BAMBOO_MOSAIC,
+        builtin::RED_SAND => RED_SAND,
         builtin::CHERRY_SAPLING | builtin::CHERRY_SAPLING_STAGE1 => CHERRY_SAPLING,
         builtin::DARK_OAK_SAPLING | builtin::DARK_OAK_SAPLING_STAGE1 => DARK_OAK_SAPLING,
         builtin::PALE_OAK_SAPLING | builtin::PALE_OAK_SAPLING_STAGE1 => PALE_OAK_SAPLING,
