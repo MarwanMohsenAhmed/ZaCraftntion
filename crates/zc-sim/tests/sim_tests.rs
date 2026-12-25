@@ -1265,3 +1265,33 @@ fn lever_toggles_with_empty_or_invalid_hand() {
     assert_eq!(world.get_block(BlockPos::new(4, 2, 2)), builtin::LEVER_OFF);
     assert!(matches!(r.place_result, Some(ActionOutcome::Succeeded(_))));
 }
+
+#[test]
+fn scheduled_queue_deduplicates_exact_duplicates() {
+    // Regression (external review 2026-12-25): a repeat command block's
+    // self-reschedule colliding with a neighbor-change wake for the same
+    // tick would double-trigger and duplicate forever without dedup.
+    let pos = BlockPos::new(4, 2, 4);
+    let mut queue = ScheduledQueue::new();
+    let first = queue.schedule(pos, 10, 1, -3).unwrap();
+    let again = queue.schedule(pos, 10, 1, -3).unwrap();
+    assert_eq!(first, again);
+    assert_eq!(queue.len(), 1);
+
+    // Different priority or due tick at the same pos stays independent.
+    queue.schedule(pos, 10, 1, 0).unwrap();
+    queue.schedule(pos, 10, 2, -3).unwrap();
+    assert_eq!(queue.len(), 3);
+
+    // After draining, the same key can be scheduled again.
+    let mut due = Vec::new();
+    queue.take_due(11, &mut due);
+    assert_eq!(due.len(), 2);
+    queue.schedule(pos, 11, 0, -3).unwrap();
+    assert_eq!(queue.len(), 2);
+
+    // Clear also clears the dedup index.
+    queue.clear();
+    queue.schedule(pos, 11, 0, -3).unwrap();
+    assert_eq!(queue.len(), 1);
+}

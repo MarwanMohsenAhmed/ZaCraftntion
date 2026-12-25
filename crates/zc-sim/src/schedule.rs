@@ -1,7 +1,7 @@
 //! Deterministic bounded scheduled block-update queue skeleton for future behavior stages.
 
 use std::cmp::{Ordering, Reverse};
-use std::collections::BinaryHeap;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::fmt;
 use zc_world::BlockPos;
 
@@ -61,13 +61,19 @@ impl PartialOrd for ScheduledUpdate {
 
 /// Bounded min-heap queue draining entries in deterministic `(due_tick, priority, sequence)` order.
 ///
-/// No automatic deduplication is performed in this skeleton so future behavior
-/// systems (fluids, redstone, falling blocks) can schedule independent updates at
-/// the same coordinate without silent drops. Memory is strictly bounded by
+/// Exact duplicates — same `(due_tick, priority, pos)` — are deduplicated:
+/// scheduling one again returns the existing entry instead of enqueueing a
+/// second copy. This matters at the composition boundary, where a repeat
+/// command block's self-reschedule can collide with a neighbor-change wake
+/// for the same tick; without dedup the duplicate would re-trigger and
+/// re-schedule itself forever. Different priorities at the same coordinate
+/// and tick remain independent entries. Memory is strictly bounded by
 /// `capacity_limit` (default [`MAX_SCHEDULED_UPDATES`]).
 #[derive(Clone, Debug)]
 pub struct ScheduledQueue {
     heap: BinaryHeap<Reverse<ScheduledUpdate>>,
+    /// Live entries by exact dedup key `(due_tick, priority, pos)`.
+    pending: BTreeMap<(u64, i8, BlockPos), ScheduledUpdate>,
     next_sequence: u64,
     capacity_limit: usize,
 }
@@ -84,6 +90,7 @@ impl ScheduledQueue {
     pub fn with_capacity_limit(capacity_limit: usize) -> Self {
         Self {
             heap: BinaryHeap::new(),
+            pending: BTreeMap::new(),
             next_sequence: 0,
             capacity_limit,
         }
@@ -91,8 +98,13 @@ impl ScheduledQueue {
 
     /// Schedules an update at `pos` due at `current_tick.saturating_add(delay)`.
     ///
+    /// An exact duplicate `(due_tick, priority, pos)` returns the existing
+    /// entry without enqueueing a second copy (and without consuming a
+    /// sequence number or capacity).
+    ///
     /// # Errors
-    /// Returns [`ScheduleError::QueueFull`] if `self.len() >= self.capacity_limit()`.
+    /// Returns [`ScheduleError::QueueFull`] if `self.len() >= self.capacity_limit()`
+    /// and the entry is not already pending.
     pub fn schedule(
         &mut self,
         pos: BlockPos,
@@ -100,6 +112,10 @@ impl ScheduledQueue {
         delay: u64,
         priority: i8,
     ) -> Result<ScheduledUpdate, ScheduleError> {
+        let due_tick = current_tick.saturating_add(delay);
+        if let Some(&existing) = self.pending.get(&(due_tick, priority, pos)) {
+            return Ok(existing);
+        }
         if self.heap.len() >= self.capacity_limit {
             return Err(ScheduleError::QueueFull {
                 capacity: self.capacity_limit,
@@ -109,10 +125,11 @@ impl ScheduledQueue {
         self.next_sequence = self.next_sequence.wrapping_add(1);
         let entry = ScheduledUpdate {
             pos,
-            due_tick: current_tick.saturating_add(delay),
+            due_tick,
             priority,
             sequence,
         };
+        self.pending.insert((due_tick, priority, pos), entry);
         self.heap.push(Reverse(entry));
         Ok(entry)
     }
@@ -126,6 +143,8 @@ impl ScheduledQueue {
                 break;
             }
             if let Some(Reverse(entry)) = self.heap.pop() {
+                self.pending
+                    .remove(&(entry.due_tick, entry.priority, entry.pos));
                 out.push(entry);
             }
         }
@@ -158,6 +177,7 @@ impl ScheduledQueue {
     /// Clears all pending entries (preserving `next_sequence`).
     pub fn clear(&mut self) {
         self.heap.clear();
+        self.pending.clear();
     }
 }
 

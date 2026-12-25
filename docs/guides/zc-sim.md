@@ -329,7 +329,7 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (25 integration tests + 1 crate doc-test, all passing):
+Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (26 integration tests + 1 crate doc-test, all passing):
 - `spawn_fall_land_and_rest_stable` — fall, land at exact `y = 1.0`, and 60 resting ticks bit-exact.
 - `walk_acceleration_to_walk_speed_and_friction_stop` — accelerates to `WALK_SPEED` and brakes to exact `0.0`.
 - `sprint_faster_than_walk_and_sneak_slower` — verifies `SPRINT_SPEED > WALK_SPEED > SNEAK_SPEED` and blocks sprint while sneaking or moving backward.
