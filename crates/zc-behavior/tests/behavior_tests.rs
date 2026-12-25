@@ -1865,3 +1865,39 @@ fn grass_spread_decay_and_night_rules() {
         assert!(outcome.edits.is_empty());
     }
 }
+
+#[test]
+fn sapling_grows_oak_tree_and_pops_without_support() {
+    let registry = Registry::builtin();
+    let mut world = World::new();
+    world.insert_chunk(ChunkPos::new(0, 0), ChunkColumn::new());
+    let soil = BlockPos::new(8, 64, 8);
+    let pos = BlockPos::new(8, 65, 8);
+    world.set_block(soil, builtin::DIRT, &registry).unwrap();
+    world
+        .set_block(pos, builtin::OAK_SAPLING_STAGE1, &registry)
+        .unwrap();
+    world.set_sky_light(BlockPos::new(8, 66, 8), 15).unwrap();
+    let mut engine = BehaviorEngine::new();
+    // next_bounded(7)==0 passes the 1/7 roll; trunk roll 0 => height 4.
+    let outcome = engine.random_tick(&mut world, &registry, pos, 0, &mut |_| 0);
+    assert_eq!(world.get_block(pos), builtin::OAK_LOG);
+    assert_eq!(world.get_block(BlockPos::new(8, 68, 8)), builtin::OAK_LOG);
+    assert!(builtin::is_oak_leaves(
+        world.get_block(BlockPos::new(8, 70, 8))
+    ));
+    assert!(
+        outcome.edits.len() > 20,
+        "tree edits: {}",
+        outcome.edits.len()
+    );
+
+    // Support loss: sapling pops as item drop, cell becomes air.
+    let pos2 = BlockPos::new(4, 65, 4);
+    world
+        .set_block(pos2, builtin::BIRCH_SAPLING, &registry)
+        .unwrap();
+    let outcome = engine.scheduled_update(&mut world, &registry, pos2, 0);
+    assert!(world.get_block(pos2).is_air());
+    assert_eq!(outcome.drops, vec![(pos2, "zc:birch_sapling")]);
+}

@@ -96,6 +96,11 @@ mangrove_planks = "tiles/mangrove_planks.png"
 bamboo_planks = "tiles/bamboo_planks.png"
 bamboo_mosaic = "tiles/bamboo_mosaic.png"
 pale_oak_log = "tiles/pale_oak_log.png"
+oak_sapling = "tiles/oak_sapling.png"
+spruce_sapling = "tiles/spruce_sapling.png"
+birch_sapling = "tiles/birch_sapling.png"
+jungle_sapling = "tiles/jungle_sapling.png"
+acacia_sapling = "tiles/acacia_sapling.png"
 
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).

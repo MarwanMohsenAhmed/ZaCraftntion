@@ -42,6 +42,7 @@ mod grass;
 mod leaves;
 mod piston;
 mod redstone;
+mod sapling;
 mod tnt;
 
 use zc_registry::builtin::{self, FluidKind};
@@ -230,6 +231,9 @@ pub struct BehaviorOutcome {
     pub triggers: Vec<BlockPos>,
     /// Falling-block entities to spawn (gravity blocks that lost support).
     pub falling_spawns: Vec<FallingSpawn>,
+    /// Item drops to spawn `(pos, item key)` - sapling pop today,
+    /// fluid wash-away / plant pops share this channel.
+    pub drops: Vec<(BlockPos, &'static str)>,
 }
 
 impl BehaviorOutcome {
@@ -370,6 +374,9 @@ pub const fn is_command_block(state: BlockStateId) -> bool {
 /// TNT is primed.
 #[must_use]
 pub const fn update_delay(state: BlockStateId) -> Option<u64> {
+    if builtin::is_sapling(state) {
+        return Some(1);
+    }
     if is_falling_block(state) {
         return Some(FALLING_TICK_DELAY);
     }
@@ -396,7 +403,7 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
     }
-    if builtin::is_oak_leaves(state) {
+    if builtin::is_oak_leaves(state) || builtin::is_sapling(state) {
         return Some(PRIORITY_FLUID);
     }
     if is_tnt(state) {
@@ -547,6 +554,16 @@ impl BehaviorEngine {
         if builtin::is_oak_leaves(state) {
             leaves::random_tick_leaves(world, registry, pos, &mut outcome);
         }
+        if builtin::is_sapling(state) {
+            sapling::random_tick_sapling(
+                world,
+                registry,
+                pos,
+                sky_darkening,
+                next_bounded,
+                &mut outcome,
+            );
+        }
         if state == builtin::GRASS_BLOCK || state == builtin::GRASS_BLOCK_SNOWY {
             grass::random_tick_grass(
                 world,
@@ -590,6 +607,9 @@ impl BehaviorEngine {
         }
         if builtin::is_oak_leaves(state) {
             return leaves::step_leaves(self, world, registry, pos);
+        }
+        if builtin::is_sapling(state) {
+            return sapling::step_sapling(world, registry, pos, state);
         }
         if is_redstone_block(state) {
             return redstone::step_redstone(self, world, registry, pos, state);

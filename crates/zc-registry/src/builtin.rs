@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 186;
+pub const BUILTIN_COUNT: usize = 196;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -366,6 +366,61 @@ pub const PALE_OAK_WOOD: BlockStateId = BlockStateId::new(183);
 pub const PALE_OAK_WOOD_AXIS_X: BlockStateId = BlockStateId::new(184);
 /// Pale oak wood axis=z.
 pub const PALE_OAK_WOOD_AXIS_Z: BlockStateId = BlockStateId::new(185);
+/// `oak_sapling` (`"zc:oak_sapling"`).
+pub const OAK_SAPLING: BlockStateId = BlockStateId::new(186);
+/// `spruce_sapling` (`"zc:spruce_sapling"`).
+pub const SPRUCE_SAPLING: BlockStateId = BlockStateId::new(187);
+/// `birch_sapling` (`"zc:birch_sapling"`).
+pub const BIRCH_SAPLING: BlockStateId = BlockStateId::new(188);
+/// `jungle_sapling` (`"zc:jungle_sapling"`).
+pub const JUNGLE_SAPLING: BlockStateId = BlockStateId::new(189);
+/// `acacia_sapling` (`"zc:acacia_sapling"`).
+pub const ACACIA_SAPLING: BlockStateId = BlockStateId::new(190);
+/// Oak sapling stage 1 (191; spruce 192, birch 193, jungle 194, acacia 195).
+pub const OAK_SAPLING_STAGE1: BlockStateId = BlockStateId::new(191);
+/// Spruce sapling stage 1.
+pub const SPRUCE_SAPLING_STAGE1: BlockStateId = BlockStateId::new(192);
+/// Birch sapling stage 1.
+pub const BIRCH_SAPLING_STAGE1: BlockStateId = BlockStateId::new(193);
+/// Jungle sapling stage 1.
+pub const JUNGLE_SAPLING_STAGE1: BlockStateId = BlockStateId::new(194);
+/// Acacia sapling stage 1.
+pub const ACACIA_SAPLING_STAGE1: BlockStateId = BlockStateId::new(195);
+
+/// True for any sapling state (186..=195, stage0 block then stage1 block).
+#[must_use]
+pub const fn is_sapling(id: BlockStateId) -> bool {
+    matches!(id.get(), 186..=195)
+}
+
+/// Sapling growth stage 0/1, or `None` if not a sapling.
+#[must_use]
+pub const fn sapling_stage(id: BlockStateId) -> Option<u8> {
+    match id.get() {
+        186..=190 => Some(0),
+        191..=195 => Some(1),
+        _ => None,
+    }
+}
+
+/// Stage-1 state for a stage-0 sapling.
+#[must_use]
+pub const fn sapling_stage1(id: BlockStateId) -> Option<BlockStateId> {
+    match id.get() {
+        186..=190 => Some(BlockStateId::new(id.get() + 5)),
+        _ => None,
+    }
+}
+
+/// Soil a sapling can survive on (dirt tag subset present today;
+/// farmland/mycelium/mud/moss join when those blocks land).
+#[must_use]
+pub const fn sapling_can_survive_on(id: BlockStateId) -> bool {
+    matches!(
+        id.get(),
+        2 | 3 | 124 | 170 | 171 | 173 // dirt, grass(+snowy), coarse, podzol(+snowy)
+    )
+}
 
 /// Pale oak wood state for axis 0=x, 1=y, 2=z.
 #[must_use]
@@ -556,6 +611,21 @@ const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDe
 
 /// Non-full prop definition (wire, redstone torch, lever): no collision,
 /// cutout layer, instant-break hardness.
+const fn sapling_def(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 0,
+        emission: 0,
+        face_occlusion: 0,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::Cross,
+        has_collision: false,
+        hardness: 0.0,
+        tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 const fn prop(key: &'static str, emission: u8) -> BlockDef {
     BlockDef {
         key,
@@ -586,7 +656,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 185] = [
+const BUILTIN_DEFS: [BlockDef; 195] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -932,6 +1002,16 @@ const BUILTIN_DEFS: [BlockDef; 185] = [
     opaque_cube("zc:pale_oak_wood", 2.0, ToolTag::Axe),
     opaque_cube("zc:pale_oak_wood/axis_x", 2.0, ToolTag::Axe),
     opaque_cube("zc:pale_oak_wood/axis_z", 2.0, ToolTag::Axe),
+    sapling_def("zc:oak_sapling"),
+    sapling_def("zc:spruce_sapling"),
+    sapling_def("zc:birch_sapling"),
+    sapling_def("zc:jungle_sapling"),
+    sapling_def("zc:acacia_sapling"),
+    sapling_def("zc:oak_sapling/stage1"),
+    sapling_def("zc:spruce_sapling/stage1"),
+    sapling_def("zc:birch_sapling/stage1"),
+    sapling_def("zc:jungle_sapling/stage1"),
+    sapling_def("zc:acacia_sapling/stage1"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1107,6 +1187,23 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.ignite_odds = 5;
             p.burn_odds = 5;
             p.drop = Some("zc:pale_oak_wood");
+        }
+        _ if key.contains("_sapling") => {
+            p.blast_resistance = 0.0;
+            p.map_color = 7;
+            p.sound = SoundGroup::Grass;
+            p.ignite_odds = 30;
+            p.burn_odds = 60;
+            p.random_tick = true;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.drop = Some(match key {
+                _ if key.starts_with("zc:spruce") => "zc:spruce_sapling",
+                _ if key.starts_with("zc:birch") => "zc:birch_sapling",
+                _ if key.starts_with("zc:jungle") => "zc:jungle_sapling",
+                _ if key.starts_with("zc:acacia") => "zc:acacia_sapling",
+                _ => "zc:oak_sapling",
+            });
         }
         _ if key.ends_with("_planks")
             || key == "zc:oak_slab_bottom"

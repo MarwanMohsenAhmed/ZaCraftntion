@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 67;
+pub const BUILTIN_TILE_COUNT: usize = 72;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -157,6 +157,16 @@ pub const BAMBOO_PLANKS: u16 = 64;
 pub const BAMBOO_MOSAIC: u16 = 65;
 /// `pale_oak_log` tile.
 pub const PALE_OAK_WOOD: u16 = 66;
+/// `oak_sapling` tile.
+pub const OAK_SAPLING: u16 = 67;
+/// `spruce_sapling` tile.
+pub const SPRUCE_SAPLING: u16 = 68;
+/// `birch_sapling` tile.
+pub const BIRCH_SAPLING: u16 = 69;
+/// `jungle_sapling` tile.
+pub const JUNGLE_SAPLING: u16 = 70;
+/// `acacia_sapling` tile.
+pub const ACACIA_SAPLING: u16 = 71;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -296,6 +306,11 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::MANGROVE_PLANKS => MANGROVE_PLANKS,
         builtin::BAMBOO_PLANKS => BAMBOO_PLANKS,
         builtin::BAMBOO_MOSAIC => BAMBOO_MOSAIC,
+        builtin::OAK_SAPLING | builtin::OAK_SAPLING_STAGE1 => OAK_SAPLING,
+        builtin::SPRUCE_SAPLING | builtin::SPRUCE_SAPLING_STAGE1 => SPRUCE_SAPLING,
+        builtin::BIRCH_SAPLING | builtin::BIRCH_SAPLING_STAGE1 => BIRCH_SAPLING,
+        builtin::JUNGLE_SAPLING | builtin::JUNGLE_SAPLING_STAGE1 => JUNGLE_SAPLING,
+        builtin::ACACIA_SAPLING | builtin::ACACIA_SAPLING_STAGE1 => ACACIA_SAPLING,
         builtin::PALE_OAK_WOOD | builtin::PALE_OAK_WOOD_AXIS_X | builtin::PALE_OAK_WOOD_AXIS_Z => {
             PALE_OAK_WOOD
         }

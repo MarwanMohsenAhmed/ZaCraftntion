@@ -149,12 +149,17 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "bamboo_planks",
     "bamboo_mosaic",
     "pale_oak_log",
+    "oak_sapling",
+    "spruce_sapling",
+    "birch_sapling",
+    "jungle_sapling",
+    "acacia_sapling",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 67);
+    assert!(BUILTIN_TILE_COUNT == 72);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

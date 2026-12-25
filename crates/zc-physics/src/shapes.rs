@@ -50,6 +50,10 @@ pub fn collision_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb> {
         BlockShape::SlabBottom => Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0))),
         BlockShape::SlabTop => Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE)),
         BlockShape::NonFull => Some(non_full_shape(id)),
+        BlockShape::Cross => Some(Aabb::new(
+            Vec3::new(0.125, 0.0, 0.125),
+            Vec3::new(0.875, 1.0, 0.875),
+        )),
     }
 }
 
@@ -103,5 +107,9 @@ pub fn targeting_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb> {
         BlockShape::SlabBottom => Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0))),
         BlockShape::SlabTop => Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE)),
         BlockShape::NonFull => Some(non_full_shape(id)),
+        BlockShape::Cross => Some(Aabb::new(
+            Vec3::new(0.125, 0.0, 0.125),
+            Vec3::new(0.875, 1.0, 0.875),
+        )),
     }
 }

@@ -392,7 +392,7 @@ fn should_emit_face(
     }
 
     match def.shape {
-        BlockShape::Empty => false,
+        BlockShape::Empty | BlockShape::Cross => false,
         BlockShape::FullCube => match def.render_layer {
             RenderLayer::Opaque => !n_occ,
             RenderLayer::Cutout | RenderLayer::Translucent => !n_occ && neighbor_id != block_id,
@@ -709,7 +709,7 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
                     }
                 } else {
                     match def.shape {
-                        BlockShape::FullCube => FULL_CUBE_EXTENTS,
+                        BlockShape::FullCube | BlockShape::Cross => FULL_CUBE_EXTENTS,
                         BlockShape::SlabBottom => SLAB_BOTTOM_EXTENTS,
                         BlockShape::SlabTop => SLAB_TOP_EXTENTS,
                         BlockShape::NonFull => non_full_extents(block_id),
@@ -752,7 +752,73 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
 
                 let origin_x = lx as f32;
 
-                for (face_idx, dir) in Direction::ALL.into_iter().enumerate() {
+                if def.shape == BlockShape::Cross {
+                    // Two diagonal quads (both windings: cutout pipeline
+                    // culling must never hide the plant from behind).
+                    let tile_id = tile_for_face(block_id, Direction::South);
+                    let flags = pack_flags(tint_for_face(block_id, Direction::South), false);
+                    let sky = light_to_u8(snapshot.get_sky_light(lx, ly, lz));
+                    let blk = light_to_u8(snapshot.get_block_light(lx, ly, lz));
+                    let layer_mesh = out.layer_mut(layer);
+                    let quads: [[[f32; 3]; 4]; 2] = [
+                        [
+                            [origin_x, origin_y, origin_z],
+                            [origin_x + 1.0, origin_y, origin_z + 1.0],
+                            [origin_x + 1.0, origin_y + 1.0, origin_z + 1.0],
+                            [origin_x, origin_y + 1.0, origin_z],
+                        ],
+                        [
+                            [origin_x + 1.0, origin_y, origin_z],
+                            [origin_x, origin_y, origin_z + 1.0],
+                            [origin_x, origin_y + 1.0, origin_z + 1.0],
+                            [origin_x + 1.0, origin_y + 1.0, origin_z],
+                        ],
+                    ];
+                    for quad in quads {
+                        for flip in [false, true] {
+                            let base = u32::try_from(layer_mesh.vertices.len()).unwrap_or(u32::MAX);
+                            let uvs = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+                            for (i, pos) in quad.iter().enumerate() {
+                                layer_mesh.vertices.push(Vertex {
+                                    position: *pos,
+                                    uv: uvs[i],
+                                    tile_id,
+                                    face_dir: 2,
+                                    flags,
+                                    ao: 3,
+                                    sky_light: sky,
+                                    block_light: blk,
+                                    _pad: 0,
+                                });
+                            }
+                            if flip {
+                                layer_mesh.indices.extend_from_slice(&[
+                                    base,
+                                    base + 2,
+                                    base + 1,
+                                    base,
+                                    base + 3,
+                                    base + 2,
+                                ]);
+                            } else {
+                                layer_mesh.indices.extend_from_slice(&[
+                                    base,
+                                    base + 1,
+                                    base + 2,
+                                    base,
+                                    base + 2,
+                                    base + 3,
+                                ]);
+                            }
+                        }
+                    }
+                }
+
+                for (face_idx, dir) in Direction::ALL
+                    .into_iter()
+                    .enumerate()
+                    .filter(|_| def.shape != BlockShape::Cross)
+                {
                     let neighbor_id = neighbors[face_idx];
 
                     if neighbor_id == block_id && self_culls_same {

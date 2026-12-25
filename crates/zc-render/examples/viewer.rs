@@ -864,6 +864,16 @@ impl ViewerApp {
                         let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                     }
                     triggers.extend(outcome.triggers);
+                    for (pos, key) in outcome.drops {
+                        if let Some(item) = item_by_key(key) {
+                            let center = PhysicsVec3::new(
+                                f64::from(pos.x) + 0.5,
+                                f64::from(pos.y) + 0.25,
+                                f64::from(pos.z) + 0.5,
+                            );
+                            let _ = self.entities.spawn_item_drop(center, item.0, 1);
+                        }
+                    }
                     for spawn in outcome.falling_spawns {
                         let center = PhysicsVec3::new(
                             f64::from(spawn.pos.x) + 0.5,
@@ -893,6 +903,16 @@ impl ViewerApp {
                         sky_darkening,
                         &mut |bound| u64::from(sim.rng_mut().next_bounded(bound as u32)),
                     );
+                    for (pos, key) in outcome.drops {
+                        if let Some(item) = item_by_key(key) {
+                            let center = PhysicsVec3::new(
+                                f64::from(pos.x) + 0.5,
+                                f64::from(pos.y) + 0.25,
+                                f64::from(pos.z) + 0.5,
+                            );
+                            let _ = self.entities.spawn_item_drop(center, item.0, 1);
+                        }
+                    }
                     for edit in outcome.edits {
                         // Leaves decay drops the same loot table as mining.
                         if builtin::is_oak_leaves(edit.old_state) && edit.new_state.is_air() {

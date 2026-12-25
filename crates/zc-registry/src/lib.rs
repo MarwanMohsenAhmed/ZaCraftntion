@@ -140,6 +140,8 @@ pub enum BlockShape {
     SlabTop,
     /// Non-full custom shape (e.g. torch, lantern).
     NonFull,
+    /// Crossed diagonal quads (saplings, flowers, crops). No collision.
+    Cross,
 }
 
 /// Preferred harvesting tool category for a block.

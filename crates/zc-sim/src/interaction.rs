@@ -59,6 +59,11 @@ fn facing_from_look(dir: zc_physics::Vec3) -> u8 {
     }
 }
 
+fn sapling_supported(world: &World, pos: zc_world::BlockPos) -> bool {
+    pos.checked_offset(zc_world::Direction::Down)
+        .is_some_and(|below| builtin::sapling_can_survive_on(world.get_block(below)))
+}
+
 fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
     if !player.feet.is_finite() {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
@@ -160,6 +165,9 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
         return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
     }
 
+    if builtin::is_sapling(place_id) && !sapling_supported(world, place_pos) {
+        return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
+    }
     if would_block_overlap_aabb(place_pos, place_id, registry, player.aabb()) {
         return ActionOutcome::Refused(ActionRefusal::OverlapsPlayer);
     }
