@@ -502,6 +502,7 @@ pub struct Renderer {
     frame_bind_group: wgpu::BindGroup,
     atlas_bind_group: wgpu::BindGroup,
     untinted_tile_mask: u64,
+    atlas_tile_pad: f32,
 
     section_bgl: wgpu::BindGroupLayout,
     section_uniform_buf: wgpu::Buffer,
@@ -988,6 +989,7 @@ impl Renderer {
             frame_bind_group,
             atlas_bind_group,
             untinted_tile_mask: atlas.untinted_tile_mask(),
+            atlas_tile_pad: atlas.tile_pad() as f32,
             section_bgl,
             section_uniform_buf,
             section_bind_group,
@@ -1357,7 +1359,7 @@ impl Renderer {
                 self.config.fog_end,
                 ATLAS_COLS as f32,
                 ATLAS_ROWS as f32,
-                TILE_PAD as f32,
+                self.atlas_tile_pad,
             ],
             atlas_params: [
                 self.untinted_tile_mask as u32,

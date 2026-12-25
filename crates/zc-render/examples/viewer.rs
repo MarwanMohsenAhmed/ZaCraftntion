@@ -2394,7 +2394,25 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let (atlas, pack_summary) = if let Some(ref pack_dir) = args.resource_pack {
+    // Bundled pack presets: --resource-pack original|faithful32|faithful64|kenney
+    // resolves into crates/zc-render/assets/packs; anything else is a path.
+    let pack_dir_owned: Option<PathBuf> = args.resource_pack.as_ref().map(|p| {
+        let preset = match p.to_str() {
+            Some("original") => Some("zacraftntion-original"),
+            Some("faithful32") => Some("faithful-32x"),
+            Some("faithful64") => Some("faithful-64x"),
+            Some("kenney") => Some("kenney-voxel-cc0"),
+            _ => None,
+        };
+        match preset {
+            Some(dir) => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("assets")
+                .join("packs")
+                .join(dir),
+            None => p.clone(),
+        }
+    });
+    let (atlas, pack_summary) = if let Some(pack_dir) = pack_dir_owned.as_ref() {
         match load_resource_pack(pack_dir) {
             Ok((loaded, summary)) => (loaded, Some(summary)),
             Err(err) => {

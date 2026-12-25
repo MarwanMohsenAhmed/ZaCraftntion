@@ -1871,3 +1871,35 @@ fn test_23_bundled_original_pack_loads_cleanly() {
     // Torch sprite must have transparent corners (magenta chroma-key).
     assert_eq!(atlas.tile_pixel(tiles::TORCH_SIDE, 0, 0)[3], 0);
 }
+
+// 24. Bundled Faithful 32x/64x packs (Faithful License v4, credit in-pack)
+// load at native tile resolution: atlas scales, mip chain deepens.
+#[test]
+fn test_24_bundled_faithful_packs_load_at_native_resolution() {
+    use std::path::PathBuf;
+    use zc_render::ProceduralAtlas;
+
+    for (dir, tile_size, atlas_dim, mips) in [
+        ("faithful-32x", 32u32, 512u32, 5u32),
+        ("faithful-64x", 64u32, 1024u32, 6u32),
+    ] {
+        let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("packs")
+            .join(dir);
+        let (atlas, summary) = ProceduralAtlas::from_resource_pack(&pack_dir)
+            .unwrap_or_else(|e| panic!("bundled {dir} pack must load: {e}"));
+        assert_eq!(summary.tile_size, tile_size, "{dir}");
+        assert_eq!(summary.replaced_count, 39, "{dir}");
+        assert_eq!(summary.fallback_count, 1, "{dir}");
+        assert_eq!(atlas.tile_size(), tile_size, "{dir}");
+        assert_eq!(atlas.width, atlas_dim, "{dir}");
+        assert_eq!(atlas.height, atlas_dim, "{dir}");
+        assert_eq!(atlas.mip_level_count(), mips, "{dir}");
+        // Grass top is greyscale in Faithful (biome tint applies);
+        // glass centre transparent, frame opaque.
+        let c = tile_size / 2;
+        assert_eq!(atlas.tile_pixel(tiles::GLASS, c, c)[3], 0, "{dir}");
+        assert!(atlas.tile_pixel(tiles::GLASS, 0, 0)[3] >= 128, "{dir}");
+    }
+}

@@ -82,13 +82,14 @@ fn atlas_uv(tile_id: u32, local_uv: vec2<f32>) -> vec2<f32> {
     let cols = max(u32(frame.fog_params.y), 1u);
     let rows = max(u32(frame.fog_params.z), 1u);
     let pad = frame.fog_params.w;
-    let cell = 16.0 + 2.0 * pad;
+    let tile = 2.0 * pad;
+    let cell = tile + 2.0 * pad;
     let clamped_tile = min(tile_id, cols * rows - 1u);
     let col = f32(clamped_tile % cols);
     let row = f32(clamped_tile / cols);
-    // Each cell is (16 + 2*pad)^2 with extruded border around the 16x16 inner tile.
+    // Each cell is (tile + 2*pad)^2, tile = 2*pad (16/32/64 packs), extruded border around the inner tile.
     let clamped_uv = clamp(local_uv, vec2<f32>(0.0), vec2<f32>(1.0));
-    let cell_px = vec2<f32>(pad, pad) + clamped_uv * 16.0;
+    let cell_px = vec2<f32>(pad, pad) + clamped_uv * tile;
     let atlas_px = vec2<f32>(col * cell, row * cell) + cell_px;
     let atlas_dim = vec2<f32>(f32(cols) * cell, f32(rows) * cell);
     return atlas_px / atlas_dim;

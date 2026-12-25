@@ -364,6 +364,9 @@ pub struct ResourcePackManifest {
     /// Optional per-tile shader tint toggles (`false` disables vertex biome tint
     /// for pre-tinted third-party tiles such as grass, leaves, or water).
     pub tint_overrides: BTreeMap<u16, bool>,
+    /// Tile resolution the atlas is built at: 16 (default), 32 or 64.
+    /// Pack PNGs may be larger (box-downsampled) but not smaller.
+    pub tile_size: u32,
 }
 
 impl ResourcePackManifest {
@@ -389,6 +392,7 @@ impl ResourcePackManifest {
         let mut license: Option<String> = None;
         let mut author: Option<String> = None;
         let mut source: Option<String> = None;
+        let mut tile_size: Option<u32> = None;
         let mut tiles_map = BTreeMap::new();
         let mut tint_overrides = BTreeMap::new();
 
@@ -499,6 +503,31 @@ impl ResourcePackManifest {
                         }
                         format_version = Some(parsed);
                     }
+                    "tile_size" => {
+                        if tile_size.is_some() {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: "duplicate [pack] field 'tile_size'".to_owned(),
+                            });
+                        }
+                        let parsed: u32 = raw_val_trimmed.parse().map_err(|_| {
+                            ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: format!(
+                                    "invalid tile_size '{raw_val_trimmed}': expected 16, 32 or 64"
+                                ),
+                            }
+                        })?;
+                        if !matches!(parsed, 16 | 32 | 64) {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: format!(
+                                    "invalid tile_size {parsed}: expected 16, 32 or 64"
+                                ),
+                            });
+                        }
+                        tile_size = Some(parsed);
+                    }
                     "name" => {
                         set_unique_pack_field(&mut name, "name", raw_val_trimmed, line_no)?;
                     }
@@ -580,6 +609,7 @@ impl ResourcePackManifest {
             source: source.filter(|s| !s.trim().is_empty()),
             tiles: tiles_map,
             tint_overrides,
+            tile_size: tile_size.unwrap_or(TILE_SIZE),
         })
     }
 
@@ -630,6 +660,8 @@ pub struct ResourcePackSummary {
     pub fallback_count: usize,
     /// Per-tile boolean array (`true` = loaded from pack, `false` = procedural fallback).
     pub replaced_tiles: [bool; BUILTIN_TILE_COUNT],
+    /// Tile resolution the atlas was built at (16, 32 or 64).
+    pub tile_size: u32,
 }
 
 impl ResourcePackSummary {
@@ -714,13 +746,14 @@ fn load_manifest_with_reader<F>(
 where
     F: FnMut(&str) -> Result<(PathBuf, Vec<u8>), ResourcePackError>,
 {
-    let mut tile_pixels: Vec<[[u8; 4]; 256]> = (0..BUILTIN_TILE_COUNT)
+    let tile_size = manifest.tile_size;
+    let mut tile_pixels: Vec<Vec<[u8; 4]>> = (0..BUILTIN_TILE_COUNT)
         .map(|idx| {
             let id = u16::try_from(idx).unwrap_or(0);
             if manifest.tiles.contains_key(&id) {
-                [[0u8; 4]; 256]
+                vec![[0u8; 4]; (tile_size * tile_size) as usize]
             } else {
-                generate_tile_pixels(id)
+                upscale_tile_nearest(&generate_tile_pixels(id), TILE_SIZE, tile_size)
             }
         })
         .collect();
@@ -744,13 +777,13 @@ where
             tile_id,
             tiles::OAK_LEAVES | tiles::REDSTONE_WIRE | tiles::REDSTONE_TORCH | tiles::LEVER
         );
-        let decoded = decode_and_fit_tile_png(name, &display_path, &bytes, is_cutout)?;
+        let decoded = decode_and_fit_tile_png(name, &display_path, &bytes, is_cutout, tile_size)?;
         tile_pixels[usize::from(tile_id)] = decoded;
         replaced_tiles[usize::from(tile_id)] = true;
     }
 
     let untinted_mask = manifest.untinted_tile_mask();
-    let atlas = ProceduralAtlas::from_tiles_with_tint_mask(&tile_pixels, untinted_mask);
+    let atlas = ProceduralAtlas::from_tiles_sized(&tile_pixels, tile_size, untinted_mask);
     let replaced_count = manifest.tiles.len();
     let fallback_count = BUILTIN_TILE_COUNT.saturating_sub(replaced_count);
 
@@ -762,6 +795,7 @@ where
         replaced_count,
         fallback_count,
         replaced_tiles,
+        tile_size,
     };
 
     Ok((atlas, summary))
@@ -870,6 +904,23 @@ fn read_bounded_contained_file(
     Ok(buf)
 }
 
+/// Nearest-neighbour upscale of a square tile (procedural fallback into
+/// 32/64 atlases keeps its chunky 16x look, matching pack behaviour).
+fn upscale_tile_nearest(src: &[[u8; 4]], src_size: u32, dst_size: u32) -> Vec<[u8; 4]> {
+    if src_size == dst_size {
+        return src.to_vec();
+    }
+    let mut out = vec![[0u8; 4]; (dst_size * dst_size) as usize];
+    for y in 0..dst_size {
+        for x in 0..dst_size {
+            let sx = x * src_size / dst_size;
+            let sy = y * src_size / dst_size;
+            out[(y * dst_size + x) as usize] = src[(sy * src_size + sx) as usize];
+        }
+    }
+    out
+}
+
 /// Decodes a PNG into RGBA8 pixels, enforces the square power-of-two
 /// `16..=256` size policy and memory caps, and box-downsamples larger tiles to `16×16`.
 fn decode_and_fit_tile_png(
@@ -877,7 +928,8 @@ fn decode_and_fit_tile_png(
     path: &Path,
     bytes: &[u8],
     is_cutout: bool,
-) -> Result<[[u8; 4]; 256], ResourcePackError> {
+    target_size: u32,
+) -> Result<Vec<[u8; 4]>, ResourcePackError> {
     let limits = png::Limits {
         bytes: MAX_PNG_DECODE_BYTES,
     };
@@ -896,7 +948,9 @@ fn decode_and_fit_tile_png(
     let info = reader.info();
     let width = info.width;
     let height = info.height;
-    if width != height || !(TILE_SIZE..=MAX_TILE_SIZE).contains(&width) || !width.is_power_of_two()
+    if width != height
+        || !(target_size..=MAX_TILE_SIZE).contains(&width)
+        || !width.is_power_of_two()
     {
         return Err(ResourcePackError::UnsupportedTileSize {
             tile: tile.to_owned(),
@@ -961,24 +1015,23 @@ fn decode_and_fit_tile_png(
     };
 
     let mut dim = width as usize;
-    while dim > TILE_SIZE as usize {
+    while dim > target_size as usize {
         pixels = downsample_tile_2x2(&pixels, dim, target_coverage);
         dim /= 2;
     }
 
-    if pixels.len() != 256 {
+    let expected = (target_size * target_size) as usize;
+    if pixels.len() != expected {
         return Err(ResourcePackError::PngDecode {
             tile: tile.to_owned(),
             path: path.to_path_buf(),
             message: format!(
-                "unexpected downsampled pixel count {} (expected 256)",
+                "unexpected downsampled pixel count {} (expected {expected})",
                 pixels.len()
             ),
         });
     }
-    let mut out = [[0u8; 4]; 256];
-    out.copy_from_slice(&pixels);
-    Ok(out)
+    Ok(pixels)
 }
 
 fn strip_inline_comment(line: &str) -> &str {

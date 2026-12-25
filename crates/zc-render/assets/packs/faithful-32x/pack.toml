@@ -1,0 +1,63 @@
+# Faithful 32x tiles for ZaCraftntion builtin atlas (39 of 40 tiles).
+# Textures by the Faithful Resource Pack team, https://faithfulpack.net
+# Used under the Faithful License v4 (see LICENSE.txt in this folder):
+# clear credit here and in CREDITS.md, link to faithfulpack.net, only the
+# tiles this game needs. grass_side is composited from their side+overlay
+# (overlay tinted plains green); redstone_wire from their dust dot+line;
+# animated tiles (water/lava/lantern) use their first frame.
+
+[pack]
+format_version = 1
+name = "Faithful 32x"
+license = "Faithful License v4"
+author = "Faithful Resource Pack team"
+source = "https://faithfulpack.net"
+tile_size = 32
+
+[tiles]
+stone = "tiles/stone.png"
+dirt = "tiles/dirt.png"
+grass_top = "tiles/grass_top.png"
+grass_side = "tiles/grass_side.png"
+sand = "tiles/sand.png"
+gravel = "tiles/gravel.png"
+bedrock = "tiles/bedrock.png"
+cobblestone = "tiles/cobblestone.png"
+oak_log_end = "tiles/oak_log_end.png"
+oak_log_side = "tiles/oak_log_side.png"
+oak_leaves = "tiles/oak_leaves.png"
+oak_planks = "tiles/oak_planks.png"
+glass = "tiles/glass.png"
+water = "tiles/water.png"
+lava = "tiles/lava.png"
+coal_ore = "tiles/coal_ore.png"
+iron_ore = "tiles/iron_ore.png"
+gold_ore = "tiles/gold_ore.png"
+diamond_ore = "tiles/diamond_ore.png"
+torch_top = "tiles/torch_top.png"
+torch_side = "tiles/torch_side.png"
+torch_bottom = "tiles/torch_bottom.png"
+lantern_cap = "tiles/lantern_cap.png"
+lantern_side = "tiles/lantern_side.png"
+glowstone = "tiles/glowstone.png"
+redstone_lamp_off = "tiles/redstone_lamp_off.png"
+redstone_lamp_on = "tiles/redstone_lamp_on.png"
+obsidian = "tiles/obsidian.png"
+redstone_wire = "tiles/redstone_wire.png"
+redstone_torch = "tiles/redstone_torch.png"
+lever = "tiles/lever.png"
+tnt_side = "tiles/tnt_side.png"
+tnt_top = "tiles/tnt_top.png"
+piston_side = "tiles/piston_side.png"
+piston_top = "tiles/piston_top.png"
+piston_head = "tiles/piston_head.png"
+command_block = "tiles/command_block.png"
+chain_command_block = "tiles/chain_command_block.png"
+repeat_command_block = "tiles/repeat_command_block.png"
+
+[tint]
+# grass_top stays tinted (their tile is greyscale, biome-tinted in game).
+# Everything below is pre-coloured.
+grass_side = false
+oak_leaves = false
+water = false

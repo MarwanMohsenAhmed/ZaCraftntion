@@ -261,6 +261,17 @@ fn center_of(placed: &[(BlockPos, BlockStateId)]) -> Vec3 {
     (lo + hi) * 0.5
 }
 
+/// Bundled texture packs the user can cycle with F / `/pack <name>`.
+/// Faithful packs: textures by the Faithful Resource Pack team
+/// (<https://faithfulpack.net>), Faithful License v4, credit in-pack.
+const PACK_PRESETS: [(&str, Option<&str>); 5] = [
+    ("ZaCraftntion Original 16x", Some("zacraftntion-original")),
+    ("Faithful 32x", Some("faithful-32x")),
+    ("Faithful 64x", Some("faithful-64x")),
+    ("Kenney Voxel CC0", Some("kenney-voxel-cc0")),
+    ("Procedural", None),
+];
+
 struct PreviewApp {
     registry: Registry,
     atlas: ProceduralAtlas,
@@ -278,6 +289,8 @@ struct PreviewApp {
     command: Option<String>,
     status: String,
     mesh_quads: u32,
+    /// Index into `PACK_PRESETS` for F-key cycling.
+    pack_index: usize,
     /// Orbit anchor: centre of the placed blocks' bounding box.
     scene_center: Vec3,
     last_frame: Instant,
@@ -360,6 +373,53 @@ impl PreviewApp {
         }
     }
 
+    fn set_pack(&mut self, index: usize) {
+        let (label, dir) = PACK_PRESETS[index % PACK_PRESETS.len()];
+        let atlas = if let Some(dir) = dir {
+            let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("assets")
+                .join("packs")
+                .join(dir);
+            match load_resource_pack(&path) {
+                Ok((loaded, summary)) => {
+                    self.status = format!(
+                        "pack {} ({} tiles, {}x)",
+                        summary.name, summary.replaced_count, summary.tile_size
+                    );
+                    loaded
+                }
+                Err(e) => {
+                    self.status = format!("pack {label} failed: {e}");
+                    return;
+                }
+            }
+        } else {
+            "pack Procedural (16x)".clone_into(&mut self.status);
+            ProceduralAtlas::generate()
+        };
+        self.pack_index = index % PACK_PRESETS.len();
+        self.atlas = atlas;
+        // Atlas texture size changes with tile resolution: rebuild renderer.
+        if let Some(window) = self.window.clone() {
+            let phys = window.inner_size();
+            let cfg = RendererConfig::for_chunk_radius(2);
+            match Renderer::new_blocking_with_atlas(
+                window,
+                phys.width,
+                phys.height,
+                cfg,
+                &self.atlas,
+            ) {
+                Ok(renderer) => {
+                    self.renderer = Some(renderer);
+                    self.rebuild_scene();
+                }
+                Err(e) => self.status = format!("renderer rebuild failed: {e}"),
+            }
+        }
+        println!("[preview] {}", self.status);
+    }
+
     fn set_block(&mut self, id: BlockStateId) {
         self.current = id;
         self.rebuild_scene();
@@ -396,6 +456,23 @@ impl PreviewApp {
             "stack" => self.set_layout(Layout::Stack(num(9, 32))),
             "cube" => self.set_layout(Layout::Cube(num(3, 9))),
             "compare" => self.set_layout(Layout::Compare),
+            "pack" => {
+                let idx = match arg {
+                    "original" => Some(0),
+                    "faithful32" | "faithful-32x" | "32" => Some(1),
+                    "faithful64" | "faithful-64x" | "64" => Some(2),
+                    "kenney" => Some(3),
+                    "procedural" => Some(4),
+                    _ => None,
+                };
+                match idx {
+                    Some(i) => self.set_pack(i),
+                    None => {
+                        "pack original|faithful32|faithful64|kenney|procedural"
+                            .clone_into(&mut self.status);
+                    }
+                }
+            }
             "gallery" => self.set_layout(Layout::Gallery),
             "specs" => {
                 for line in spec_lines(&self.registry, self.current, self.layout, self.mesh_quads) {
@@ -438,7 +515,10 @@ impl PreviewApp {
     fn overlay_vertices(&self, width: u32, height: u32) -> Vec<HudVertex> {
         let mut cmds: Vec<DrawCmd> = Vec::new();
         let mut lines = spec_lines(&self.registry, self.current, self.layout, self.mesh_quads);
-        lines.push("drag orbit  wheel zoom  Left/Right block  1-8 layout  C compare  R rotate  T light  P shot  / command".to_owned());
+        lines.push(format!(
+            "pack {}  F cycle pack  drag orbit  wheel zoom  Left/Right block  1-8 layout  C compare  R rotate  T light  P shot  / command",
+            PACK_PRESETS[self.pack_index].0
+        ));
         if !self.status.is_empty() {
             lines.push(self.status.clone());
         }
@@ -616,6 +696,10 @@ impl ApplicationHandler for PreviewApp {
                     PhysicalKey::Code(KeyCode::Digit8) => self.set_layout(Layout::Gallery),
                     PhysicalKey::Code(KeyCode::KeyC) => self.set_layout(Layout::Compare),
                     PhysicalKey::Code(KeyCode::KeyR) => self.auto_rotate = !self.auto_rotate,
+                    PhysicalKey::Code(KeyCode::KeyF) => {
+                        let next = self.pack_index + 1;
+                        self.set_pack(next);
+                    }
                     PhysicalKey::Code(KeyCode::KeyT) => {
                         self.day_factor = match self.day_factor {
                             x if x > 0.9 => 0.45,
@@ -761,6 +845,7 @@ fn main() {
         command: None,
         status: String::new(),
         mesh_quads: 0,
+        pack_index: 0,
         scene_center: Vec3::new(0.5, 0.5, 0.5),
         last_frame: Instant::now(),
         fatal: None,

@@ -74,6 +74,8 @@ pub struct ProceduralAtlas {
     mip_levels: Vec<AtlasMipLevel>,
     /// Bitmask of tile IDs (`0..32`) that opt out of vertex biome-tint multiplication.
     untinted_tile_mask: u64,
+    /// Tile resolution at mip 0 (16 procedural/original, 32/64 for HD packs).
+    tile_size: u32,
 }
 
 impl ProceduralAtlas {
@@ -115,10 +117,26 @@ impl ProceduralAtlas {
         tiles: &[[[u8; 4]; 256]],
         untinted_tile_mask: u64,
     ) -> Self {
-        let mut mip_levels: Vec<AtlasMipLevel> = (0..ATLAS_MIP_LEVELS)
+        let owned: Vec<Vec<[u8; 4]>> = tiles.iter().map(|t| t.to_vec()).collect();
+        Self::from_tiles_sized(&owned, TILE_SIZE, untinted_tile_mask)
+    }
+
+    /// Builds a mipmapped atlas from tile buffers at `tile_size` resolution
+    /// (16, 32 or 64). Pad is `tile_size / 2`; mip chain runs down to a
+    /// 2-pixel tile. Atlas is `8 * (tile_size + 2 * pad)` square.
+    pub(crate) fn from_tiles_sized(
+        tiles: &[Vec<[u8; 4]>],
+        tile_size: u32,
+        untinted_tile_mask: u64,
+    ) -> Self {
+        let tile_size = tile_size.clamp(16, 64);
+        let pad0 = tile_size / 2;
+        let cell0 = tile_size + 2 * pad0;
+        let mip_count = tile_size.trailing_zeros();
+        let mut mip_levels: Vec<AtlasMipLevel> = (0..mip_count)
             .map(|level| {
-                let width = ATLAS_WIDTH >> level;
-                let height = ATLAS_HEIGHT >> level;
+                let width = (ATLAS_COLS * cell0) >> level;
+                let height = (ATLAS_ROWS * cell0) >> level;
                 AtlasMipLevel {
                     level,
                     width,
@@ -133,7 +151,7 @@ impl ProceduralAtlas {
                 break;
             };
             let tile_u32 = u32::from(tile_id);
-            let mut base_tile = *src_tile;
+            let mut base_tile = src_tile.clone();
 
             // Every tile whose procedural pattern has alpha==0 holes needs
             // dilation + coverage preservation, or it gets black halos and
@@ -143,7 +161,7 @@ impl ProceduralAtlas {
                 tiles::OAK_LEAVES | tiles::REDSTONE_WIRE | tiles::REDSTONE_TORCH | tiles::LEVER
             );
             if is_cutout {
-                dilate_transparent_rgb(&mut base_tile, TILE_SIZE as usize);
+                dilate_transparent_rgb(&mut base_tile, tile_size as usize);
             }
 
             let target_coverage = if is_cutout {
@@ -152,23 +170,24 @@ impl ProceduralAtlas {
                 None
             };
 
+            let atlas_w = mip_levels[0].width;
             blit_tile_with_padding(
                 &mut mip_levels[0].pixels,
-                ATLAS_WIDTH,
+                atlas_w,
                 tile_u32,
-                TILE_SIZE,
-                TILE_PAD,
+                tile_size,
+                pad0,
                 &base_tile,
             );
 
-            let mut prev_dim = TILE_SIZE as usize;
-            let mut prev_pixels = base_tile.to_vec();
+            let mut prev_dim = tile_size as usize;
+            let mut prev_pixels = base_tile;
 
             for mip in mip_levels.iter_mut().skip(1) {
                 let next_dim = prev_dim / 2;
                 let next_pixels = downsample_tile_2x2(&prev_pixels, prev_dim, target_coverage);
-                let tile_dim = TILE_SIZE >> mip.level;
-                let pad = TILE_PAD >> mip.level;
+                let tile_dim = tile_size >> mip.level;
+                let pad = (pad0 >> mip.level).max(1);
                 blit_tile_with_padding(
                     &mut mip.pixels,
                     mip.width,
@@ -184,12 +203,13 @@ impl ProceduralAtlas {
 
         let pixels = mip_levels[0].pixels.clone();
         Self {
-            width: ATLAS_WIDTH,
-            height: ATLAS_HEIGHT,
+            width: mip_levels[0].width,
+            height: mip_levels[0].height,
             tile_count: BUILTIN_TILE_COUNT,
             pixels,
             mip_levels,
             untinted_tile_mask,
+            tile_size,
         }
     }
 
@@ -203,6 +223,18 @@ impl ProceduralAtlas {
     #[must_use]
     pub fn mip_level_count(&self) -> u32 {
         u32::try_from(self.mip_levels.len()).unwrap_or(1)
+    }
+
+    /// Tile resolution at mip 0 (16, 32 or 64).
+    #[must_use]
+    pub const fn tile_size(&self) -> u32 {
+        self.tile_size
+    }
+
+    /// Extruded pad in pixels at mip 0 (`tile_size / 2`).
+    #[must_use]
+    pub const fn tile_pad(&self) -> u32 {
+        self.tile_size / 2
     }
 
     /// Bitmask of tiles (`bit i == 1`) that skip vertex biome-tint multiplication.
@@ -234,9 +266,9 @@ impl ProceduralAtlas {
     pub fn tile_mip_pixel(&self, level: u32, tile_id: u16, tx: u32, ty: u32) -> [u8; 4] {
         debug_assert!((level as usize) < self.mip_levels.len());
         debug_assert!((tile_id as usize) < self.tile_count);
-        let tile_dim = TILE_SIZE >> level;
-        let pad = TILE_PAD >> level;
-        let cell_dim = CELL_SIZE >> level;
+        let tile_dim = self.tile_size >> level;
+        let pad = ((self.tile_size / 2) >> level).max(1);
+        let cell_dim = tile_dim + 2 * pad;
         debug_assert!(tx < tile_dim && ty < tile_dim);
 
         let mip = &self.mip_levels[level as usize];
