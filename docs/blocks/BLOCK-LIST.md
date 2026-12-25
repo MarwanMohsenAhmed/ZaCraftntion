@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 15. Done: 0.
+Total: 1168 blocks. Studied: 20. Done: 0.
 
 - grass_block -
 - dirt -
@@ -31,11 +31,11 @@ Total: 1168 blocks. Studied: 15. Done: 0.
 - polished_granite -
 - diorite -
 - polished_diorite -
-- andesite
-- polished_andesite
-- coarse_dirt
-- podzol
-- spruce_planks
+- andesite -
+- polished_andesite -
+- coarse_dirt -
+- podzol -
+- spruce_planks -
 - birch_planks
 - jungle_planks
 - acacia_planks
