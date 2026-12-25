@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 314;
+pub const BUILTIN_COUNT: usize = 538;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -106,6 +106,22 @@ pub const MANGROVE_ROOTS_WATERLOGGED: BlockStateId = BlockStateId::new(309);
 pub const MUDDY_MANGROVE_ROOTS: BlockStateId = BlockStateId::new(310);
 /// Mud.
 pub const MUD: BlockStateId = BlockStateId::new(313);
+/// `spruce_leaves` base state (d7 p0 w0 = base+24).
+pub const SPRUCE_LEAVES: BlockStateId = BlockStateId::new(338);
+/// `birch_leaves` base state (d7 p0 w0 = base+24).
+pub const BIRCH_LEAVES: BlockStateId = BlockStateId::new(366);
+/// `jungle_leaves` base state (d7 p0 w0 = base+24).
+pub const JUNGLE_LEAVES: BlockStateId = BlockStateId::new(394);
+/// `acacia_leaves` base state (d7 p0 w0 = base+24).
+pub const ACACIA_LEAVES: BlockStateId = BlockStateId::new(422);
+/// `cherry_leaves` base state (d7 p0 w0 = base+24).
+pub const CHERRY_LEAVES: BlockStateId = BlockStateId::new(450);
+/// `dark_oak_leaves` base state (d7 p0 w0 = base+24).
+pub const DARK_OAK_LEAVES: BlockStateId = BlockStateId::new(478);
+/// `pale_oak_leaves` base state (d7 p0 w0 = base+24).
+pub const PALE_OAK_LEAVES: BlockStateId = BlockStateId::new(506);
+/// `mangrove_leaves` base state (d7 p0 w0 = base+24).
+pub const MANGROVE_LEAVES: BlockStateId = BlockStateId::new(534);
 /// mangrove log axis=y (family 281..=292).
 pub const MANGROVE_LOG: BlockStateId = BlockStateId::new(281);
 /// Stripped mangrove log axis=y.
@@ -701,6 +717,160 @@ pub const DEEPSLATE_COAL_ORE: BlockStateId = BlockStateId::new(207);
 /// `nether_gold_ore` (`"zc:nether_gold_ore"`).
 pub const NETHER_GOLD_ORE: BlockStateId = BlockStateId::new(208);
 
+/// One leaves species: 28 contiguous states (d 1..=7, p, w) for
+/// appended species; oak is legacy (base 0 = special-cased).
+#[derive(Copy, Clone, Debug)]
+pub struct LeavesSpecies {
+    /// Species name (`"spruce"`).
+    pub name: &'static str,
+    /// First state id, or 0 for legacy oak layout.
+    pub base: u16,
+    /// Sapling/propagule loot item key.
+    pub sapling_item: &'static str,
+    /// Sapling drop is 1-in-N (20 = 5%, jungle 40 = 2.5%).
+    pub sapling_denom: u64,
+    /// Biome foliage tint (cherry/pale are fixed colour).
+    pub tinted: bool,
+    /// Map colour.
+    pub map_color: u8,
+}
+
+/// All leaves species; index 0 is oak.
+pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
+    LeavesSpecies {
+        name: "oak",
+        base: 0,
+        sapling_item: "zc:oak_sapling",
+        sapling_denom: 20,
+        tinted: true,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "spruce",
+        base: 314,
+        sapling_item: "zc:spruce_sapling",
+        sapling_denom: 20,
+        tinted: true,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "birch",
+        base: 342,
+        sapling_item: "zc:birch_sapling",
+        sapling_denom: 20,
+        tinted: true,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "jungle",
+        base: 370,
+        sapling_item: "zc:jungle_sapling",
+        sapling_denom: 40,
+        tinted: true,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "acacia",
+        base: 398,
+        sapling_item: "zc:acacia_sapling",
+        sapling_denom: 20,
+        tinted: true,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "cherry",
+        base: 426,
+        sapling_item: "zc:cherry_sapling",
+        sapling_denom: 20,
+        tinted: false,
+        map_color: 20,
+    },
+    LeavesSpecies {
+        name: "dark_oak",
+        base: 454,
+        sapling_item: "zc:dark_oak_sapling",
+        sapling_denom: 20,
+        tinted: true,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "pale_oak",
+        base: 482,
+        sapling_item: "zc:pale_oak_sapling",
+        sapling_denom: 20,
+        tinted: false,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "mangrove",
+        base: 510,
+        sapling_item: "zc:mangrove_propagule",
+        sapling_denom: 20,
+        tinted: true,
+        map_color: 7,
+    },
+];
+
+/// `(species index, distance, persistent, waterlogged)` for any leaves.
+#[must_use]
+pub const fn leaves_props(id: BlockStateId) -> Option<(usize, u8, bool, bool)> {
+    if let Some((d, p, w)) = oak_leaves_props(id) {
+        return Some((0, d, p, w));
+    }
+    let mut i = 1;
+    while i < LEAVES_SPECIES.len() {
+        let base = LEAVES_SPECIES[i].base;
+        if id.get() >= base && id.get() < base + 28 {
+            let off = id.get() - base;
+            return Some((i, (off / 4) as u8 + 1, off % 4 >= 2, off % 2 == 1));
+        }
+        i += 1;
+    }
+    None
+}
+
+/// True for any species leaves state.
+#[must_use]
+pub const fn is_leaves(id: BlockStateId) -> bool {
+    leaves_props(id).is_some()
+}
+
+/// Leaves state for species/distance/persistent/waterlogged.
+#[must_use]
+pub const fn leaves_state(
+    species: usize,
+    distance: u8,
+    persistent: bool,
+    waterlogged: bool,
+) -> Option<BlockStateId> {
+    if species >= LEAVES_SPECIES.len() || distance == 0 || distance > 7 {
+        return None;
+    }
+    if species == 0 {
+        return oak_leaves_state(distance, persistent, waterlogged);
+    }
+    let off = (distance as u16 - 1) * 4 + (persistent as u16) * 2 + waterlogged as u16;
+    Some(BlockStateId::new(LEAVES_SPECIES[species].base + off))
+}
+
+/// Species index for leaves, 0 when not leaves (const helper).
+#[must_use]
+pub const fn leaves_species_index(id: BlockStateId) -> usize {
+    match leaves_props(id) {
+        Some((sp, _, _, _)) => sp,
+        None => 0,
+    }
+}
+
+/// True when leaves take biome foliage tint.
+#[must_use]
+pub const fn leaves_tinted(id: BlockStateId) -> bool {
+    match leaves_props(id) {
+        Some((sp, _, _, _)) => LEAVES_SPECIES[sp].tinted,
+        None => false,
+    }
+}
+
 /// True for any sapling state (186..=195, stage0 block then stage1 block).
 #[must_use]
 pub const fn is_sapling(id: BlockStateId) -> bool {
@@ -988,7 +1158,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 313] = [
+static BUILTIN_DEFS: [BlockDef; 537] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1462,6 +1632,230 @@ static BUILTIN_DEFS: [BlockDef; 313] = [
     opaque_cube("zc:muddy_mangrove_roots/axis_x", 0.7, ToolTag::Shovel),
     opaque_cube("zc:muddy_mangrove_roots/axis_z", 0.7, ToolTag::Shovel),
     opaque_cube("zc:mud", 0.5, ToolTag::Shovel),
+    leaves_def("zc:spruce_leaves/d1.p0.w0"),
+    leaves_def("zc:spruce_leaves/d1.p0.w1"),
+    leaves_def("zc:spruce_leaves/d1.p1.w0"),
+    leaves_def("zc:spruce_leaves/d1.p1.w1"),
+    leaves_def("zc:spruce_leaves/d2.p0.w0"),
+    leaves_def("zc:spruce_leaves/d2.p0.w1"),
+    leaves_def("zc:spruce_leaves/d2.p1.w0"),
+    leaves_def("zc:spruce_leaves/d2.p1.w1"),
+    leaves_def("zc:spruce_leaves/d3.p0.w0"),
+    leaves_def("zc:spruce_leaves/d3.p0.w1"),
+    leaves_def("zc:spruce_leaves/d3.p1.w0"),
+    leaves_def("zc:spruce_leaves/d3.p1.w1"),
+    leaves_def("zc:spruce_leaves/d4.p0.w0"),
+    leaves_def("zc:spruce_leaves/d4.p0.w1"),
+    leaves_def("zc:spruce_leaves/d4.p1.w0"),
+    leaves_def("zc:spruce_leaves/d4.p1.w1"),
+    leaves_def("zc:spruce_leaves/d5.p0.w0"),
+    leaves_def("zc:spruce_leaves/d5.p0.w1"),
+    leaves_def("zc:spruce_leaves/d5.p1.w0"),
+    leaves_def("zc:spruce_leaves/d5.p1.w1"),
+    leaves_def("zc:spruce_leaves/d6.p0.w0"),
+    leaves_def("zc:spruce_leaves/d6.p0.w1"),
+    leaves_def("zc:spruce_leaves/d6.p1.w0"),
+    leaves_def("zc:spruce_leaves/d6.p1.w1"),
+    leaves_def("zc:spruce_leaves/d7.p0.w0"),
+    leaves_def("zc:spruce_leaves/d7.p0.w1"),
+    leaves_def("zc:spruce_leaves/d7.p1.w0"),
+    leaves_def("zc:spruce_leaves/d7.p1.w1"),
+    leaves_def("zc:birch_leaves/d1.p0.w0"),
+    leaves_def("zc:birch_leaves/d1.p0.w1"),
+    leaves_def("zc:birch_leaves/d1.p1.w0"),
+    leaves_def("zc:birch_leaves/d1.p1.w1"),
+    leaves_def("zc:birch_leaves/d2.p0.w0"),
+    leaves_def("zc:birch_leaves/d2.p0.w1"),
+    leaves_def("zc:birch_leaves/d2.p1.w0"),
+    leaves_def("zc:birch_leaves/d2.p1.w1"),
+    leaves_def("zc:birch_leaves/d3.p0.w0"),
+    leaves_def("zc:birch_leaves/d3.p0.w1"),
+    leaves_def("zc:birch_leaves/d3.p1.w0"),
+    leaves_def("zc:birch_leaves/d3.p1.w1"),
+    leaves_def("zc:birch_leaves/d4.p0.w0"),
+    leaves_def("zc:birch_leaves/d4.p0.w1"),
+    leaves_def("zc:birch_leaves/d4.p1.w0"),
+    leaves_def("zc:birch_leaves/d4.p1.w1"),
+    leaves_def("zc:birch_leaves/d5.p0.w0"),
+    leaves_def("zc:birch_leaves/d5.p0.w1"),
+    leaves_def("zc:birch_leaves/d5.p1.w0"),
+    leaves_def("zc:birch_leaves/d5.p1.w1"),
+    leaves_def("zc:birch_leaves/d6.p0.w0"),
+    leaves_def("zc:birch_leaves/d6.p0.w1"),
+    leaves_def("zc:birch_leaves/d6.p1.w0"),
+    leaves_def("zc:birch_leaves/d6.p1.w1"),
+    leaves_def("zc:birch_leaves/d7.p0.w0"),
+    leaves_def("zc:birch_leaves/d7.p0.w1"),
+    leaves_def("zc:birch_leaves/d7.p1.w0"),
+    leaves_def("zc:birch_leaves/d7.p1.w1"),
+    leaves_def("zc:jungle_leaves/d1.p0.w0"),
+    leaves_def("zc:jungle_leaves/d1.p0.w1"),
+    leaves_def("zc:jungle_leaves/d1.p1.w0"),
+    leaves_def("zc:jungle_leaves/d1.p1.w1"),
+    leaves_def("zc:jungle_leaves/d2.p0.w0"),
+    leaves_def("zc:jungle_leaves/d2.p0.w1"),
+    leaves_def("zc:jungle_leaves/d2.p1.w0"),
+    leaves_def("zc:jungle_leaves/d2.p1.w1"),
+    leaves_def("zc:jungle_leaves/d3.p0.w0"),
+    leaves_def("zc:jungle_leaves/d3.p0.w1"),
+    leaves_def("zc:jungle_leaves/d3.p1.w0"),
+    leaves_def("zc:jungle_leaves/d3.p1.w1"),
+    leaves_def("zc:jungle_leaves/d4.p0.w0"),
+    leaves_def("zc:jungle_leaves/d4.p0.w1"),
+    leaves_def("zc:jungle_leaves/d4.p1.w0"),
+    leaves_def("zc:jungle_leaves/d4.p1.w1"),
+    leaves_def("zc:jungle_leaves/d5.p0.w0"),
+    leaves_def("zc:jungle_leaves/d5.p0.w1"),
+    leaves_def("zc:jungle_leaves/d5.p1.w0"),
+    leaves_def("zc:jungle_leaves/d5.p1.w1"),
+    leaves_def("zc:jungle_leaves/d6.p0.w0"),
+    leaves_def("zc:jungle_leaves/d6.p0.w1"),
+    leaves_def("zc:jungle_leaves/d6.p1.w0"),
+    leaves_def("zc:jungle_leaves/d6.p1.w1"),
+    leaves_def("zc:jungle_leaves/d7.p0.w0"),
+    leaves_def("zc:jungle_leaves/d7.p0.w1"),
+    leaves_def("zc:jungle_leaves/d7.p1.w0"),
+    leaves_def("zc:jungle_leaves/d7.p1.w1"),
+    leaves_def("zc:acacia_leaves/d1.p0.w0"),
+    leaves_def("zc:acacia_leaves/d1.p0.w1"),
+    leaves_def("zc:acacia_leaves/d1.p1.w0"),
+    leaves_def("zc:acacia_leaves/d1.p1.w1"),
+    leaves_def("zc:acacia_leaves/d2.p0.w0"),
+    leaves_def("zc:acacia_leaves/d2.p0.w1"),
+    leaves_def("zc:acacia_leaves/d2.p1.w0"),
+    leaves_def("zc:acacia_leaves/d2.p1.w1"),
+    leaves_def("zc:acacia_leaves/d3.p0.w0"),
+    leaves_def("zc:acacia_leaves/d3.p0.w1"),
+    leaves_def("zc:acacia_leaves/d3.p1.w0"),
+    leaves_def("zc:acacia_leaves/d3.p1.w1"),
+    leaves_def("zc:acacia_leaves/d4.p0.w0"),
+    leaves_def("zc:acacia_leaves/d4.p0.w1"),
+    leaves_def("zc:acacia_leaves/d4.p1.w0"),
+    leaves_def("zc:acacia_leaves/d4.p1.w1"),
+    leaves_def("zc:acacia_leaves/d5.p0.w0"),
+    leaves_def("zc:acacia_leaves/d5.p0.w1"),
+    leaves_def("zc:acacia_leaves/d5.p1.w0"),
+    leaves_def("zc:acacia_leaves/d5.p1.w1"),
+    leaves_def("zc:acacia_leaves/d6.p0.w0"),
+    leaves_def("zc:acacia_leaves/d6.p0.w1"),
+    leaves_def("zc:acacia_leaves/d6.p1.w0"),
+    leaves_def("zc:acacia_leaves/d6.p1.w1"),
+    leaves_def("zc:acacia_leaves/d7.p0.w0"),
+    leaves_def("zc:acacia_leaves/d7.p0.w1"),
+    leaves_def("zc:acacia_leaves/d7.p1.w0"),
+    leaves_def("zc:acacia_leaves/d7.p1.w1"),
+    leaves_def("zc:cherry_leaves/d1.p0.w0"),
+    leaves_def("zc:cherry_leaves/d1.p0.w1"),
+    leaves_def("zc:cherry_leaves/d1.p1.w0"),
+    leaves_def("zc:cherry_leaves/d1.p1.w1"),
+    leaves_def("zc:cherry_leaves/d2.p0.w0"),
+    leaves_def("zc:cherry_leaves/d2.p0.w1"),
+    leaves_def("zc:cherry_leaves/d2.p1.w0"),
+    leaves_def("zc:cherry_leaves/d2.p1.w1"),
+    leaves_def("zc:cherry_leaves/d3.p0.w0"),
+    leaves_def("zc:cherry_leaves/d3.p0.w1"),
+    leaves_def("zc:cherry_leaves/d3.p1.w0"),
+    leaves_def("zc:cherry_leaves/d3.p1.w1"),
+    leaves_def("zc:cherry_leaves/d4.p0.w0"),
+    leaves_def("zc:cherry_leaves/d4.p0.w1"),
+    leaves_def("zc:cherry_leaves/d4.p1.w0"),
+    leaves_def("zc:cherry_leaves/d4.p1.w1"),
+    leaves_def("zc:cherry_leaves/d5.p0.w0"),
+    leaves_def("zc:cherry_leaves/d5.p0.w1"),
+    leaves_def("zc:cherry_leaves/d5.p1.w0"),
+    leaves_def("zc:cherry_leaves/d5.p1.w1"),
+    leaves_def("zc:cherry_leaves/d6.p0.w0"),
+    leaves_def("zc:cherry_leaves/d6.p0.w1"),
+    leaves_def("zc:cherry_leaves/d6.p1.w0"),
+    leaves_def("zc:cherry_leaves/d6.p1.w1"),
+    leaves_def("zc:cherry_leaves/d7.p0.w0"),
+    leaves_def("zc:cherry_leaves/d7.p0.w1"),
+    leaves_def("zc:cherry_leaves/d7.p1.w0"),
+    leaves_def("zc:cherry_leaves/d7.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d1.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d1.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d1.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d1.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d2.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d2.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d2.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d2.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d3.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d3.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d3.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d3.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d4.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d4.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d4.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d4.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d5.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d5.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d5.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d5.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d6.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d6.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d6.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d6.p1.w1"),
+    leaves_def("zc:dark_oak_leaves/d7.p0.w0"),
+    leaves_def("zc:dark_oak_leaves/d7.p0.w1"),
+    leaves_def("zc:dark_oak_leaves/d7.p1.w0"),
+    leaves_def("zc:dark_oak_leaves/d7.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d1.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d1.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d1.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d1.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d2.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d2.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d2.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d2.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d3.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d3.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d3.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d3.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d4.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d4.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d4.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d4.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d5.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d5.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d5.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d5.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d6.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d6.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d6.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d6.p1.w1"),
+    leaves_def("zc:pale_oak_leaves/d7.p0.w0"),
+    leaves_def("zc:pale_oak_leaves/d7.p0.w1"),
+    leaves_def("zc:pale_oak_leaves/d7.p1.w0"),
+    leaves_def("zc:pale_oak_leaves/d7.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d1.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d1.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d1.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d1.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d2.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d2.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d2.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d2.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d3.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d3.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d3.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d3.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d4.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d4.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d4.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d4.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d5.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d5.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d5.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d5.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d6.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d6.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d6.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d6.p1.w1"),
+    leaves_def("zc:mangrove_leaves/d7.p0.w0"),
+    leaves_def("zc:mangrove_leaves/d7.p0.w1"),
+    leaves_def("zc:mangrove_leaves/d7.p1.w0"),
+    leaves_def("zc:mangrove_leaves/d7.p1.w1"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1738,9 +2132,13 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.ignite_odds = 5;
             p.burn_odds = 20;
         }
-        _ if key.starts_with("zc:oak_leaves") => {
+        _ if key.contains("_leaves") && !key.contains("azalea") => {
             p.blast_resistance = 0.2;
-            p.map_color = 7;
+            p.map_color = if key.starts_with("zc:cherry_leaves") {
+                20
+            } else {
+                7
+            };
             p.sound = SoundGroup::Leaves;
             p.ignite_odds = 30;
             p.burn_odds = 60;

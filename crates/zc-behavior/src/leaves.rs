@@ -28,7 +28,7 @@ fn computed_distance(world: &World, pos: BlockPos) -> u8 {
         if builtin::is_log(state) {
             return 1;
         }
-        if let Some((d, _, _)) = builtin::oak_leaves_props(state) {
+        if let Some((_, d, _, _)) = builtin::leaves_props(state) {
             best = best.min(d.saturating_add(1).min(7));
         }
     }
@@ -44,12 +44,14 @@ pub(crate) fn step_leaves(
 ) -> BehaviorOutcome {
     let mut outcome = BehaviorOutcome::default();
     let state = world.get_block(pos);
-    let Some((distance, persistent, waterlogged)) = builtin::oak_leaves_props(state) else {
+    let Some((species, distance, persistent, waterlogged)) = builtin::leaves_props(state) else {
         return outcome;
     };
     let new_distance = computed_distance(world, pos);
     if new_distance != distance {
-        if let Some(new_state) = builtin::oak_leaves_state(new_distance, persistent, waterlogged) {
+        if let Some(new_state) =
+            builtin::leaves_state(species, new_distance, persistent, waterlogged)
+        {
             if commit_edit(world, registry, pos, new_state, &mut outcome) {
                 engine.schedule_eligible_neighbors(registry, world, pos, &mut outcome);
             }
@@ -69,7 +71,7 @@ pub(crate) fn random_tick_leaves(
     outcome: &mut BehaviorOutcome,
 ) {
     let state = world.get_block(pos);
-    if let Some((7, false, _)) = builtin::oak_leaves_props(state) {
+    if let Some((_, 7, false, _)) = builtin::leaves_props(state) {
         // Refresh first: a stale d7 beside a fresh log must not decay.
         if computed_distance(world, pos) == 7 {
             commit_edit(world, registry, pos, builtin::AIR, outcome);

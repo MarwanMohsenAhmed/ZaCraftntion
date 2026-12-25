@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 121;
+pub const BUILTIN_TILE_COUNT: usize = 129;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -248,6 +248,36 @@ pub const MUDDY_MANGROVE_ROOTS_SIDE: u16 = 119;
 /// Mud.
 pub const MUD: u16 = 120;
 
+/// `spruce_leaves` tile.
+pub const SPRUCE_LEAVES: u16 = 121;
+/// `birch_leaves` tile.
+pub const BIRCH_LEAVES: u16 = 122;
+/// `jungle_leaves` tile.
+pub const JUNGLE_LEAVES: u16 = 123;
+/// `acacia_leaves` tile.
+pub const ACACIA_LEAVES: u16 = 124;
+/// `cherry_leaves` tile.
+pub const CHERRY_LEAVES: u16 = 125;
+/// `dark_oak_leaves` tile.
+pub const DARK_OAK_LEAVES: u16 = 126;
+/// `pale_oak_leaves` tile.
+pub const PALE_OAK_LEAVES: u16 = 127;
+/// `mangrove_leaves` tile.
+pub const MANGROVE_LEAVES: u16 = 128;
+
+/// Leaves tile per species (index matches `LEAVES_SPECIES`).
+const LEAVES_TILES: [u16; 9] = [
+    OAK_LEAVES,
+    SPRUCE_LEAVES,
+    BIRCH_LEAVES,
+    JUNGLE_LEAVES,
+    ACACIA_LEAVES,
+    CHERRY_LEAVES,
+    DARK_OAK_LEAVES,
+    PALE_OAK_LEAVES,
+    MANGROVE_LEAVES,
+];
+
 const LOG_TILES: [[u16; 4]; 10] = [
     [
         OAK_LOG_END,
@@ -365,7 +395,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::GRAVEL => GRAVEL,
         builtin::BEDROCK => BEDROCK,
         builtin::COBBLESTONE => COBBLESTONE,
-        id if builtin::is_oak_leaves(id) => OAK_LEAVES,
+        id if builtin::is_leaves(id) => LEAVES_TILES[builtin::leaves_species_index(id)],
         id if builtin::log_family(id).is_some() => {
             let (species, form, axis) = match builtin::log_family(id) {
                 Some(v) => v,
@@ -514,7 +544,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
 pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
-        id if builtin::is_oak_leaves(id) => TintChannel::Foliage,
+        id if builtin::leaves_tinted(id) => TintChannel::Foliage,
         builtin::WATER
         | builtin::WATER_LEVEL_7
         | builtin::WATER_LEVEL_6

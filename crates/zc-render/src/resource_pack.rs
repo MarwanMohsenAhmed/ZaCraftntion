@@ -203,12 +203,20 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "muddy_mangrove_roots_top",
     "muddy_mangrove_roots_side",
     "mud",
+    "spruce_leaves",
+    "birch_leaves",
+    "jungle_leaves",
+    "acacia_leaves",
+    "cherry_leaves",
+    "dark_oak_leaves",
+    "pale_oak_leaves",
+    "mangrove_leaves",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 121);
+    assert!(BUILTIN_TILE_COUNT == 129);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

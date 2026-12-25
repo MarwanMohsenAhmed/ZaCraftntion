@@ -129,8 +129,8 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     }
     // Player-placed leaves are persistent (never decay), distance 7
     // until neighbour maintenance recomputes it.
-    if builtin::is_oak_leaves(place_id) {
-        if let Some(persistent) = builtin::oak_leaves_state(7, true, false) {
+    if let Some((species, _, _, _)) = builtin::leaves_props(place_id) {
+        if let Some(persistent) = builtin::leaves_state(species, 7, true, false) {
             place_id = persistent;
         }
     }

@@ -333,6 +333,14 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:mangrove_roots", builtin::MANGROVE_ROOTS, 300),
     block_item("zc:muddy_mangrove_roots", builtin::MUDDY_MANGROVE_ROOTS),
     block_item("zc:mud", builtin::MUD),
+    block_item("zc:spruce_leaves", builtin::SPRUCE_LEAVES),
+    block_item("zc:birch_leaves", builtin::BIRCH_LEAVES),
+    block_item("zc:jungle_leaves", builtin::JUNGLE_LEAVES),
+    block_item("zc:acacia_leaves", builtin::ACACIA_LEAVES),
+    block_item("zc:cherry_leaves", builtin::CHERRY_LEAVES),
+    block_item("zc:dark_oak_leaves", builtin::DARK_OAK_LEAVES),
+    block_item("zc:pale_oak_leaves", builtin::PALE_OAK_LEAVES),
+    block_item("zc:mangrove_leaves", builtin::MANGROVE_LEAVES),
 ];
 
 /// Item definition by id.
@@ -518,11 +526,18 @@ pub fn resolve_loot(
             let count = 2 + (next_bounded(5) as u8);
             item_by_key("zc:gold_nugget").map_or_else(Vec::new, |id| vec![(id, count)])
         }
-        key if key.starts_with("zc:oak_leaves") => {
+        key if key.contains("_leaves") => {
+            // Species loot: sapling 5% (jungle 2.5%, mangrove
+            // propagule), sticks 2%, apple oak-only 0.5%.
+            let species = builtin::LEAVES_SPECIES
+                .iter()
+                .find(|sp| key.starts_with(&format!("zc:{}_leaves", sp.name)));
             let mut out = Vec::new();
-            if next_bounded(20) == 0 {
-                if let Some(id) = item_by_key("zc:oak_sapling") {
-                    out.push((id, 1));
+            if let Some(sp) = species {
+                if next_bounded(sp.sapling_denom) == 0 {
+                    if let Some(id) = item_by_key(sp.sapling_item) {
+                        out.push((id, 1));
+                    }
                 }
             }
             if next_bounded(50) == 0 {
@@ -530,7 +545,7 @@ pub fn resolve_loot(
                     out.push((id, 1 + (next_bounded(2) as u8)));
                 }
             }
-            if next_bounded(200) == 0 {
+            if key.starts_with("zc:oak_leaves") && next_bounded(200) == 0 {
                 if let Some(id) = item_by_key("zc:apple") {
                     out.push((id, 1));
                 }

@@ -199,7 +199,8 @@ impl UiState {
                 || log_axis_variant
                 || sapling_stage1
                 || matches!(raw, 309 | 311 | 312)
-                || (136..=162).contains(&raw)
+                || (zc_registry::builtin::is_leaves(id)
+                    && !matches!(raw, 9 | 338 | 366 | 394 | 422 | 450 | 478 | 506 | 534))
             {
                 continue;
             }

@@ -403,7 +403,7 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
     }
-    if builtin::is_oak_leaves(state) || builtin::is_sapling(state) {
+    if builtin::is_leaves(state) || builtin::is_sapling(state) {
         return Some(PRIORITY_FLUID);
     }
     if is_tnt(state) {
@@ -489,7 +489,7 @@ impl BehaviorEngine {
         if registry.get(state).is_some_and(|d| d.props.gravity) {
             return Some(self.config.falling_tick_delay);
         }
-        if builtin::is_oak_leaves(state) || builtin::is_sapling(state) {
+        if builtin::is_leaves(state) || builtin::is_sapling(state) {
             return Some(1);
         }
         if is_redstone_block(state) || is_tnt(state) {
@@ -554,7 +554,7 @@ impl BehaviorEngine {
         if !def.props.random_tick {
             return outcome;
         }
-        if builtin::is_oak_leaves(state) {
+        if builtin::is_leaves(state) {
             leaves::random_tick_leaves(world, registry, pos, &mut outcome);
         }
         if builtin::is_sapling(state) {
@@ -608,7 +608,7 @@ impl BehaviorEngine {
         if registry.get(state).is_some_and(|d| d.props.gravity) {
             return falling::step_falling(self, world, registry, pos, state);
         }
-        if builtin::is_oak_leaves(state) {
+        if builtin::is_leaves(state) {
             return leaves::step_leaves(self, world, registry, pos);
         }
         if builtin::is_sapling(state) {

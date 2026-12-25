@@ -187,6 +187,22 @@ muddy_mangrove_roots_side = "tiles/muddy_mangrove_roots_side.png"
 
 mud = "tiles/mud.png"
 
+spruce_leaves = "tiles/spruce_leaves.png"
+
+birch_leaves = "tiles/birch_leaves.png"
+
+jungle_leaves = "tiles/jungle_leaves.png"
+
+acacia_leaves = "tiles/acacia_leaves.png"
+
+cherry_leaves = "tiles/cherry_leaves.png"
+
+dark_oak_leaves = "tiles/dark_oak_leaves.png"
+
+pale_oak_leaves = "tiles/pale_oak_leaves.png"
+
+mangrove_leaves = "tiles/mangrove_leaves.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

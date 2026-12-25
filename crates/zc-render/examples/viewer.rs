@@ -937,7 +937,7 @@ impl ViewerApp {
                     }
                     for edit in outcome.edits {
                         // Leaves decay drops the same loot table as mining.
-                        if builtin::is_oak_leaves(edit.old_state) && edit.new_state.is_air() {
+                        if builtin::is_leaves(edit.old_state) && edit.new_state.is_air() {
                             if let Some(def) = self.registry.get(edit.old_state).copied() {
                                 let loot = resolve_loot(&def, None, &mut |b| {
                                     u64::from(sim.rng_mut().next_bounded(b as u32))
