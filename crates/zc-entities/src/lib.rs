@@ -129,5 +129,14 @@ pub const KNOCKBACK_VERTICAL: f64 = 4.2;
 /// Hurt-flash counter duration set on damage in ticks (0.5 s at 20 TPS).
 pub const HURT_FLASH_TICKS: u8 = 10;
 
+/// Minimum distance from the spawn centre for hostile natural spawns.
+/// Minecraft keeps hostiles 24+ blocks from the player; our loaded world
+/// is smaller, so 18 still guarantees no zombie materialises in the
+/// player's face (owner report 2026-12-25).
+pub const HOSTILE_SPAWN_MIN_DISTANCE: f64 = 18.0;
+
+/// Minimum distance from the spawn centre for passive natural spawns.
+pub const PASSIVE_SPAWN_MIN_DISTANCE: f64 = 4.0;
+
 /// Maximum candidate surface probes per requested entity in natural surface spawning.
 pub const NATURAL_SPAWN_ATTEMPTS_PER_ENTITY: usize = 8;

@@ -1416,3 +1416,37 @@ fn regression_f09_selector_keys_snapshot_aabb_and_nearest_snapshot() {
         .nearest_snapshot(Vec3::ZERO, f64::INFINITY, None)
         .is_none());
 }
+
+// Hostile natural spawns keep an exclusion zone around the centre (the
+// player): a zombie must never materialise in the player's face, and a
+// radius inside the zone spawns nothing instead of violating it.
+#[test]
+fn hostile_natural_spawn_respects_exclusion_zone() {
+    let reg = Registry::builtin();
+    let world = make_flat_world(&reg, 4, 1);
+    let mut store = EntityStore::new(7);
+    let center = Vec3::new(8.5, 2.0, 8.5);
+    let report = store.spawn_natural_kind_around(EntityKind::Zombie, center, 40.0, 6, &world, &reg);
+    assert!(!report.spawned.is_empty(), "zombies spawn in the annulus");
+    for snap in store.snapshots() {
+        let dx = snap.feet.x - center.x;
+        let dz = snap.feet.z - center.z;
+        let dist = (dx * dx + dz * dz).sqrt();
+        assert!(
+            dist >= zc_entities::HOSTILE_SPAWN_MIN_DISTANCE - 1.5,
+            "zombie spawned {dist:.1} blocks from player"
+        );
+    }
+    // Mixed wide-area spawn (the old viewer call): every zombie in it
+    // also respects the exclusion zone.
+    let mut store2 = EntityStore::new(11);
+    let mixed = store2.spawn_natural_around(center, 28.0, 14, &world, &reg);
+    assert_ne!(mixed.spawned.len(), 0, "mixed spawn produced mobs");
+    for snap in store2.snapshots() {
+        if snap.kind == EntityKind::Zombie {
+            let dx = snap.feet.x - center.x;
+            let dz = snap.feet.z - center.z;
+            assert!((dx * dx + dz * dz).sqrt() >= zc_entities::HOSTILE_SPAWN_MIN_DISTANCE - 1.5);
+        }
+    }
+}

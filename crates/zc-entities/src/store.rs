@@ -371,7 +371,24 @@ impl EntityStore {
             };
 
             let angle = self.rng.next_f64() * std::f64::consts::TAU;
-            let dist = radius * self.rng.next_f64().sqrt();
+            // Annulus sampling: when the caller asks for a wide area,
+            // hostiles never spawn inside HOSTILE_SPAWN_MIN_DISTANCE of
+            // the centre (the player) and passives keep a small
+            // personal space. A caller that explicitly scopes a small
+            // radius (<= the exclusion distance, e.g. radius 0 at an
+            // exact spot) gets plain disc sampling inside that scope.
+            let min_dist = if kind == EntityKind::Zombie {
+                crate::HOSTILE_SPAWN_MIN_DISTANCE
+            } else {
+                crate::PASSIVE_SPAWN_MIN_DISTANCE
+            };
+            let dist = if radius > min_dist {
+                (min_dist * min_dist
+                    + self.rng.next_f64() * (radius * radius - min_dist * min_dist))
+                    .sqrt()
+            } else {
+                radius * self.rng.next_f64().sqrt()
+            };
             let cand_x = center.x + dist * angle.cos();
             let cand_z = center.z + dist * angle.sin();
             if !cand_x.is_finite() || !cand_z.is_finite() {

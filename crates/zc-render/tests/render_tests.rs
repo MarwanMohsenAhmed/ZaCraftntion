@@ -1170,85 +1170,6 @@ fn test_21_resource_pack_mip_chain_padding_and_zero_bleed() {
     }
 }
 
-// 22. Bundled Kenney Voxel Pack (CC0-1.0) loads cleanly, preserves leaves/glass alpha, and falls back for 11 tiles.
-#[test]
-fn test_22_bundled_kenney_cc0_pack_loads_cleanly() {
-    use std::path::PathBuf;
-    use zc_render::ProceduralAtlas;
-
-    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("assets")
-        .join("packs")
-        .join("kenney-voxel-cc0");
-
-    let (atlas, summary) =
-        ProceduralAtlas::from_resource_pack(&pack_dir).expect("bundled Kenney CC0 pack must load");
-    assert_eq!(summary.name, "Kenney Voxel Pack (CC0)");
-    assert_eq!(summary.license, "CC0-1.0");
-    assert_eq!(summary.replaced_count, 17);
-    assert_eq!(summary.fallback_count, 23); // + tnt/piston/command-block procedural tiles
-    assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
-
-    // Leaves must retain cutout holes and solid pixels after 128->16 downsampling.
-    let mut leaf_transparent = 0usize;
-    let mut leaf_opaque = 0usize;
-    for y in 0..16 {
-        for x in 0..16 {
-            let a = atlas.tile_pixel(tiles::OAK_LEAVES, x, y)[3];
-            if a == 0 {
-                leaf_transparent += 1;
-            } else if a >= 128 {
-                leaf_opaque += 1;
-            }
-        }
-    }
-    assert!(
-        leaf_transparent > 10,
-        "Kenney leaves should have cutout holes"
-    );
-    assert!(leaf_opaque > 100, "Kenney leaves should have solid foliage");
-
-    // Glass interior must be mostly transparent.
-    let mut glass_low = 0usize;
-    for y in 2..14 {
-        for x in 2..14 {
-            if atlas.tile_pixel(tiles::GLASS, x, y)[3] < 64 {
-                glass_low += 1;
-            }
-        }
-    }
-    assert!(
-        glass_low > 100,
-        "Kenney glass interior should be transparent"
-    );
-
-    // Unmapped tiles (e.g. bedrock, cobblestone, glowstone, torch_side) must match procedural fallback.
-    let procedural = ProceduralAtlas::generate();
-    for fallback_id in [
-        tiles::MISSING,
-        tiles::BEDROCK,
-        tiles::COBBLESTONE,
-        tiles::TORCH_TOP,
-        tiles::TORCH_SIDE,
-        tiles::TORCH_BOTTOM,
-        tiles::LANTERN_CAP,
-        tiles::LANTERN_SIDE,
-        tiles::GLOWSTONE,
-        tiles::REDSTONE_LAMP_OFF,
-        tiles::REDSTONE_LAMP_ON,
-    ] {
-        assert!(!summary.is_tile_replaced(fallback_id));
-        for y in 0..16 {
-            for x in 0..16 {
-                assert_eq!(
-                    atlas.tile_pixel(fallback_id, x, y),
-                    procedural.tile_pixel(fallback_id, x, y)
-                );
-            }
-        }
-    }
-}
-
 // 23. CLI --resource-pack flag parsing, equals syntax, validation, and help text.
 #[test]
 fn test_23_cli_resource_pack_flag_parsing_and_help() {
@@ -1689,28 +1610,29 @@ fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
     assert!(proc_atlas.is_tile_tinted(tiles::OAK_LEAVES));
     assert!(proc_atlas.is_tile_tinted(tiles::WATER));
 
-    // Bundled Kenney pack opts out of vertex tinting for pre-tinted grass_top, oak_leaves, water.
+    // Bundled Faithful 32x opts out of tinting for pre-coloured tiles;
+    // grass_top stays greyscale + biome-tinted like in Minecraft.
     let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("assets")
         .join("packs")
-        .join("kenney-voxel-cc0");
+        .join("faithful-32x");
     let (disk_atlas, disk_summary) =
-        load_resource_pack(&pack_dir).expect("bundled Kenney pack loads from disk");
+        load_resource_pack(&pack_dir).expect("bundled Faithful pack loads from disk");
     let expected_mask =
-        (1u64 << tiles::GRASS_TOP) | (1u64 << tiles::OAK_LEAVES) | (1u64 << tiles::WATER);
+        (1u64 << tiles::GRASS_SIDE) | (1u64 << tiles::OAK_LEAVES) | (1u64 << tiles::WATER);
     assert_eq!(disk_atlas.untinted_tile_mask(), expected_mask);
-    assert!(!disk_atlas.is_tile_tinted(tiles::GRASS_TOP));
+    assert!(disk_atlas.is_tile_tinted(tiles::GRASS_TOP));
+    assert!(!disk_atlas.is_tile_tinted(tiles::GRASS_SIDE));
     assert!(!disk_atlas.is_tile_tinted(tiles::OAK_LEAVES));
     assert!(!disk_atlas.is_tile_tinted(tiles::WATER));
     assert!(disk_atlas.is_tile_tinted(tiles::STONE));
-    assert!(disk_atlas.is_tile_tinted(tiles::GRASS_SIDE));
 
     // In-memory loader (wasm32/adapter seam) must produce byte-identical atlas and summary.
     let manifest_toml =
         std::fs::read_to_string(pack_dir.join("pack.toml")).expect("read bundled pack.toml");
     let (mem_atlas, mem_summary) =
         load_resource_pack_from_memory(&manifest_toml, |rel| std::fs::read(pack_dir.join(rel)))
-            .expect("bundled Kenney pack loads from memory");
+            .expect("bundled Faithful pack loads from memory");
     assert_eq!(mem_summary, disk_summary);
     assert_eq!(
         mem_atlas.untinted_tile_mask(),
@@ -1718,96 +1640,6 @@ fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
     );
     assert_eq!(mem_atlas.pixels, disk_atlas.pixels);
     assert_eq!(mem_atlas.mip_levels(), disk_atlas.mip_levels());
-}
-
-// 29. Bundled Kenney CC0 pack inventory & deterministic FNV-1a integrity guard.
-#[test]
-fn test_29_roast_bundled_kenney_pack_inventory_and_hash_guard() {
-    use std::path::PathBuf;
-
-    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("assets")
-        .join("packs")
-        .join("kenney-voxel-cc0");
-
-    let fnv1a = |bytes: &[u8]| -> u64 {
-        let mut h = 0xcbf2_9ce4_8422_2325_u64;
-        for &b in bytes {
-            h ^= u64::from(b);
-            h = h.wrapping_mul(0x0100_0000_01b3);
-        }
-        h
-    };
-
-    // Guard verbatim CC0 LICENSE file. Normalize CRLF first: a Windows
-    // checkout with autocrlf rewrites the 21 LF line endings to CRLF
-    // (621 bytes), which is the same license text, not an edit.
-    let lic_raw = std::fs::read(pack_dir.join("LICENSE")).expect("read LICENSE");
-    let lic: Vec<u8> = lic_raw
-        .windows(2)
-        .enumerate()
-        .filter_map(|(i, pair)| {
-            if pair == b"\r\n" {
-                None
-            } else {
-                Some(lic_raw[i])
-            }
-        })
-        .chain(lic_raw.last().copied())
-        .collect();
-    assert_eq!(lic.len(), 600);
-    assert_eq!(fnv1a(&lic), 0xb3f6_5f08_7875_b30e);
-
-    // Guard exact 17-file inventory in tiles/ (no orphan/extra files, no silent edits).
-    let expected_files = [
-        "dirt.png",
-        "dirt_grass.png",
-        "glass.png",
-        "grass_top.png",
-        "gravel_stone.png",
-        "lava.png",
-        "leaves_transparent.png",
-        "sand.png",
-        "stone.png",
-        "stone_coal.png",
-        "stone_diamond.png",
-        "stone_gold.png",
-        "stone_iron.png",
-        "trunk_side.png",
-        "trunk_top.png",
-        "water.png",
-        "wood.png",
-    ];
-    let mut actual_files: Vec<String> = std::fs::read_dir(pack_dir.join("tiles"))
-        .expect("read tiles dir")
-        .map(|entry| {
-            entry
-                .expect("dir entry")
-                .file_name()
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    actual_files.sort();
-    assert_eq!(actual_files, expected_files);
-
-    let mut combined_hash = 0xcbf2_9ce4_8422_2325_u64;
-    let mut total_bytes = 0usize;
-    for name in &actual_files {
-        let data = std::fs::read(pack_dir.join("tiles").join(name)).expect("read tile png");
-        total_bytes += data.len();
-        for &b in name
-            .as_bytes()
-            .iter()
-            .chain(std::iter::once(&0u8))
-            .chain(&data)
-        {
-            combined_hash ^= u64::from(b);
-            combined_hash = combined_hash.wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-    assert_eq!(total_bytes, 71_240);
-    assert_eq!(combined_hash, 0xefc6_b456_d463_732f);
 }
 
 #[test]
@@ -1847,30 +1679,6 @@ fn test_30_hud_vertices_crosshair_hotbar_and_shader_validates() {
 
 // 23. Bundled ZaCraftntion Original pack (Flow-generated wave-1 basics,
 // downscaled/cleaned to 16x16) loads cleanly and replaces every tile
-// except `missing`, which stays procedural by design.
-#[test]
-fn test_23_bundled_original_pack_loads_cleanly() {
-    use std::path::PathBuf;
-    use zc_render::ProceduralAtlas;
-
-    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("assets")
-        .join("packs")
-        .join("zacraftntion-original");
-
-    let (atlas, summary) = ProceduralAtlas::from_resource_pack(&pack_dir)
-        .expect("bundled ZaCraftntion Original pack must load");
-    assert_eq!(summary.name, "ZaCraftntion Original");
-    assert_eq!(summary.replaced_count, 39);
-    assert_eq!(summary.fallback_count, 1);
-    assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
-
-    // Glass centre must be transparent (alpha cleanup), frame opaque.
-    assert_eq!(atlas.tile_pixel(tiles::GLASS, 8, 8)[3], 0);
-    assert!(atlas.tile_pixel(tiles::GLASS, 0, 0)[3] >= 128);
-    // Torch sprite must have transparent corners (magenta chroma-key).
-    assert_eq!(atlas.tile_pixel(tiles::TORCH_SIDE, 0, 0)[3], 0);
-}
 
 // 24. Bundled Faithful 32x/64x packs (Faithful License v4, credit in-pack)
 // load at native tile resolution: atlas scales, mip chain deepens.

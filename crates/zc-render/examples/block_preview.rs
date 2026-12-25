@@ -264,12 +264,9 @@ fn center_of(placed: &[(BlockPos, BlockStateId)]) -> Vec3 {
 /// Bundled texture packs the user can cycle with F / `/pack <name>`.
 /// Faithful packs: textures by the Faithful Resource Pack team
 /// (<https://faithfulpack.net>), Faithful License v4, credit in-pack.
-const PACK_PRESETS: [(&str, Option<&str>); 5] = [
-    ("ZaCraftntion Original 16x", Some("zacraftntion-original")),
+const PACK_PRESETS: [(&str, Option<&str>); 2] = [
     ("Faithful 32x", Some("faithful-32x")),
     ("Faithful 64x", Some("faithful-64x")),
-    ("Kenney Voxel CC0", Some("kenney-voxel-cc0")),
-    ("Procedural", None),
 ];
 
 struct PreviewApp {
@@ -458,18 +455,14 @@ impl PreviewApp {
             "compare" => self.set_layout(Layout::Compare),
             "pack" => {
                 let idx = match arg {
-                    "original" => Some(0),
-                    "faithful32" | "faithful-32x" | "32" => Some(1),
-                    "faithful64" | "faithful-64x" | "64" => Some(2),
-                    "kenney" => Some(3),
-                    "procedural" => Some(4),
+                    "faithful32" | "faithful-32x" | "32" => Some(0),
+                    "faithful64" | "faithful-64x" | "64" => Some(1),
                     _ => None,
                 };
                 match idx {
                     Some(i) => self.set_pack(i),
                     None => {
-                        "pack original|faithful32|faithful64|kenney|procedural"
-                            .clone_into(&mut self.status);
+                        "pack faithful32|faithful64".clone_into(&mut self.status);
                     }
                 }
             }
@@ -815,8 +808,17 @@ fn main() {
         eprintln!("unknown block {}, starting on grass_block", args.block);
         builtin::GRASS_BLOCK
     });
+    // Faithful only: default 32x, --pack faithful64 or an external path.
+    let pack_owned = match args.pack.as_deref().map(|p| p.to_str()) {
+        Some(Some("faithful64")) => {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/packs/faithful-64x")
+        }
+        Some(_) => args.pack.clone().unwrap_or_default(),
+        None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/packs/faithful-32x"),
+    };
     let mut atlas = ProceduralAtlas::generate();
-    if let Some(pack) = &args.pack {
+    {
+        let pack = &pack_owned;
         match load_resource_pack(pack) {
             Ok((loaded, summary)) => {
                 atlas = loaded;
@@ -845,7 +847,9 @@ fn main() {
         command: None,
         status: String::new(),
         mesh_quads: 0,
-        pack_index: 0,
+        pack_index: usize::from(
+            args.pack.as_deref().and_then(|p| p.to_str()) == Some("faithful64"),
+        ),
         scene_center: Vec3::new(0.5, 0.5, 0.5),
         last_frame: Instant::now(),
         fatal: None,

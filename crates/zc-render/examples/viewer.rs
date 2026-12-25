@@ -37,7 +37,7 @@ use zc_commands::{
 use zc_entities::{DamageSource, EntityEvent, EntityKind, EntityStore};
 use zc_lighting::LightEngine;
 use zc_meshing::{tiles, Mesher};
-use zc_physics::Vec3 as PhysicsVec3;
+use zc_physics::{raycast, Vec3 as PhysicsVec3};
 use zc_registry::{builtin, BlockStateId, Registry};
 use zc_render::{
     load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, HudVertex,
@@ -108,6 +108,11 @@ struct ViewerApp {
     entity_events: Vec<EntityEvent>,
     /// Player health (zombie attacks); respawns at 20 on death.
     player_health: f32,
+    /// Ticks until the next melee swing can land (hold-to-attack).
+    attack_cooldown_ticks: u32,
+    /// Post-hit invulnerability ticks (Minecraft-style hurt cooldown,
+    /// so a zombie pack cannot delete 20 HP in one tick).
+    hurt_cooldown_ticks: u32,
     /// Day-time ticks for `/time` (0..24000; 1000 = morning).
     day_ticks: u64,
     /// Active replay recorder (F6), if recording.
@@ -191,6 +196,8 @@ impl ViewerApp {
             entities: EntityStore::new(0x5a43_2026),
             entity_events: Vec::new(),
             player_health: 20.0,
+            attack_cooldown_ticks: 0,
+            hurt_cooldown_ticks: 0,
             day_ticks: 1000,
             recorder: None,
             record_tick: 0,
@@ -373,13 +380,30 @@ impl ViewerApp {
                 f64::from(spawn.y),
                 f64::from(spawn.z) + 0.5,
             );
-            let report =
-                self.entities
-                    .spawn_natural_around(center, 28.0, 14, world_ref, &self.registry);
+            // Morning spawn: passives only. Zombies are night spawns
+            // (see tick loop) and hostile natural spawning enforces an
+            // 18-block exclusion zone around the player, so nothing
+            // hostile materialises in the player's face at spawn.
+            let pigs = self.entities.spawn_natural_kind_around(
+                EntityKind::Pig,
+                center,
+                28.0,
+                8,
+                world_ref,
+                &self.registry,
+            );
+            let villagers = self.entities.spawn_natural_kind_around(
+                EntityKind::Villager,
+                center,
+                28.0,
+                4,
+                world_ref,
+                &self.registry,
+            );
             println!(
-                "[entities] spawned {} mobs around spawn ({} attempts)",
-                report.spawned.len(),
-                report.attempts
+                "[entities] spawned {} pigs + {} villagers around spawn; zombies come at night",
+                pigs.spawned.len(),
+                villagers.spawned.len()
             );
         }
         self.world = Some(world);
@@ -497,6 +521,16 @@ impl ViewerApp {
             } else {
                 0.0
             };
+            self.attack_cooldown_ticks = self.attack_cooldown_ticks.saturating_sub(1);
+            self.hurt_cooldown_ticks = self.hurt_cooldown_ticks.saturating_sub(1);
+            // Hold-to-attack: a landed swing suppresses block breaking
+            // for that tick (Minecraft: you hit the mob, not the wall
+            // behind it).
+            let mut suppress_break = false;
+            if self.break_held && self.attack_cooldown_ticks == 0 && self.attack_entity() {
+                self.attack_cooldown_ticks = 10;
+                suppress_break = true;
+            }
             let input = InputFrame {
                 forward: self.play_keys.forward,
                 back: self.play_keys.back,
@@ -507,7 +541,7 @@ impl ViewerApp {
                 sneak: self.play_keys.sneak,
                 yaw: self.look_yaw,
                 pitch: self.look_pitch,
-                break_held: self.break_held,
+                break_held: self.break_held && !suppress_break,
                 place_held: self.place_held,
                 hotbar_select: if tick_index == 0 {
                     self.pending_hotbar.take()
@@ -539,6 +573,10 @@ impl ViewerApp {
                 for event in &self.entity_events {
                     match event {
                         EntityEvent::AttackPlayer { damage, .. } => {
+                            if self.hurt_cooldown_ticks > 0 {
+                                continue;
+                            }
+                            self.hurt_cooldown_ticks = 10;
                             self.player_health -= damage;
                             println!(
                                 "[entities] Zombie hit you for {damage} (health {:.0}/20)",
@@ -781,11 +819,14 @@ impl ViewerApp {
         }
     }
 
-    /// Left-click melee: damage the nearest mob roughly under the
-    /// crosshair within 4.5 blocks (5 HP, knockback from the eye).
-    fn attack_entity(&mut self) {
+    /// Melee swing: damage the nearest mob roughly under the crosshair
+    /// within 4.5 blocks (5 HP, knockback from the eye). Returns true
+    /// when a swing landed. Cone is generous (dot > 0.80, ~37 degrees)
+    /// because placeholder box mobs have no real hitbox yet; a block
+    /// between eye and mob blocks the swing (line of sight).
+    fn attack_entity(&mut self) -> bool {
         let Some(sim) = self.sim.as_ref() else {
-            return;
+            return false;
         };
         let eye = sim.player().eye_position();
         let dir = sim.player().look_direction();
@@ -798,9 +839,18 @@ impl ViewerApp {
                 continue;
             }
             let dot = (to.x * dir.x + to.y * dir.y + to.z * dir.z) / dist;
-            if dot > 0.92 && best.is_none_or(|(_, d)| dist < d) {
-                best = Some((snap.id, dist));
+            if dot <= 0.80 || !best.is_none_or(|(_, d)| dist < d) {
+                continue;
             }
+            if let Some(world) = self.world.as_ref() {
+                let to_dir = PhysicsVec3::new(to.x / dist, to.y / dist, to.z / dist);
+                if let Some(hit) = raycast(world, &self.registry, eye, to_dir, dist) {
+                    if hit.distance < dist - 0.3 {
+                        continue;
+                    }
+                }
+            }
+            best = Some((snap.id, dist));
         }
         if let Some((id, _)) = best {
             let outcome = self
@@ -813,6 +863,9 @@ impl ViewerApp {
                     if outcome.died { " (killed)" } else { "" }
                 );
             }
+            true
+        } else {
+            false
         }
     }
 
@@ -1756,10 +1809,9 @@ impl ApplicationHandler for ViewerApp {
                 } else if self.play_mode {
                     match button {
                         MouseButton::Left => {
+                            // Attacking runs in the tick loop
+                            // (hold-to-attack with cooldown).
                             self.break_held = pressed;
-                            if pressed {
-                                self.attack_entity();
-                            }
                         }
                         MouseButton::Right => self.place_held = pressed,
                         _ => {}
@@ -2394,14 +2446,18 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    // Bundled pack presets: --resource-pack original|faithful32|faithful64|kenney
-    // resolves into crates/zc-render/assets/packs; anything else is a path.
-    let pack_dir_owned: Option<PathBuf> = args.resource_pack.as_ref().map(|p| {
+    // Faithful is the only bundled texture pack (owner decision
+    // 2026-12-25): default Faithful 32x, --resource-pack faithful64 for
+    // 64x; any other value is treated as an external pack path.
+    let pack_dir_owned: Option<PathBuf> = Some(
+        args.resource_pack
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("faithful32")),
+    )
+    .map(|p| {
         let preset = match p.to_str() {
-            Some("original") => Some("zacraftntion-original"),
             Some("faithful32") => Some("faithful-32x"),
             Some("faithful64") => Some("faithful-64x"),
-            Some("kenney") => Some("kenney-voxel-cc0"),
             _ => None,
         };
         match preset {
@@ -2409,7 +2465,7 @@ fn main() -> ExitCode {
                 .join("assets")
                 .join("packs")
                 .join(dir),
-            None => p.clone(),
+            None => p,
         }
     });
     let (atlas, pack_summary) = if let Some(pack_dir) = pack_dir_owned.as_ref() {
