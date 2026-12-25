@@ -1231,3 +1231,37 @@ fn regression_scheduled_update_ord_eq_consistency_and_exact_interpolation_endpoi
     assert_eq!(f1.y.to_bits(), sim.player().feet.y.to_bits());
     assert_eq!(f1.z.to_bits(), sim.player().feet.z.to_bits());
 }
+
+#[test]
+fn lever_toggles_with_empty_or_invalid_hand() {
+    // Regression (external review 2026-12-25): try_place validated the
+    // hotbar before the lever-toggle check, so an empty/invalid hand
+    // could not toggle a lever.
+    let reg = Registry::builtin();
+    let mut world = flat_world(&reg);
+    world
+        .set_block(BlockPos::new(4, 2, 2), builtin::LEVER_OFF, &reg)
+        .unwrap();
+    let mut sim = Sim::new(Vec3::new(4.5, 1.0, 5.5), 21);
+    sim.step(&mut world, &reg, &InputFrame::default());
+
+    let aim_lever = InputFrame {
+        yaw: 0.0,
+        pitch: -0.1,
+        place_held: true,
+        ..InputFrame::default()
+    };
+
+    // Empty hand (air in selected slot) still toggles.
+    sim.player_mut().hotbar[0] = BlockStateId::AIR;
+    let r = sim.step(&mut world, &reg, &aim_lever);
+    assert_eq!(world.get_block(BlockPos::new(4, 2, 2)), builtin::LEVER_ON);
+    assert!(matches!(r.place_result, Some(ActionOutcome::Succeeded(_))));
+
+    // Release, then invalid (unregistered) hand toggles back.
+    sim.step(&mut world, &reg, &InputFrame::default());
+    sim.player_mut().hotbar[0] = BlockStateId::new(999);
+    let r = sim.step(&mut world, &reg, &aim_lever);
+    assert_eq!(world.get_block(BlockPos::new(4, 2, 2)), builtin::LEVER_OFF);
+    assert!(matches!(r.place_result, Some(ActionOutcome::Succeeded(_))));
+}

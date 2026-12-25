@@ -60,38 +60,17 @@ fn facing_from_look(dir: zc_physics::Vec3) -> u8 {
 }
 
 fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
-    let mut place_id = player.selected_block();
-    // Pistons are placed facing the player's look direction (R6b2).
-    if builtin::is_command_block(place_id) {
-        let kind = builtin::command_block_kind(place_id).unwrap_or(builtin::COMMAND_KIND_IMPULSE);
-        if let Some(oriented) =
-            builtin::command_block_state(kind, false, facing_from_look(player.look_direction()))
-        {
-            place_id = oriented;
-        }
-    }
-    if builtin::is_piston_base(place_id) {
-        let sticky = builtin::piston_is_sticky(place_id);
-        if let Some(oriented) =
-            builtin::piston_state(sticky, false, facing_from_look(player.look_direction()))
-        {
-            place_id = oriented;
-        }
-    }
-    if place_id.is_air() || !registry.contains_id(place_id) {
-        return ActionOutcome::Refused(ActionRefusal::InvalidHotbarState);
-    }
     if !player.feet.is_finite() {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
     }
-
     let eye = player.eye_position();
     let dir = player.look_direction();
     let Some(hit) = raycast(world, registry, eye, dir, INTERACT_REACH) else {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
     };
 
-    // Right-clicking a lever toggles it instead of placing (R6b).
+    // Right-clicking a lever toggles it instead of placing (R6b). This runs
+    // before hotbar validation so an empty/invalid hand can still toggle.
     let toggled = match hit.block_state {
         builtin::LEVER_OFF => Some(builtin::LEVER_ON),
         builtin::LEVER_ON => Some(builtin::LEVER_OFF),
@@ -106,6 +85,31 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
             }),
             Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
         };
+    }
+
+    let mut place_id = player.selected_block();
+    // Command blocks are placed facing the player's look direction,
+    // powered bit cleared, kind preserved.
+    if builtin::is_command_block(place_id) {
+        let kind = builtin::command_block_kind(place_id).unwrap_or(builtin::COMMAND_KIND_IMPULSE);
+        if let Some(oriented) =
+            builtin::command_block_state(kind, false, facing_from_look(player.look_direction()))
+        {
+            place_id = oriented;
+        }
+    }
+    // Pistons are placed facing the player's look direction (R6b2),
+    // retracted, stickiness preserved.
+    if builtin::is_piston_base(place_id) {
+        let sticky = builtin::piston_is_sticky(place_id);
+        if let Some(oriented) =
+            builtin::piston_state(sticky, false, facing_from_look(player.look_direction()))
+        {
+            place_id = oriented;
+        }
+    }
+    if place_id.is_air() || !registry.contains_id(place_id) {
+        return ActionOutcome::Refused(ActionRefusal::InvalidHotbarState);
     }
 
     let Some(place_pos) = hit.block_pos.checked_offset(hit.face) else {

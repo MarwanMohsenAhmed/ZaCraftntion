@@ -66,7 +66,7 @@ pub const FLY_SPEED_MULTIPLIER: f64 = 2.5;
 pub const INTERACT_REACH: f64 = 5.0;
 pub const ACTION_COOLDOWN_TICKS: u8 = 5;
 pub const HOTBAR_SIZE: usize = 9;
-pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE]; // grass, dirt, stone, WATER source, LEVER_OFF, REDSTONE_WIRE_0, REDSTONE_LAMP, sand, TNT (R6b redstone test palette; right-click toggles a lever instead of placing)
+pub const DEFAULT_HOTBAR: [BlockStateId; HOTBAR_SIZE]; // grass, dirt, stone, WATER source, LEVER_OFF, REDSTONE_WIRE_0, COMMAND_BLOCK_FIRST, PISTON_BASE_FIRST, TNT (R6b redstone test palette; right-click toggles a lever instead of placing)
 pub const MAX_PITCH: f64 = 1.569_050_997_542_902_3;
 pub const MAX_SCHEDULED_UPDATES: usize = 65_536;
 pub const DEFAULT_RANDOM_TICKS_PER_SECTION: u32 = 3;
@@ -371,7 +371,7 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 ## 8. Known Limits and Extension Points
 
 - **Cross-platform `sin`/`cos`:** `look_direction` and `horizontal_basis` call `f64::sin`/`cos` from `std` libm; cross-OS bit-exact replay in `zc-replay` may later replace or quantize trigonometry if 1-ULP libm differences appear.
-- **No block orientation / placement variants:** Creative placement writes the exact `BlockStateId` held in the hotbar (slabs, torches, etc. have no face-dependent orientation logic yet).
+- **Placement orientation is partial:** pistons and command blocks are reoriented to the player's dominant look axis on placement (piston stickiness/kind preserved, extended/powered cleared); all other blocks write the exact hotbar `BlockStateId` (slabs, torches, etc. have no face-dependent orientation yet). Right-clicking a lever toggles it instead of placing, including with an empty/invalid hotbar slot; there is no sneak-bypass to place against a lever yet.
 - **No survival mining, health, or lava damage:** Creative instant break only; lava applies slower fluid movement only.
 - **Behavior stage hook (`zc-behavior`):** Call `sim.take_due_updates(&mut due_buf)` and `sim.sample_random_ticks(&sorted_chunks, DEFAULT_RANDOM_TICKS_PER_SECTION, &mut rand_buf)` after `sim.step(...)` each tick to dispatch fluid flow, redstone, and falling blocks.
 - **Replay / CLI hook (`zc-replay`, `zc-cli`):** Record and feed `InputFrame` streams directly into `Sim::step`.
