@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 105. Done: 0.
+Total: 1168 blocks. Studied: 109. Done: 0.
 
 - grass_block -
 - dirt -
@@ -121,10 +121,10 @@ Total: 1168 blocks. Studied: 105. Done: 0.
 - lapis_ore -
 - deepslate_lapis_ore -
 - lapis_block -
-- dispenser
-- sandstone
-- chiseled_sandstone
-- cut_sandstone
+- dispenser -
+- sandstone -
+- chiseled_sandstone -
+- cut_sandstone -
 - note_block
 - white_bed
 - orange_bed
