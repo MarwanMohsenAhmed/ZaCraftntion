@@ -74,6 +74,7 @@ unrelated stage.
 | Open-source resource pack + loader | Owner order 2026-12-24, R4b before physics; no Mojang assets | `zc-render` loader + bundled licence-safe pack; user packs loaded locally |
 | Commands (`/tp`, `/setblock`, `/fill`, `/time`, selectors) | Owner asked 2026-12-24; not in base crate map | Future `zc-commands` engine: parser, dispatcher, permissions, target selectors; chat, CLI, scripts, and command blocks are clients |
 | Command block | Owner asked 2026-12-24 | Block + block entity in `zc-behavior`/`zc-game` after redstone and block entities; impulse/chain/repeat and conditional modes staged |
+| Chunk streaming (load/unload around player) | Deferred; viewer loads a fixed region. External review 2026-12-25 flagged the seam traps | `zc-world` + `zc-game`: insert/remove must dirty border sections of all 8 loaded neighbors or meshing keeps stale snapshot borders; lighting reads must gate on `contains_chunk` because unloaded sky light reads 15 by design (sunlit snapshot padding), or add `try_get_sky_light -> Option<u8>` then |
 
 ## Roast cadence (owner-approved, 2026-12-24)
 
