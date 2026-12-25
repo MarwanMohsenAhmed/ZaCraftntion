@@ -757,3 +757,37 @@ fn expand_text_into_reuses_buffer_and_type_sizes_pinned() {
     assert_eq!(buf.len(), first_len);
     assert_eq!(buf.capacity(), cap_before);
 }
+
+#[test]
+fn pause_focus_restores_subscreen_item_on_return() {
+    // External review 2026-12-25: returning from Settings/Help reset
+    // pause focus to Resume instead of the item that opened it.
+    let reg = Registry::builtin();
+    let ctx = UiCtx::new(1280, 720, &reg, &tile_mapper);
+    let mut ui = UiState::new();
+
+    // Gameplay -> Pause starts on Resume.
+    ui.handle(UiEvent::Key(UiKey::Escape), &ctx);
+    assert_eq!(ui.screen, Screen::Pause);
+    assert_eq!(ui.pause_selected(), 0);
+
+    // Down x6 -> Settings, open it, Escape back: focus stays on Settings.
+    for _ in 0..6 {
+        ui.handle(UiEvent::Key(UiKey::Down), &ctx);
+    }
+    assert_eq!(ui.pause_selected(), 6);
+    ui.handle(UiEvent::Key(UiKey::Enter), &ctx);
+    assert_eq!(ui.screen, Screen::Settings);
+    ui.handle(UiEvent::Key(UiKey::Escape), &ctx);
+    assert_eq!(ui.screen, Screen::Pause);
+    assert_eq!(ui.pause_selected(), 6);
+
+    // Down -> Help, open, Escape back: focus stays on Help.
+    ui.handle(UiEvent::Key(UiKey::Down), &ctx);
+    assert_eq!(ui.pause_selected(), 7);
+    ui.handle(UiEvent::Key(UiKey::Enter), &ctx);
+    assert_eq!(ui.screen, Screen::Help);
+    ui.handle(UiEvent::Key(UiKey::Escape), &ctx);
+    assert_eq!(ui.screen, Screen::Pause);
+    assert_eq!(ui.pause_selected(), 7);
+}

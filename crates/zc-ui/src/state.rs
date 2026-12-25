@@ -94,11 +94,20 @@ impl UiState {
     /// Transitions directly to `screen` and resets transient focus state for
     /// that screen.
     pub fn open_screen(&mut self, screen: Screen) {
+        let previous = self.screen;
         self.screen = screen;
         match screen {
             Screen::None => {}
             Screen::Pause => {
-                self.pause_selected = 0;
+                // Returning from a pause sub-screen restores focus to the
+                // item that opened it; entering pause from gameplay (or
+                // death) starts on Resume.
+                self.pause_selected = match previous {
+                    Screen::Inventory => 5,
+                    Screen::Settings => 6,
+                    Screen::Help => 7,
+                    _ => 0,
+                };
             }
             Screen::Inventory => {
                 self.inventory_selected = 0;
