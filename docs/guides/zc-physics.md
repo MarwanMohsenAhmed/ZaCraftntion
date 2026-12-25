@@ -35,17 +35,24 @@
 - **Face snapping & resting contact:** When an axis sweep strikes a collider plane, the leading face of the moving AABB is snapped directly to that plane (preventing 1-ULP drift), and perpendicular-axis checks inset by `CONTACT_EPS = 1e-7`. Standing on a floor keeps `min.y` bit-exact over unlimited resting ticks with `on_ground == true` and zero penetration. After horizontal movement, `on_ground` is re-probed against the final resolved AABB so walking off a ledge never reports a phantom grounded state.
 - **No tunnelling:** Each axis sweep checks all integer cells across the full signed displacement span (iterated in direction of motion with early exit on first blocking plane), making tunnelling through 1-block floors/walls or 0.5-block slabs impossible at any finite velocity.
 - **Step assist (`STEP_HEIGHT = 0.6`):** Triggered only when grounded before horizontal motion and blocked on `X` or `Z`. Performs three exact sweeps (`+STEP_HEIGHT` up, horizontal `(dx, dz)`, `-actual_lift` down) and accepts the result only if squared horizontal progress increases (`+1e-9`), `min.y` rises (`> CONTACT_EPS`), and the stepped position is grounded/supported.
-- **Collision shape mapping:**
-  - `has_collision == false` or `BlockShape::Empty`: `None`.
+- **Collision & targeting shape mapping:**
+  - `has_collision == false` or `BlockShape::Empty`: collision `None`.
   - `BlockShape::FullCube`: `[0, 1]^3`.
   - `BlockShape::SlabBottom`: `[0, 1] × [0, 0.5] × [0, 1]`.
   - `BlockShape::SlabTop`: `[0, 1] × [0.5, 1] × [0, 1]`.
-  - `BlockShape::NonFull`: `None` in R5a (no per-block bounds in `zc-registry` yet).
+  - `BlockShape::NonFull`: per-block local extents matching `zc-meshing`'s `non_full_extents` (keyed by `BlockStateId`, no dependency on `zc-meshing`):
+    - `torch`, `redstone_torch` (lit + off): `[7/16, 0, 7/16]..[9/16, 10/16, 9/16]`.
+    - `lantern`: `[5/16, 8/16, 5/16]..[11/16, 1, 11/16]`.
+    - `lever` (off + on): `[6/16, 0, 6/16]..[10/16, 8/16, 10/16]`.
+    - `redstone_wire` (all powers): `[0, 0, 0]..[1, 1/16, 1]`.
+    - Unknown/custom `NonFull`: centred fallback `[4/16, 4/16, 4/16]..[12/16, 12/16, 12/16]`.
+    - Collision applies only when `def.has_collision` is `true` (today: `lantern`; torch/wire/lever stay walk-through `None`).
+- **Fluid medium height:** Surface height is `14/16 * level/8` where `level = builtin::fluid_level(id).unwrap_or(8)` (source = `14/16 = 0.875`). `query_point_medium` returns fluid only when fractional Y inside the cell is `< surface_height`; `query_aabb_medium` tests overlap against `[cell_min, cell_min + (1, surface_height, 1)]` with the `CONTACT_EPS` inset.
 - **Unloaded chunks & vertical bounds (collision):**
   1. Unloaded chunk (`!world.contains_chunk(pos.chunk_pos())`): solid unit cube at all Y (including `y > MAX_Y`).
   2. Below `MIN_Y` (`pos.y < -64`): solid unit cube (world floor at `y = -64.0`).
   3. Above `MAX_Y` (`pos.y > 191`, loaded chunk): open air (`None`).
-- **Raycast targetability & boundaries:** Targetable iff `shape != BlockShape::Empty && render_layer != RenderLayer::Fluid`. `FullCube`/`NonFull` test `[0, 1]^3`; `SlabBottom`/`SlabTop` test their exact half-height boxes. Entering an unloaded chunk or `y < MIN_Y` terminates the ray and returns `None`. DDA tie-breaking is fixed `X` < `Y` < `Z`.
+- **Raycast targetability & boundaries:** Targetable iff `shape != BlockShape::Empty && render_layer != RenderLayer::Fluid`. `FullCube` tests `[0, 1]^3`; `SlabBottom`/`SlabTop` test their exact half-height boxes; `NonFull` tests its real per-block extents box (above). Entering an unloaded chunk or `y < MIN_Y` terminates the ray and returns `None`. DDA tie-breaking is fixed `X` < `Y` < `Z`.
 - **Determinism:** No `HashMap` iteration, fixed integer loop order, order-independent sweep extrema. Same inputs produce bit-for-bit identical outputs.
 
 ## 4. Public API Reference
@@ -153,10 +160,10 @@ pub fn integrate_vertical_step(vy: f64, gravity: f64, terminal_velocity: f64, dt
 ### Module `shapes`
 
 ```rust
-pub fn collision_shape(def: &BlockDef) -> Option<Aabb>;
+pub fn collision_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb>;
 pub fn block_collision_aabb(world: &World, registry: &Registry, pos: BlockPos) -> Option<Aabb>;
 pub const fn is_targetable(def: &BlockDef) -> bool;
-pub fn targeting_shape(def: &BlockDef) -> Option<Aabb>;
+pub fn targeting_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb>;
 ```
 
 ### Module `collision`
@@ -278,7 +285,7 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (24 integration tests + 1 crate doc-test, all passing):
+Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (27 integration tests + 1 crate doc-test, all passing):
 - `fall_and_land_exact_and_100_resting_ticks` — exact landing at `y = 1.0` and 100 resting ticks bit-exact without sinking or penetration.
 - `jump_arc_apex_in_range_20_tps_and_euler` — 20 TPS midpoint apex (`1.26` blocks, 6 ticks), 20 TPS move-then-gravity Euler apex (`1.47` blocks), and 60 TPS `dt`-invariance.
 - `wall_stop_and_tangential_slide` — flush wall stop preserving tangential motion.
@@ -288,7 +295,7 @@ Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (24 integra
 - `high_velocity_no_tunnelling_floor_and_wall` — no tunnelling at `-2.7`, `-15.0` (1-block floor), `+20.0` (1-block wall), and `-10.0` (0.5 slab).
 - `negative_coordinates_movement_and_collision` — landing, slab step-up, and wall stop in chunk `(-1, -1)` and negative Y.
 - `unloaded_chunk_barrier_and_vertical_world_bounds` — unloaded horizontal barrier (in-bounds and above `MAX_Y`), solid floor at `MIN_Y`, open air above `MAX_Y`.
-- `collision_shapes_and_non_full_deferral` — all `BlockShape` variants including `NonFull` (`LANTERN`) deferral.
+- `collision_shapes_and_non_full_extents` — all `BlockShape` variants including `NonFull` real extents (`LANTERN` collision/targeting, torch/wire/lever walk-through, custom fallback).
 - `fluid_no_collision_and_medium_detection` — water/lava non-collision, point/AABB queries, flush-surface non-submersion, water+lava overlap precedence, `fluid_constants`.
 - `placement_overlap_and_spawn_safety` — `is_aabb_free` and `would_block_overlap_aabb` for solid, floor-adjacent, non-colliding, and unloaded-edge cases.
 - `raycast_all_six_faces` — all 6 `Direction` faces with exact distance and hit point.
@@ -303,6 +310,9 @@ Integration test suite in `crates/zc-physics/tests/physics_tests.rs` (24 integra
 - `regression_extreme_y_above_max_y_does_not_hang` — extreme `+Y`/`-Y` sweeps and vertical raycasts above `MAX_Y` complete immediately without unbounded sky loops.
 - `regression_inverted_aabb_rejected_safely` — inverted `Aabb` (`min > max`) is rejected cleanly by `move_and_collide`, `is_aabb_free`, `would_block_overlap_aabb`, and `query_aabb_medium`.
 - `regression_raycast_exact_max_distance_diagonal` — diagonal raycast hitting at exact `max_distance` succeeds without 1-ULP DDA drift miss.
+- `non_full_targeting_uses_real_extents_for_wire_torch_and_lever` — rays above wire hit stone behind while low rays hit wire; rays beside torch/lever miss while centre rays hit.
+- `lantern_blocks_collision_while_props_remain_walk_through` — player moving into a head-height lantern stops flush against its box; torch, wire, and lever remain walk-through.
+- `fluid_medium_respects_level_surface_height` — level-1 flow and source water point/AABB medium queries honor `14/16 * level/8`.
 
 ### Benchmark (`crates/zc-physics/examples/bench_physics.rs`)
 
@@ -320,8 +330,8 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 
 ## 8. Known Limits and Extension Points
 
-- **`BlockShape::NonFull` collision deferred:** `zc:lantern` (`has_collision = true, shape = NonFull`) has no collision box in R5a. **Future `zc-registry` extension:** add a collision bounds descriptor (e.g. `collision_bounds: Option<[f32; 6]>` or multi-box `CollisionShape`) to `BlockDef` so `collision_shape` and `targeting_shape` read exact sub-block extents for lanterns, stairs, fences, and doors.
-- **Fluid classification:** Uses `builtin::fluid_kind(id)` (source + flowing levels, R6a); custom-registry fluids fall back to the `def.key == "zc:lava"` convention, everything else `RenderLayer::Fluid` is water.
+- **`BlockShape::NonFull` shapes:** `collision_shape(id, def)` and `targeting_shape(id, def)` keep a small local shape table in `crates/zc-physics/src/shapes.rs` matching `zc-meshing`'s `non_full_extents` verbatim (no `zc-meshing` dependency, no `zc-registry` change yet). `def.has_collision` gates collision (so `zc:lantern` collides at `[5/16, 8/16, 5/16]..[11/16, 1, 11/16]` while torch/wire/lever stay walk-through). If `zc-registry` later adds per-block collision/outline descriptors, this table can move there cleanly.
+- **Fluid classification & height:** Uses `builtin::fluid_kind(id)` and `builtin::fluid_level(id)` (source = level 8, surface height `14/16 * level/8`); custom-registry fluids fall back to `def.key == "zc:lava"` and default height `14/16`, everything else `RenderLayer::Fluid` is water.
 - **Unloaded-chunk barrier seam:** Unloaded chunks currently act as solid walls for collision and opaque stops for raycasts. When chunk streaming arrives, `zc-sim` should pause entity simulation near streaming borders or supply a chunk-readiness predicate.
 - **No entity-vs-entity collision:** Deferred to `zc-entities`.
 - **Chunk-lookup batching:** `block_collision_aabb` currently calls `world.contains_chunk` followed by `world.get_block`; if `zc-world` adds `try_get_block(BlockPos) -> Option<BlockStateId>`, physics can halve chunk-map lookups.

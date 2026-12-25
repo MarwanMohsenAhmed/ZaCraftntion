@@ -225,7 +225,7 @@ pub fn raycast(
             }
         } else {
             let id = world.get_block(cell);
-            if let Some(local) = registry.get(id).and_then(targeting_shape) {
+            if let Some(local) = registry.get(id).and_then(|def| targeting_shape(id, def)) {
                 let world_box = Aabb::from_block_local(cell, local);
                 if let Some((t, face)) = ray_aabb_intersect(origin, dir, world_box, max_distance) {
                     return Some(RaycastHit {

@@ -1,7 +1,7 @@
 //! Hands-on probe for `zc-physics`: swept AABB collision (fall landing,
-//! no tunnelling at extreme speed, slab step-assist), DDA raycast
-//! (wall hit, plus the known full-cube targeting quirk on redstone
-//! wire), and fluid medium queries (including the shallow-flow quirk).
+//! no tunnelling at extreme speed, slab step-assist, lantern head-height
+//! collision), DDA raycast (wall hit, plus exact non-full extents on
+//! redstone wire), and level-aware fluid medium queries.
 //!
 //! Run: `cargo run -p zc-physics --example physics_probe`
 
@@ -29,7 +29,9 @@ fn main() {
         }
     }
     let _ = world.set_block(BlockPos::new(5, 64, 8), builtin::OAK_SLAB_BOTTOM, &registry);
+    let _ = world.set_block(BlockPos::new(5, 65, 3), builtin::LANTERN, &registry);
     let _ = world.set_block(BlockPos::new(8, 64, 6), builtin::REDSTONE_WIRE_0, &registry);
+    let _ = world.set_block(BlockPos::new(8, 64, 9), builtin::STONE, &registry);
     let _ = world.set_block(BlockPos::new(12, 64, 12), builtin::WATER, &registry);
     let _ = world.set_block(BlockPos::new(12, 64, 13), builtin::WATER_LEVEL_1, &registry);
     let _ = world.set_block(BlockPos::new(13, 64, 12), builtin::LAVA, &registry);
@@ -77,6 +79,17 @@ fn main() {
         "walk into bottom slab: feet ({:.2}, {:.2}) stepped_up={} (slab top 64.5)",
         step.feet_center.x, step.feet_center.y, step.stepped_up
     );
+    let lantern = move_and_collide(
+        &world,
+        &registry,
+        Aabb::from_player_feet(Vec3::new(4.5, 64.0, 3.5)),
+        Vec3::new(1.5, 0.0, 0.0),
+    );
+    println!(
+        "walk into head-height lantern: feet x={:.4} contact +x={} \
+         (lantern min x=5+5/16=5.3125, minus 0.3 = 5.0125)",
+        lantern.feet_center.x, lantern.contacts.pos_x
+    );
     println!();
 
     println!("-- raycast (what your crosshair hits) --");
@@ -100,9 +113,21 @@ fn main() {
         10.0,
     ) {
         println!(
-            "ray 0.9 above floor toward redstone wire: hit {:?} face {:?} \
-             distance {:.2}  <- known quirk: wire targets as a full cube \
-             though it renders 1/16 tall",
+            "ray 0.9 above floor over redstone wire: hit {:?} face {:?} \
+             distance {:.2} (misses wire at z=6, hits stone behind at z=9)",
+            hit.block_pos, hit.face, hit.distance
+        );
+    }
+    if let Some(hit) = raycast(
+        &world,
+        &registry,
+        Vec3::new(8.5, 64.03, 2.5),
+        Vec3::new(0.0, 0.0, 1.0),
+        10.0,
+    ) {
+        println!(
+            "ray 0.03 above floor at redstone wire: hit {:?} face {:?} \
+             distance {:.2} (hits wire's real 1/16 box)",
             hit.block_pos, hit.face, hit.distance
         );
     }
@@ -110,12 +135,17 @@ fn main() {
 
     println!("-- fluid medium --");
     for (label, point) in [
-        ("in water source", Vec3::new(12.5, 64.5, 12.5)),
-        ("in lava", Vec3::new(13.5, 64.5, 12.5)),
+        ("in water source (y+0.5)", Vec3::new(12.5, 64.5, 12.5)),
+        ("above water source (y+0.9)", Vec3::new(12.5, 64.9, 12.5)),
+        ("in lava (y+0.5)", Vec3::new(13.5, 64.5, 12.5)),
         ("open air", Vec3::new(2.5, 65.5, 2.5)),
         (
             "0.9 above shallow level-1 flow",
             Vec3::new(12.5, 64.9, 13.5),
+        ),
+        (
+            "0.05 above shallow level-1 floor",
+            Vec3::new(12.5, 64.05, 13.5),
         ),
     ] {
         println!(
@@ -123,6 +153,5 @@ fn main() {
             query_point_medium(&world, &registry, point)
         );
     }
-    println!("(last one is the known quirk: flowing fluid counts as a full cube");
-    println!(" for medium queries, though level 1 renders ~0.11 blocks tall)");
+    println!("(surface height = 14/16 * level/8: source 0.875, level-1 ~0.11)");
 }

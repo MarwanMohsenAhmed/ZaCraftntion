@@ -1,29 +1,55 @@
 //! Collision and raycast shape mapping from `zc-registry` block definitions.
 
-use zc_registry::{BlockDef, BlockShape, Registry, RenderLayer};
+use zc_registry::{builtin, BlockDef, BlockShape, BlockStateId, Registry, RenderLayer};
 use zc_world::{BlockPos, World, MAX_Y, MIN_Y};
 
 use crate::math::{Aabb, Vec3};
 
-/// Maps a `BlockDef` to its optional local `[0, 1]^3` collision bounding box.
+/// Local `[0, 1]^3` extents for [`BlockShape::NonFull`] blocks, matching
+/// `zc-meshing`'s `non_full_extents` boxes without depending on `zc-meshing`.
+#[inline]
+fn non_full_shape(id: BlockStateId) -> Aabb {
+    match id {
+        builtin::TORCH | builtin::REDSTONE_TORCH | builtin::REDSTONE_TORCH_OFF => Aabb::new(
+            Vec3::new(7.0 / 16.0, 0.0, 7.0 / 16.0),
+            Vec3::new(9.0 / 16.0, 10.0 / 16.0, 9.0 / 16.0),
+        ),
+        builtin::LANTERN => Aabb::new(
+            Vec3::new(5.0 / 16.0, 8.0 / 16.0, 5.0 / 16.0),
+            Vec3::new(11.0 / 16.0, 1.0, 11.0 / 16.0),
+        ),
+        builtin::LEVER_OFF | builtin::LEVER_ON => Aabb::new(
+            Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
+            Vec3::new(10.0 / 16.0, 8.0 / 16.0, 10.0 / 16.0),
+        ),
+        id if builtin::is_redstone_wire(id) => {
+            Aabb::new(Vec3::ZERO, Vec3::new(1.0, 1.0 / 16.0, 1.0))
+        }
+        _ => Aabb::new(Vec3::splat(4.0 / 16.0), Vec3::splat(12.0 / 16.0)),
+    }
+}
+
+/// Maps a block state and its `BlockDef` to its optional local `[0, 1]^3`
+/// collision bounding box.
 ///
 /// - `has_collision == false` or `BlockShape::Empty`: `None`.
 /// - `BlockShape::FullCube`: unit cube `[0, 1]^3`.
 /// - `BlockShape::SlabBottom`: `[0, 1] × [0, 0.5] × [0, 1]`.
 /// - `BlockShape::SlabTop`: `[0, 1] × [0.5, 1] × [0, 1]`.
-/// - `BlockShape::NonFull`: `None` in R5a (no per-block bounds descriptor in
-///   `zc-registry` yet; see `docs/guides/zc-physics.md` Section 8).
+/// - `BlockShape::NonFull`: per-block extents matching `zc-meshing` (only when
+///   `def.has_collision` is `true`, e.g. `zc:lantern`; torch/wire/lever stay `None`).
 #[inline]
 #[must_use]
-pub fn collision_shape(def: &BlockDef) -> Option<Aabb> {
+pub fn collision_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb> {
     if !def.has_collision {
         return None;
     }
     match def.shape {
-        BlockShape::Empty | BlockShape::NonFull => None,
+        BlockShape::Empty => None,
         BlockShape::FullCube => Some(Aabb::new(Vec3::ZERO, Vec3::ONE)),
         BlockShape::SlabBottom => Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0))),
         BlockShape::SlabTop => Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE)),
+        BlockShape::NonFull => Some(non_full_shape(id)),
     }
 }
 
@@ -34,7 +60,7 @@ pub fn collision_shape(def: &BlockDef) -> Option<Aabb> {
 ///    solid unit cube (blocks movement at any `y`).
 /// 2. Below `MIN_Y` (`pos.y < -64`): solid unit cube (world floor).
 /// 3. Above `MAX_Y` (`pos.y > 191`, in a loaded chunk): `None` (open air).
-/// 4. Loaded in-bounds cell: `collision_shape(def)` translated to `pos`.
+/// 4. Loaded in-bounds cell: `collision_shape(id, def)` translated to `pos`.
 #[inline]
 #[must_use]
 pub fn block_collision_aabb(world: &World, registry: &Registry, pos: BlockPos) -> Option<Aabb> {
@@ -46,14 +72,14 @@ pub fn block_collision_aabb(world: &World, registry: &Registry, pos: BlockPos) -
     }
     let id = world.get_block(pos);
     let def = registry.get(id)?;
-    let local = collision_shape(def)?;
+    let local = collision_shape(id, def)?;
     Some(Aabb::from_block_local(pos, local))
 }
 
 /// Returns `true` iff a block definition can be targeted by a voxel raycast.
 ///
 /// Targetable blocks are non-`Empty` and non-`Fluid` (solid cubes, slabs,
-/// torches, lanterns); air, water, and lava are not targetable.
+/// torches, lanterns, levers, redstone wire); air, water, and lava are not targetable.
 #[inline]
 #[must_use]
 pub const fn is_targetable(def: &BlockDef) -> bool {
@@ -62,16 +88,20 @@ pub const fn is_targetable(def: &BlockDef) -> bool {
 
 /// Returns the local `[0, 1]^3` targeting box for raycast hit testing, or
 /// `None` if the block is not targetable.
+///
+/// `BlockShape::NonFull` returns its real per-block extents matching `zc-meshing`
+/// (with a centred `[4/16; 3]..[12/16; 3]` fallback for custom `NonFull` blocks).
 #[inline]
 #[must_use]
-pub fn targeting_shape(def: &BlockDef) -> Option<Aabb> {
+pub fn targeting_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb> {
     if !is_targetable(def) {
         return None;
     }
     match def.shape {
         BlockShape::Empty => None,
-        BlockShape::FullCube | BlockShape::NonFull => Some(Aabb::new(Vec3::ZERO, Vec3::ONE)),
+        BlockShape::FullCube => Some(Aabb::new(Vec3::ZERO, Vec3::ONE)),
         BlockShape::SlabBottom => Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0))),
         BlockShape::SlabTop => Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE)),
+        BlockShape::NonFull => Some(non_full_shape(id)),
     }
 }

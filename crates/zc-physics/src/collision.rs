@@ -499,7 +499,7 @@ pub fn would_block_overlap_aabb(
     let Some(def) = registry.get(block_id) else {
         return false;
     };
-    let Some(local) = collision_shape(def) else {
+    let Some(local) = collision_shape(block_id, def) else {
         return false;
     };
     let world_box = Aabb::from_block_local(block_pos, local);

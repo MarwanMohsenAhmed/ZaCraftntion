@@ -13,10 +13,10 @@ use zc_physics::constants::{
 };
 use zc_physics::{
     collision_shape, fluid_constants, is_aabb_free, move_and_collide, query_aabb_medium,
-    query_point_medium, raycast, would_block_overlap_aabb, Aabb, AxisContacts, FluidConstants,
-    Medium, MediumOverlap, MoveResult, RaycastHit, Vec3,
+    query_point_medium, raycast, targeting_shape, would_block_overlap_aabb, Aabb, AxisContacts,
+    FluidConstants, Medium, MediumOverlap, MoveResult, RaycastHit, Vec3,
 };
-use zc_registry::{builtin, Registry};
+use zc_registry::{builtin, face_mask, BlockDef, BlockShape, Registry, RenderLayer, ToolTag};
 use zc_world::{BlockPos, ChunkColumn, ChunkPos, Direction, World, MAX_Y, MIN_Y};
 
 fn assert_near(actual: f64, expected: f64, tol: f64, label: &str) {
@@ -432,33 +432,90 @@ fn unloaded_chunk_barrier_and_vertical_world_bounds() {
 }
 
 #[test]
-fn collision_shapes_and_non_full_deferral() {
-    let reg = Registry::builtin();
-    assert!(collision_shape(reg.get(builtin::AIR).unwrap()).is_none());
-    assert!(collision_shape(reg.get(builtin::WATER).unwrap()).is_none());
-    assert!(collision_shape(reg.get(builtin::LAVA).unwrap()).is_none());
-    assert!(collision_shape(reg.get(builtin::TORCH).unwrap()).is_none());
-    // Lantern has has_collision=true, shape=NonFull -> deferred to None in R5a.
-    assert!(collision_shape(reg.get(builtin::LANTERN).unwrap()).is_none());
+fn collision_shapes_and_non_full_extents() {
+    let custom_def = |key, has_collision| BlockDef {
+        key,
+        opacity: 0,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::NonFull,
+        has_collision,
+        hardness: 0.0,
+        tool: ToolTag::None,
+    };
+    let mut builder = Registry::builder();
+    let custom_solid = builder
+        .register(custom_def("test:custom_solid_prop", true))
+        .unwrap();
+    let custom_pass = builder
+        .register(custom_def("test:custom_pass_prop", false))
+        .unwrap();
+    let custom_reg = builder.build();
+    let fallback = Aabb::new(Vec3::splat(4.0 / 16.0), Vec3::splat(12.0 / 16.0));
+    assert_eq!(
+        collision_shape(custom_solid, custom_reg.get(custom_solid).unwrap()),
+        Some(fallback)
+    );
+    assert_eq!(
+        targeting_shape(custom_solid, custom_reg.get(custom_solid).unwrap()),
+        Some(fallback)
+    );
+    assert!(collision_shape(custom_pass, custom_reg.get(custom_pass).unwrap()).is_none());
+    assert_eq!(
+        targeting_shape(custom_pass, custom_reg.get(custom_pass).unwrap()),
+        Some(fallback)
+    );
 
-    assert_eq!(
-        collision_shape(reg.get(builtin::STONE).unwrap()),
-        Some(Aabb::new(Vec3::ZERO, Vec3::ONE))
+    let reg = Registry::builtin();
+    for id in [
+        builtin::AIR,
+        builtin::WATER,
+        builtin::LAVA,
+        builtin::TORCH,
+        builtin::REDSTONE_TORCH,
+        builtin::REDSTONE_TORCH_OFF,
+        builtin::LEVER_OFF,
+        builtin::LEVER_ON,
+        builtin::REDSTONE_WIRE_0,
+        builtin::REDSTONE_WIRE_15,
+    ] {
+        assert!(
+            collision_shape(id, reg.get(id).unwrap()).is_none(),
+            "expected no collision for {id:?}"
+        );
+    }
+
+    // Lantern has has_collision=true and uses its real hanging extents box.
+    let lantern_box = Aabb::new(
+        Vec3::new(5.0 / 16.0, 8.0 / 16.0, 5.0 / 16.0),
+        Vec3::new(11.0 / 16.0, 1.0, 11.0 / 16.0),
     );
     assert_eq!(
-        collision_shape(reg.get(builtin::GLASS).unwrap()),
-        Some(Aabb::new(Vec3::ZERO, Vec3::ONE))
+        collision_shape(builtin::LANTERN, reg.get(builtin::LANTERN).unwrap()),
+        Some(lantern_box)
     );
     assert_eq!(
-        collision_shape(reg.get(builtin::OAK_LEAVES).unwrap()),
-        Some(Aabb::new(Vec3::ZERO, Vec3::ONE))
+        targeting_shape(builtin::LANTERN, reg.get(builtin::LANTERN).unwrap()),
+        Some(lantern_box)
     );
+
+    let full_cube = Some(Aabb::new(Vec3::ZERO, Vec3::ONE));
+    for id in [builtin::STONE, builtin::GLASS, builtin::OAK_LEAVES] {
+        assert_eq!(collision_shape(id, reg.get(id).unwrap()), full_cube);
+    }
     assert_eq!(
-        collision_shape(reg.get(builtin::OAK_SLAB_BOTTOM).unwrap()),
+        collision_shape(
+            builtin::OAK_SLAB_BOTTOM,
+            reg.get(builtin::OAK_SLAB_BOTTOM).unwrap()
+        ),
         Some(Aabb::new(Vec3::ZERO, Vec3::new(1.0, 0.5, 1.0)))
     );
     assert_eq!(
-        collision_shape(reg.get(builtin::OAK_SLAB_TOP).unwrap()),
+        collision_shape(
+            builtin::OAK_SLAB_TOP,
+            reg.get(builtin::OAK_SLAB_TOP).unwrap()
+        ),
         Some(Aabb::new(Vec3::new(0.0, 0.5, 0.0), Vec3::ONE))
     );
 }
@@ -586,7 +643,7 @@ fn placement_overlap_and_spawn_safety() {
         player
     ));
 
-    // Non-colliding blocks (torch, water, deferred lantern) never block placement.
+    // Non-colliding blocks (torch, water) never block placement.
     assert!(!would_block_overlap_aabb(
         BlockPos::new(4, 1, 4),
         builtin::TORCH,
@@ -599,11 +656,20 @@ fn placement_overlap_and_spawn_safety() {
         &reg,
         player
     ));
-    assert!(!would_block_overlap_aabb(
+    // Lantern uses its real hanging extents box and has_collision=true.
+    assert!(would_block_overlap_aabb(
         BlockPos::new(4, 1, 4),
         builtin::LANTERN,
         &reg,
         player
+    ));
+    // A player standing in the same cell but clear of [5/16, 11/16] can stay unblocked.
+    let beside_lantern = Aabb::new(Vec3::new(4.0, 1.0, 4.0), Vec3::new(4.25, 2.8, 4.25));
+    assert!(!would_block_overlap_aabb(
+        BlockPos::new(4, 1, 4),
+        builtin::LANTERN,
+        &reg,
+        beside_lantern
     ));
 
     // Player overlapping unloaded chunk is NOT free.
@@ -1101,4 +1167,179 @@ fn regression_raycast_exact_max_distance_diagonal() {
     .expect("diagonal ray at exact max_distance must hit");
     assert_eq!(hit.block_pos, BlockPos::new(5, 5, 4));
     assert_near(hit.distance, exact_dist, 1.0e-12, "exact diagonal distance");
+}
+
+#[test]
+fn non_full_targeting_uses_real_extents_for_wire_torch_and_lever() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    // Redstone wire at (4, 1, 4) with stone target behind at (6, 1, 4).
+    world
+        .set_block(BlockPos::new(4, 1, 4), builtin::REDSTONE_WIRE_0, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(6, 1, 4), builtin::STONE, &reg)
+        .unwrap();
+
+    // High ray (y + 0.9) passes over the 1/16-tall wire and hits stone behind.
+    let over_wire = raycast(
+        &world,
+        &reg,
+        Vec3::new(2.0, 1.9, 4.5),
+        Vec3::new(1.0, 0.0, 0.0),
+        10.0,
+    )
+    .expect("ray above wire must hit stone behind");
+    assert_eq!(over_wire.block_pos, BlockPos::new(6, 1, 4));
+    assert_eq!(over_wire.block_state, builtin::STONE);
+
+    // Low ray (y + 0.03) hits the wire itself.
+    let hit_wire = raycast(
+        &world,
+        &reg,
+        Vec3::new(2.0, 1.03, 4.5),
+        Vec3::new(1.0, 0.0, 0.0),
+        10.0,
+    )
+    .expect("ray at y+0.03 must hit redstone wire");
+    assert_eq!(hit_wire.block_pos, BlockPos::new(4, 1, 4));
+    assert_eq!(hit_wire.block_state, builtin::REDSTONE_WIRE_0);
+
+    // Torch at (4, 1, 8): extents x,z in [7/16, 9/16], y in [0, 10/16].
+    world
+        .set_block(BlockPos::new(4, 1, 8), builtin::TORCH, &reg)
+        .unwrap();
+    // Ray beside the torch (z = 8 + 3/16, outside 7/16..9/16) misses completely.
+    assert!(raycast(
+        &world,
+        &reg,
+        Vec3::new(2.0, 1.3, 8.0 + 3.0 / 16.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        10.0,
+    )
+    .is_none());
+    // Ray through the torch's centre hits.
+    let hit_torch = raycast(
+        &world,
+        &reg,
+        Vec3::new(2.0, 1.3, 8.5),
+        Vec3::new(1.0, 0.0, 0.0),
+        10.0,
+    )
+    .expect("ray through torch centre must hit");
+    assert_eq!(hit_torch.block_pos, BlockPos::new(4, 1, 8));
+    assert_eq!(hit_torch.block_state, builtin::TORCH);
+
+    // Lever at (4, 1, 11): extents x,z in [6/16, 10/16], y in [0, 8/16].
+    world
+        .set_block(BlockPos::new(4, 1, 11), builtin::LEVER_OFF, &reg)
+        .unwrap();
+    assert!(raycast(
+        &world,
+        &reg,
+        Vec3::new(2.0, 1.7, 11.5),
+        Vec3::new(1.0, 0.0, 0.0),
+        10.0,
+    )
+    .is_none());
+    let hit_lever = raycast(
+        &world,
+        &reg,
+        Vec3::new(2.0, 1.25, 11.5),
+        Vec3::new(1.0, 0.0, 0.0),
+        10.0,
+    )
+    .expect("ray through lever centre must hit");
+    assert_eq!(hit_lever.block_pos, BlockPos::new(4, 1, 11));
+    assert_eq!(hit_lever.block_state, builtin::LEVER_OFF);
+}
+
+#[test]
+fn lantern_blocks_collision_while_props_remain_walk_through() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    fill_floor(&mut world, &reg, 0..=12, 0, 0..=12);
+
+    // Player stands on y=1.0 (head spans up to y=2.8). Lantern at (5, 2, 4) spans
+    // x,z in [5+5/16, 5+11/16], y in [2.5, 3.0] — directly blocking head height.
+    world
+        .set_block(BlockPos::new(5, 2, 4), builtin::LANTERN, &reg)
+        .unwrap();
+    let player = Aabb::from_player_feet(Vec3::new(4.0, 1.0, 4.5));
+    let blocked = move_and_collide(&world, &reg, player, Vec3::new(2.0, 0.0, 0.0));
+    assert!(blocked.contacts.pos_x, "lantern at head height must block");
+    let expected_x = 5.0 + 5.0 / 16.0 - 0.3;
+    assert_near(
+        blocked.feet_center.x,
+        expected_x,
+        1.0e-12,
+        "player stops flush against lantern min.x",
+    );
+
+    // Torch, redstone wire, and lever remain walk-through.
+    world
+        .set_block(BlockPos::new(5, 1, 8), builtin::TORCH, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(6, 1, 8), builtin::REDSTONE_WIRE_15, &reg)
+        .unwrap();
+    world
+        .set_block(BlockPos::new(7, 1, 8), builtin::LEVER_ON, &reg)
+        .unwrap();
+    let walker = Aabb::from_player_feet(Vec3::new(4.0, 1.0, 8.5));
+    let through = move_and_collide(&world, &reg, walker, Vec3::new(4.5, 0.0, 0.0));
+    assert!(!through.contacts.pos_x, "props must not block movement");
+    assert_near(
+        through.feet_center.x,
+        8.5,
+        1.0e-12,
+        "walked straight through",
+    );
+}
+
+#[test]
+fn fluid_medium_respects_level_surface_height() {
+    let (reg, mut world) = world_with_chunks(&[(0, 0)]);
+    fill_floor(&mut world, &reg, 0..=10, 0, 0..=10);
+    // Water source (surface 14/16 = 0.875) at (3, 1, 3).
+    world
+        .set_block(BlockPos::new(3, 1, 3), builtin::WATER, &reg)
+        .unwrap();
+    // Level-1 flowing water (surface 14/16 * 1/8 = 0.109375) at (5, 1, 3).
+    world
+        .set_block(BlockPos::new(5, 1, 3), builtin::WATER_LEVEL_1, &reg)
+        .unwrap();
+
+    // Point queries on level-1 flow.
+    assert_eq!(
+        query_point_medium(&world, &reg, Vec3::new(5.5, 1.9, 3.5)),
+        Medium::Air
+    );
+    assert_eq!(
+        query_point_medium(&world, &reg, Vec3::new(5.5, 1.05, 3.5)),
+        Medium::Water
+    );
+
+    // Point queries on water source (surface 0.875).
+    assert_eq!(
+        query_point_medium(&world, &reg, Vec3::new(3.5, 1.9, 3.5)),
+        Medium::Air
+    );
+    assert_eq!(
+        query_point_medium(&world, &reg, Vec3::new(3.5, 1.5, 3.5)),
+        Medium::Water
+    );
+
+    // AABB standing flush on top of source surface (feet at y = 1 + 14/16) is dry.
+    let on_surface = Aabb::from_player_feet(Vec3::new(3.5, 1.0 + 14.0 / 16.0, 3.5));
+    assert!(!query_aabb_medium(&world, &reg, on_surface).is_in_fluid());
+
+    // AABB sunk halfway into source cell reports Water overlap.
+    let sunk_halfway = Aabb::from_player_feet(Vec3::new(3.5, 1.0 + 7.0 / 16.0, 3.5));
+    assert_eq!(
+        query_aabb_medium(&world, &reg, sunk_halfway).dominant(),
+        Medium::Water
+    );
+
+    // AABB above shallow level-1 flow (feet at y = 1.2 > 1.109375) is dry.
+    let above_shallow = Aabb::from_player_feet(Vec3::new(5.5, 1.2, 3.5));
+    assert!(!query_aabb_medium(&world, &reg, above_shallow).is_in_fluid());
 }

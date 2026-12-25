@@ -66,8 +66,19 @@ fn classify_block_medium(id: BlockStateId, registry: &Registry) -> Medium {
     }
 }
 
+/// Surface height of a fluid cell in local `[0, 1]` block coordinates:
+/// `14/16 * level/8` where `level = builtin::fluid_level(id).unwrap_or(8)`
+/// (source level 8 = `14/16 = 0.875`).
+#[inline]
+fn fluid_surface_height(id: BlockStateId) -> f64 {
+    let level = builtin::fluid_level(id).unwrap_or(8);
+    (14.0 / 16.0) * (f64::from(level) / 8.0)
+}
+
 /// Queries the fluid medium at a single world-space `point`.
 ///
+/// A point counts as inside fluid only when its fractional Y coordinate inside
+/// the cell is strictly below the fluid's level surface height (`14/16 * level/8`).
 /// Unloaded chunks, out-of-bounds `y`, and non-finite points return `Medium::Air`.
 #[must_use]
 pub fn query_point_medium(world: &World, registry: &Registry, point: Vec3) -> Medium {
@@ -78,11 +89,23 @@ pub fn query_point_medium(world: &World, registry: &Registry, point: Vec3) -> Me
     if !pos.is_in_bounds() || !world.contains_chunk(pos.chunk_pos()) {
         return Medium::Air;
     }
-    classify_block_medium(world.get_block(pos), registry)
+    let id = world.get_block(pos);
+    let medium = classify_block_medium(id, registry);
+    if medium == Medium::Air {
+        return Medium::Air;
+    }
+    let local_y = point.y - f64::from(pos.y);
+    if local_y < fluid_surface_height(id) {
+        medium
+    } else {
+        Medium::Air
+    }
 }
 
-/// Queries which fluids an `Aabb` strictly overlaps (inset by [`CONTACT_EPS`] so
-/// standing flush on top of a fluid surface does not report submersion).
+/// Queries which fluids an `Aabb` strictly overlaps against each fluid cell's
+/// level-scaled box `[cell_min, cell_min + (1, surface, 1)]` (inset by
+/// [`CONTACT_EPS`] so standing flush on top of a fluid surface does not report
+/// submersion).
 ///
 /// Unloaded chunks and out-of-bounds `y` contribute no fluid overlap.
 #[must_use]
@@ -113,7 +136,24 @@ pub fn query_aabb_medium(world: &World, registry: &Registry, aabb: Aabb) -> Medi
                 if !pos.is_in_bounds() || !world.contains_chunk(pos.chunk_pos()) {
                     continue;
                 }
-                match classify_block_medium(world.get_block(pos), registry) {
+                let id = world.get_block(pos);
+                let medium = classify_block_medium(id, registry);
+                if medium == Medium::Air {
+                    continue;
+                }
+                let surface = fluid_surface_height(id);
+                let fluid_box = Aabb::new(
+                    Vec3::new(f64::from(x), f64::from(y), f64::from(z)),
+                    Vec3::new(
+                        f64::from(x) + 1.0,
+                        f64::from(y) + surface,
+                        f64::from(z) + 1.0,
+                    ),
+                );
+                if !fluid_box.intersects_with_eps(aabb, CONTACT_EPS) {
+                    continue;
+                }
+                match medium {
                     Medium::Air => {}
                     Medium::Water => overlap.in_water = true,
                     Medium::Lava => overlap.in_lava = true,
