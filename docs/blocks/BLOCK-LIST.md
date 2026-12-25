@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 90. Done: 0.
+Total: 1168 blocks. Studied: 95. Done: 0.
 
 - grass_block -
 - dirt -
@@ -106,11 +106,11 @@ Total: 1168 blocks. Studied: 90. Done: 0.
 - stripped_dark_oak_wood -
 - stripped_pale_oak_wood -
 - stripped_mangrove_wood -
-- spruce_leaves
-- birch_leaves
-- jungle_leaves
-- acacia_leaves
-- cherry_leaves
+- spruce_leaves -
+- birch_leaves -
+- jungle_leaves -
+- acacia_leaves -
+- cherry_leaves -
 - dark_oak_leaves
 - pale_oak_leaves
 - mangrove_leaves
