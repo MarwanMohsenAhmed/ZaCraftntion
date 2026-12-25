@@ -307,6 +307,20 @@ brown_mushroom = "tiles/brown_mushroom.png"
 
 red_mushroom = "tiles/red_mushroom.png"
 
+gold_block = "tiles/gold_block.png"
+
+iron_block = "tiles/iron_block.png"
+
+bricks = "tiles/bricks.png"
+
+bookshelf = "tiles/bookshelf.png"
+
+mossy_cobblestone = "tiles/mossy_cobblestone.png"
+
+diamond_block = "tiles/diamond_block.png"
+
+deepslate_diamond_ore = "tiles/deepslate_diamond_ore.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

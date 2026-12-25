@@ -263,12 +263,19 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "lily_of_the_valley",
     "brown_mushroom",
     "red_mushroom",
+    "gold_block",
+    "iron_block",
+    "bricks",
+    "bookshelf",
+    "mossy_cobblestone",
+    "diamond_block",
+    "deepslate_diamond_ore",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 181);
+    assert!(BUILTIN_TILE_COUNT == 188);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

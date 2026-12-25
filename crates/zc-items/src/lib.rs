@@ -378,7 +378,7 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:cobweb", builtin::COBWEB),
     block_item("zc:short_grass", builtin::SHORT_GRASS),
     block_item("zc:fern", builtin::FERN),
-    block_item("zc:dead_bush", builtin::DEAD_BUSH),
+    fuel_block("zc:dead_bush", builtin::DEAD_BUSH, 100),
     block_item("zc:bush", builtin::BUSH),
     block_item("zc:short_dry_grass", builtin::SHORT_DRY_GRASS),
     material("zc:string"),
@@ -400,6 +400,21 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:lily_of_the_valley", builtin::LILY_OF_THE_VALLEY),
     block_item("zc:brown_mushroom", builtin::BROWN_MUSHROOM),
     block_item("zc:red_mushroom", builtin::RED_MUSHROOM),
+    block_item("zc:gold_block", builtin::GOLD_BLOCK),
+    block_item("zc:iron_block", builtin::IRON_BLOCK),
+    block_item("zc:bricks", builtin::BRICKS),
+    block_item("zc:bookshelf", builtin::BOOKSHELF),
+    block_item("zc:mossy_cobblestone", builtin::MOSSY_COBBLESTONE),
+    block_item("zc:diamond_block", builtin::DIAMOND_BLOCK),
+    block_item("zc:deepslate_diamond_ore", builtin::DEEPSLATE_DIAMOND_ORE),
+    material("zc:gold_ingot"),
+    material("zc:iron_ingot"),
+    material("zc:book"),
+    material("zc:brick"),
+    material("zc:paper"),
+    material("zc:leather"),
+    material("zc:yellow_dye"),
+    material("zc:red_dye"),
 ];
 
 /// Item definition by id.
@@ -590,6 +605,7 @@ pub fn resolve_loot(
             let count = 4 + (next_bounded(6) as u8);
             item_by_key("zc:lapis_lazuli").map_or_else(Vec::new, |id| vec![(id, count)])
         }
+        "zc:bookshelf" => item_by_key("zc:book").map_or_else(Vec::new, |id| vec![(id, 3)]),
         "zc:short_grass" | "zc:fern" => {
             // Wheat seeds 12.5% (1/8).
             if next_bounded(8) == 0 {
@@ -988,6 +1004,90 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 1,
         ingredients: &[("zc:redstone", 1)],
         any_of: &[(PLANKS, 8)],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:gold_block",
+        result_count: 1,
+        ingredients: &[("zc:gold_ingot", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:gold_ingot",
+        result_count: 9,
+        ingredients: &[("zc:gold_block", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:iron_block",
+        result_count: 1,
+        ingredients: &[("zc:iron_ingot", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:iron_ingot",
+        result_count: 9,
+        ingredients: &[("zc:iron_block", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:diamond_block",
+        result_count: 1,
+        ingredients: &[("zc:diamond", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:diamond",
+        result_count: 9,
+        ingredients: &[("zc:diamond_block", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:bricks",
+        result_count: 1,
+        ingredients: &[("zc:brick", 4)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:book",
+        result_count: 1,
+        ingredients: &[("zc:paper", 3), ("zc:leather", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:bookshelf",
+        result_count: 1,
+        ingredients: &[("zc:book", 3)],
+        any_of: &[(PLANKS, 6)],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:yellow_dye",
+        result_count: 1,
+        ingredients: &[("zc:dandelion", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:red_dye",
+        result_count: 1,
+        ingredients: &[("zc:poppy", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:golden_dandelion",
+        result_count: 1,
+        ingredients: &[("zc:dandelion", 1), ("zc:gold_nugget", 8)],
+        any_of: &[],
         needs_table: true,
     },
     Recipe {

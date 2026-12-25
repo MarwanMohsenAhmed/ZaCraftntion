@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 181;
+pub const BUILTIN_TILE_COUNT: usize = 188;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -374,6 +374,21 @@ pub const BROWN_MUSHROOM: u16 = 179;
 /// Tile `red_mushroom`.
 pub const RED_MUSHROOM: u16 = 180;
 
+/// Tile `gold_block`.
+pub const GOLD_BLOCK: u16 = 181;
+/// Tile `iron_block`.
+pub const IRON_BLOCK: u16 = 182;
+/// Tile `bricks`.
+pub const BRICKS: u16 = 183;
+/// Tile `bookshelf`.
+pub const BOOKSHELF: u16 = 184;
+/// Tile `mossy_cobblestone`.
+pub const MOSSY_COBBLESTONE: u16 = 185;
+/// Tile `diamond_block`.
+pub const DIAMOND_BLOCK: u16 = 186;
+/// Tile `deepslate_diamond_ore`.
+pub const DEEPSLATE_DIAMOND_ORE: u16 = 187;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -707,6 +722,16 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::LILY_OF_THE_VALLEY => LILY_OF_THE_VALLEY,
         builtin::BROWN_MUSHROOM => BROWN_MUSHROOM,
         builtin::RED_MUSHROOM => RED_MUSHROOM,
+        builtin::GOLD_BLOCK => GOLD_BLOCK,
+        builtin::IRON_BLOCK => IRON_BLOCK,
+        builtin::BRICKS => BRICKS,
+        builtin::BOOKSHELF => match dir {
+            Direction::Up | Direction::Down => OAK_PLANKS,
+            _ => BOOKSHELF,
+        },
+        builtin::MOSSY_COBBLESTONE => MOSSY_COBBLESTONE,
+        builtin::DIAMOND_BLOCK => DIAMOND_BLOCK,
+        builtin::DEEPSLATE_DIAMOND_ORE => DEEPSLATE_DIAMOND_ORE,
         _ => MISSING,
     }
 }

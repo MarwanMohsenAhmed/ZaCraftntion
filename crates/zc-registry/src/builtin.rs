@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 643;
+pub const BUILTIN_COUNT: usize = 650;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -276,6 +276,21 @@ pub const LILY_OF_THE_VALLEY: BlockStateId = BlockStateId::new(640);
 pub const BROWN_MUSHROOM: BlockStateId = BlockStateId::new(641);
 /// `red_mushroom`.
 pub const RED_MUSHROOM: BlockStateId = BlockStateId::new(642);
+
+/// `gold_block`.
+pub const GOLD_BLOCK: BlockStateId = BlockStateId::new(643);
+/// `iron_block`.
+pub const IRON_BLOCK: BlockStateId = BlockStateId::new(644);
+/// `bricks`.
+pub const BRICKS: BlockStateId = BlockStateId::new(645);
+/// `bookshelf`.
+pub const BOOKSHELF: BlockStateId = BlockStateId::new(646);
+/// `mossy_cobblestone`.
+pub const MOSSY_COBBLESTONE: BlockStateId = BlockStateId::new(647);
+/// `diamond_block`.
+pub const DIAMOND_BLOCK: BlockStateId = BlockStateId::new(648);
+/// `deepslate_diamond_ore`.
+pub const DEEPSLATE_DIAMOND_ORE: BlockStateId = BlockStateId::new(649);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1303,6 +1318,13 @@ const fn cobweb_def() -> BlockDef {
     }
 }
 
+/// Cross plant with light emission (brown mushroom emits 1).
+const fn plant_def(key: &'static str, emission: u8) -> BlockDef {
+    let mut def = sapling_def(key);
+    def.emission = emission;
+    def
+}
+
 const fn sapling_def(key: &'static str) -> BlockDef {
     BlockDef {
         key,
@@ -1348,7 +1370,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 642] = [
+static BUILTIN_DEFS: [BlockDef; 649] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2149,8 +2171,15 @@ static BUILTIN_DEFS: [BlockDef; 642] = [
     sapling_def("zc:cornflower"),
     sapling_def("zc:wither_rose"),
     sapling_def("zc:lily_of_the_valley"),
-    sapling_def("zc:brown_mushroom"),
+    plant_def("zc:brown_mushroom", 1),
     sapling_def("zc:red_mushroom"),
+    opaque_cube("zc:gold_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:iron_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:bricks", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:bookshelf", 1.5, ToolTag::Axe),
+    opaque_cube("zc:mossy_cobblestone", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:diamond_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_diamond_ore", 4.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2494,7 +2523,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         {
             p.blast_resistance = 0.0;
             p.map_color = match key {
-                "zc:dead_bush" => 34,
+                "zc:dead_bush" => 13,
                 "zc:short_dry_grass" => 18,
                 _ => 7,
             };
@@ -2506,93 +2535,39 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.replaceable = true;
             p.drop = None; // seeds/sticks loot in items engine
         }
-        "zc:dandelion" | "zc:golden_dandelion" => {
+        "zc:dandelion"
+        | "zc:golden_dandelion"
+        | "zc:torchflower"
+        | "zc:poppy"
+        | "zc:blue_orchid"
+        | "zc:allium"
+        | "zc:azure_bluet"
+        | "zc:red_tulip"
+        | "zc:orange_tulip"
+        | "zc:white_tulip"
+        | "zc:pink_tulip"
+        | "zc:oxeye_daisy"
+        | "zc:cornflower"
+        | "zc:wither_rose"
+        | "zc:lily_of_the_valley" => {
             p.blast_resistance = 0.0;
-            p.map_color = 18;
+            p.map_color = 7; // PLANT, not dye colour
             p.sound = SoundGroup::Grass;
+            p.ignite_odds = 60;
+            p.burn_odds = 100;
             p.push = PushReaction::Destroy;
             p.spawn_surface = false;
-            p.replaceable = true;
+            // Small flowers are NOT #replaceable (grass is).
+            p.replaceable = false;
         }
-        "zc:torchflower" | "zc:orange_tulip" => {
+        "zc:brown_mushroom" | "zc:red_mushroom" => {
             p.blast_resistance = 0.0;
-            p.map_color = 15;
+            p.map_color = if key == "zc:brown_mushroom" { 26 } else { 28 };
             p.sound = SoundGroup::Grass;
             p.push = PushReaction::Destroy;
             p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:poppy" | "zc:red_tulip" | "zc:red_mushroom" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 28;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:blue_orchid" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 23;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:allium" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 24;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:azure_bluet" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 22;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:white_tulip" | "zc:oxeye_daisy" | "zc:lily_of_the_valley" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 8;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:pink_tulip" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 20;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:cornflower" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 27;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:wither_rose" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 29;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
-        }
-        "zc:brown_mushroom" => {
-            p.blast_resistance = 0.0;
-            p.map_color = 34;
-            p.sound = SoundGroup::Grass;
-            p.push = PushReaction::Destroy;
-            p.spawn_surface = false;
-            p.replaceable = true;
+            p.replaceable = false;
+            p.random_tick = true; // spread (behavior TODO)
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
