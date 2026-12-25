@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 136;
+pub const BUILTIN_TILE_COUNT: usize = 142;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -279,6 +279,19 @@ pub const LAPIS_ORE: u16 = 133;
 pub const DEEPSLATE_LAPIS_ORE: u16 = 134;
 /// Tile `lapis_block`.
 pub const LAPIS_BLOCK: u16 = 135;
+
+/// Tile `sandstone_top`.
+pub const SANDSTONE_TOP: u16 = 136;
+/// Tile `sandstone`.
+pub const SANDSTONE: u16 = 137;
+/// Tile `sandstone_bottom`.
+pub const SANDSTONE_BOTTOM: u16 = 138;
+/// Tile `chiseled_sandstone`.
+pub const CHISELED_SANDSTONE: u16 = 139;
+/// Tile `cut_sandstone`.
+pub const CUT_SANDSTONE: u16 = 140;
+/// Tile `note_block`.
+pub const NOTE_BLOCK: u16 = 141;
 
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
@@ -557,6 +570,23 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::LAPIS_ORE => LAPIS_ORE,
         builtin::DEEPSLATE_LAPIS_ORE => DEEPSLATE_LAPIS_ORE,
         builtin::LAPIS_BLOCK => LAPIS_BLOCK,
+        builtin::SANDSTONE => match dir {
+            Direction::Up => SANDSTONE_TOP,
+            Direction::Down => SANDSTONE_BOTTOM,
+            _ => SANDSTONE,
+        },
+        builtin::CHISELED_SANDSTONE => match dir {
+            Direction::Up => SANDSTONE_TOP,
+            Direction::Down => SANDSTONE_BOTTOM,
+            _ => CHISELED_SANDSTONE,
+        },
+        builtin::CUT_SANDSTONE => match dir {
+            Direction::Up => SANDSTONE_TOP,
+            Direction::Down => SANDSTONE_BOTTOM,
+            _ => CUT_SANDSTONE,
+        },
+        builtin::SMOOTH_SANDSTONE => SANDSTONE_TOP,
+        builtin::NOTE_BLOCK => NOTE_BLOCK,
         _ => MISSING,
     }
 }

@@ -352,6 +352,13 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:wet_sponge", builtin::WET_SPONGE),
     material("zc:lapis_lazuli"),
     block_item("zc:lapis_block", builtin::LAPIS_BLOCK),
+    block_item("zc:sandstone", builtin::SANDSTONE),
+    block_item("zc:chiseled_sandstone", builtin::CHISELED_SANDSTONE),
+    block_item("zc:cut_sandstone", builtin::CUT_SANDSTONE),
+    block_item("zc:smooth_sandstone", builtin::SMOOTH_SANDSTONE),
+    block_item("zc:note_block", builtin::NOTE_BLOCK),
+    block_item("zc:lapis_ore", builtin::LAPIS_ORE),
+    block_item("zc:deepslate_lapis_ore", builtin::DEEPSLATE_LAPIS_ORE),
 ];
 
 /// Item definition by id.
@@ -903,6 +910,27 @@ pub static RECIPES: &[Recipe] = &[
         ingredients: &[("zc:lapis_block", 1)],
         any_of: &[],
         needs_table: false,
+    },
+    Recipe {
+        result: "zc:sandstone",
+        result_count: 1,
+        ingredients: &[("zc:sand", 4)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:cut_sandstone",
+        result_count: 4,
+        ingredients: &[("zc:sandstone", 4)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:note_block",
+        result_count: 1,
+        ingredients: &[("zc:redstone", 1)],
+        any_of: &[(PLANKS, 8)],
+        needs_table: true,
     },
     Recipe {
         result: "zc:crafting_table",

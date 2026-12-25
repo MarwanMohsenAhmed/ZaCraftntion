@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 599;
+pub const BUILTIN_COUNT: usize = 604;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -184,6 +184,17 @@ pub const STRIPPED_BIRCH_LOG: BlockStateId = BlockStateId::new(224);
 pub const BIRCH_WOOD: BlockStateId = BlockStateId::new(227);
 /// Stripped birch wood axis=y.
 pub const STRIPPED_BIRCH_WOOD: BlockStateId = BlockStateId::new(230);
+
+/// `sandstone`.
+pub const SANDSTONE: BlockStateId = BlockStateId::new(599);
+/// `chiseled_sandstone`.
+pub const CHISELED_SANDSTONE: BlockStateId = BlockStateId::new(600);
+/// `cut_sandstone`.
+pub const CUT_SANDSTONE: BlockStateId = BlockStateId::new(601);
+/// `smooth_sandstone`.
+pub const SMOOTH_SANDSTONE: BlockStateId = BlockStateId::new(602);
+/// `note_block`.
+pub const NOTE_BLOCK: BlockStateId = BlockStateId::new(603);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1239,7 +1250,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 598] = [
+static BUILTIN_DEFS: [BlockDef; 603] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1998,6 +2009,11 @@ static BUILTIN_DEFS: [BlockDef; 598] = [
     opaque_cube("zc:lapis_ore", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:deepslate_lapis_ore", 4.5, ToolTag::Pickaxe),
     opaque_cube("zc:lapis_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:cut_sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_sandstone", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:note_block", 0.8, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2241,8 +2257,12 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:sponge" | "zc:wet_sponge" => {
             p.blast_resistance = 0.6;
-            p.map_color = 18; // COLOR_YELLOW [verify wet]
-            p.sound = SoundGroup::Sponge;
+            p.map_color = 18; // COLOR_YELLOW both forms
+            p.sound = if key == "zc:wet_sponge" {
+                SoundGroup::WetSponge
+            } else {
+                SoundGroup::Sponge
+            };
         }
         "zc:lapis_ore" | "zc:deepslate_lapis_ore" => {
             p.blast_resistance = 3.0;
@@ -2262,10 +2282,25 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:lapis_block" => {
             p.blast_resistance = 3.0;
-            p.map_color = 27; // COLOR_BLUE [verify]
+            p.map_color = 32; // LAPIS, not generic blue
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Stone;
             p.requires_correct_tool = true;
+        }
+        "zc:sandstone" | "zc:chiseled_sandstone" | "zc:cut_sandstone" => {
+            p.blast_resistance = 0.8;
+            p.map_color = 2;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:smooth_sandstone" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 2;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:note_block" => {
+            p.blast_resistance = 0.8;
+            p.map_color = 10;
+            p.sound = SoundGroup::Wood;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

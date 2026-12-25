@@ -232,6 +232,8 @@ pub enum SoundGroup {
     AzaleaLeaves,
     /// Sponge sound type.
     Sponge,
+    /// Wet sponge sound type (distinct hit volume).
+    WetSponge,
     /// No sound (air, fluids).
     None,
 }

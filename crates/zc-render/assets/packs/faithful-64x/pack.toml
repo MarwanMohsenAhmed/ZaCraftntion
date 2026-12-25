@@ -217,6 +217,18 @@ deepslate_lapis_ore = "tiles/deepslate_lapis_ore.png"
 
 lapis_block = "tiles/lapis_block.png"
 
+sandstone_top = "tiles/sandstone_top.png"
+
+sandstone = "tiles/sandstone.png"
+
+sandstone_bottom = "tiles/sandstone_bottom.png"
+
+chiseled_sandstone = "tiles/chiseled_sandstone.png"
+
+cut_sandstone = "tiles/cut_sandstone.png"
+
+note_block = "tiles/note_block.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
