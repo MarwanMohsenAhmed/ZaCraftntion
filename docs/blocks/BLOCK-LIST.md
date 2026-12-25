@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 114. Done: 0.
+Total: 1168 blocks. Studied: 120. Done: 0.
 
 - grass_block -
 - dirt -
@@ -143,12 +143,12 @@ Total: 1168 blocks. Studied: 114. Done: 0.
 - red_bed
 - black_bed
 - powered_rail -
-- detector_rail
+- detector_rail -
 - sticky_piston
 - cobweb -
 - short_grass -
-- fern
-- dead_bush
+- fern -
+- dead_bush -
 - bush
 - short_dry_grass
 - tall_dry_grass
@@ -173,10 +173,10 @@ Total: 1168 blocks. Studied: 114. Done: 0.
 - red_wool
 - black_wool
 - moving_piston
-- dandelion
+- dandelion -
 - golden_dandelion
 - torchflower
-- poppy
+- poppy -
 - blue_orchid
 - allium
 - azure_bluet
@@ -188,7 +188,7 @@ Total: 1168 blocks. Studied: 114. Done: 0.
 - cornflower
 - wither_rose
 - lily_of_the_valley
-- brown_mushroom
+- brown_mushroom -
 - red_mushroom
 - gold_block
 - iron_block
