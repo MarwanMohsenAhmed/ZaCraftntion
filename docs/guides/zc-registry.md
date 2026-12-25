@@ -248,6 +248,15 @@ pub mod builtin {
     pub const fn piston_is_extended(id: BlockStateId) -> bool;
     pub const fn piston_head_state(facing: u8) -> Option<BlockStateId>;
     pub const fn is_piston_head(id: BlockStateId) -> bool;
+    pub const COMMAND_BLOCK_FIRST: BlockStateId; // 88..=123 kind x powered x facing
+    pub const COMMAND_KIND_IMPULSE: u8 = 0;
+    pub const COMMAND_KIND_CHAIN: u8 = 1;
+    pub const COMMAND_KIND_REPEAT: u8 = 2;
+    pub const fn command_block_state(kind: u8, powered: bool, facing: u8) -> Option<BlockStateId>;
+    pub const fn is_command_block(id: BlockStateId) -> bool;
+    pub const fn command_block_kind(id: BlockStateId) -> Option<u8>;
+    pub const fn command_block_powered(id: BlockStateId) -> bool;
+    pub const fn command_block_facing(id: BlockStateId) -> Option<u8>;
     pub const fn redstone_wire_power(id: BlockStateId) -> Option<u8>;
     pub const fn redstone_wire_state(power: u8) -> Option<BlockStateId>;
     pub const fn is_redstone_wire(id: BlockStateId) -> bool;
@@ -319,7 +328,7 @@ Unit tests in `crates/zc-registry/src/lib.rs` (13 unit tests + 1 doc-test, all p
 - `sequential_ids_and_lookup_agreement` — verifies sequential ID assignment `1, 2, 3`, `iter()` order, and exact agreement between `get`, `id_by_key`, and `get_by_key`.
 - `rejects_duplicate_key_and_preserves_state` — verifies `"zc:air"` and user duplicate keys fail with `DuplicateKey` without mutating builder length.
 - `rejects_invalid_properties` — verifies `EmptyKey`, `OpacityOutOfRange`, `EmissionOutOfRange`, `InvalidFaceOcclusion`, and `InvalidHardness` (`-2.0`, `NaN`).
-- `builtin_covers_property_space_and_matches_constants` — verifies all 88 `builtin::*` constants match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
+- `builtin_covers_property_space_and_matches_constants` — verifies all 124 built-in states match `Registry::builtin()` keys and validates emission, translucency, cutout, fluid, slab face occlusion, and unbreakable bedrock.
 - `rejects_malformed_keys_and_accepts_valid_namespaced_keys` — verifies `InvalidKey` for missing colon, empty parts, uppercase, whitespace, and control characters, while accepting valid `<namespace>:<name>` keys.
 - `hardness_edge_cases_and_negative_zero_canonicalization` — verifies `±inf` and negative values near `0.0` / `-1.0` are rejected, and `-0.0` is canonicalized to `+0.0`.
 - `face_occlusion_validation_and_predicate_edge_cases` — verifies invalid high bits (`0x80`, `0xC0`, `0xFF`) are rejected and tests `occludes_face` on `NONE`, `ALL`, multi-bit masks, and invalid masks.

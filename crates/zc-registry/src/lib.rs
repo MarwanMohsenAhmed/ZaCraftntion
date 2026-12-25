@@ -459,7 +459,8 @@ impl Registry {
         RegistryBuilder::new()
     }
 
-    /// Constructs the built-in seed registry containing 25 block states (air + 24 blocks).
+    /// Constructs the built-in seed registry containing 124 block states
+    /// (air + 123 blocks; see [`builtin::BUILTIN_COUNT`]).
     #[must_use]
     pub fn builtin() -> Self {
         builtin::build_builtin_registry()
@@ -1169,6 +1170,8 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
+        // Actual last builtin id: repeating command block, powered, west.
+        assert!(reg.contains_id(BlockStateId::new(123)));
         assert!(!reg.contains_id(BlockStateId::new(124)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
         assert!(reg.get(BlockStateId::new(124)).is_none());

@@ -4,8 +4,9 @@ use crate::{
     face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
 };
 
-/// Total number of block states in [`Registry::builtin`] (air + 87 blocks,
-/// including fluid levels, redstone wire powers, and piston orientations).
+/// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
+/// including fluid levels, redstone wire powers, piston orientations, and
+/// command blocks).
 pub const BUILTIN_COUNT: usize = 124;
 
 /// Air (`"zc:air"`).
