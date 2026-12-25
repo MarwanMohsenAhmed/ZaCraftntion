@@ -246,6 +246,21 @@ fn placements(
     out
 }
 
+/// Centre of the placed blocks' bounding box (block centres, not corners),
+/// used as the orbit anchor so rotation is always around the model itself.
+fn center_of(placed: &[(BlockPos, BlockStateId)]) -> Vec3 {
+    if placed.is_empty() {
+        return Vec3::new(0.5, 0.5, 0.5);
+    }
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for (pos, _) in placed {
+        let c = Vec3::new(pos.x as f32 + 0.5, pos.y as f32 + 0.5, pos.z as f32 + 0.5);
+        lo = lo.min(c);
+        hi = hi.max(c);
+    }
+    (lo + hi) * 0.5
+}
+
 struct PreviewApp {
     registry: Registry,
     atlas: ProceduralAtlas,
@@ -263,6 +278,8 @@ struct PreviewApp {
     command: Option<String>,
     status: String,
     mesh_quads: u32,
+    /// Orbit anchor: centre of the placed blocks' bounding box.
+    scene_center: Vec3,
     last_frame: Instant,
     fatal: Option<String>,
 }
@@ -311,6 +328,7 @@ impl PreviewApp {
                 }
             }
         }
+        self.scene_center = center_of(&placed);
         for (pos, id) in placed {
             let _ = world.set_block(pos, id, &self.registry);
         }
@@ -403,13 +421,16 @@ impl PreviewApp {
     }
 
     fn camera(&self) -> Camera {
-        let (_, h, _) = self.layout.bounds(self.gallery_cols());
-        let target = Vec3::new(0.5, h * 0.5, 0.5);
+        let target = self.scene_center;
         let (sy, cy) = self.yaw.sin_cos();
         let (sp, cp) = self.pitch.sin_cos();
         let pos = target + Vec3::new(sy * cp, sp, cy * cp) * self.distance;
-        // Camera yaw 0 looks toward -Z; look back at the target.
-        let mut cam = Camera::new(pos, self.yaw + std::f32::consts::PI, -self.pitch);
+        // Forward must be (target - pos) normalised =
+        // (-sin yaw cos pitch, -sin pitch, -cos yaw cos pitch).
+        // Camera forward is (sin t cos f, sin f, -cos t cos f), so
+        // f = -pitch and t = -yaw. (yaw + PI flipped the z sign and the
+        // camera never actually looked at the anchor.)
+        let mut cam = Camera::new(pos, -self.yaw, -self.pitch);
         cam.far = 256.0;
         cam
     }
@@ -536,9 +557,9 @@ impl ApplicationHandler for PreviewApp {
             WindowEvent::CursorMoved { position, .. } => {
                 if self.dragging {
                     if let Some((lx, ly)) = self.last_cursor {
-                        self.yaw -= (position.x - lx) as f32 * 0.008;
+                        self.yaw -= (position.x - lx) as f32 * 0.0035;
                         self.pitch =
-                            (self.pitch + (position.y - ly) as f32 * 0.008).clamp(-1.35, 1.45);
+                            (self.pitch + (position.y - ly) as f32 * 0.0035).clamp(-1.35, 1.45);
                     }
                     self.last_cursor = Some((position.x, position.y));
                 }
@@ -548,7 +569,7 @@ impl ApplicationHandler for PreviewApp {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
                 };
-                self.distance = (self.distance * (1.0 - steps * 0.08)).clamp(1.5, 80.0);
+                self.distance = (self.distance * (1.0 - steps * 0.04)).clamp(1.5, 80.0);
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state != ElementState::Pressed {
@@ -630,7 +651,7 @@ impl ApplicationHandler for PreviewApp {
                 let dt = now.duration_since(self.last_frame).as_secs_f32().min(0.1);
                 self.last_frame = now;
                 if self.auto_rotate && !self.dragging {
-                    self.yaw += dt * 0.5;
+                    self.yaw += dt * 0.35;
                 }
                 let (w, h) = self.window.as_ref().map_or((1280, 800), |win| {
                     let s = win.inner_size();
@@ -684,6 +705,12 @@ fn self_test(registry: &Registry) {
         placements(registry, builtin::STONE, Layout::Gallery).len(),
         registry.len() - 1
     );
+    let single = center_of(&placements(registry, builtin::STONE, Layout::Single));
+    assert_eq!(single, Vec3::new(0.5, 0.5, 0.5), "single anchor {single}");
+    let wall = center_of(&placements(registry, builtin::STONE, Layout::Wall(9)));
+    assert_eq!(wall, Vec3::new(0.5, 4.5, 0.5), "wall anchor {wall}");
+    let gallery = center_of(&placements(registry, builtin::STONE, Layout::Gallery));
+    println!("anchors single {single} wall {wall} gallery {gallery}");
     println!("block_preview self-test OK");
 }
 
@@ -734,6 +761,7 @@ fn main() {
         command: None,
         status: String::new(),
         mesh_quads: 0,
+        scene_center: Vec3::new(0.5, 0.5, 0.5),
         last_frame: Instant::now(),
         fatal: None,
     };
