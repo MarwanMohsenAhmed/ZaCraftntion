@@ -71,7 +71,7 @@ pub use selector::{
 pub use spec::{
     arg_kind_literals, closest_match, command_names, find_command_spec, format_help_all,
     format_help_command, levenshtein, time_value_literals, ArgKind, ArgSpec, CommandSpec,
-    COMMAND_SPECS, TIME_SUBCOMMANDS,
+    COMMAND_SPECS, TIME_SUBCOMMANDS, TIME_VALUE_LITERALS,
 };
 pub use types::{
     Command, FillMode, Gamemode, NamespacedId, PermissionLevel, SetBlockMode, Span, TimeAction,

@@ -344,6 +344,12 @@ pub fn format_help_command(name: &str) -> Option<Vec<String>> {
     Some(lines)
 }
 
+/// All `time` value literals across subcommands (`set` presets plus
+/// `query` targets, `day` deduplicated). Subcommand-specific completion
+/// should prefer [`time_value_literals`].
+pub const TIME_VALUE_LITERALS: &[&str] =
+    &["day", "noon", "night", "midnight", "daytime", "gametime"];
+
 /// Returns keyword choices for a given `ArgKind`, when fixed.
 #[must_use]
 pub const fn arg_kind_literals(kind: ArgKind) -> &'static [&'static str] {
@@ -352,7 +358,7 @@ pub const fn arg_kind_literals(kind: ArgKind) -> &'static [&'static str] {
         ArgKind::Gamemode => Gamemode::NAMES,
         ArgKind::SetBlockMode => SetBlockMode::NAMES,
         ArgKind::FillMode => FillMode::NAMES,
-        ArgKind::TimeValue => TimePreset::NAMES,
+        ArgKind::TimeValue => TIME_VALUE_LITERALS,
         _ => &[],
     }
 }

@@ -314,7 +314,7 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 - `ActionOutcome`: **20 bytes**.
 - `SimRng`, `ScheduledUpdate`, `InputFrame`: **32 bytes** each.
 - `PlayerState`: **88 bytes** (feet `24 B` + velocity `24 B` + yaw `8 B` + pitch `8 B` + hotbar `18 B` + flags/padding `6 B`).
-- `ScheduledQueue`: `BinaryHeap<Reverse<ScheduledUpdate>>` bounded by `MAX_SCHEDULED_UPDATES` (`65_536 × 32 B` = **2.0 MiB** worst-case cap).
+- `ScheduledQueue`: `BinaryHeap<Reverse<ScheduledUpdate>>` plus a `BTreeMap<(due_tick, priority, pos), ScheduledUpdate>` exact-duplicate index (scheduling an exact duplicate returns the existing entry; added 2026-12-25 so repeat command blocks cannot double-schedule), bounded by `MAX_SCHEDULED_UPDATES` (`65_536 × 32 B` = **2.0 MiB** worst-case heap cap, plus index overhead).
 - **Hot-path allocation behaviour:** When no block edits occur during a tick, `TickReport::edits` is an empty `Vec::new()` (zero heap allocation). `Sim::take_due_updates` and `Sim::sample_random_ticks` reuse caller-owned `Vec` buffers with zero steady-state allocations.
 
 ## 6. Errors and Edge Cases
@@ -329,7 +329,7 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 
 ## 7. Testing
 
-Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (26 integration tests + 1 crate doc-test, all passing):
+Integration test suite in `crates/zc-sim/tests/sim_tests.rs` (27 integration tests + 1 crate doc-test, all passing):
 - `spawn_fall_land_and_rest_stable` — fall, land at exact `y = 1.0`, and 60 resting ticks bit-exact.
 - `walk_acceleration_to_walk_speed_and_friction_stop` — accelerates to `WALK_SPEED` and brakes to exact `0.0`.
 - `sprint_faster_than_walk_and_sneak_slower` — verifies `SPRINT_SPEED > WALK_SPEED > SNEAK_SPEED` and blocks sprint while sneaking or moving backward.
