@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 51;
+pub const BUILTIN_TILE_COUNT: usize = 57;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -114,6 +114,24 @@ pub const DIORITE: u16 = 49;
 
 /// `polished_diorite` tile.
 pub const POLISHED_DIORITE: u16 = 50;
+
+/// `andesite` tile.
+pub const ANDESITE: u16 = 51;
+
+/// `polished_andesite` tile.
+pub const POLISHED_ANDESITE: u16 = 52;
+
+/// `coarse_dirt` tile.
+pub const COARSE_DIRT: u16 = 53;
+
+/// `podzol_top` tile.
+pub const PODZOL_TOP: u16 = 54;
+
+/// `podzol_side` tile.
+pub const PODZOL_SIDE: u16 = 55;
+
+/// `spruce_planks` tile.
+pub const SPRUCE_PLANKS: u16 = 56;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -228,6 +246,22 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::POLISHED_GRANITE => POLISHED_GRANITE,
         builtin::DIORITE => DIORITE,
         builtin::POLISHED_DIORITE => POLISHED_DIORITE,
+        builtin::ANDESITE => ANDESITE,
+        builtin::POLISHED_ANDESITE => POLISHED_ANDESITE,
+        builtin::COARSE_DIRT => COARSE_DIRT,
+        builtin::PODZOL => match dir {
+            Direction::Up => PODZOL_TOP,
+            Direction::Down => DIRT,
+            Direction::South | Direction::North | Direction::East | Direction::West => PODZOL_SIDE,
+        },
+        builtin::SPRUCE_PLANKS => SPRUCE_PLANKS,
+        builtin::PODZOL_SNOWY => match dir {
+            Direction::Up => SNOW,
+            Direction::Down => DIRT,
+            Direction::South | Direction::North | Direction::East | Direction::West => {
+                GRASS_SNOW_SIDE
+            }
+        },
         _ => MISSING,
     }
 }

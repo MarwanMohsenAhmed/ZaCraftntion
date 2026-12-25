@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 168;
+pub const BUILTIN_COUNT: usize = 174;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -29,6 +29,18 @@ pub const POLISHED_GRANITE: BlockStateId = BlockStateId::new(165);
 pub const DIORITE: BlockStateId = BlockStateId::new(166);
 /// `polished_diorite` (`"zc:polished_diorite"`).
 pub const POLISHED_DIORITE: BlockStateId = BlockStateId::new(167);
+/// `andesite` (`"zc:andesite"`).
+pub const ANDESITE: BlockStateId = BlockStateId::new(168);
+/// `polished_andesite` (`"zc:polished_andesite"`).
+pub const POLISHED_ANDESITE: BlockStateId = BlockStateId::new(169);
+/// `coarse_dirt` (`"zc:coarse_dirt"`).
+pub const COARSE_DIRT: BlockStateId = BlockStateId::new(170);
+/// `podzol` (`"zc:podzol"`).
+pub const PODZOL: BlockStateId = BlockStateId::new(171);
+/// `spruce_planks` (`"zc:spruce_planks"`).
+pub const SPRUCE_PLANKS: BlockStateId = BlockStateId::new(172);
+/// `podzol_snowy` (`"zc:podzol_snowy"`, snowy=true; derivation with snow layers).
+pub const PODZOL_SNOWY: BlockStateId = BlockStateId::new(173);
 /// Sand (`"zc:sand"`).
 /// Oak log axis=x (`"zc:oak_log_axis_x"`); legacy `OAK_LOG` (8) is axis=y forever.
 pub const OAK_LOG_AXIS_X: BlockStateId = BlockStateId::new(125);
@@ -533,7 +545,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 167] = [
+const BUILTIN_DEFS: [BlockDef; 173] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -861,6 +873,12 @@ const BUILTIN_DEFS: [BlockDef; 167] = [
     opaque_cube("zc:polished_granite", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:diorite", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:polished_diorite", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:andesite", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_andesite", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:coarse_dirt", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:podzol", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:spruce_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:podzol_snowy", 0.5, ToolTag::Shovel),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1014,14 +1032,27 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.spawn_surface = false;
             p.drop = None; // sapling/apple/stick loot table (items engine)
         }
-        "zc:oak_planks" | "zc:oak_slab_bottom" | "zc:oak_slab_top" => {
+        _ if key.ends_with("_planks")
+            || key == "zc:oak_slab_bottom"
+            || key == "zc:oak_slab_top" =>
+        {
             p.blast_resistance = 3.0;
-            p.map_color = 13;
+            // Per-species map colours (Wiki planks table; clone traps:
+            // birch 2, cherry 36, acacia 15 - never copy oak 13).
+            p.map_color = match key {
+                "zc:spruce_planks" => 34,
+                "zc:birch_planks" => 2,
+                "zc:jungle_planks" => 10,
+                "zc:acacia_planks" => 15,
+                "zc:cherry_planks" => 36,
+                "zc:dark_oak_planks" => 26,
+                _ => 13,
+            };
             p.sound = SoundGroup::Wood;
             p.ignite_odds = 5;
             p.burn_odds = 20;
-            p.drop = Some(if key == "zc:oak_planks" {
-                "zc:oak_planks"
+            p.drop = Some(if key.ends_with("_planks") {
+                key
             } else {
                 "zc:oak_slab"
             });
@@ -1103,6 +1134,17 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.tool_tier = ToolTier::Wood;
             p.requires_correct_tool = true;
+        }
+        "zc:coarse_dirt" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 10;
+            p.sound = SoundGroup::Gravel;
+        }
+        "zc:podzol" | "zc:podzol_snowy" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 34;
+            p.sound = SoundGroup::Gravel;
+            p.drop = Some("zc:dirt");
         }
         _ if key.starts_with("zc:water") || key.starts_with("zc:lava") => {
             p.blast_resistance = 100.0;

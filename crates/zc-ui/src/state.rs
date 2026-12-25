@@ -192,6 +192,7 @@ impl UiState {
             // distance/persistent/waterlogged states share one item.
             let raw = id.get();
             if raw == 124
+                || raw == 173
                 || matches!(raw, 125 | 126 | 128 | 129 | 131 | 132 | 134 | 135)
                 || (136..=162).contains(&raw)
             {
