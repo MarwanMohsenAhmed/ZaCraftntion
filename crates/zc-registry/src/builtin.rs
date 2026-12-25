@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 269;
+pub const BUILTIN_COUNT: usize = 302;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -88,6 +88,28 @@ pub const STRIPPED_SPRUCE_LOG: BlockStateId = BlockStateId::new(212);
 pub const SPRUCE_WOOD: BlockStateId = BlockStateId::new(215);
 /// Stripped spruce wood axis=y.
 pub const STRIPPED_SPRUCE_WOOD: BlockStateId = BlockStateId::new(218);
+/// Pale oak log axis=y (completion 293..=301).
+pub const PALE_OAK_LOG: BlockStateId = BlockStateId::new(293);
+/// Stripped pale oak log axis=y.
+pub const STRIPPED_PALE_OAK_LOG: BlockStateId = BlockStateId::new(296);
+/// Stripped pale oak wood axis=y.
+pub const STRIPPED_PALE_OAK_WOOD: BlockStateId = BlockStateId::new(299);
+/// mangrove log axis=y (family 281..=292).
+pub const MANGROVE_LOG: BlockStateId = BlockStateId::new(281);
+/// Stripped mangrove log axis=y.
+pub const STRIPPED_MANGROVE_LOG: BlockStateId = BlockStateId::new(284);
+/// mangrove wood axis=y.
+pub const MANGROVE_WOOD: BlockStateId = BlockStateId::new(287);
+/// Stripped mangrove wood axis=y.
+pub const STRIPPED_MANGROVE_WOOD: BlockStateId = BlockStateId::new(290);
+/// `dark_oak` log axis=y (family 269..=280).
+pub const DARK_OAK_LOG: BlockStateId = BlockStateId::new(269);
+/// Stripped `dark_oak` log axis=y.
+pub const STRIPPED_DARK_OAK_LOG: BlockStateId = BlockStateId::new(272);
+/// `dark_oak` wood axis=y.
+pub const DARK_OAK_WOOD: BlockStateId = BlockStateId::new(275);
+/// Stripped `dark_oak` wood axis=y.
+pub const STRIPPED_DARK_OAK_WOOD: BlockStateId = BlockStateId::new(278);
 /// cherry log axis=y (family 257..=268).
 pub const CHERRY_LOG: BlockStateId = BlockStateId::new(257);
 /// Stripped cherry log axis=y.
@@ -138,8 +160,16 @@ pub struct WoodSpecies {
     pub map_inner: u8,
     /// Map colour: lying unstripped bark.
     pub map_bark: u8,
+    /// Map colour: wood form, constant all axes (underivable:
+    /// acacia 21 is neither inner nor bark, cherry/pale = bark).
+    pub map_wood: u8,
     /// Sound group for the family.
     pub sound: SoundGroup,
+    /// Minecraft `#logs` membership (leaf anchor, campfire).
+    /// Bamboo block is a pillar but NOT a log: false there.
+    pub in_logs_tag: bool,
+    /// Planks per log-form item (4 logs, 2 bamboo).
+    pub planks_yield: u8,
 }
 
 /// All wood species with any log-family form allocated.
@@ -156,14 +186,25 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         ],
         map_inner: 13,
         map_bark: 34,
+        map_wood: 13,
         sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
     WoodSpecies {
         name: "pale_oak",
-        states: [[0, 0, 0], [0, 0, 0], [184, 183, 185], [0, 0, 0]],
+        states: [
+            [294, 293, 295],
+            [297, 296, 298],
+            [184, 183, 185],
+            [300, 299, 301],
+        ],
         map_inner: 14,
         map_bark: 11,
+        map_wood: 11,
         sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
     WoodSpecies {
         name: "spruce",
@@ -175,7 +216,10 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         ],
         map_inner: 34,
         map_bark: 26,
+        map_wood: 34,
         sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
     WoodSpecies {
         name: "birch",
@@ -187,7 +231,10 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         ],
         map_inner: 2,
         map_bark: 14,
+        map_wood: 2,
         sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
     WoodSpecies {
         name: "jungle",
@@ -199,7 +246,10 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         ],
         map_inner: 10,
         map_bark: 34,
+        map_wood: 10,
         sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
     WoodSpecies {
         name: "acacia",
@@ -211,7 +261,10 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         ],
         map_inner: 15,
         map_bark: 11,
+        map_wood: 21,
         sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
     WoodSpecies {
         name: "cherry",
@@ -223,7 +276,40 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         ],
         map_inner: 36,
         map_bark: 43,
+        map_wood: 43,
         sound: SoundGroup::CherryWood,
+        in_logs_tag: true,
+        planks_yield: 4,
+    },
+    WoodSpecies {
+        name: "dark_oak",
+        states: [
+            [270, 269, 271],
+            [273, 272, 274],
+            [276, 275, 277],
+            [279, 278, 280],
+        ],
+        map_inner: 26,
+        map_bark: 26,
+        map_wood: 26,
+        sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
+    },
+    WoodSpecies {
+        name: "mangrove",
+        states: [
+            [282, 281, 283],
+            [285, 284, 286],
+            [288, 287, 289],
+            [291, 290, 292],
+        ],
+        map_inner: 28,
+        map_bark: 34,
+        map_wood: 28,
+        sound: SoundGroup::Wood,
+        in_logs_tag: true,
+        planks_yield: 4,
     },
 ];
 
@@ -268,7 +354,10 @@ pub const fn log_family_state(species: usize, form: u8, axis: u8) -> Option<Bloc
 /// True for any log/wood form of any species (Minecraft `#logs`).
 #[must_use]
 pub const fn is_log(id: BlockStateId) -> bool {
-    log_family(id).is_some()
+    match log_family(id) {
+        Some((species, _, _)) => WOOD_SPECIES[species].in_logs_tag,
+        None => false,
+    }
 }
 
 /// Axe-strip target: log -> stripped log, wood -> stripped wood,
@@ -289,10 +378,10 @@ pub const fn log_map_color(id: BlockStateId) -> Option<u8> {
     match log_family(id) {
         Some((species, form, axis)) => {
             let sp = &WOOD_SPECIES[species];
-            Some(if form % 2 == 1 || axis == 1 {
-                sp.map_inner
-            } else {
-                sp.map_bark
+            Some(match form {
+                0 if axis != 1 => sp.map_bark,
+                2 => sp.map_wood,
+                _ => sp.map_inner,
             })
         }
         None => None,
@@ -859,7 +948,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 268] = [
+static BUILTIN_DEFS: [BlockDef; 301] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1288,6 +1377,39 @@ static BUILTIN_DEFS: [BlockDef; 268] = [
     opaque_cube("zc:stripped_cherry_wood", 2.0, ToolTag::Axe),
     opaque_cube("zc:stripped_cherry_wood/axis_x", 2.0, ToolTag::Axe),
     opaque_cube("zc:stripped_cherry_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_dark_oak_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_dark_oak_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_dark_oak_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_dark_oak_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_dark_oak_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_dark_oak_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_mangrove_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_mangrove_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_mangrove_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_mangrove_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_mangrove_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_mangrove_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_pale_oak_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_pale_oak_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_pale_oak_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_pale_oak_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_pale_oak_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_pale_oak_wood/axis_z", 2.0, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1477,6 +1599,30 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.ignite_odds = 5;
             p.burn_odds = 5;
         }
+        _ if key.starts_with("zc:dark_oak_log")
+            || key.starts_with("zc:stripped_dark_oak")
+            || key.starts_with("zc:dark_oak_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            p.map_color = 26; // degenerate pair, all forms/axes
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        _ if key.starts_with("zc:mangrove_log")
+            || key.starts_with("zc:stripped_mangrove")
+            || key.starts_with("zc:mangrove_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
+                28
+            } else {
+                34
+            };
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
             || key.starts_with("zc:oak_wood")
@@ -1532,19 +1678,21 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.burn_odds = 20;
             p.drop = Some("zc:bamboo_mosaic");
         }
-        _ if key.starts_with("zc:pale_oak_wood") => {
+        _ if key.starts_with("zc:pale_oak_log")
+            || key.starts_with("zc:stripped_pale_oak")
+            || key.starts_with("zc:pale_oak_wood") =>
+        {
             p.blast_resistance = 2.0;
-            // Inferred axis map colours (analysis 1.3): quartz 14 on
-            // axis=y, stone 11 lying. Verify before --.
-            p.map_color = if key.contains("axis_x") || key.contains("axis_z") {
-                11
-            } else {
+            // Wiki-verified pair: inner quartz 14, lying bark 11;
+            // stripped forms are 14 on every axis.
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
                 14
+            } else {
+                11
             };
             p.sound = SoundGroup::Wood;
             p.ignite_odds = 5;
             p.burn_odds = 5;
-            p.drop = Some("zc:pale_oak_wood");
         }
         _ if key.contains("_sapling") || key.contains("propagule") => {
             p.blast_resistance = 0.0;
@@ -1756,4 +1904,30 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         _ => {}
     }
+    // Descriptor is map-colour authority for log families (wood
+    // form constant cannot be derived in per-species arms).
+    if let Some(color) = log_map_color_for_key(key) {
+        p.map_color = color;
+    }
+}
+
+/// Map colour by block key for log-family keys, else `None`.
+fn log_map_color_for_key(key: &str) -> Option<u8> {
+    let base = key.strip_prefix("zc:")?.split('/').next()?;
+    let lying = key.contains("axis_x") || key.contains("axis_z");
+    let (stripped, rest) = match base.strip_prefix("stripped_") {
+        Some(r) => (true, r),
+        None => (false, base),
+    };
+    let (species_name, form) = if let Some(n) = rest.strip_suffix("_log") {
+        (n, u8::from(stripped))
+    } else {
+        (rest.strip_suffix("_wood")?, if stripped { 3 } else { 2 })
+    };
+    let sp = WOOD_SPECIES.iter().find(|sp| sp.name == species_name)?;
+    Some(match form {
+        0 if lying => sp.map_bark,
+        2 => sp.map_wood,
+        _ => sp.map_inner,
+    })
 }

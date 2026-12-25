@@ -191,69 +191,13 @@ impl UiState {
             // snowy grass, log axis variants, and leaves
             // distance/persistent/waterlogged states share one item.
             let raw = id.get();
+            let log_axis_variant =
+                matches!(zc_registry::builtin::log_family(id), Some((_, _, axis)) if axis != 1);
+            let sapling_stage1 = zc_registry::builtin::sapling_stage(id) == Some(1);
             if raw == 124
                 || raw == 173
-                || matches!(
-                    raw,
-                    125 | 126
-                        | 128
-                        | 129
-                        | 131
-                        | 132
-                        | 134
-                        | 135
-                        | 184
-                        | 185
-                        | 191
-                        | 192
-                        | 193
-                        | 194
-                        | 195
-                        | 200
-                        | 201
-                        | 202
-                        | 203
-                        | 210
-                        | 211
-                        | 213
-                        | 214
-                        | 216
-                        | 217
-                        | 219
-                        | 220
-                        | 222
-                        | 223
-                        | 225
-                        | 226
-                        | 228
-                        | 229
-                        | 231
-                        | 232
-                        | 234
-                        | 235
-                        | 237
-                        | 238
-                        | 240
-                        | 241
-                        | 243
-                        | 244
-                        | 246
-                        | 247
-                        | 249
-                        | 250
-                        | 252
-                        | 253
-                        | 255
-                        | 256
-                        | 258
-                        | 259
-                        | 261
-                        | 262
-                        | 264
-                        | 265
-                        | 267
-                        | 268
-                )
+                || log_axis_variant
+                || sapling_stage1
                 || (136..=162).contains(&raw)
             {
                 continue;

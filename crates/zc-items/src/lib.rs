@@ -163,6 +163,17 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:acacia_sapling", builtin::ACACIA_SAPLING, 100),
     fuel_block("zc:bamboo_mosaic", builtin::BAMBOO_MOSAIC, 300),
     fuel_block("zc:pale_oak_wood", builtin::PALE_OAK_WOOD, 300),
+    fuel_block("zc:pale_oak_log", builtin::PALE_OAK_LOG, 300),
+    fuel_block(
+        "zc:stripped_pale_oak_log",
+        builtin::STRIPPED_PALE_OAK_LOG,
+        300,
+    ),
+    fuel_block(
+        "zc:stripped_pale_oak_wood",
+        builtin::STRIPPED_PALE_OAK_WOOD,
+        300,
+    ),
     fuel_block("zc:spruce_log", builtin::SPRUCE_LOG, 300),
     fuel_block("zc:stripped_spruce_log", builtin::STRIPPED_SPRUCE_LOG, 300),
     fuel_block("zc:spruce_wood", builtin::SPRUCE_WOOD, 300),
@@ -545,6 +556,27 @@ const CHERRY_LOGS: &[&str] = &[
     "zc:stripped_cherry_wood",
 ];
 
+const DARK_OAK_LOGS: &[&str] = &[
+    "zc:dark_oak_log",
+    "zc:stripped_dark_oak_log",
+    "zc:dark_oak_wood",
+    "zc:stripped_dark_oak_wood",
+];
+
+const MANGROVE_LOGS: &[&str] = &[
+    "zc:mangrove_log",
+    "zc:stripped_mangrove_log",
+    "zc:mangrove_wood",
+    "zc:stripped_mangrove_wood",
+];
+
+const PALE_OAK_LOGS: &[&str] = &[
+    "zc:pale_oak_log",
+    "zc:stripped_pale_oak_log",
+    "zc:pale_oak_wood",
+    "zc:stripped_pale_oak_wood",
+];
+
 /// Builtin recipes (Minecraft ratios). Order is craft priority for
 /// the viewer's one-key crafting until a grid UI exists.
 pub static RECIPES: &[Recipe] = &[
@@ -588,6 +620,156 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 4,
         ingredients: &[],
         any_of: &[(CHERRY_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:dark_oak_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(DARK_OAK_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:mangrove_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(MANGROVE_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:pale_oak_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(PALE_OAK_LOGS, 1)],
+        needs_table: false,
+    },
+    // 4 log -> 3 wood / 4 stripped -> 3 stripped wood, exact form
+    // (mixed forms refuse). After planks recipes: one-key craft
+    // picks planks first until a grid/chooser exists (documented).
+    Recipe {
+        result: "zc:oak_wood",
+        result_count: 3,
+        ingredients: &[("zc:oak_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_oak_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_oak_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:spruce_wood",
+        result_count: 3,
+        ingredients: &[("zc:spruce_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_spruce_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_spruce_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:birch_wood",
+        result_count: 3,
+        ingredients: &[("zc:birch_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_birch_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_birch_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:jungle_wood",
+        result_count: 3,
+        ingredients: &[("zc:jungle_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_jungle_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_jungle_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:acacia_wood",
+        result_count: 3,
+        ingredients: &[("zc:acacia_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_acacia_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_acacia_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:cherry_wood",
+        result_count: 3,
+        ingredients: &[("zc:cherry_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_cherry_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_cherry_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:dark_oak_wood",
+        result_count: 3,
+        ingredients: &[("zc:dark_oak_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_dark_oak_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_dark_oak_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:mangrove_wood",
+        result_count: 3,
+        ingredients: &[("zc:mangrove_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_mangrove_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_mangrove_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:pale_oak_wood",
+        result_count: 3,
+        ingredients: &[("zc:pale_oak_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stripped_pale_oak_wood",
+        result_count: 3,
+        ingredients: &[("zc:stripped_pale_oak_log", 4)],
+        any_of: &[],
         needs_table: false,
     },
     Recipe {

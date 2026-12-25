@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 101;
+pub const BUILTIN_TILE_COUNT: usize = 112;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -155,8 +155,14 @@ pub const MANGROVE_PLANKS: u16 = 63;
 pub const BAMBOO_PLANKS: u16 = 64;
 /// `bamboo_mosaic` tile.
 pub const BAMBOO_MOSAIC: u16 = 65;
-/// `pale_oak_log` tile.
+/// `pale_oak_log` bark tile.
 pub const PALE_OAK_WOOD: u16 = 66;
+/// Pale oak log end grain.
+pub const PALE_OAK_LOG_END: u16 = 109;
+/// Stripped pale oak log end grain.
+pub const STRIPPED_PALE_OAK_LOG_END: u16 = 110;
+/// Stripped pale oak log side.
+pub const STRIPPED_PALE_OAK_LOG_SIDE: u16 = 111;
 /// Spruce log end grain.
 pub const SPRUCE_LOG_END: u16 = 81;
 /// Spruce log bark.
@@ -205,14 +211,37 @@ pub const STRIPPED_CHERRY_LOG_END: u16 = 99;
 /// Stripped cherry log side.
 pub const STRIPPED_CHERRY_LOG_SIDE: u16 = 100;
 
-const LOG_TILES: [[u16; 4]; 7] = [
+/// `dark_oak` log end grain.
+pub const DARK_OAK_LOG_END: u16 = 101;
+/// `dark_oak` log bark.
+pub const DARK_OAK_LOG_SIDE: u16 = 102;
+/// Stripped `dark_oak` log end grain.
+pub const STRIPPED_DARK_OAK_LOG_END: u16 = 103;
+/// Stripped `dark_oak` log side.
+pub const STRIPPED_DARK_OAK_LOG_SIDE: u16 = 104;
+
+/// mangrove log end grain.
+pub const MANGROVE_LOG_END: u16 = 105;
+/// mangrove log bark.
+pub const MANGROVE_LOG_SIDE: u16 = 106;
+/// Stripped mangrove log end grain.
+pub const STRIPPED_MANGROVE_LOG_END: u16 = 107;
+/// Stripped mangrove log side.
+pub const STRIPPED_MANGROVE_LOG_SIDE: u16 = 108;
+
+const LOG_TILES: [[u16; 4]; 9] = [
     [
         OAK_LOG_END,
         OAK_LOG_SIDE,
         STRIPPED_OAK_LOG_END,
         STRIPPED_OAK_LOG_SIDE,
     ],
-    [PALE_OAK_WOOD, PALE_OAK_WOOD, PALE_OAK_WOOD, PALE_OAK_WOOD],
+    [
+        PALE_OAK_LOG_END,
+        PALE_OAK_WOOD,
+        STRIPPED_PALE_OAK_LOG_END,
+        STRIPPED_PALE_OAK_LOG_SIDE,
+    ],
     [
         SPRUCE_LOG_END,
         SPRUCE_LOG_SIDE,
@@ -242,6 +271,18 @@ const LOG_TILES: [[u16; 4]; 7] = [
         CHERRY_LOG_SIDE,
         STRIPPED_CHERRY_LOG_END,
         STRIPPED_CHERRY_LOG_SIDE,
+    ],
+    [
+        DARK_OAK_LOG_END,
+        DARK_OAK_LOG_SIDE,
+        STRIPPED_DARK_OAK_LOG_END,
+        STRIPPED_DARK_OAK_LOG_SIDE,
+    ],
+    [
+        MANGROVE_LOG_END,
+        MANGROVE_LOG_SIDE,
+        STRIPPED_MANGROVE_LOG_END,
+        STRIPPED_MANGROVE_LOG_SIDE,
     ],
 ];
 /// `oak_sapling` tile.
