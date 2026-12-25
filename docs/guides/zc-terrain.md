@@ -4,7 +4,7 @@
 
 `zc-terrain` owns deterministic, pure-function procedural voxel terrain generation for ZaCraftntion:
 - Self-contained 2D and 3D gradient noise (`f64`, zero transcendentals) and SplitMix64 coordinate hashing.
-- Continental/hills/ridge heightfield and 5-biome classification (`Ocean`, `Plains`, `Forest`, `Desert`, `RockyHills`) within the 25-state `zc-registry` builtin palette.
+- Continental/hills/ridge heightfield and 5-biome classification (`Ocean`, `Plains`, `Forest`, `Desert`, `RockyHills`) using the original 25 terrain states of the 124-state `zc-registry` builtin palette.
 - Column layering (bedrock floor + roughness, stone body, underground gravel pockets, biome-appropriate surface/subsoil with coastal beaches, water fill to sea level, localized open-air deep lava pools).
 - Pure world-space 3D dual-mode cave carving (spaghetti tunnels + vaulted deep caverns) evaluated on a world-aligned `4×4×4` trilinear sliding slab with bedrock, mountain, and ocean-floor guards.
 - Border-seamless ore veins (`coal`, `iron`, `gold`, `diamond`) and oak trees via neighbourhood lattice evaluation.
@@ -36,7 +36,7 @@
 - **Bedrock, water, lava, cave, and gravity invariants:**
   - `y == MIN_Y` (`-64`) is always `builtin::BEDROCK` and never carved by caves.
   - `builtin::WATER` fills air strictly for `surface_y < y <= sea_level` and never appears above `sea_level`. `base_height < sea_level` is honored honestly (flooded waterworlds).
-  - `builtin::LAVA` appears only inside carved deep cave basins at `y ∈ -54..=-52` (strictly below `y = -45`, max depth 3 blocks) and **only when open cave air sits directly above (`y = -51`)**, guaranteeing zero buried lava under solid stone and walkable deep caves alongside lava pools.
+  - `builtin::LAVA` appears only inside carved deep cave basins at `y ∈ -55..=-53` (`CAVE_MIN_Y..=LAVA_MAX_Y`, max depth 3 blocks) and **only when open cave air sits directly above (`y = -52`)**, guaranteeing zero buried lava under solid stone and walkable deep caves alongside lava pools.
   - Dual-mode caves combine spaghetti tunnels (damped above `y = 48` so mountains are not hollowed out) with vaulted deep caverns (`y ∈ -54..-12`). Caves never carve `y <= -56`, never carve `BEDROCK`, and never expose ocean/lake water to cave air or lava (minimum 5-block solid cap under ocean floors and coastal halo guard).
   - Gravity blocks (`SAND`, `GRAVEL`) are stabilized against cave cavities so zero floating sand or gravel spawns above air or lava.
   - Coastal land (`h <= sea_level + 2` bordering ocean) forms sandy beaches; inland `Plains`/`Forest` never spawn stray sand, and `RockyHills` never borders `Ocean` directly.
@@ -46,7 +46,7 @@
   - `generate_column` builds a `ChunkColumn` offline and calls `column.recompute_heightmaps(registry)` without requiring `&mut World` (safe to run in parallel on worker threads).
   - `generate_chunk` calls `generate_column`, inserts the column via `world.insert_chunk(pos, column)` (replacing any existing column at `pos`), and marks all 16 sections dirty via `world.mark_chunk_dirty(pos)`.
   - `zc-terrain` does **not** run lighting. Callers must call `LightEngine::relight_chunks` on newly generated chunks (and include loaded border neighbours when cross-chunk light seams matter).
-  - `registry` must contain all 25 `zc_registry::builtin::*` block states (e.g. `Registry::builtin()` or a superset).
+  - `registry` must contain the 25 terrain `zc_registry::builtin::*` block states this generator emits (ids 0..=24) (e.g. `Registry::builtin()` or a superset).
 
 ## 4. Public API Reference
 
@@ -263,7 +263,7 @@ Measured in `--release` on sandbox VM (`Intel Xeon Platinum 8481C`, 2 vCPU, Linu
 
 ## 8. Known Limits and Extension Points
 
-- **Palette limits:** Restricted to the 25 builtin `zc-registry` states; no snow/ice tundras, sandstone under desert sand, terracotta/badlands, birch/spruce trees, tall grass, flowers, clay, cactus, or deepslate.
+- **Palette limits:** Restricted to the original 25 terrain states of the 124-state builtin `zc-registry` palette; no snow/ice tundras, sandstone under desert sand, terracotta/badlands, birch/spruce trees, tall grass, flowers, clay, cactus, or deepslate.
 - **No structures or rivers:** Villages, dungeons, mineshafts, and carved river channels are intentionally out of scope.
 - **Parallel chunk streaming:** `TerrainGenerator` is `Clone`, `Send`, `Sync`, and pure (zero interior mutability). Callers in `zc-game` can invoke `generate_column(&registry, pos)` on worker threads in parallel and insert the returned `ChunkColumn` on the main thread.
 - **Contracts for downstream stages:**

@@ -4,7 +4,8 @@ use std::fmt;
 
 /// Surface biome classification at a world `(x, z)` column.
 ///
-/// Designed within the 25-state `zc-registry` builtin palette.
+/// Designed within the original 25 terrain states (ids 0..=24) of the
+/// 124-state `zc-registry` builtin palette.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Biome {
     /// Below sea level; water-filled over a sand/gravel floor, no trees.
