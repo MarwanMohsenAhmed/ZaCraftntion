@@ -225,7 +225,7 @@ Measured and test-pinned sizes on `x86_64` Linux (`rustc 1.100.1`):
 
 ## 7. Testing
 
-Integration test suites in `crates/zc-ui/tests/ui_tests.rs` (13 tests) and `crates/zc-ui/tests/roast_r10_tests.rs` (7 hostile-review regression tests) plus 1 crate doc-test = **21 tests**, all passing against the real `zc-registry` (124 built-in block states, 123 non-air):
+Integration test suites in `crates/zc-ui/tests/ui_tests.rs` (14 tests) and `crates/zc-ui/tests/roast_r10_tests.rs` (7 hostile-review regression tests) plus 1 crate doc-test = **22 tests**, all passing against the real `zc-registry` (124 built-in block states, 123 non-air):
 1. `font_width_exact_and_edge_cases` — verifies exact `(n * 6 - 1) * scale` width, multi-line max width, height, and zero/negative/NaN scale.
 2. `font_unknown_char_maps_to_question_mark_and_all_ascii_valid` — verifies non-ASCII and control chars map to `'?'`, space is blank, and all 95 ASCII `32..=126` glyphs fit within 5 columns.
 3. `font_run_merge_count_bound_and_determinism` — verifies horizontal run-merging strictly beats naive per-pixel counts (`< 250` rects for a 25-char line), merges `"-----"` to 5 rects, and `expand_text` is deterministic while preserving `Rect`/`Tile` order.
@@ -247,6 +247,7 @@ Integration test suites in `crates/zc-ui/tests/ui_tests.rs` (13 tests) and `crat
 19. `roast_r10_tests::font_all_95_glyphs_distinct_run_merge_exact_vs_naive_and_overflow_safe` — pairwise distinctness of all 95 glyphs, pixel-exact equivalence of run-merged vs naive rasterization, and `f32::MAX` overflow safety.
 20. `roast_r10_tests::hud_boundary_values_and_hostile_ctx_strict_viewport_bounds` — health/playback boundaries and strict `[0, vw] × [0, vh]` bounds across `1×1`..`7680×4320` under hostile `UiCtx`.
 21. `roast_r10_tests::performance_1080p_draw_list_counts_bounded` — pins bounded raw and expanded draw-list command counts at `1920×1080` across all 6 screens (full 96-tile creative inventory = 231 raw / 645 expanded).
+22. `pause_focus_restores_subscreen_item_on_return` — returning from Settings/Help restores pause focus to the item that opened it (6/7); entering pause from gameplay starts on Resume.
 
 ## 8. Known Limits and Extension Points
 
