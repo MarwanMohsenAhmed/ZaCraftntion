@@ -400,7 +400,7 @@ impl EntityStore {
 
             match self.spawn(kind, feet) {
                 Ok(id) => report.spawned.push(id),
-                Err(SpawnError::StoreFull { .. }) => {
+                Err(SpawnError::StoreFull { .. } | SpawnError::IdExhausted) => {
                     report.cap_reached = true;
                     break;
                 }
@@ -753,6 +753,14 @@ fn find_surface_feet(
     }
 
     let surface_aabb = block_collision_aabb(world, registry, surface_pos)?;
+    // The support footprint must fit the mob: since zc:lantern gained a
+    // real collision box (6/16 wide, narrower than any mob), without this
+    // check natural spawning could perch mobs on hanging lanterns.
+    if surface_aabb.max.x - surface_aabb.min.x < kind.width()
+        || surface_aabb.max.z - surface_aabb.min.z < kind.width()
+    {
+        return None;
+    }
     let feet = Vec3::new(f64::from(bx) + 0.5, surface_aabb.max.y, f64::from(bz) + 0.5);
     let mob_aabb = Aabb::from_feet_center(feet, kind.width(), kind.height());
 
