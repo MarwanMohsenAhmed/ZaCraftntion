@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 164;
+pub const BUILTIN_COUNT: usize = 168;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -21,6 +21,14 @@ pub const GRASS_BLOCK: BlockStateId = BlockStateId::new(3);
 /// Grass block with snow above (`"zc:grass_block_snowy"`, Minecraft
 /// `snowy=true`; derivation activates when snow layers exist).
 pub const GRASS_BLOCK_SNOWY: BlockStateId = BlockStateId::new(124);
+/// `granite` (`"zc:granite"`).
+pub const GRANITE: BlockStateId = BlockStateId::new(164);
+/// `polished_granite` (`"zc:polished_granite"`).
+pub const POLISHED_GRANITE: BlockStateId = BlockStateId::new(165);
+/// `diorite` (`"zc:diorite"`).
+pub const DIORITE: BlockStateId = BlockStateId::new(166);
+/// `polished_diorite` (`"zc:polished_diorite"`).
+pub const POLISHED_DIORITE: BlockStateId = BlockStateId::new(167);
 /// Sand (`"zc:sand"`).
 /// Oak log axis=x (`"zc:oak_log_axis_x"`); legacy `OAK_LOG` (8) is axis=y forever.
 pub const OAK_LOG_AXIS_X: BlockStateId = BlockStateId::new(125);
@@ -525,7 +533,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 163] = [
+const BUILTIN_DEFS: [BlockDef; 167] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -849,6 +857,10 @@ const BUILTIN_DEFS: [BlockDef; 163] = [
     leaves_def("zc:oak_leaves/d7.p1.w1"),
     // 163 crafting table.
     opaque_cube("zc:crafting_table", 2.5, ToolTag::Axe),
+    opaque_cube("zc:granite", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_granite", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:diorite", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_diorite", 1.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1075,6 +1087,22 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:tnt_primed" => {
             p.drop = None;
             p.spawn_surface = false;
+        }
+        "zc:granite"
+        | "zc:polished_granite"
+        | "zc:diorite"
+        | "zc:polished_diorite"
+        | "zc:andesite"
+        | "zc:polished_andesite" => {
+            p.blast_resistance = 6.0;
+            p.map_color = match key {
+                "zc:granite" | "zc:polished_granite" => 10,
+                "zc:diorite" | "zc:polished_diorite" => 14,
+                _ => 11,
+            };
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:water") || key.starts_with("zc:lava") => {
             p.blast_resistance = 100.0;

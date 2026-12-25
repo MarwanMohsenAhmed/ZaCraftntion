@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 47;
+pub const BUILTIN_TILE_COUNT: usize = 51;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -102,6 +102,18 @@ pub const CRAFTING_TABLE_TOP: u16 = 44;
 pub const CRAFTING_TABLE_SIDE: u16 = 45;
 /// Crafting table front.
 pub const CRAFTING_TABLE_FRONT: u16 = 46;
+
+/// `granite` tile.
+pub const GRANITE: u16 = 47;
+
+/// `polished_granite` tile.
+pub const POLISHED_GRANITE: u16 = 48;
+
+/// `diorite` tile.
+pub const DIORITE: u16 = 49;
+
+/// `polished_diorite` tile.
+pub const POLISHED_DIORITE: u16 = 50;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -212,6 +224,10 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Some(builtin::COMMAND_KIND_REPEAT) => REPEAT_COMMAND_BLOCK,
             _ => COMMAND_BLOCK,
         },
+        builtin::GRANITE => GRANITE,
+        builtin::POLISHED_GRANITE => POLISHED_GRANITE,
+        builtin::DIORITE => DIORITE,
+        builtin::POLISHED_DIORITE => POLISHED_DIORITE,
         _ => MISSING,
     }
 }

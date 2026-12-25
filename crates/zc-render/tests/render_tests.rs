@@ -1699,7 +1699,7 @@ fn test_24_bundled_faithful_packs_load_at_native_resolution() {
         let (atlas, summary) = ProceduralAtlas::from_resource_pack(&pack_dir)
             .unwrap_or_else(|e| panic!("bundled {dir} pack must load: {e}"));
         assert_eq!(summary.tile_size, tile_size, "{dir}");
-        assert_eq!(summary.replaced_count, 46, "{dir}");
+        assert_eq!(summary.replaced_count, BUILTIN_TILE_COUNT - 1, "{dir}");
         assert_eq!(summary.fallback_count, 1, "{dir}");
         assert_eq!(atlas.tile_size(), tile_size, "{dir}");
         assert_eq!(atlas.width, atlas_dim, "{dir}");

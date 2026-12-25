@@ -472,7 +472,14 @@ impl RegistryBuilder {
             has_collision: false,
             hardness: -1.0,
             tool: ToolTag::None,
-            props: BlockProps::DEFAULT,
+            props: BlockProps {
+                replaceable: true,
+                spawn_surface: false,
+                sight_opaque: false,
+                sound: SoundGroup::None,
+                drop: None,
+                ..BlockProps::DEFAULT
+            },
         };
         let mut defs = Vec::with_capacity(cap);
         defs.push(air);
@@ -583,8 +590,8 @@ impl Registry {
         RegistryBuilder::new()
     }
 
-    /// Constructs the built-in seed registry containing 164 block states
-    /// (air + 163 blocks; see [`builtin::BUILTIN_COUNT`]).
+    /// Constructs the built-in seed registry containing the builtin block states
+    /// (air + appended waves; see [`builtin::BUILTIN_COUNT`]).
     #[must_use]
     pub fn builtin() -> Self {
         builtin::build_builtin_registry()
@@ -1028,8 +1035,11 @@ mod tests {
                 "zc:piston_head_west",
             ),
         ];
-        assert_eq!(checks.len() + 75, builtin::BUILTIN_COUNT); // +36 command +39 log/leaves/crafting appended
-                                                               // Command blocks: kind x powered x facing, keys follow the layout.
+        assert_eq!(
+            checks.len() + 36 + (builtin::BUILTIN_COUNT - 125),
+            builtin::BUILTIN_COUNT
+        ); // +command +appended waves
+           // Command blocks: kind x powered x facing, keys follow the layout.
         let facings = ["up", "down", "south", "north", "east", "west"];
         let bases = [
             "command_block",
@@ -1321,11 +1331,12 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        // Last builtin id: crafting table (163); 164 is out of range.
-        assert!(reg.contains_id(BlockStateId::new(163)));
-        assert!(!reg.contains_id(BlockStateId::new(164)));
+        // Last builtin id is BUILTIN_COUNT-1; BUILTIN_COUNT is out of range.
+        let last = u16::try_from(builtin::BUILTIN_COUNT - 1).unwrap();
+        assert!(reg.contains_id(BlockStateId::new(last)));
+        assert!(!reg.contains_id(BlockStateId::new(last + 1)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(164)).is_none());
+        assert!(reg.get(BlockStateId::new(last + 1)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

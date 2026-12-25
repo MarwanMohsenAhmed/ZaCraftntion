@@ -4,7 +4,7 @@ use crate::input::InputFrame;
 use crate::player::PlayerState;
 use crate::{ActionOutcome, ActionRefusal, BlockEdit, ACTION_COOLDOWN_TICKS, INTERACT_REACH};
 use zc_physics::{is_targetable, raycast, would_block_overlap_aabb};
-use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
+use zc_registry::{builtin, BlockStateId, Registry};
 use zc_world::World;
 
 #[derive(Copy, Clone, Debug, Default)]
@@ -142,10 +142,10 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     if existing == place_id {
         return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
     }
-    let replaceable = existing.is_air()
-        || registry
-            .get(existing)
-            .is_some_and(|def| matches!(def.render_layer, RenderLayer::Fluid));
+    // Schema-driven: air/fluids/wire are replaceable (Minecraft).
+    let replaceable = registry
+        .get(existing)
+        .is_some_and(|def| def.props.replaceable);
     if !replaceable {
         return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
     }
