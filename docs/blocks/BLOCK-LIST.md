@@ -14,12 +14,12 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 0. Done: 0.
+Total: 1168 blocks. Studied: 3. Done: 0.
 
 - grass_block
-- dirt
-- stone
-- cobblestone
+- dirt -
+- stone -
+- cobblestone -
 - sand
 - gravel
 - oak_log
