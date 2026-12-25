@@ -14,6 +14,7 @@ use zc_save::{
 };
 use zc_world::{BlockPos, ChunkColumn, ChunkPos, World};
 
+#[allow(clippy::too_many_lines)] // one linear demo script
 fn main() {
     let reg = Registry::builtin();
     let mut world = World::new();
