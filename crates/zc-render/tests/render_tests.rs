@@ -1844,3 +1844,30 @@ fn test_30_hud_vertices_crosshair_hotbar_and_shader_validates() {
         .validate(&module)
         .expect("HUD shader must pass full naga validation");
 }
+
+// 23. Bundled ZaCraftntion Original pack (Flow-generated wave-1 basics,
+// downscaled/cleaned to 16x16) loads cleanly and replaces every tile
+// except `missing`, which stays procedural by design.
+#[test]
+fn test_23_bundled_original_pack_loads_cleanly() {
+    use std::path::PathBuf;
+    use zc_render::ProceduralAtlas;
+
+    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("assets")
+        .join("packs")
+        .join("zacraftntion-original");
+
+    let (atlas, summary) = ProceduralAtlas::from_resource_pack(&pack_dir)
+        .expect("bundled ZaCraftntion Original pack must load");
+    assert_eq!(summary.name, "ZaCraftntion Original");
+    assert_eq!(summary.replaced_count, 39);
+    assert_eq!(summary.fallback_count, 1);
+    assert_eq!(atlas.mip_level_count(), ATLAS_MIP_LEVELS);
+
+    // Glass centre must be transparent (alpha cleanup), frame opaque.
+    assert_eq!(atlas.tile_pixel(tiles::GLASS, 8, 8)[3], 0);
+    assert!(atlas.tile_pixel(tiles::GLASS, 0, 0)[3] >= 128);
+    // Torch sprite must have transparent corners (magenta chroma-key).
+    assert_eq!(atlas.tile_pixel(tiles::TORCH_SIDE, 0, 0)[3], 0);
+}
