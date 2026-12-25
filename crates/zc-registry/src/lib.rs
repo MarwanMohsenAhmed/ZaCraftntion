@@ -31,6 +31,7 @@
 //!         has_collision: true,
 //!         hardness: 50.0,
 //!         tool: ToolTag::Pickaxe,
+//!         props: BlockProps::DEFAULT,
 //!     })
 //!     .unwrap();
 //! let custom = builder.build();
