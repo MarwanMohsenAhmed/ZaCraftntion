@@ -48,6 +48,26 @@ pub(crate) fn step_fluid(
         }
     }
 
+    // Step 1b: Water/lava contact solidification (Minecraft Fluid rules).
+    // Contact is evaluated on the lava cell: flowing lava touching water
+    // above or beside it becomes cobblestone IN THE LAVA CELL (water
+    // survives); a lava source touched by water on top/sides becomes
+    // obsidian. Water below lava is downward contact and does not
+    // solidify here (lava flowing down into water makes stone instead).
+    // A water cell likewise converts adjacent lava (except lava above
+    // it), so placement order does not matter.
+    if contact_solidify(
+        engine,
+        world,
+        registry,
+        pos,
+        kind,
+        current_level,
+        &mut outcome,
+    ) {
+        return outcome;
+    }
+
     // Step 2: Spread (downward first; horizontal only when not falling through below).
     let incoming_is_source = current_level == builtin::FLUID_SOURCE_LEVEL;
     let flow_down_blocked_horizontal = try_flow_down(
@@ -183,7 +203,7 @@ fn try_flow_down(
     registry: &Registry,
     pos: BlockPos,
     kind: FluidKind,
-    incoming_is_source: bool,
+    _incoming_is_source: bool,
     fall_lvl: u8,
     outcome: &mut BehaviorOutcome,
 ) -> bool {
@@ -223,9 +243,10 @@ fn try_flow_down(
             // Flowing column below: do not spread horizontally mid-air.
             return true;
         }
-        // Opposite fluid below: solidify and schedule neighbors of `below`.
-        let solid = interaction_result(kind, incoming_is_source, below_state, true);
-        if commit_edit(world, registry, below, solid, outcome) {
+        // Opposite fluid below: lava flowing down into water makes
+        // stone in the water cell (Minecraft rule 2). Water above lava
+        // was already resolved by the contact step.
+        if kind == FluidKind::Lava && commit_edit(world, registry, below, builtin::STONE, outcome) {
             engine.schedule_eligible_neighbors(world, below, outcome);
         }
         return true;
@@ -242,7 +263,7 @@ fn try_flow_into_target(
     registry: &Registry,
     target: BlockPos,
     kind: FluidKind,
-    incoming_is_source: bool,
+    _incoming_is_source: bool,
     spread_level: u8,
     outcome: &mut BehaviorOutcome,
 ) {
@@ -271,44 +292,81 @@ fn try_flow_into_target(
                     }
                 }
             }
-        } else {
-            let solid = interaction_result(kind, incoming_is_source, target_state, false);
-            if commit_edit(world, registry, target, solid, outcome) {
-                engine.schedule_eligible_neighbors(world, target, outcome);
-            }
+        } else if let Some(req) = engine.schedule_request_for(target, target_state) {
+            // Opposite fluid: contact solidification owns conversion
+            // (lava cell becomes cobble/obsidian, water survives).
+            // Never overwrite the target cell by flowing into it.
+            outcome.push_schedule(req);
         }
     }
 }
 
-/// Resolves water/lava solidification when `incoming_kind` flows into `target_state`.
+/// Minecraft water/lava contact rules, evaluated from cell `pos`.
+/// Returns true when a conversion happened and spreading must stop.
 ///
-/// - Water into lava source -> `OBSIDIAN`.
-/// - Water into flowing lava -> `COBBLESTONE`.
-/// - Lava flowing down onto any water -> `STONE`.
-/// - Flowing lava into water horizontally -> `COBBLESTONE`.
-/// - Source lava into water horizontally -> `OBSIDIAN`.
-const fn interaction_result(
-    incoming_kind: FluidKind,
-    incoming_is_source: bool,
-    target_state: BlockStateId,
-    is_downward: bool,
-) -> BlockStateId {
-    match incoming_kind {
-        FluidKind::Water => {
-            if builtin::is_fluid_source(target_state) {
-                builtin::OBSIDIAN
-            } else {
-                builtin::COBBLESTONE
-            }
-        }
+/// - Flowing lava with water above/beside it -> cobblestone in the
+///   lava cell; the water survives (cobblestone generator geometry).
+/// - Lava source with water on top/besides -> obsidian in the source
+///   cell. Water below a source does not convert it; the source flows
+///   down into the water and makes stone there instead.
+/// - A water cell converts lava beside/below it by the same rules;
+///   lava above water is left to flow down (stone).
+fn contact_solidify(
+    engine: &BehaviorEngine,
+    world: &mut World,
+    registry: &Registry,
+    pos: BlockPos,
+    kind: FluidKind,
+    level: u8,
+    outcome: &mut BehaviorOutcome,
+) -> bool {
+    let is_water = |state: BlockStateId| {
+        builtin::fluid_kind(state).is_some_and(|k| matches!(k, FluidKind::Water))
+    };
+    match kind {
         FluidKind::Lava => {
-            if is_downward {
-                builtin::STONE
-            } else if incoming_is_source {
+            let touched = std::iter::once(Direction::Up)
+                .chain(HORIZONTAL_DIRECTIONS)
+                .filter_map(|dir| pos.checked_offset(dir))
+                .filter(|p| is_loaded_in_bounds(world, *p))
+                .any(|p| is_water(world.get_block(p)));
+            if !touched {
+                return false;
+            }
+            let solid = if level == builtin::FLUID_SOURCE_LEVEL {
                 builtin::OBSIDIAN
             } else {
                 builtin::COBBLESTONE
+            };
+            if commit_edit(world, registry, pos, solid, outcome) {
+                engine.schedule_eligible_neighbors(world, pos, outcome);
             }
+            true
+        }
+        FluidKind::Water => {
+            let mut converted = false;
+            for dir in std::iter::once(Direction::Down).chain(HORIZONTAL_DIRECTIONS) {
+                let Some(n) = pos.checked_offset(dir) else {
+                    continue;
+                };
+                if !is_loaded_in_bounds(world, n) {
+                    continue;
+                }
+                let n_state = world.get_block(n);
+                if !builtin::fluid_kind(n_state).is_some_and(|k| matches!(k, FluidKind::Lava)) {
+                    continue;
+                }
+                let solid = if builtin::is_fluid_source(n_state) {
+                    builtin::OBSIDIAN
+                } else {
+                    builtin::COBBLESTONE
+                };
+                if commit_edit(world, registry, n, solid, outcome) {
+                    engine.schedule_eligible_neighbors(world, n, outcome);
+                    converted = true;
+                }
+            }
+            converted
         }
     }
 }

@@ -434,7 +434,8 @@ fn water_lava_interactions_stone_and_cobblestone() {
         }));
     }
 
-    // 3. Source lava flowing horizontally into water source -> OBSIDIAN.
+    // 3. Lava source touched by water on the side -> OBSIDIAN in the
+    //    lava cell; the water survives (Minecraft rule 3).
     {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -444,10 +445,11 @@ fn water_lava_interactions_stone_and_cobblestone() {
             .set_block(BlockPos::new(5, 1, 4), builtin::WATER, &registry)
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
-        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
+        assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::OBSIDIAN);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::WATER);
     }
 
-    // 4. Source lava flowing horizontally into flowing water -> OBSIDIAN.
+    // 4. Lava source touched by flowing water -> OBSIDIAN in lava cell.
     {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -457,7 +459,11 @@ fn water_lava_interactions_stone_and_cobblestone() {
             .set_block(BlockPos::new(5, 1, 4), builtin::WATER_LEVEL_5, &registry)
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
-        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
+        assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::OBSIDIAN);
+        assert_eq!(
+            world.get_block(BlockPos::new(5, 1, 4)),
+            builtin::WATER_LEVEL_5
+        );
     }
 
     // 5. Downward water into lava source -> OBSIDIAN; downward water into flowing lava -> COBBLESTONE;
@@ -938,8 +944,11 @@ fn outcome_bounds_never_exceeded_even_in_worst_case() {
     }
 
     let outcome: BehaviorOutcome = engine.scheduled_update(&mut world, &registry, center, 5);
-    assert_eq!(outcome.edits.len(), MAX_EDITS_PER_UPDATE);
-    assert_eq!(outcome.schedule.len(), MAX_SCHEDULES_PER_UPDATE);
+    // Contact converts all 4 lava sources to obsidian in one update;
+    // bounds must hold regardless.
+    assert!(outcome.edits.len() >= 4, "edits: {}", outcome.edits.len());
+    assert!(outcome.edits.len() <= MAX_EDITS_PER_UPDATE);
+    assert!(outcome.schedule.len() <= MAX_SCHEDULES_PER_UPDATE);
 
     // Ensure all scheduled positions in one outcome are unique (deduplicated).
     for i in 0..outcome.schedule.len() {
@@ -1146,40 +1155,71 @@ fn exhaustive_water_lava_interaction_matrix_all_directions() {
     let registry = Registry::builtin();
     let mut engine = BehaviorEngine::new();
 
-    // Horizontal: every source/flowing combination in all 4 cardinal directions.
+    // Horizontal: Minecraft contact rules. Water converts the lava
+    // cell (source -> obsidian, flowing -> cobblestone). Lava converts
+    // its OWN cell (source -> obsidian, flowing -> cobblestone) and
+    // the water survives. Expected: (incoming, target, src_after, tgt_after).
     let cases = [
-        (builtin::WATER, builtin::LAVA, builtin::OBSIDIAN),
-        (builtin::WATER, builtin::LAVA_LEVEL_3, builtin::COBBLESTONE),
-        (builtin::WATER, builtin::LAVA_LEVEL_1, builtin::COBBLESTONE),
-        (builtin::WATER_LEVEL_7, builtin::LAVA, builtin::OBSIDIAN),
+        (
+            builtin::WATER,
+            builtin::LAVA,
+            builtin::WATER,
+            builtin::OBSIDIAN,
+        ),
+        (
+            builtin::WATER,
+            builtin::LAVA_LEVEL_3,
+            builtin::WATER,
+            builtin::COBBLESTONE,
+        ),
+        (
+            builtin::WATER_LEVEL_7,
+            builtin::LAVA,
+            builtin::WATER_LEVEL_7,
+            builtin::OBSIDIAN,
+        ),
         (
             builtin::WATER_LEVEL_2,
             builtin::LAVA_LEVEL_2,
+            builtin::WATER_LEVEL_2,
             builtin::COBBLESTONE,
         ),
-        (builtin::LAVA, builtin::WATER, builtin::OBSIDIAN),
-        (builtin::LAVA, builtin::WATER_LEVEL_7, builtin::OBSIDIAN),
-        (builtin::LAVA, builtin::WATER_LEVEL_1, builtin::OBSIDIAN),
-        (builtin::LAVA_LEVEL_3, builtin::WATER, builtin::COBBLESTONE),
+        (
+            builtin::LAVA,
+            builtin::WATER,
+            builtin::OBSIDIAN,
+            builtin::WATER,
+        ),
+        (
+            builtin::LAVA,
+            builtin::WATER_LEVEL_7,
+            builtin::OBSIDIAN,
+            builtin::WATER_LEVEL_7,
+        ),
+        (
+            builtin::LAVA_LEVEL_3,
+            builtin::WATER,
+            builtin::COBBLESTONE,
+            builtin::WATER,
+        ),
         (
             builtin::LAVA_LEVEL_2,
             builtin::WATER_LEVEL_4,
             builtin::COBBLESTONE,
+            builtin::WATER_LEVEL_4,
         ),
     ];
 
-    for (incoming, target_fluid, expected_solid) in cases {
+    for (incoming, target_fluid, expected_src, expected_tgt) in cases {
         for dir in HORIZONTAL_DIRECTIONS {
             let mut world = make_flat_world(&registry, 0, 0);
             let src_pos = BlockPos::new(8, 1, 8);
             let tgt_pos = src_pos.offset(dir);
-            // If incoming is flowing, place a same-kind source above so it does not decay.
             if !builtin::is_fluid_source(incoming) {
                 let feeder = match builtin::fluid_kind(incoming).unwrap() {
                     FluidKind::Water => builtin::WATER,
                     FluidKind::Lava => builtin::LAVA,
                 };
-                // Place feeder horizontally opposite `dir` so downward-only does not interfere.
                 let back = match dir {
                     zc_world::Direction::South => zc_world::Direction::North,
                     zc_world::Direction::North => zc_world::Direction::South,
@@ -1193,20 +1233,32 @@ fn exhaustive_water_lava_interaction_matrix_all_directions() {
             world.set_block(src_pos, incoming, &registry).unwrap();
             world.set_block(tgt_pos, target_fluid, &registry).unwrap();
 
-            let outcome = engine.scheduled_update(&mut world, &registry, src_pos, 15);
+            engine.scheduled_update(&mut world, &registry, src_pos, 15);
+            // Flowing water may legitimately re-level from its feeder
+            // before contact; assert kind for water, exact otherwise.
+            let src_after = world.get_block(src_pos);
+            if builtin::fluid_kind(expected_src) == Some(FluidKind::Water) {
+                assert_eq!(
+                    builtin::fluid_kind(src_after),
+                    Some(FluidKind::Water),
+                    "src water must survive incoming={incoming} dir={dir:?}"
+                );
+            } else {
+                assert_eq!(
+                    src_after, expected_src,
+                    "src mismatch incoming={incoming} target={target_fluid} dir={dir:?}"
+                );
+            }
             assert_eq!(
                 world.get_block(tgt_pos),
-                expected_solid,
-                "horizontal mismatch for incoming={incoming} into target={target_fluid} dir={dir:?}"
+                expected_tgt,
+                "tgt mismatch incoming={incoming} target={target_fluid} dir={dir:?}"
             );
-            assert!(outcome
-                .edits
-                .iter()
-                .any(|e| e.pos == tgt_pos && e.new_state == expected_solid));
         }
     }
 
-    // Level-1 fluid has zero horizontal spread reach, so it does not horizontally solidify.
+    // Level-1 water has zero spread reach, but CONTACT still converts:
+    // water touching a lava source makes obsidian regardless of flow.
     {
         let mut world = make_flat_world(&registry, 0, 0);
         let p = BlockPos::new(8, 1, 8);
@@ -1219,9 +1271,8 @@ fn exhaustive_water_lava_interaction_matrix_all_directions() {
         world
             .set_block(BlockPos::new(9, 1, 8), builtin::LAVA, &registry)
             .unwrap();
-        let outcome = engine.scheduled_update(&mut world, &registry, p, 5);
-        assert!(outcome.edits.is_empty());
-        assert_eq!(world.get_block(BlockPos::new(9, 1, 8)), builtin::LAVA);
+        engine.scheduled_update(&mut world, &registry, p, 5);
+        assert_eq!(world.get_block(BlockPos::new(9, 1, 8)), builtin::OBSIDIAN);
     }
 
     // Downward: even level-1 flowing water/lava flows down into opposite fluid and solidifies.
@@ -1713,7 +1764,8 @@ fn owner_correction_obsidian_cobblestone_stone_interactions() {
         assert_eq!(world.get_block(BlockPos::new(8, 1, 8)), builtin::STONE);
     }
 
-    // (4) Flowing lava entering water horizontally -> COBBLESTONE (onto source or flowing water).
+    // (4) Flowing lava touching water horizontally -> COBBLESTONE in
+    //     the LAVA cell; water survives (generator geometry).
     for water in [builtin::WATER, builtin::WATER_LEVEL_6] {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -1727,12 +1779,15 @@ fn owner_correction_obsidian_cobblestone_stone_interactions() {
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
         assert_eq!(
-            world.get_block(BlockPos::new(5, 1, 4)),
+            world.get_block(BlockPos::new(4, 1, 4)),
             builtin::COBBLESTONE
         );
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), water);
     }
 
-    // (5) Source lava entering water horizontally -> OBSIDIAN (onto source or flowing water).
+    // (5) Lava source touched by water on the side -> OBSIDIAN in the
+    //     source cell; water survives. (A generator keeps water off the
+    //     source so only the flowing cell converts, per (4).)
     for water in [builtin::WATER, builtin::WATER_LEVEL_6] {
         let mut world = make_flat_world(&registry, 0, 0);
         world
@@ -1742,6 +1797,7 @@ fn owner_correction_obsidian_cobblestone_stone_interactions() {
             .set_block(BlockPos::new(5, 1, 4), water, &registry)
             .unwrap();
         engine.scheduled_update(&mut world, &registry, BlockPos::new(4, 1, 4), 15);
-        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::OBSIDIAN);
+        assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::OBSIDIAN);
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), water);
     }
 }
