@@ -426,8 +426,8 @@ fn test_09_atlas_mip_chain_padding_and_zero_bleed() {
     assert_eq!(atlas.mip_levels(), atlas2.mip_levels());
     assert_eq!(TILE_PAD, 8);
     assert_eq!(CELL_SIZE, 32);
-    assert_eq!(ATLAS_WIDTH, 256);
-    assert_eq!(ATLAS_HEIGHT, 256);
+    assert_eq!(ATLAS_WIDTH, 512);
+    assert_eq!(ATLAS_HEIGHT, 512);
 
     for level in 0..ATLAS_MIP_LEVELS {
         let mip = &atlas.mip_levels()[level as usize];
@@ -1605,7 +1605,7 @@ fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
 
     // Procedural default keeps all tiles tinted (mask == 0).
     let proc_atlas = ProceduralAtlas::generate();
-    assert_eq!(proc_atlas.untinted_tile_mask(), 0);
+    assert_eq!(proc_atlas.untinted_tile_mask(), [0; 4]);
     assert!(proc_atlas.is_tile_tinted(tiles::GRASS_TOP));
     assert!(proc_atlas.is_tile_tinted(tiles::OAK_LEAVES));
     assert!(proc_atlas.is_tile_tinted(tiles::WATER));
@@ -1618,7 +1618,8 @@ fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
         .join("faithful-32x");
     let (disk_atlas, disk_summary) =
         load_resource_pack(&pack_dir).expect("bundled Faithful pack loads from disk");
-    let expected_mask = 1u64 << tiles::GRASS_SIDE;
+    let mut expected_mask = [0u64; 4];
+    expected_mask[usize::from(tiles::GRASS_SIDE) / 64] = 1u64 << (tiles::GRASS_SIDE % 64);
     assert_eq!(disk_atlas.untinted_tile_mask(), expected_mask);
     assert!(disk_atlas.is_tile_tinted(tiles::GRASS_TOP));
     assert!(!disk_atlas.is_tile_tinted(tiles::GRASS_SIDE));
@@ -1689,8 +1690,8 @@ fn test_24_bundled_faithful_packs_load_at_native_resolution() {
     use zc_render::ProceduralAtlas;
 
     for (dir, tile_size, atlas_dim, mips) in [
-        ("faithful-32x", 32u32, 512u32, 5u32),
-        ("faithful-64x", 64u32, 1024u32, 6u32),
+        ("faithful-32x", 32u32, 1024u32, 5u32),
+        ("faithful-64x", 64u32, 2048u32, 6u32),
     ] {
         let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("assets")

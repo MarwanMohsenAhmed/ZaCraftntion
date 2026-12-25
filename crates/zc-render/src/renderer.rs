@@ -465,6 +465,7 @@ struct FrameUniforms {
     sky_color: [f32; 4],
     fog_params: [f32; 4],
     atlas_params: [u32; 4],
+    atlas_params2: [u32; 4],
 }
 
 #[repr(C)]
@@ -501,7 +502,7 @@ pub struct Renderer {
     frame_uniform_buf: wgpu::Buffer,
     frame_bind_group: wgpu::BindGroup,
     atlas_bind_group: wgpu::BindGroup,
-    untinted_tile_mask: u64,
+    untinted_tile_mask: [u64; 4],
     atlas_tile_pad: f32,
 
     section_bgl: wgpu::BindGroupLayout,
@@ -1362,10 +1363,16 @@ impl Renderer {
                 self.atlas_tile_pad,
             ],
             atlas_params: [
-                self.untinted_tile_mask as u32,
-                (self.untinted_tile_mask >> 32) as u32,
-                0,
-                0,
+                self.untinted_tile_mask[0] as u32,
+                (self.untinted_tile_mask[0] >> 32) as u32,
+                self.untinted_tile_mask[1] as u32,
+                (self.untinted_tile_mask[1] >> 32) as u32,
+            ],
+            atlas_params2: [
+                self.untinted_tile_mask[2] as u32,
+                (self.untinted_tile_mask[2] >> 32) as u32,
+                self.untinted_tile_mask[3] as u32,
+                (self.untinted_tile_mask[3] >> 32) as u32,
             ],
         };
         self.queue

@@ -212,6 +212,8 @@ pub enum SoundGroup {
     Metal,
     /// Soft foliage.
     Leaves,
+    /// Bamboo wood (bamboo planks/mosaic - distinct Minecraft sound type).
+    BambooWood,
     /// No sound (air, fluids).
     None,
 }

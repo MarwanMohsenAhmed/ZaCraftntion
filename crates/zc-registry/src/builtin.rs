@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 179;
+pub const BUILTIN_COUNT: usize = 186;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -352,6 +352,37 @@ pub const fn is_piston_head(id: BlockStateId) -> bool {
 /// where kind 0=impulse, 1=chain, 2=repeat; facing 0..=5 matches
 /// `Direction::index`. Hardness -1: blast-immune and piston-immovable.
 pub const COMMAND_BLOCK_FIRST: BlockStateId = BlockStateId::new(88);
+/// `pale_oak_planks` (`"zc:pale_oak_planks"`).
+pub const PALE_OAK_PLANKS: BlockStateId = BlockStateId::new(179);
+/// `mangrove_planks` (`"zc:mangrove_planks"`).
+pub const MANGROVE_PLANKS: BlockStateId = BlockStateId::new(180);
+/// `bamboo_planks` (`"zc:bamboo_planks"`).
+pub const BAMBOO_PLANKS: BlockStateId = BlockStateId::new(181);
+/// `bamboo_mosaic` (`"zc:bamboo_mosaic"`).
+pub const BAMBOO_MOSAIC: BlockStateId = BlockStateId::new(182);
+/// `pale_oak_wood` (`"zc:pale_oak_wood"`).
+pub const PALE_OAK_WOOD: BlockStateId = BlockStateId::new(183);
+/// Pale oak wood axis=x.
+pub const PALE_OAK_WOOD_AXIS_X: BlockStateId = BlockStateId::new(184);
+/// Pale oak wood axis=z.
+pub const PALE_OAK_WOOD_AXIS_Z: BlockStateId = BlockStateId::new(185);
+
+/// Pale oak wood state for axis 0=x, 1=y, 2=z.
+#[must_use]
+pub const fn pale_oak_wood_state(axis: u8) -> Option<BlockStateId> {
+    match axis {
+        0 => Some(PALE_OAK_WOOD_AXIS_X),
+        1 => Some(PALE_OAK_WOOD),
+        2 => Some(PALE_OAK_WOOD_AXIS_Z),
+        _ => None,
+    }
+}
+
+/// True for any pale oak wood axis state.
+#[must_use]
+pub const fn is_pale_oak_wood(id: BlockStateId) -> bool {
+    matches!(id.get(), 183..=185)
+}
 
 /// Command block kind: impulse (rising edge).
 pub const COMMAND_KIND_IMPULSE: u8 = 0;
@@ -555,7 +586,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 178] = [
+const BUILTIN_DEFS: [BlockDef; 185] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -894,6 +925,13 @@ const BUILTIN_DEFS: [BlockDef; 178] = [
     opaque_cube("zc:acacia_planks", 2.0, ToolTag::Axe),
     opaque_cube("zc:cherry_planks", 2.0, ToolTag::Axe),
     opaque_cube("zc:dark_oak_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_mosaic", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_wood/axis_z", 2.0, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1047,6 +1085,29 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.spawn_surface = false;
             p.drop = None; // sapling/apple/stick loot table (items engine)
         }
+        "zc:bamboo_mosaic" => {
+            // Not a #planks member; planks-like props, bamboo sound.
+            p.blast_resistance = 3.0;
+            p.map_color = 18;
+            p.sound = SoundGroup::BambooWood;
+            p.ignite_odds = 5;
+            p.burn_odds = 20;
+            p.drop = Some("zc:bamboo_mosaic");
+        }
+        _ if key.starts_with("zc:pale_oak_wood") => {
+            p.blast_resistance = 2.0;
+            // Inferred axis map colours (analysis 1.3): quartz 14 on
+            // axis=y, stone 11 lying. Verify before --.
+            p.map_color = if key.contains("axis_x") || key.contains("axis_z") {
+                11
+            } else {
+                14
+            };
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+            p.drop = Some("zc:pale_oak_wood");
+        }
         _ if key.ends_with("_planks")
             || key == "zc:oak_slab_bottom"
             || key == "zc:oak_slab_top" =>
@@ -1061,9 +1122,18 @@ fn apply_minecraft_props(def: &mut BlockDef) {
                 "zc:acacia_planks" => 15,
                 "zc:cherry_planks" => 36,
                 "zc:dark_oak_planks" => 26,
+                "zc:pale_oak_planks" => 14,
+                "zc:mangrove_planks" => 28,
+                // Bamboo: COLOR_YELLOW 18 (analyses conflicted 18 vs 22;
+                // 22 is light gray, wrong for bamboo - verify before --).
+                "zc:bamboo_planks" => 18,
                 _ => 13,
             };
-            p.sound = SoundGroup::Wood;
+            p.sound = if key == "zc:bamboo_planks" {
+                SoundGroup::BambooWood
+            } else {
+                SoundGroup::Wood
+            };
             p.ignite_odds = 5;
             p.burn_odds = 20;
             p.drop = Some(if key.ends_with("_planks") {

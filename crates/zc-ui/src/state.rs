@@ -193,7 +193,10 @@ impl UiState {
             let raw = id.get();
             if raw == 124
                 || raw == 173
-                || matches!(raw, 125 | 126 | 128 | 129 | 131 | 132 | 134 | 135)
+                || matches!(
+                    raw,
+                    125 | 126 | 128 | 129 | 131 | 132 | 134 | 135 | 184 | 185
+                )
                 || (136..=162).contains(&raw)
             {
                 continue;

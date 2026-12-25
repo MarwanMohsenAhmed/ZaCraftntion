@@ -135,6 +135,9 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:lantern", builtin::LANTERN),
     block_item("zc:glowstone", builtin::GLOWSTONE),
     fuel_block("zc:oak_slab", builtin::OAK_SLAB_BOTTOM, 150),
+    fuel_block("zc:pale_oak_planks", builtin::PALE_OAK_PLANKS, 300),
+    fuel_block("zc:mangrove_planks", builtin::MANGROVE_PLANKS, 300),
+    fuel_block("zc:bamboo_planks", builtin::BAMBOO_PLANKS, 300),
     block_item("zc:redstone_lamp", builtin::REDSTONE_LAMP),
     block_item("zc:obsidian", builtin::OBSIDIAN),
     block_item("zc:redstone", builtin::REDSTONE_WIRE_0),
@@ -142,6 +145,8 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:lever", builtin::LEVER_OFF),
     block_item("zc:tnt", builtin::TNT),
     block_item("zc:piston", builtin::PISTON_BASE_FIRST),
+    fuel_block("zc:bamboo_mosaic", builtin::BAMBOO_MOSAIC, 300),
+    fuel_block("zc:pale_oak_wood", builtin::PALE_OAK_WOOD, 300),
     block_item("zc:sticky_piston", BlockStateId::new(70)),
     material("zc:coal"),
     material("zc:raw_iron"),
@@ -568,6 +573,13 @@ pub static RECIPES: &[Recipe] = &[
         ingredients: &[("zc:stick", 2)],
         any_of: &[(PLANKS, 2)],
         needs_table: true,
+    },
+    Recipe {
+        result: "zc:bamboo_mosaic",
+        result_count: 1,
+        ingredients: &[("zc:bamboo_planks", 2)],
+        any_of: &[],
+        needs_table: false,
     },
 ];
 

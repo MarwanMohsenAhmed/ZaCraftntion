@@ -144,13 +144,18 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "acacia_planks",
     "cherry_planks",
     "dark_oak_planks",
+    "pale_oak_planks",
+    "mangrove_planks",
+    "bamboo_planks",
+    "bamboo_mosaic",
+    "pale_oak_log",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 62);
-    assert!(BUILTIN_TILE_COUNT <= 64);
+    assert!(BUILTIN_TILE_COUNT == 67);
+    assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
     assert!(tiles::DIRT == 2);
@@ -640,11 +645,11 @@ impl ResourcePackManifest {
     /// Computes the bitmask of tiles with shader tinting disabled (`bit i == 1`
     /// means tile `i` skips vertex biome-tint multiplication).
     #[must_use]
-    pub fn untinted_tile_mask(&self) -> u64 {
-        let mut mask = 0u64;
+    pub fn untinted_tile_mask(&self) -> [u64; 4] {
+        let mut mask = [0u64; 4];
         for (&tile_id, &enabled) in &self.tint_overrides {
             if !enabled && usize::from(tile_id) < BUILTIN_TILE_COUNT {
-                mask |= 1u64 << tile_id;
+                mask[usize::from(tile_id) / 64] |= 1u64 << (tile_id % 64);
             }
         }
         mask

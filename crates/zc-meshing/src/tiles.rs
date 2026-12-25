@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 62;
+pub const BUILTIN_TILE_COUNT: usize = 67;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -147,6 +147,16 @@ pub const CHERRY_PLANKS: u16 = 60;
 
 /// `dark_oak_planks` tile.
 pub const DARK_OAK_PLANKS: u16 = 61;
+/// `pale_oak_planks` tile.
+pub const PALE_OAK_PLANKS: u16 = 62;
+/// `mangrove_planks` tile.
+pub const MANGROVE_PLANKS: u16 = 63;
+/// `bamboo_planks` tile.
+pub const BAMBOO_PLANKS: u16 = 64;
+/// `bamboo_mosaic` tile.
+pub const BAMBOO_MOSAIC: u16 = 65;
+/// `pale_oak_log` tile.
+pub const PALE_OAK_WOOD: u16 = 66;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -282,6 +292,13 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::ACACIA_PLANKS => ACACIA_PLANKS,
         builtin::CHERRY_PLANKS => CHERRY_PLANKS,
         builtin::DARK_OAK_PLANKS => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_PLANKS => PALE_OAK_PLANKS,
+        builtin::MANGROVE_PLANKS => MANGROVE_PLANKS,
+        builtin::BAMBOO_PLANKS => BAMBOO_PLANKS,
+        builtin::BAMBOO_MOSAIC => BAMBOO_MOSAIC,
+        builtin::PALE_OAK_WOOD | builtin::PALE_OAK_WOOD_AXIS_X | builtin::PALE_OAK_WOOD_AXIS_Z => {
+            PALE_OAK_WOOD
+        }
         _ => MISSING,
     }
 }

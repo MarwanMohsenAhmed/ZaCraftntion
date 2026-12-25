@@ -110,6 +110,16 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     }
     // Logs: axis comes from the clicked face (Minecraft), not look:
     // top/bottom -> y, east/west -> x, south/north -> z.
+    if builtin::is_pale_oak_wood(place_id) {
+        let axis = match hit.face {
+            zc_world::Direction::Up | zc_world::Direction::Down => 1,
+            zc_world::Direction::East | zc_world::Direction::West => 0,
+            zc_world::Direction::South | zc_world::Direction::North => 2,
+        };
+        if let Some(oriented) = builtin::pale_oak_wood_state(axis) {
+            place_id = oriented;
+        }
+    }
     if let Some((family, _)) = builtin::oak_log_family(place_id) {
         let axis = match hit.face {
             zc_world::Direction::Up | zc_world::Direction::Down => 1,
