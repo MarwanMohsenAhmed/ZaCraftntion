@@ -1739,8 +1739,22 @@ fn test_29_roast_bundled_kenney_pack_inventory_and_hash_guard() {
         h
     };
 
-    // Guard verbatim CC0 LICENSE file.
-    let lic = std::fs::read(pack_dir.join("LICENSE")).expect("read LICENSE");
+    // Guard verbatim CC0 LICENSE file. Normalize CRLF first: a Windows
+    // checkout with autocrlf rewrites the 21 LF line endings to CRLF
+    // (621 bytes), which is the same license text, not an edit.
+    let lic_raw = std::fs::read(pack_dir.join("LICENSE")).expect("read LICENSE");
+    let lic: Vec<u8> = lic_raw
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, pair)| {
+            if pair == b"\r\n" {
+                None
+            } else {
+                Some(lic_raw[i])
+            }
+        })
+        .chain(lic_raw.last().copied())
+        .collect();
     assert_eq!(lic.len(), 600);
     assert_eq!(fnv1a(&lic), 0xb3f6_5f08_7875_b30e);
 

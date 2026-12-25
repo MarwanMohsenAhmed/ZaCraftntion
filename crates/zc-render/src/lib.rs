@@ -1,9 +1,9 @@
 //! `zc-render` — `wgpu` voxel renderer for the `ZaCraftntion` engine (R4a + R4b).
 //!
 //! Consumes [`zc_meshing::SectionMesh`] geometry and renders opaque, cutout,
-//! translucent, and fluid passes with a CPU-mipmapped 28-tile texture atlas
+//! translucent, and fluid passes with a CPU-mipmapped 40-tile texture atlas
 //! (procedural default or folder resource pack with per-tile procedural
-//! fallback and alpha-coverage preservation for leaves), WGSL day/night
+//! fallback and alpha-coverage preservation for cutout tiles), WGSL day/night
 //! sky+block lighting, AO shading, distance fog, CPU frustum culling, fly
 //! camera, seed control, and binary P6 PPM screenshot capture.
 //!

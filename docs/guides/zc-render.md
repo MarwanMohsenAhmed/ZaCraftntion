@@ -88,8 +88,8 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
   oak_leaves = false
   water = false
   ```
-- **Per-tile procedural fallback:** Any of the 28 canonical tile names (`TILE_NAMES`: `missing`, `stone`, `dirt`, `grass_top`, `grass_side`, `sand`, `gravel`, `bedrock`, `cobblestone`, `oak_log_end`, `oak_log_side`, `oak_leaves`, `oak_planks`, `glass`, `water`, `lava`, `coal_ore`, `iron_ore`, `gold_ore`, `diamond_ore`, `torch_top`, `torch_side`, `torch_bottom`, `lantern_cap`, `lantern_side`, `glowstone`, `redstone_lamp_off`, `redstone_lamp_on`) omitted from `[tiles]` falls back seamlessly to `ProceduralAtlas::generate()`. A compile-time `const` assertion locks every `zc_meshing::tiles::*` ID to its exact index in `TILE_NAMES`.
-- **Per-tile tint opt-out (`[tint]`):** Optional `<tile_name> = false` entries set bits in `ProceduralAtlas::untinted_tile_mask()` (uploaded in `FrameUniforms::atlas_params.x`). When bit `tile_id` is `1`, `shader.wgsl` skips vertex biome-tint multiplication for that tile so pre-tinted third-party packs (like Kenney's green `grass_top.png` and `leaves_transparent.png` and cyan `water.png`) do not double-tint. `ProceduralAtlas::generate()` always uses mask `0`.
+- **Per-tile procedural fallback:** Any of the 40 canonical tile names (`TILE_NAMES`, ids `0..=39`: the original 28 plus `obsidian`, `redstone_wire`, `redstone_torch`, `lever`, `tnt_side`, `tnt_top`, `piston_side`, `piston_top`, `piston_head`, `command_block`, `chain_command_block`, `repeat_command_block`) omitted from `[tiles]` falls back seamlessly to `ProceduralAtlas::generate()`. A compile-time `const` assertion locks every `zc_meshing::tiles::*` ID to its exact index in `TILE_NAMES`.
+- **Per-tile tint opt-out (`[tint]`):** Optional `<tile_name> = false` entries set bits in `ProceduralAtlas::untinted_tile_mask()` (uploaded as a 64-bit mask in `FrameUniforms::atlas_params.xy`). When bit `tile_id` is `1`, `shader.wgsl` skips vertex biome-tint multiplication for that tile so pre-tinted third-party packs (like Kenney's green `grass_top.png` and `leaves_transparent.png` and cyan `water.png`) do not double-tint. `ProceduralAtlas::generate()` always uses mask `0`.
 - **Security & containment (untrusted packs):**
   - `load_resource_pack` canonicalizes the pack root, rejects symlinks on every path component of `pack.toml` and every tile path, verifies canonical targets stay inside the pack root, and requires regular files.
   - `validate_relative_tile_path` rejects `..`, leading `/`, backslashes `\`, colons `:` (Windows drive letters and ADS on all OSes), and NUL/control characters.
@@ -97,10 +97,10 @@ Single `RenderPass` per frame clearing colour to `sky_color_for_day_factor(day_f
   - `load_resource_pack_from_memory` provides a pure, `std::fs`-free seam for `wasm32`, zip archives, or future Minecraft-format pack adapters.
 - **Resize / downscale policy:**
   - `16×16` native PNGs are loaded verbatim (exact 1:1 pixel fidelity).
-  - Larger square power-of-two PNGs (`32×32`, `64×64`, `128×128`, `256×256` up to `MAX_TILE_SIZE = 256`) are iteratively 2×2 box-downsampled in linear RGB space with alpha-weighted colour averaging (and cutout alpha-coverage preservation for `oak_leaves`).
+  - Larger square power-of-two PNGs (`32×32`, `64×64`, `128×128`, `256×256` up to `MAX_TILE_SIZE = 256`) are iteratively 2×2 box-downsampled in linear RGB space with alpha-weighted colour averaging (and cutout alpha-coverage preservation for cutout tiles: `oak_leaves`, `redstone_wire`, `redstone_torch`, `lever`).
   - Supported PNG colour types: RGBA, RGB, Grayscale, GrayscaleAlpha, Indexed/Palette (with or without `tRNS`), 1/2/4/8/16-bit depths (`EXPAND | STRIP_16 | ALPHA`), and Adam7 interlaced PNGs.
   - Non-square PNGs, dimensions `< 16×16`, non-power-of-two sizes, and dimensions `> 256×256` are rejected with `ResourcePackError::UnsupportedTileSize`.
-- **Bundled default pack:** `crates/zc-render/assets/packs/kenney-voxel-cc0/` bundles 17 unmodified `128×128` CC0-1.0 PNG tiles (`71,240` bytes of PNGs; `76,096`+ bytes including metadata) from **Kenney Voxel Pack** by Kenney Vleugels (`https://kenney.nl/assets/voxel-pack`, licence `https://creativecommons.org/publicdomain/zero/1.0/`) alongside verbatim `LICENSE`, `CREDITS.md`, and `pack.toml` (`format_version = 1`, `[tint]` opt-out for `grass_top`, `oak_leaves`, `water`; 11 unmapped tiles fall back procedurally). The viewer still defaults to the procedural atlas unless `--resource-pack <dir>` is passed.
+- **Bundled default pack:** `crates/zc-render/assets/packs/kenney-voxel-cc0/` bundles 17 unmodified `128×128` CC0-1.0 PNG tiles (`71,240` bytes of PNGs; `76,096`+ bytes including metadata) from **Kenney Voxel Pack** by Kenney Vleugels (`https://kenney.nl/assets/voxel-pack`, licence `https://creativecommons.org/publicdomain/zero/1.0/`) alongside verbatim `LICENSE`, `CREDITS.md`, and `pack.toml` (`format_version = 1`, `[tint]` opt-out for `grass_top`, `oak_leaves`, `water`; 23 unmapped tiles fall back procedurally). The viewer still defaults to the procedural atlas unless `--resource-pack <dir>` is passed.
 
 ### WGSL Lighting, Tints & Fog Formula
 - `face_shade`: `Up = 1.00`, `Down = 0.50`, `South/North = 0.80`, `East/West = 0.65`.
@@ -134,7 +134,7 @@ pub const CELL_SIZE: u32 = 32;
 pub const ATLAS_COLS: u32 = 8;
 pub const ATLAS_ROWS: u32 = 8;
 pub const ATLAS_WIDTH: u32 = 256;
-pub const ATLAS_HEIGHT: u32 = 128;
+pub const ATLAS_HEIGHT: u32 = 256;
 pub const ATLAS_MIP_LEVELS: u32 = 4;
 
 pub const MAX_PITCH_RAD: f32;
@@ -237,6 +237,13 @@ impl Renderer {
     pub fn contains_section(&self, pos: SectionPos) -> bool;
     pub const fn geometry_stats(&self) -> WorldGeometryStats;
     pub fn render_frame(&mut self, camera: &Camera, day_factor: f32) -> Result<FrameStats, RenderError>;
+    pub fn render_frame_with_hud(&mut self, camera: &Camera, day_factor: f32, hud: Option<&HudState>) -> Result<FrameStats, RenderError>;
+    pub fn render_frame_full(&mut self, camera: &Camera, day_factor: f32, hud: Option<&HudState>, entities: &[EntityBox]) -> Result<FrameStats, RenderError>;
+    pub fn render_frame_ui(&mut self, camera: &Camera, day_factor: f32, hud: Option<&HudState>, entities: &[EntityBox], ui_vertices: &[HudVertex]) -> Result<FrameStats, RenderError>;
+    // HudState { selected_slot, hotbar_tiles: [u16; 9] } draws crosshair + hotbar.
+    // EntityBox { min, max, color } draws shaded mob placeholder boxes (cap 8,192 verts).
+    // ui_vertices are caller-built zc-ui draw-list quads appended after the HUD
+    // in the same pass (shared 65,536-vertex buffer, truncated at capacity).
     pub fn save_screenshot_ppm(&mut self, path: &Path, camera: &Camera, day_factor: f32) -> Result<(), RenderError>;
 }
 
@@ -246,7 +253,7 @@ pub const MAX_TILE_SIZE: u32 = 256;
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 pub const MAX_TILE_FILE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_PNG_DECODE_BYTES: usize = 2 * 1024 * 1024;
-pub const TILE_NAMES: [&str; 28];
+pub const TILE_NAMES: [&str; 40];
 pub fn tile_id_by_name(name: &str) -> Option<u16>;
 pub fn tile_name(tile_id: u16) -> Option<&'static str>;
 pub fn load_resource_pack(dir: &Path) -> Result<(ProceduralAtlas, ResourcePackSummary), ResourcePackError>;
@@ -256,7 +263,7 @@ impl ResourcePackManifest {
     pub fn parse(input: &str) -> Result<Self, ResourcePackError>;
     pub fn untinted_tile_mask(&self) -> u64;
 }
-pub struct ResourcePackSummary { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub replaced_count: usize, pub fallback_count: usize, pub replaced_tiles: [bool; 28] }
+pub struct ResourcePackSummary { pub name: String, pub license: String, pub author: Option<String>, pub source: Option<String>, pub replaced_count: usize, pub fallback_count: usize, pub replaced_tiles: [bool; 40] }
 pub enum ResourcePackError { Io { .. }, FileTooLarge { .. }, ManifestSyntax { .. }, MissingManifestField(&'static str), UnsupportedFormatVersion { .. }, UnknownTileName { .. }, DuplicateTile { .. }, InvalidTilePath { .. }, PngDecode { .. }, UnsupportedTileSize { .. } }
 
 pub struct ViewerArgs { pub seed: u64, pub radius: u32, pub width: u32, pub height: u32, pub resource_pack: Option<PathBuf>, pub show_help: bool } // Clone, Debug, PartialEq, Eq (not Copy due to PathBuf)
@@ -322,7 +329,7 @@ Optional flags: `--seed <value>` (decimal `u64`, `0x` hex, or text), `--radius <
 ## 5. Data Layout and Memory
 
 - **Per-quad GPU geometry:** `4 × 28 = 112` vertex bytes + `6 × 4 = 24` index bytes = `136` bytes/quad.
-- **Procedural / resource-pack atlas (4 mips):** `256×128×4` (`131,072` B) + `128×64×4` (`32,768` B) + `64×32×4` (`8,192` B) + `32×16×4` (`2,048` B) = `174,080` bytes (~170 KiB).
+- **Procedural / resource-pack atlas (4 mips):** `256×256×4` (`262,144` B) + `128×128×4` (`65,536` B) + `64×64×4` (`16,384` B) + `32×32×4` (`4,096` B) = `348,160` bytes (~340 KiB).
 - **Frame uniforms (`FrameUniforms`):** `128` bytes (including `atlas_params: [u32; 4]` carrying `untinted_tile_mask` in `.x`).
 - **Dynamic section uniform buffer:** `256` bytes/slot (aligned to `min_uniform_buffer_offset_alignment`), initially `512` slots (`128` KiB), doubling automatically if visible section count exceeds capacity.
 - **Hot-path rules:** `VisiblePlan`, `section_staging`, and `section_slots` are reused across frames with zero per-frame `HashMap` or `Vec` reallocations in steady state. `upload_section` reuses existing GPU vertex/index buffers via `queue.write_buffer` when `needed <= capacity <= needed * 2`. Per-frame CPU work is `O(N)` frustum culling + `O(V log V)` distance sorting over `V` visible sections.

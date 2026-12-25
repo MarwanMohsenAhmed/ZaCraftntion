@@ -358,6 +358,15 @@ impl ViewerApp {
         self.pending_hotbar = None;
         self.entities = EntityStore::new(seed ^ 0x5a43_2026);
         self.player_health = 20.0;
+        // Fresh world, fresh per-world state: stored command text,
+        // pending replay edits, behavior schedules, and time of day
+        // must not leak from the previous seed's world.
+        self.command_store.clear();
+        self.command_edit_target = None;
+        self.pending_replay_edits.clear();
+        self.behavior = BehaviorEngine::new();
+        self.due_updates.clear();
+        self.day_ticks = 1000;
         if let Some(world_ref) = Some(&world) {
             let center = PhysicsVec3::new(
                 f64::from(spawn.x) + 0.5,
@@ -455,19 +464,10 @@ impl ViewerApp {
             return None;
         }
         let sim = self.sim.as_ref()?;
-        let tile_for = |state: BlockStateId| match state {
-            builtin::GRASS_BLOCK => tiles::GRASS_SIDE,
-            builtin::DIRT => tiles::DIRT,
-            builtin::STONE => tiles::STONE,
-            builtin::WATER => tiles::WATER,
-            builtin::LEVER_OFF | builtin::LEVER_ON => tiles::LEVER,
-            id if builtin::is_command_block(id) => tiles::COMMAND_BLOCK,
-            builtin::REDSTONE_LAMP_LIT => tiles::REDSTONE_LAMP_ON,
-            id if builtin::is_redstone_wire(id) => tiles::REDSTONE_WIRE,
-            id if builtin::is_piston_base(id) => tiles::PISTON_SIDE,
-            builtin::TNT | builtin::TNT_PRIMED => tiles::TNT_SIDE,
-            _ => tiles::MISSING,
-        };
+        // Delegate to the mesher's tile table so every inventory pick
+        // (glass, torch, obsidian, chain/repeat command blocks, ...)
+        // shows its real tile instead of the magenta MISSING checkerboard.
+        let tile_for = |state: BlockStateId| tiles::tile_for_face(state, Direction::South);
         let player = sim.player();
         Some(HudState {
             selected_slot: player.selected_slot,

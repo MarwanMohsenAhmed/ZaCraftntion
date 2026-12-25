@@ -1,13 +1,14 @@
-//! Procedural in-code texture atlas for all 28 `zc-meshing` builtin tiles.
+//! Procedural in-code texture atlas for all 40 `zc-meshing` builtin tiles.
 //!
 //! No external image files or downloaded assets are used. Each tile is drawn
-//! deterministically at `16×16` pixels and packed into an `8×4` grid with an
-//! 8-pixel extruded border (`32×32` cells -> `256×128` RGBA8 at mip 0) and 4
-//! CPU-generated mip levels (`256×128`, `128×64`, `64×32`, `32×16`) so every
+//! deterministically at `16×16` pixels and packed into an `8×8` grid with an
+//! 8-pixel extruded border (`32×32` cells -> `256×256` RGBA8 at mip 0) and 4
+//! CPU-generated mip levels (`256×256`, `128×128`, `64×64`, `32×32`) so every
 //! mip level retains integer cell boundaries and at least a 1-pixel extruded
 //! pad ring (zero inter-tile bleeding under trilinear minification).
 //!
-//! Cutout tiles (`OAK_LEAVES`) undergo neighbor RGB dilation into `alpha == 0`
+//! Cutout tiles (`OAK_LEAVES`, `REDSTONE_WIRE`, `REDSTONE_TORCH`, `LEVER`)
+//! undergo neighbor RGB dilation into `alpha == 0`
 //! holes (eliminating dark halos under linear filtering) and alpha-coverage
 //! preservation across mip levels so distant foliage does not thin out.
 
@@ -28,7 +29,7 @@ pub const CELL_SIZE: u32 = TILE_SIZE + 2 * TILE_PAD;
 /// Number of tile columns in the atlas grid.
 pub const ATLAS_COLS: u32 = 8;
 
-/// Number of tile rows in the atlas grid (`8 * 4 = 32 >= 28`).
+/// Number of tile rows in the atlas grid (`8 * 8 = 64 >= 40`).
 pub const ATLAS_ROWS: u32 = 8;
 
 /// Total atlas texture width in pixels at mip level 0.
@@ -39,10 +40,10 @@ pub const ATLAS_HEIGHT: u32 = ATLAS_ROWS * CELL_SIZE;
 
 /// Number of CPU-generated mip levels in [`ProceduralAtlas`].
 ///
-/// Level 0: `256×128` (`16×16` inner + `8`-px pad).
-/// Level 1: `128×64` (`8×8` inner + `4`-px pad).
-/// Level 2: `64×32` (`4×4` inner + `2`-px pad).
-/// Level 3: `32×16` (`2×2` inner + `1`-px pad).
+/// Level 0: `256×256` (`16×16` inner + `8`-px pad).
+/// Level 1: `128×128` (`8×8` inner + `4`-px pad).
+/// Level 2: `64×64` (`4×4` inner + `2`-px pad).
+/// Level 3: `32×32` (`2×2` inner + `1`-px pad).
 pub const ATLAS_MIP_LEVELS: u32 = 4;
 
 /// One mip level of the procedural RGBA8 texture atlas.
@@ -134,7 +135,13 @@ impl ProceduralAtlas {
             let tile_u32 = u32::from(tile_id);
             let mut base_tile = *src_tile;
 
-            let is_cutout = tile_id == tiles::OAK_LEAVES;
+            // Every tile whose procedural pattern has alpha==0 holes needs
+            // dilation + coverage preservation, or it gets black halos and
+            // thins out under mip minification.
+            let is_cutout = matches!(
+                tile_id,
+                tiles::OAK_LEAVES | tiles::REDSTONE_WIRE | tiles::REDSTONE_TORCH | tiles::LEVER
+            );
             if is_cutout {
                 dilate_transparent_rgb(&mut base_tile, TILE_SIZE as usize);
             }
