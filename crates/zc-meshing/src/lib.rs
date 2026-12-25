@@ -42,8 +42,9 @@ pub mod vertex;
 
 pub use mesh::{LayerMesh, LayerStats, MeshStats, SectionMesh};
 pub use mesher::{
-    non_full_extents, BoxExtents, Mesher, FALLBACK_NON_FULL_EXTENTS, FLUID_SURFACE_HEIGHT,
-    FULL_CUBE_EXTENTS, LANTERN_EXTENTS, SLAB_BOTTOM_EXTENTS, SLAB_TOP_EXTENTS, TORCH_EXTENTS,
+    fluid_surface_height, non_full_extents, BoxExtents, Mesher, FALLBACK_NON_FULL_EXTENTS,
+    FLUID_SURFACE_HEIGHT, FULL_CUBE_EXTENTS, LANTERN_EXTENTS, LEVER_EXTENTS, SLAB_BOTTOM_EXTENTS,
+    SLAB_TOP_EXTENTS, TORCH_EXTENTS, WIRE_EXTENTS,
 };
 pub use tiles::{tile_for_face, tint_for_face, BUILTIN_TILE_COUNT};
 pub use vertex::{

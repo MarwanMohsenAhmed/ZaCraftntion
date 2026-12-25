@@ -5,7 +5,7 @@ use zc_world::Direction;
 
 use crate::vertex::TintChannel;
 
-/// Total number of builtin tile IDs (`0..=36`; tint mask is 64-bit, atlas 8x8).
+/// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
 pub const BUILTIN_TILE_COUNT: usize = 40;
 
 /// Fallback / missing texture tile (`0`).
@@ -91,7 +91,7 @@ pub const REPEAT_COMMAND_BLOCK: u16 = 39;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
-/// Unknown/custom block states outside the 25 builtin IDs return [`MISSING`].
+/// Unknown/custom block states outside the 124 builtin IDs return [`MISSING`].
 #[must_use]
 pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
     match id {
@@ -149,14 +149,8 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::South | Direction::North | Direction::East | Direction::West => TNT_SIDE,
         },
         id if builtin::is_piston_base(id) => {
-            let dir_index = match dir {
-                Direction::Up => 0,
-                Direction::Down => 1,
-                Direction::South => 2,
-                Direction::North => 3,
-                Direction::East => 4,
-                Direction::West => 5,
-            };
+            #[allow(clippy::cast_possible_truncation)] // Direction::index is 0..=5
+            let dir_index = dir.index() as u8;
             match builtin::piston_facing(id) {
                 Some(facing) if facing == dir_index => PISTON_TOP,
                 _ => PISTON_SIDE,

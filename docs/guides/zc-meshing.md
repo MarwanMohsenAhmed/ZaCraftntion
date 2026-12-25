@@ -4,7 +4,7 @@
 
 `zc-meshing` converts an 18×18×18 padded [`zc_world::SectionSnapshot`] plus an immutable [`zc_registry::Registry`] into deterministic, per-[`zc_registry::RenderLayer`] culled quad geometry with per-vertex ambient occlusion and smooth sky/block lighting. It owns:
 - The R4 binary vertex contract (`Vertex`, 28 bytes, `#[repr(C)]`, `Copy`).
-- Per-face texture tile ID assignment (`tiles::*`, `tile_for_face`) and tint-channel tagging (`TintChannel`, `tint_for_face`) for all 25 builtin block states.
+- Per-face texture tile ID assignment (`tiles::*`, `tile_for_face`) and tint-channel tagging (`TintChannel`, `tint_for_face`) for all 124 builtin block states.
 - Face culling across `Opaque`, `Cutout`, `Translucent`, and `Fluid` layers plus sub-block geometry (`SlabBottom`, `SlabTop`, fluid `14/16` surface, `torch`, `lantern`).
 - Per-vertex ambient occlusion (`0..=3`), smooth sky/block lighting (`0..=255`), and quad diagonal flipping.
 - Reusable output buffer management (`Mesher`, `SectionMesh`, `LayerMesh`, `MeshStats`), caller-owned buffer meshing (`Mesher::mesh_section_into`), and deterministic byte hashing (`SectionMesh::mesh_hash`).
@@ -80,7 +80,7 @@ Let `entry_mask = dir.opposite().face_mask()` and `n_occ = neighbor_def.occludes
   - Otherwise (`a0 + a2 >= a1 + a3`, deterministic tie rule): emit `(v0, v1, v2)` and `(v0, v2, v3)` (diagonal `0–2`).
 - **No greedy meshing:** Intentionally omitted in R3 so per-vertex AO, smooth lighting, and per-block tile variation remain exact under the 2D tile-local UV contract.
 
-### Tile-ID Assignment Table (All 25 Builtin Blocks)
+### Tile-ID Assignment Table (40 Tiles, 124 Builtin States)
 
 | Tile ID | Constant (`zc_meshing::tiles::*`) | Builtin Block(s) & Faces | Tint Channel |
 |---:|---|---|---|
@@ -112,12 +112,24 @@ Let `entry_mask = dir.opposite().face_mask()` and `n_occ = neighbor_def.occludes
 | `25` | `GLOWSTONE` | `zc:glowstone` (all, `FLAG_EMISSIVE`) | `None` |
 | `26` | `REDSTONE_LAMP_OFF` | `zc:redstone_lamp` (all) | `None` |
 | `27` | `REDSTONE_LAMP_ON` | `zc:redstone_lamp_lit` (all, `FLAG_EMISSIVE`) | `None` |
+| `28` | `OBSIDIAN` | `zc:obsidian` (all) | `None` |
+| `29` | `REDSTONE_WIRE` | `zc:redstone_wire_0..15` (all, `FLAG_EMISSIVE` above power 0) | `None` |
+| `30` | `REDSTONE_TORCH` | `zc:redstone_torch`, `zc:redstone_torch_off` (all) | `None` |
+| `31` | `LEVER` | `zc:lever_off`, `zc:lever_on` (all) | `None` |
+| `32` | `TNT_SIDE` | `zc:tnt`, `zc:tnt_primed` (sides) | `None` |
+| `33` | `TNT_TOP` | `zc:tnt`, `zc:tnt_primed` (`Up`, `Down`) | `None` |
+| `34` | `PISTON_SIDE` | piston bases, all faces except the facing face | `None` |
+| `35` | `PISTON_TOP` | piston bases, facing face | `None` |
+| `36` | `PISTON_HEAD` | `zc:piston_head_*` (all) | `None` |
+| `37` | `COMMAND_BLOCK` | impulse command blocks (all) | `None` |
+| `38` | `CHAIN_COMMAND_BLOCK` | chain command blocks (all) | `None` |
+| `39` | `REPEAT_COMMAND_BLOCK` | repeating command blocks (all) | `None` |
 
 ## 4. Public API Reference
 
 ### Constants & Helpers
 ```rust
-pub const BUILTIN_TILE_COUNT: usize = 28;
+pub const BUILTIN_TILE_COUNT: usize = 40;
 pub const LIGHT_SCALE: u8 = 17;
 pub const MAX_LIGHT_U8: u8 = 255;
 pub const TINT_MASK: u8 = 0x0F;
@@ -128,6 +140,9 @@ pub const SLAB_BOTTOM_EXTENTS: BoxExtents;
 pub const SLAB_TOP_EXTENTS: BoxExtents;
 pub const FLUID_SURFACE_HEIGHT: f32 = 14.0 / 16.0;
 pub const TORCH_EXTENTS: BoxExtents;
+pub const WIRE_EXTENTS: BoxExtents;
+pub const LEVER_EXTENTS: BoxExtents;
+pub fn fluid_surface_height(id: BlockStateId) -> f32;
 pub const LANTERN_EXTENTS: BoxExtents;
 pub const FALLBACK_NON_FULL_EXTENTS: BoxExtents;
 
@@ -295,7 +310,7 @@ Test suite in `crates/zc-meshing/tests/meshing_tests.rs` plus crate doc-test in 
 - `fixture_11_border_padding_and_negative_coordinates` — negative `SectionPos(-1, 4, -1)` half-filled section with stone vs. air/custom-light/AO padding.
 - `fixture_12_determinism_and_buffer_reuse` — identical `mesh_hash()` across repeated/fresh `Mesher` calls; large-to-small reuse leaks zero stale geometry.
 - `fixture_13_terrain_5x5_integration_and_sanity_bounds` — 5×5 fixed-seed terrain + relight, all 400 sections validated for index bounds, finite `[0, 16]` positions, layer sums, empty upper sections, and sane quad averages.
-- `contract_builtin_tiles_and_vertex_binary_layout` — all 25 builtin blocks mapped cleanly and `Vertex::to_le_bytes()` byte offsets verified.
+- `contract_builtin_tiles_and_vertex_binary_layout` — all 124 builtin states mapped cleanly and `Vertex::to_le_bytes()` byte offsets verified.
 - `regression_c1_flat_slab_floor_and_ceiling_ao_and_smooth_light` — 3×3 flat `SlabBottom` floor and `SlabTop` ceiling retain `ao = 3` and smooth-light averaging across neighbor slabs, while adjacent `SlabTop` overhangs still cast AO.
 - `regression_c2_empty_mesh_stats_default_clear_and_is_empty` — `MeshStats::default().is_empty`, `SectionMesh::default().is_empty()`, `with_capacities`, `last_mesh`, and `clear()` (including `pos` reset).
 - `regression_c3_fluid_up_face_under_occluding_ceiling_not_pitch_black` — torch-lit water under a solid stone roof retains `ao = 3` and smooth block light instead of sampling dark inside the stone roof.

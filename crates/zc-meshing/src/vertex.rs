@@ -97,7 +97,7 @@ pub const fn smooth_light_u8(sum: u16, count: u8) -> u8 {
 /// Layout is `#[repr(C)]`, 4-byte aligned, with zero implicit compiler padding:
 /// - `0..12`  `position: [f32; 3]` (`Float32x3`) — section-local `[0.0, 16.0]`.
 /// - `12..20` `uv: [f32; 2]` (`Float32x2`) — tile-local `[0.0, 1.0]`, `v = 0` top.
-/// - `20..22` `tile_id: u16` — atlas tile index (`0..28` builtin).
+/// - `20..22` `tile_id: u16` — atlas tile index (`0..40` builtin).
 /// - `22..23` `face_dir: u8` — `0..=5` matching `zc_world::Direction::index()`.
 /// - `23..24` `flags: u8` — low 4 bits [`TintChannel`], bit 4 [`FLAG_EMISSIVE`].
 /// - `24..25` `ao: u8` — ambient occlusion `0..=3` (`3` = unoccluded).
