@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 112;
+pub const BUILTIN_TILE_COUNT: usize = 121;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -229,7 +229,26 @@ pub const STRIPPED_MANGROVE_LOG_END: u16 = 107;
 /// Stripped mangrove log side.
 pub const STRIPPED_MANGROVE_LOG_SIDE: u16 = 108;
 
-const LOG_TILES: [[u16; 4]; 9] = [
+/// Bamboo block end.
+pub const BAMBOO_BLOCK_END: u16 = 112;
+/// Bamboo block side.
+pub const BAMBOO_BLOCK_SIDE: u16 = 113;
+/// Stripped bamboo block end.
+pub const STRIPPED_BAMBOO_BLOCK_END: u16 = 114;
+/// Stripped bamboo block side.
+pub const STRIPPED_BAMBOO_BLOCK_SIDE: u16 = 115;
+/// Mangrove roots top/bottom.
+pub const MANGROVE_ROOTS_TOP: u16 = 116;
+/// Mangrove roots side.
+pub const MANGROVE_ROOTS_SIDE: u16 = 117;
+/// Muddy mangrove roots end.
+pub const MUDDY_MANGROVE_ROOTS_TOP: u16 = 118;
+/// Muddy mangrove roots side.
+pub const MUDDY_MANGROVE_ROOTS_SIDE: u16 = 119;
+/// Mud.
+pub const MUD: u16 = 120;
+
+const LOG_TILES: [[u16; 4]; 10] = [
     [
         OAK_LOG_END,
         OAK_LOG_SIDE,
@@ -283,6 +302,12 @@ const LOG_TILES: [[u16; 4]; 9] = [
         MANGROVE_LOG_SIDE,
         STRIPPED_MANGROVE_LOG_END,
         STRIPPED_MANGROVE_LOG_SIDE,
+    ],
+    [
+        BAMBOO_BLOCK_END,
+        BAMBOO_BLOCK_SIDE,
+        STRIPPED_BAMBOO_BLOCK_END,
+        STRIPPED_BAMBOO_BLOCK_SIDE,
     ],
 ];
 /// `oak_sapling` tile.
@@ -463,6 +488,23 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::BIRCH_SAPLING | builtin::BIRCH_SAPLING_STAGE1 => BIRCH_SAPLING,
         builtin::JUNGLE_SAPLING | builtin::JUNGLE_SAPLING_STAGE1 => JUNGLE_SAPLING,
         builtin::ACACIA_SAPLING | builtin::ACACIA_SAPLING_STAGE1 => ACACIA_SAPLING,
+        builtin::MANGROVE_ROOTS | builtin::MANGROVE_ROOTS_WATERLOGGED => match dir {
+            Direction::Up | Direction::Down => MANGROVE_ROOTS_TOP,
+            _ => MANGROVE_ROOTS_SIDE,
+        },
+        builtin::MUDDY_MANGROVE_ROOTS => match dir {
+            Direction::Up | Direction::Down => MUDDY_MANGROVE_ROOTS_TOP,
+            _ => MUDDY_MANGROVE_ROOTS_SIDE,
+        },
+        id if id.get() == 311 => match dir {
+            Direction::East | Direction::West => MUDDY_MANGROVE_ROOTS_TOP,
+            _ => MUDDY_MANGROVE_ROOTS_SIDE,
+        },
+        id if id.get() == 312 => match dir {
+            Direction::South | Direction::North => MUDDY_MANGROVE_ROOTS_TOP,
+            _ => MUDDY_MANGROVE_ROOTS_SIDE,
+        },
+        builtin::MUD => MUD,
         _ => MISSING,
     }
 }

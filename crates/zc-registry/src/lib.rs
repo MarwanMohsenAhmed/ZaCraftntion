@@ -220,6 +220,12 @@ pub enum SoundGroup {
     Deepslate,
     /// Cherry wood (cherry log/planks - distinct sound type).
     CherryWood,
+    /// Mangrove roots sound type.
+    MangroveRoots,
+    /// Muddy mangrove roots sound type.
+    MuddyMangroveRoots,
+    /// Mud sound type.
+    Mud,
     /// No sound (air, fluids).
     None,
 }

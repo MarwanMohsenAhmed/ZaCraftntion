@@ -169,6 +169,24 @@ stripped_pale_oak_log_top = "tiles/stripped_pale_oak_log_top.png"
 
 stripped_pale_oak_log = "tiles/stripped_pale_oak_log.png"
 
+bamboo_block_top = "tiles/bamboo_block_top.png"
+
+bamboo_block = "tiles/bamboo_block.png"
+
+stripped_bamboo_block_top = "tiles/stripped_bamboo_block_top.png"
+
+stripped_bamboo_block = "tiles/stripped_bamboo_block.png"
+
+mangrove_roots_top = "tiles/mangrove_roots_top.png"
+
+mangrove_roots_side = "tiles/mangrove_roots_side.png"
+
+muddy_mangrove_roots_top = "tiles/muddy_mangrove_roots_top.png"
+
+muddy_mangrove_roots_side = "tiles/muddy_mangrove_roots_side.png"
+
+mud = "tiles/mud.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

@@ -323,6 +323,16 @@ pub static ITEMS: &[ItemDef] = &[
         builtin::STRIPPED_MANGROVE_WOOD,
         300,
     ),
+    fuel_block("zc:bamboo_block", builtin::BAMBOO_BLOCK, 300),
+    fuel_block(
+        "zc:stripped_bamboo_block",
+        builtin::STRIPPED_BAMBOO_BLOCK,
+        300,
+    ),
+    material("zc:bamboo"),
+    fuel_block("zc:mangrove_roots", builtin::MANGROVE_ROOTS, 300),
+    block_item("zc:muddy_mangrove_roots", builtin::MUDDY_MANGROVE_ROOTS),
+    block_item("zc:mud", builtin::MUD),
 ];
 
 /// Item definition by id.
@@ -631,6 +641,8 @@ const PALE_OAK_LOGS: &[&str] = &[
     "zc:stripped_pale_oak_wood",
 ];
 
+const BAMBOO_BLOCKS: &[&str] = &["zc:bamboo_block", "zc:stripped_bamboo_block"];
+
 /// Builtin recipes (Minecraft ratios). Order is craft priority for
 /// the viewer's one-key crafting until a grid UI exists.
 pub static RECIPES: &[Recipe] = &[
@@ -823,6 +835,27 @@ pub static RECIPES: &[Recipe] = &[
         result: "zc:stripped_pale_oak_wood",
         result_count: 3,
         ingredients: &[("zc:stripped_pale_oak_log", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:bamboo_planks",
+        result_count: 2,
+        ingredients: &[],
+        any_of: &[(BAMBOO_BLOCKS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:bamboo_block",
+        result_count: 1,
+        ingredients: &[("zc:bamboo", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:muddy_mangrove_roots",
+        result_count: 1,
+        ingredients: &[("zc:mud", 1), ("zc:mangrove_roots", 1)],
         any_of: &[],
         needs_table: false,
     },

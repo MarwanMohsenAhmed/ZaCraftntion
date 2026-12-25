@@ -198,6 +198,7 @@ impl UiState {
                 || raw == 173
                 || log_axis_variant
                 || sapling_stage1
+                || matches!(raw, 309 | 311 | 312)
                 || (136..=162).contains(&raw)
             {
                 continue;

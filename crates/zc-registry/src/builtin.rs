@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 302;
+pub const BUILTIN_COUNT: usize = 314;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -94,6 +94,18 @@ pub const PALE_OAK_LOG: BlockStateId = BlockStateId::new(293);
 pub const STRIPPED_PALE_OAK_LOG: BlockStateId = BlockStateId::new(296);
 /// Stripped pale oak wood axis=y.
 pub const STRIPPED_PALE_OAK_WOOD: BlockStateId = BlockStateId::new(299);
+/// Bamboo block axis=y (302..=307 with stripped).
+pub const BAMBOO_BLOCK: BlockStateId = BlockStateId::new(302);
+/// Stripped bamboo block axis=y.
+pub const STRIPPED_BAMBOO_BLOCK: BlockStateId = BlockStateId::new(305);
+/// Mangrove roots (dry; 309 waterlogged).
+pub const MANGROVE_ROOTS: BlockStateId = BlockStateId::new(308);
+/// Mangrove roots waterlogged.
+pub const MANGROVE_ROOTS_WATERLOGGED: BlockStateId = BlockStateId::new(309);
+/// Muddy mangrove roots axis=y (310..=312).
+pub const MUDDY_MANGROVE_ROOTS: BlockStateId = BlockStateId::new(310);
+/// Mud.
+pub const MUD: BlockStateId = BlockStateId::new(313);
 /// mangrove log axis=y (family 281..=292).
 pub const MANGROVE_LOG: BlockStateId = BlockStateId::new(281);
 /// Stripped mangrove log axis=y.
@@ -310,6 +322,17 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         sound: SoundGroup::Wood,
         in_logs_tag: true,
         planks_yield: 4,
+    },
+    WoodSpecies {
+        name: "bamboo",
+        // Pillar, NOT a log: only block + stripped forms exist.
+        states: [[303, 302, 304], [306, 305, 307], [0, 0, 0], [0, 0, 0]],
+        map_inner: 18,
+        map_bark: 7,
+        map_wood: 18,
+        sound: SoundGroup::BambooWood,
+        in_logs_tag: false,
+        planks_yield: 2,
     },
 ];
 
@@ -710,7 +733,7 @@ pub const fn sapling_stage1(id: BlockStateId) -> Option<BlockStateId> {
 pub const fn sapling_can_survive_on(id: BlockStateId) -> bool {
     matches!(
         id.get(),
-        2 | 3 | 124 | 170 | 171 | 173 // dirt, grass(+snowy), coarse, podzol(+snowy)
+        2 | 3 | 124 | 170 | 171 | 173 | 310 | 311 | 312 | 313 // dirt family + muddy roots + mud (plain roots excluded)
     )
 }
 
@@ -903,6 +926,23 @@ const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDe
 
 /// Non-full prop definition (wire, redstone torch, lever): no collision,
 /// cutout layer, instant-break hardness.
+/// Mangrove roots: cutout lattice, filterLight 1, but FULL cube
+/// collision/targeting and redstone-conducting in Minecraft.
+const fn roots_def(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        hardness: 0.7,
+        opacity: 1,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::FullCube,
+        tool: ToolTag::Axe,
+        has_collision: true,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 const fn sapling_def(key: &'static str) -> BlockDef {
     BlockDef {
         key,
@@ -948,7 +988,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 301] = [
+static BUILTIN_DEFS: [BlockDef; 313] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1410,6 +1450,18 @@ static BUILTIN_DEFS: [BlockDef; 301] = [
     opaque_cube("zc:stripped_pale_oak_wood", 2.0, ToolTag::Axe),
     opaque_cube("zc:stripped_pale_oak_wood/axis_x", 2.0, ToolTag::Axe),
     opaque_cube("zc:stripped_pale_oak_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_block", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_block/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_block/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_bamboo_block", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_bamboo_block/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_bamboo_block/axis_z", 2.0, ToolTag::Axe),
+    roots_def("zc:mangrove_roots"),
+    roots_def("zc:mangrove_roots/waterlogged"),
+    opaque_cube("zc:muddy_mangrove_roots", 0.7, ToolTag::Shovel),
+    opaque_cube("zc:muddy_mangrove_roots/axis_x", 0.7, ToolTag::Shovel),
+    opaque_cube("zc:muddy_mangrove_roots/axis_z", 0.7, ToolTag::Shovel),
+    opaque_cube("zc:mud", 0.5, ToolTag::Shovel),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1622,6 +1674,34 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Wood;
             p.ignite_odds = 5;
             p.burn_odds = 5;
+        }
+        _ if key.starts_with("zc:bamboo_block") || key.starts_with("zc:stripped_bamboo_block") => {
+            p.blast_resistance = 2.0;
+            p.sound = SoundGroup::BambooWood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        "zc:mangrove_roots" | "zc:mangrove_roots/waterlogged" => {
+            p.blast_resistance = 0.7;
+            p.map_color = 34;
+            p.sound = SoundGroup::MangroveRoots;
+            // Dry roots flammable 5/20; waterlogged 0/0.
+            if !key.contains("waterlogged") {
+                p.ignite_odds = 5;
+                p.burn_odds = 20;
+            }
+            p.spawn_surface = true; // full-cube collision spawns
+            p.drop = Some("zc:mangrove_roots");
+        }
+        _ if key.starts_with("zc:muddy_mangrove_roots") => {
+            p.blast_resistance = 0.7;
+            p.map_color = 34;
+            p.sound = SoundGroup::MuddyMangroveRoots;
+        }
+        "zc:mud" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 34;
+            p.sound = SoundGroup::Mud;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
