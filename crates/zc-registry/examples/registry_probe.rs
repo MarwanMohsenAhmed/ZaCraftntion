@@ -28,6 +28,7 @@ fn describe(registry: &Registry, key: &str) {
     }
 }
 
+#[allow(clippy::too_many_lines)] // one linear demo script
 fn main() {
     let registry = Registry::builtin();
     println!("== zc-registry probe ==");
@@ -136,6 +137,8 @@ fn main() {
     println!(
         "custom registry: {} states, ruby id = {:?}",
         custom.len(),
-        custom.id_by_key("test:ruby_block").map(|id| id.get())
+        custom
+            .id_by_key("test:ruby_block")
+            .map(zc_registry::BlockStateId::get)
     );
 }
