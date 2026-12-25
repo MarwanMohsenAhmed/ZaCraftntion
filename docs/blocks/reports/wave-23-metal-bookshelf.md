@@ -16,3 +16,10 @@ Registry 643 -> 650, tiles 181 -> 188. Studied 114 -> 120.
   yellow/red + golden dandelion.
 
 Verified fmt/clippy -D warnings/full tests.
+
+ERRATUM (same night): the seven props arms were deleted by a
+flower-audit region replace before commit 91af032, so tiers/
+blast/map claims were not live. Restored with Wiki-verified
+values (gold map 30, iron map 6 + Iron sound, bricks map 28,
+bookshelf flammability/fuel, mossy map 11) plus an
+opaque-cube props guard test so anchor collisions fail loudly.

@@ -2569,6 +2569,57 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.replaceable = false;
             p.random_tick = true; // spread (behavior TODO)
         }
+        "zc:gold_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 30; // GOLD
+            p.sound = SoundGroup::Metal;
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+        }
+        "zc:iron_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 6; // METAL
+            p.sound = SoundGroup::Iron;
+            p.tool_tier = crate::ToolTier::Stone;
+            p.requires_correct_tool = true;
+        }
+        "zc:bricks" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 28; // COLOR_RED
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:bookshelf" => {
+            p.blast_resistance = 1.5;
+            p.map_color = 13;
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 30;
+            p.burn_odds = 20;
+            p.drop = Some("zc:book"); // x3 via loot arm
+        }
+        "zc:mossy_cobblestone" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:diamond_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 28; // [verify diamond map]
+            p.sound = SoundGroup::Metal;
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+        }
+        "zc:deepslate_diamond_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 59;
+            p.sound = SoundGroup::Deepslate;
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:diamond");
+        }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
             || key.starts_with("zc:oak_wood")

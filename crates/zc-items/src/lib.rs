@@ -403,7 +403,7 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:gold_block", builtin::GOLD_BLOCK),
     block_item("zc:iron_block", builtin::IRON_BLOCK),
     block_item("zc:bricks", builtin::BRICKS),
-    block_item("zc:bookshelf", builtin::BOOKSHELF),
+    fuel_block("zc:bookshelf", builtin::BOOKSHELF, 300),
     block_item("zc:mossy_cobblestone", builtin::MOSSY_COBBLESTONE),
     block_item("zc:diamond_block", builtin::DIAMOND_BLOCK),
     block_item("zc:deepslate_diamond_ore", builtin::DEEPSLATE_DIAMOND_ORE),
@@ -1053,7 +1053,7 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 1,
         ingredients: &[("zc:brick", 4)],
         any_of: &[],
-        needs_table: true,
+        needs_table: false,
     },
     Recipe {
         result: "zc:book",
@@ -1089,6 +1089,20 @@ pub static RECIPES: &[Recipe] = &[
         ingredients: &[("zc:dandelion", 1), ("zc:gold_nugget", 8)],
         any_of: &[],
         needs_table: true,
+    },
+    Recipe {
+        result: "zc:gold_ingot",
+        result_count: 1,
+        ingredients: &[("zc:gold_nugget", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:gold_nugget",
+        result_count: 9,
+        ingredients: &[("zc:gold_ingot", 1)],
+        any_of: &[],
+        needs_table: false,
     },
     Recipe {
         result: "zc:crafting_table",

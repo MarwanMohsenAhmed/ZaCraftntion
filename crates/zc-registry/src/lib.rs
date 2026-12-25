@@ -238,6 +238,8 @@ pub enum SoundGroup {
     Wool,
     /// Cobweb sound type.
     Cobweb,
+    /// Iron block dedicated sound type.
+    Iron,
     /// No sound (air, fluids).
     None,
 }
@@ -692,6 +694,24 @@ mod tests {
             hardness: 1.5,
             tool: ToolTag::Pickaxe,
             props: BlockProps::DEFAULT,
+        }
+    }
+
+    #[test]
+    fn opaque_cubes_have_props_arm() {
+        // Guard: region-edit scripts deleted wave-23 arms silently;
+        // an opaque cube on DEFAULT props (blast 0) fails loudly.
+        let reg = Registry::builtin();
+        for raw in 1..reg.len() {
+            let id = BlockStateId::new(u16::try_from(raw).unwrap());
+            let def = reg.get(id).expect("builtin def");
+            if def.opacity >= 15 && def.hardness > 0.0 {
+                assert!(
+                    def.props.blast_resistance > 0.0,
+                    "{} has default props (missing arm?)",
+                    def.key
+                );
+            }
         }
     }
 
