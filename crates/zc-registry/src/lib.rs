@@ -11,7 +11,9 @@
 //!
 //! # Example
 //! ```
-//! use zc_registry::{builtin, face_mask, BlockDef, BlockShape, Registry, RenderLayer, ToolTag};
+//! use zc_registry::{
+//!     builtin, face_mask, BlockDef, BlockProps, BlockShape, Registry, RenderLayer, ToolTag,
+//! };
 //!
 //! let reg = Registry::builtin();
 //! assert_eq!(reg.len(), builtin::BUILTIN_COUNT);
@@ -159,6 +161,124 @@ pub enum ToolTag {
     Shears,
 }
 
+/// Minimum tool tier that harvests a block's drop (Minecraft tool levels).
+/// Gold tools mine at high speed but harvest at [`ToolTier::Wood`] level.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ToolTier {
+    /// Hand / any tool harvests.
+    None,
+    /// Wooden (and golden) tools.
+    Wood,
+    /// Stone (and copper) tools.
+    Stone,
+    /// Iron tools.
+    Iron,
+    /// Diamond tools.
+    Diamond,
+    /// Netherite tools.
+    Netherite,
+}
+
+/// How a piston treats this block (Minecraft push reaction).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum PushReaction {
+    /// Pushed and pulled normally, counts toward the 12-block limit.
+    Normal,
+    /// Destroyed (drops) when pushed into; never pulled.
+    Destroy,
+    /// Immovable: pistons cannot push or pull it (bedrock, obsidian).
+    Block,
+    /// Pushed but never pulled (glazed terracotta family).
+    PushOnly,
+}
+
+/// Sound group for break/place/step (Minecraft sound type, subset).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SoundGroup {
+    /// Stone-like.
+    Stone,
+    /// Wood-like.
+    Wood,
+    /// Gravel-like.
+    Gravel,
+    /// Grass-like.
+    Grass,
+    /// Sand-like.
+    Sand,
+    /// Glass-like.
+    Glass,
+    /// Metal-like.
+    Metal,
+    /// Soft foliage.
+    Leaves,
+    /// No sound (air, fluids).
+    None,
+}
+
+/// Phase-0 gameplay properties (docs/blocks/PHASE0-FOUNDATION.md).
+/// Every field is Minecraft data, not a heuristic: blast resistance is
+/// NOT derived from hardness (stone 1.5/6.0, obsidian 50/1200), push
+/// reaction is NOT derived from hardness (leaves destroy, obsidian blocks).
+#[derive(Copy, Clone, Debug, PartialEq)]
+#[allow(clippy::struct_excessive_bools)] // flat Minecraft property row, flags are independent data
+pub struct BlockProps {
+    /// Explosion resistance (Minecraft `resistance`).
+    pub blast_resistance: f32,
+    /// Ground friction (0.6 default; ice 0.98, slime 0.8).
+    pub friction: f32,
+    /// Piston push reaction.
+    pub push: PushReaction,
+    /// Fire ignite odds (0 = never catches).
+    pub ignite_odds: u8,
+    /// Fire burn odds once burning.
+    pub burn_odds: u8,
+    /// Receives random ticks (grass spread, leaves decay, crops).
+    pub random_tick: bool,
+    /// Falls under gravity (sand, gravel, concrete powder, anvil).
+    pub gravity: bool,
+    /// Placement replaces this block (air, fluids, wire, tall grass).
+    pub replaceable: bool,
+    /// Map colour id (Minecraft map color palette index; 0 = none).
+    pub map_color: u8,
+    /// Sound group.
+    pub sound: SoundGroup,
+    /// Minimum tool tier to harvest the drop.
+    pub tool_tier: ToolTier,
+    /// True when the correct tool is required for any drop (stone/ores);
+    /// false when the tool only changes speed (dirt, planks).
+    pub requires_correct_tool: bool,
+    /// Item key dropped by normal mining, if any. Probabilistic loot
+    /// (gravel flint, leaves) is layered by the items engine on top.
+    pub drop: Option<&'static str>,
+    /// Mobs may spawn standing on this block (false for glass/leaves/fluids).
+    pub spawn_surface: bool,
+    /// Opaque to mob line-of-sight even when light passes (glass).
+    pub sight_opaque: bool,
+}
+
+impl BlockProps {
+    /// Neutral defaults: blast 0, friction 0.6, normal push, no fire,
+    /// no random tick/gravity, not replaceable, no drop. Builtin rows
+    /// override with Minecraft values in `builtin::apply_minecraft_props`.
+    pub const DEFAULT: Self = Self {
+        blast_resistance: 0.0,
+        friction: 0.6,
+        push: PushReaction::Normal,
+        ignite_odds: 0,
+        burn_odds: 0,
+        random_tick: false,
+        gravity: false,
+        replaceable: false,
+        map_color: 0,
+        sound: SoundGroup::Stone,
+        tool_tier: ToolTier::None,
+        requires_correct_tool: false,
+        drop: None,
+        spawn_surface: true,
+        sight_opaque: false,
+    };
+}
+
 /// Static definition of a single block state's physical, lighting, and rendering properties.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BlockDef {
@@ -180,6 +300,8 @@ pub struct BlockDef {
     pub hardness: f32,
     /// Preferred harvesting tool category.
     pub tool: ToolTag,
+    /// Phase-0 gameplay properties (blast, push, fire, drops, ...).
+    pub props: BlockProps,
 }
 
 impl BlockDef {
@@ -349,6 +471,7 @@ impl RegistryBuilder {
             has_collision: false,
             hardness: -1.0,
             tool: ToolTag::None,
+            props: BlockProps::DEFAULT,
         };
         let mut defs = Vec::with_capacity(cap);
         defs.push(air);
@@ -534,6 +657,7 @@ mod tests {
             has_collision: true,
             hardness: 1.5,
             tool: ToolTag::Pickaxe,
+            props: BlockProps::DEFAULT,
         }
     }
 
@@ -951,7 +1075,32 @@ mod tests {
         // Transparency & fluid checks
         let glass = reg.get(builtin::GLASS).unwrap();
         assert_eq!(glass.opacity, 0);
-        assert_eq!(glass.render_layer, RenderLayer::Translucent);
+        // Java clear glass is alpha-tested cutout, not blended translucent.
+        assert_eq!(glass.render_layer, RenderLayer::Cutout);
+        assert!(!glass.props.spawn_surface);
+        assert!(glass.props.sight_opaque);
+
+        // Phase-0 Minecraft property rows (wave-1 blocks).
+        let stone = reg.get(builtin::STONE).unwrap();
+        assert_eq!(stone.props.blast_resistance, 6.0);
+        assert_eq!(stone.props.drop, Some("zc:cobblestone"));
+        assert!(stone.props.requires_correct_tool);
+        assert_eq!(stone.props.tool_tier, ToolTier::Wood);
+        let grass = reg.get(builtin::GRASS_BLOCK).unwrap();
+        assert!(grass.props.random_tick);
+        assert_eq!(grass.props.drop, Some("zc:dirt"));
+        assert!(reg.get(builtin::SAND).unwrap().props.gravity);
+        assert!(reg.get(builtin::GRAVEL).unwrap().props.gravity);
+        assert_eq!(
+            reg.get(builtin::OBSIDIAN).unwrap().props.push,
+            PushReaction::Block
+        );
+        assert_eq!(
+            reg.get(builtin::OAK_LEAVES).unwrap().props.push,
+            PushReaction::Destroy
+        );
+        assert_eq!(reg.get(builtin::LAVA).unwrap().opacity, 1);
+        assert_eq!(reg.get(builtin::LEVER_OFF).unwrap().hardness, 0.5);
         assert_eq!(glass.face_occlusion, face_mask::NONE);
 
         let leaves = reg.get(builtin::OAK_LEAVES).unwrap();
@@ -1270,7 +1419,7 @@ mod tests {
         assert_eq!(size_of::<ToolTag>(), 1);
         #[cfg(target_pointer_width = "64")]
         {
-            assert_eq!(size_of::<BlockDef>(), 32);
+            assert_eq!(size_of::<BlockDef>(), 72); // + Phase-0 BlockProps row
             assert_eq!(size_of::<Registry>(), 64);
         }
     }

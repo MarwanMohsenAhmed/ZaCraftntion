@@ -71,9 +71,9 @@ fn face_shade(dir: u32) -> f32 {
 // Rgba8UnormSrgb sampled texels stay matched with un-tinted tiles like GRASS_SIDE).
 fn tint_color(channel: u32) -> vec3<f32> {
     switch channel {
-        case 1u: { return vec3<f32>(0.195, 0.571, 0.073); } // Grass   (sRGB 0.48, 0.78, 0.30)
-        case 2u: { return vec3<f32>(0.107, 0.420, 0.047); } // Foliage (sRGB 0.36, 0.68, 0.24)
-        case 3u: { return vec3<f32>(0.040, 0.254, 0.745); } // Water   (sRGB 0.22, 0.54, 0.88)
+        case 1u: { return vec3<f32>(0.283, 0.509, 0.100); } // Grass plains #91BD59
+        case 2u: { return vec3<f32>(0.184, 0.407, 0.028); } // Foliage plains #77AB2F
+        case 3u: { return vec3<f32>(0.050, 0.181, 0.776); } // Water plains #3F76E4
         default: { return vec3<f32>(1.0, 1.0, 1.0); }       // None
     }
 }

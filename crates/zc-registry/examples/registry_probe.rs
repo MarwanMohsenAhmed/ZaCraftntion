@@ -107,6 +107,7 @@ fn main() {
         has_collision: true,
         hardness: 3.0,
         tool: ToolTag::Pickaxe,
+        props: zc_registry::BlockProps::DEFAULT,
     };
     println!(
         "register test:ruby_block      -> {:?}",

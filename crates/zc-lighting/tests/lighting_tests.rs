@@ -1067,6 +1067,7 @@ fn regression_m1_incremental_dirty_sections_match_world_contract() {
             has_collision: false,
             hardness: 0.0,
             tool: ToolTag::None,
+            props: zc_registry::BlockProps::DEFAULT,
         })
         .unwrap();
     let custom_reg = builder.build();
@@ -1153,6 +1154,7 @@ fn build_custom_test_registry() -> (Registry, [BlockStateId; 5]) {
         has_collision: true,
         hardness: 1.0,
         tool: ToolTag::None,
+        props: zc_registry::BlockProps::DEFAULT,
     };
     let stone = b.register(mk("zc:stone", 15, 0, face_mask::ALL)).unwrap();
     let tinted = b

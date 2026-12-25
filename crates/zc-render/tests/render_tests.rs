@@ -1618,13 +1618,14 @@ fn test_28_roast_per_tile_tint_opt_out_and_in_memory_loader_parity() {
         .join("faithful-32x");
     let (disk_atlas, disk_summary) =
         load_resource_pack(&pack_dir).expect("bundled Faithful pack loads from disk");
-    let expected_mask =
-        (1u64 << tiles::GRASS_SIDE) | (1u64 << tiles::OAK_LEAVES) | (1u64 << tiles::WATER);
+    let expected_mask = 1u64 << tiles::GRASS_SIDE;
     assert_eq!(disk_atlas.untinted_tile_mask(), expected_mask);
     assert!(disk_atlas.is_tile_tinted(tiles::GRASS_TOP));
     assert!(!disk_atlas.is_tile_tinted(tiles::GRASS_SIDE));
-    assert!(!disk_atlas.is_tile_tinted(tiles::OAK_LEAVES));
-    assert!(!disk_atlas.is_tile_tinted(tiles::WATER));
+    // Faithful leaves/water tiles are greyscale: tint must stay ON
+    // (grey-leaves bug found by oak_leaves analysis).
+    assert!(disk_atlas.is_tile_tinted(tiles::OAK_LEAVES));
+    assert!(disk_atlas.is_tile_tinted(tiles::WATER));
     assert!(disk_atlas.is_tile_tinted(tiles::STONE));
 
     // In-memory loader (wasm32/adapter seam) must produce byte-identical atlas and summary.

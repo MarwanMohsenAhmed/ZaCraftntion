@@ -443,6 +443,7 @@ fn collision_shapes_and_non_full_extents() {
         has_collision,
         hardness: 0.0,
         tool: ToolTag::None,
+        props: zc_registry::BlockProps::DEFAULT,
     };
     let mut builder = Registry::builder();
     let custom_solid = builder

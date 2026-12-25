@@ -209,7 +209,7 @@ fn fixture_04_glass_culling_and_stone_interaction() {
     let reg = Registry::builtin();
     let mut mesher = Mesher::new();
 
-    // Single glass cube -> 6 Translucent quads
+    // Single glass cube -> 6 Cutout quads (Java clear glass is alpha-tested)
     let mut w1 = uniform_sky_world(ChunkPos::new(0, 0));
     w1.set_block(BlockPos::new(4, 4, 4), builtin::GLASS, &reg)
         .unwrap();
@@ -217,21 +217,21 @@ fn fixture_04_glass_culling_and_stone_interaction() {
         &w1.build_section_snapshot(SectionPos::new(0, 4, 0)).unwrap(),
         &reg,
     );
-    assert_eq!(m1.stats.translucent.quads, 6);
+    assert_eq!(m1.stats.cutout.quads, 6);
     assert_eq!(m1.stats.total_quads, 6);
 
-    // Two adjacent glass cubes -> 10 Translucent quads
+    // Two adjacent glass cubes -> 10 Cutout quads
     w1.set_block(BlockPos::new(5, 4, 4), builtin::GLASS, &reg)
         .unwrap();
     let m2 = mesher.mesh_section(
         &w1.build_section_snapshot(SectionPos::new(0, 4, 0)).unwrap(),
         &reg,
     );
-    assert_eq!(m2.stats.translucent.quads, 10);
+    assert_eq!(m2.stats.cutout.quads, 10);
     assert_eq!(m2.stats.total_quads, 10);
 
     // Stone beside glass: stone emits all 6 Opaque faces (including toward glass);
-    // glass emits 5 Translucent faces (culled toward stone).
+    // glass emits 5 Cutout faces (culled toward stone).
     let mut w3 = uniform_sky_world(ChunkPos::new(0, 0));
     w3.set_block(BlockPos::new(4, 4, 4), builtin::STONE, &reg)
         .unwrap();
@@ -242,7 +242,7 @@ fn fixture_04_glass_culling_and_stone_interaction() {
         &reg,
     );
     assert_eq!(m3.stats.opaque.quads, 6);
-    assert_eq!(m3.stats.translucent.quads, 5);
+    assert_eq!(m3.stats.cutout.quads, 5);
     assert_eq!(m3.stats.total_quads, 11);
 }
 
@@ -371,7 +371,7 @@ fn fixture_06_water_pool_column_and_glass_interactions() {
         &reg,
     );
     assert_eq!(m3.stats.fluid.quads, 6); // 4 sides (incl. toward glass & air) + top + bottom
-    assert_eq!(m3.stats.translucent.quads, 6); // glass emits all 6 (incl. toward water)
+    assert_eq!(m3.stats.cutout.quads, 6); // glass emits all 6 (incl. toward water)
 }
 
 #[test]
@@ -1246,6 +1246,7 @@ fn regression_m2_custom_non_opaque_slab_does_not_cull_opaque_slab() {
             has_collision: true,
             hardness: 0.3,
             tool: ToolTag::None,
+            props: zc_registry::BlockProps::DEFAULT,
         })
         .unwrap();
     let reg = builder.build();
@@ -1270,6 +1271,7 @@ fn regression_m2_custom_non_opaque_slab_does_not_cull_opaque_slab() {
     assert_eq!(mesh.stats.translucent.quads, 5);
 
     // Two adjacent identical translucent slabs cull their shared side face: 5 + 5 = 10 translucent quads.
+    // (Custom translucent fixture; builtin clear glass is cutout.)
     let mut w2 = uniform_sky_world(ChunkPos::new(0, 0));
     w2.set_block(BlockPos::new(4, 4, 4), glass_slab, &reg)
         .unwrap();
@@ -1367,6 +1369,7 @@ fn edge_cases_unknown_id_fallback_non_full_lava_and_light_helpers() {
             has_collision: false,
             hardness: 0.5,
             tool: ToolTag::None,
+            props: zc_registry::BlockProps::DEFAULT,
         })
         .unwrap();
     let reg = builder.build();

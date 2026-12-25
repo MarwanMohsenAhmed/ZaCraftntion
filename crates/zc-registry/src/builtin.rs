@@ -1,7 +1,8 @@
 //! Built-in seed block set and stable ID constants for [`Registry::builtin`].
 
 use crate::{
-    face_mask, BlockDef, BlockShape, BlockStateId, Registry, RegistryBuilder, RenderLayer, ToolTag,
+    face_mask, BlockDef, BlockProps, BlockShape, BlockStateId, PushReaction, Registry,
+    RegistryBuilder, RenderLayer, SoundGroup, ToolTag, ToolTier,
 };
 
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
@@ -339,6 +340,7 @@ const fn opaque_cube(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDe
         has_collision: true,
         hardness,
         tool,
+        props: BlockProps::DEFAULT,
     }
 }
 
@@ -355,6 +357,7 @@ const fn prop(key: &'static str, emission: u8) -> BlockDef {
         has_collision: false,
         hardness: 0.0,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     }
 }
 
@@ -377,6 +380,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 0.2,
         tool: ToolTag::Hoe,
+        props: BlockProps::DEFAULT,
     },
     opaque_cube("zc:oak_planks", 2.0, ToolTag::Axe),
     BlockDef {
@@ -384,11 +388,13 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         opacity: 0,
         emission: 0,
         face_occlusion: face_mask::NONE,
-        render_layer: RenderLayer::Translucent,
+        // Java clear glass is alpha-tested cutout, not blended.
+        render_layer: RenderLayer::Cutout,
         shape: BlockShape::FullCube,
         has_collision: true,
         hardness: 0.3,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     },
     BlockDef {
         key: "zc:water",
@@ -400,10 +406,11 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: false,
         hardness: 100.0,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     },
     BlockDef {
         key: "zc:lava",
-        opacity: 15,
+        opacity: 1,
         emission: 15,
         face_occlusion: face_mask::NONE,
         render_layer: RenderLayer::Fluid,
@@ -411,6 +418,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: false,
         hardness: 100.0,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     },
     opaque_cube("zc:coal_ore", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:iron_ore", 3.0, ToolTag::Pickaxe),
@@ -426,6 +434,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: false,
         hardness: 0.0,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     },
     BlockDef {
         key: "zc:lantern",
@@ -437,6 +446,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 3.5,
         tool: ToolTag::Pickaxe,
+        props: BlockProps::DEFAULT,
     },
     BlockDef {
         key: "zc:glowstone",
@@ -448,6 +458,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 0.3,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     },
     BlockDef {
         key: "zc:oak_slab_bottom",
@@ -459,6 +470,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 2.0,
         tool: ToolTag::Axe,
+        props: BlockProps::DEFAULT,
     },
     BlockDef {
         key: "zc:oak_slab_top",
@@ -470,6 +482,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 2.0,
         tool: ToolTag::Axe,
+        props: BlockProps::DEFAULT,
     },
     opaque_cube("zc:redstone_lamp", 0.3, ToolTag::None),
     BlockDef {
@@ -482,6 +495,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 0.3,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     },
     water_flow("zc:water_level_7"),
     water_flow("zc:water_level_6"),
@@ -504,6 +518,7 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         has_collision: true,
         hardness: 50.0,
         tool: ToolTag::Pickaxe,
+        props: BlockProps::DEFAULT,
     },
     // 36..=51 redstone wire power 0..=15 (R6b).
     prop("zc:redstone_wire_0", 0),
@@ -641,6 +656,7 @@ const fn water_flow(key: &'static str) -> BlockDef {
         has_collision: false,
         hardness: 100.0,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     }
 }
 
@@ -648,7 +664,7 @@ const fn water_flow(key: &'static str) -> BlockDef {
 const fn lava_flow(key: &'static str) -> BlockDef {
     BlockDef {
         key,
-        opacity: 15,
+        opacity: 1,
         emission: 15,
         face_occlusion: face_mask::NONE,
         render_layer: RenderLayer::Fluid,
@@ -656,6 +672,7 @@ const fn lava_flow(key: &'static str) -> BlockDef {
         has_collision: false,
         hardness: 100.0,
         tool: ToolTag::None,
+        props: BlockProps::DEFAULT,
     }
 }
 
@@ -663,9 +680,209 @@ const _: () = assert!(BUILTIN_DEFS.len() + 1 == BUILTIN_COUNT);
 
 pub(crate) fn build_builtin_registry() -> Registry {
     let mut b = RegistryBuilder::with_capacity(BUILTIN_COUNT);
-    for def in BUILTIN_DEFS {
+    for mut def in BUILTIN_DEFS {
+        apply_minecraft_props(&mut def);
         b.register(def)
             .expect("built-in block definitions are statically valid");
     }
     b.build()
+}
+
+/// Fills Phase-0 gameplay properties with Minecraft values (26.1 data +
+/// Wiki). Keyed by block family prefix so state variants share one row;
+/// per-state exceptions (map colour by log axis etc.) land with their
+/// family waves.
+#[allow(clippy::too_many_lines)] // one flat Minecraft data table
+fn apply_minecraft_props(def: &mut BlockDef) {
+    let key = def.key;
+    let p: &mut BlockProps = &mut def.props;
+    // Defaults by shape: full opaque cubes are sight-opaque spawn surfaces.
+    p.sight_opaque = def.opacity == 15;
+    p.spawn_surface = def.has_collision && def.shape == BlockShape::FullCube;
+    p.drop = Some(key);
+    let family = key
+        .trim_start_matches("zc:")
+        .split(['_', '/'])
+        .next()
+        .unwrap_or("");
+    match key {
+        "zc:stone" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 11;
+            p.tool_tier = ToolTier::Wood;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:cobblestone");
+        }
+        "zc:cobblestone" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 11;
+            p.tool_tier = ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:dirt" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 10;
+            p.sound = SoundGroup::Gravel;
+        }
+        "zc:grass_block" => {
+            p.blast_resistance = 0.6;
+            p.map_color = 7;
+            p.sound = SoundGroup::Grass;
+            p.random_tick = true;
+            p.drop = Some("zc:dirt");
+        }
+        "zc:sand" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 2;
+            p.sound = SoundGroup::Sand;
+            p.gravity = true;
+        }
+        "zc:gravel" => {
+            p.blast_resistance = 0.6;
+            p.map_color = 11;
+            p.sound = SoundGroup::Gravel;
+            p.gravity = true;
+        }
+        "zc:bedrock" => {
+            p.blast_resistance = 3_600_000.0;
+            p.push = PushReaction::Block;
+            p.drop = None;
+        }
+        "zc:oak_log" => {
+            p.blast_resistance = 2.0;
+            p.map_color = 13;
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        "zc:oak_leaves" => {
+            p.blast_resistance = 0.2;
+            p.map_color = 7;
+            p.sound = SoundGroup::Leaves;
+            p.ignite_odds = 30;
+            p.burn_odds = 60;
+            p.random_tick = true;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.drop = None; // sapling/apple/stick loot table (items engine)
+        }
+        "zc:oak_planks" | "zc:oak_slab_bottom" | "zc:oak_slab_top" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 13;
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 20;
+            p.drop = Some(if key == "zc:oak_planks" {
+                "zc:oak_planks"
+            } else {
+                "zc:oak_slab"
+            });
+            // Bottom slabs are spawn-proof in Minecraft; top slabs are not.
+            p.spawn_surface = key != "zc:oak_slab_bottom";
+        }
+        "zc:glass" => {
+            p.blast_resistance = 0.3;
+            p.sound = SoundGroup::Glass;
+            p.spawn_surface = false;
+            p.sight_opaque = true;
+            p.drop = None; // silk touch only
+        }
+        "zc:coal_ore" | "zc:iron_ore" | "zc:gold_ore" | "zc:diamond_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 11;
+            p.requires_correct_tool = true;
+            p.tool_tier = match key {
+                "zc:coal_ore" => ToolTier::Wood,
+                "zc:iron_ore" => ToolTier::Stone,
+                _ => ToolTier::Iron,
+            };
+            p.drop = Some(match key {
+                "zc:coal_ore" => "zc:coal",
+                "zc:iron_ore" => "zc:raw_iron",
+                "zc:gold_ore" => "zc:raw_gold",
+                _ => "zc:diamond",
+            });
+        }
+        "zc:torch" => {
+            p.sound = SoundGroup::Wood;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+        }
+        "zc:lantern" => {
+            p.blast_resistance = 3.5;
+            p.sound = SoundGroup::Metal;
+            p.spawn_surface = false;
+        }
+        "zc:glowstone" => {
+            p.blast_resistance = 0.3;
+            p.sound = SoundGroup::Glass;
+            p.drop = Some("zc:glowstone_dust");
+        }
+        "zc:redstone_lamp" | "zc:redstone_lamp_lit" => {
+            p.blast_resistance = 0.3;
+            p.sound = SoundGroup::Glass;
+            p.drop = Some("zc:redstone_lamp");
+        }
+        "zc:obsidian" => {
+            p.blast_resistance = 1200.0;
+            p.map_color = 29;
+            p.tool_tier = ToolTier::Diamond;
+            p.requires_correct_tool = true;
+            p.push = PushReaction::Block;
+        }
+        "zc:tnt" => {
+            p.blast_resistance = 0.0;
+            p.sound = SoundGroup::Grass;
+            p.ignite_odds = 15;
+            p.burn_odds = 100;
+        }
+        "zc:tnt_primed" => {
+            p.drop = None;
+            p.spawn_surface = false;
+        }
+        _ if key.starts_with("zc:water") || key.starts_with("zc:lava") => {
+            p.blast_resistance = 100.0;
+            p.sound = SoundGroup::None;
+            p.push = PushReaction::Destroy;
+            p.replaceable = true;
+            p.spawn_surface = false;
+            p.drop = None;
+        }
+        _ if key.starts_with("zc:redstone_wire") => {
+            p.push = PushReaction::Destroy;
+            p.replaceable = true;
+            p.spawn_surface = false;
+            p.drop = Some("zc:redstone");
+        }
+        _ if key.starts_with("zc:redstone_torch") => {
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.drop = Some("zc:redstone_torch");
+        }
+        _ if key.starts_with("zc:lever") => {
+            def.hardness = 0.5;
+            p.blast_resistance = 0.5;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.drop = Some("zc:lever");
+        }
+        _ if key.contains("piston_head") => {
+            p.blast_resistance = 1.5;
+            p.drop = None;
+        }
+        _ if family == "piston" || key.starts_with("zc:sticky_piston") => {
+            p.blast_resistance = 1.5;
+            p.drop = Some(if key.starts_with("zc:sticky") {
+                "zc:sticky_piston"
+            } else {
+                "zc:piston"
+            });
+        }
+        _ if key.contains("command_block") => {
+            p.blast_resistance = 3_600_000.0;
+            p.push = PushReaction::Block;
+            p.drop = None;
+        }
+        _ => {}
+    }
 }

@@ -1,4 +1,4 @@
-use zc_registry::{builtin, BlockStateId, Registry, RenderLayer};
+use zc_registry::{builtin, BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
 
 use crate::redstone::{is_neighbor_powering, schedule_removed_redstone_wakeups};
@@ -92,15 +92,15 @@ fn classify_piston_block(state: BlockStateId, registry: &Registry) -> PistonBloc
         return PistonBlockClass::Poppable;
     }
     match registry.get(state) {
-        Some(def) => {
-            if matches!(def.render_layer, RenderLayer::Fluid) {
-                PistonBlockClass::Poppable
-            } else if def.hardness >= 0.0 && def.hardness < 50.0 {
+        // Minecraft push reaction is data (leaves destroy, obsidian
+        // blocks), never a hardness heuristic.
+        Some(def) => match def.props.push {
+            zc_registry::PushReaction::Destroy => PistonBlockClass::Poppable,
+            zc_registry::PushReaction::Block => PistonBlockClass::Immovable,
+            zc_registry::PushReaction::Normal | zc_registry::PushReaction::PushOnly => {
                 PistonBlockClass::Movable
-            } else {
-                PistonBlockClass::Immovable
             }
-        }
+        },
         None => PistonBlockClass::Immovable,
     }
 }

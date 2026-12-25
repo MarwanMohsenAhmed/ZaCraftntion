@@ -86,17 +86,17 @@ pub(crate) fn step_tnt_unprimed(
 ///
 /// Rules:
 /// - Fluids (`fluid_kind.is_some()` or `RenderLayer::Fluid`) survive and shield nothing.
-/// - Registered blocks with `hardness` in `[0.0, 50.0)` are destroyed.
-/// - Bedrock (`-1.0`), obsidian (`50.0`), and unknown `BlockStateId`s survive.
+/// - Blocks with blast resistance below 100 are destroyed (stone 6,
+///   cobblestone 6, dirt 0.5; radius falloff is a later refinement).
+/// - Obsidian (1200), bedrock/command (3.6M) and unknown ids survive.
+///   Blast resistance is its own Minecraft field, never hardness.
 fn is_blast_destructible(state: BlockStateId, registry: &Registry) -> bool {
     if state.is_air() || builtin::fluid_kind(state).is_some() {
         return false;
     }
     match registry.get(state) {
         Some(def) => {
-            !matches!(def.render_layer, RenderLayer::Fluid)
-                && def.hardness >= 0.0
-                && def.hardness < 50.0
+            !matches!(def.render_layer, RenderLayer::Fluid) && def.props.blast_resistance < 100.0
         }
         None => false,
     }

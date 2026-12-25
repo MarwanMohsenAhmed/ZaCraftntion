@@ -519,7 +519,9 @@ impl BehaviorEngine {
             return BehaviorOutcome::default();
         }
         let state = world.get_block(pos);
-        if is_falling_block(state) {
+        // Gravity is schema data (sand/gravel today, concrete powder and
+        // anvil later), not an id pair.
+        if registry.get(state).is_some_and(|d| d.props.gravity) {
             return falling::step_falling(self, world, registry, pos, state);
         }
         if is_redstone_block(state) {

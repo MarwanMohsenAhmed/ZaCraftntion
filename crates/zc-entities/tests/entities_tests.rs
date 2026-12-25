@@ -771,7 +771,7 @@ fn villager_flees_when_damaged_and_natural_kind_spawns_on_slabs() {
     let mut col = ChunkColumn::new();
     for lx in 0..16 {
         for lz in 0..16 {
-            col.set_block(lx, 5, lz, builtin::OAK_SLAB_BOTTOM, &reg)
+            col.set_block(lx, 5, lz, builtin::OAK_SLAB_TOP, &reg)
                 .unwrap();
         }
     }
@@ -780,7 +780,7 @@ fn villager_flees_when_damaged_and_natural_kind_spawns_on_slabs() {
     let mut store = EntityStore::new(707);
     let rep = store.spawn_natural_kind_around(
         EntityKind::Villager,
-        Vec3::new(8.0, 5.5, 8.0),
+        Vec3::new(8.0, 6.0, 8.0),
         6.0,
         3,
         &world,
@@ -790,7 +790,7 @@ fn villager_flees_when_damaged_and_natural_kind_spawns_on_slabs() {
     for &id in &rep.spawned {
         let v = store.get(id).unwrap();
         assert_eq!(v.kind, EntityKind::Villager);
-        assert!((v.feet.y - 5.5).abs() < 1.0e-6);
+        assert!((v.feet.y - 6.0).abs() < 1.0e-6);
     }
 
     let vid = rep.spawned[0];

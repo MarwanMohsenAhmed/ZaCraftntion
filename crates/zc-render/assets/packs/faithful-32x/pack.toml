@@ -59,5 +59,4 @@ repeat_command_block = "tiles/repeat_command_block.png"
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
 grass_side = false
-oak_leaves = false
-water = false
+# oak_leaves and water tiles are greyscale in Faithful: biome tint ON.

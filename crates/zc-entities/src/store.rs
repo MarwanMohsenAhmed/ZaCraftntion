@@ -2,7 +2,7 @@
 
 use zc_physics::constants::TERMINAL_VELOCITY;
 use zc_physics::{block_collision_aabb, is_aabb_free, query_aabb_medium, Aabb, Vec3};
-use zc_registry::{Registry, RenderLayer};
+use zc_registry::Registry;
 use zc_world::{BlockPos, World, EMPTY_HEIGHTMAP_VALUE, MIN_Y};
 
 use crate::ai::{initial_ai_state, step_ai, trigger_flee, yaw_forward_xz};
@@ -765,7 +765,8 @@ fn find_surface_feet(
     let surface_pos = BlockPos::new(bx, i32::from(top_y), bz);
     let state = world.get_block(surface_pos);
     let def = registry.get(state)?;
-    if !def.has_collision || def.render_layer == RenderLayer::Fluid {
+    // Minecraft spawn surface is data: never on glass/leaves/fluids.
+    if !def.has_collision || !def.props.spawn_surface {
         return None;
     }
 

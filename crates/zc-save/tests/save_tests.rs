@@ -276,6 +276,7 @@ fn registry_key_identity_survives_reordered_session_ids() {
             has_collision: false,
             hardness: 0.0,
             tool: ToolTag::None,
+            props: zc_registry::BlockProps::DEFAULT,
         })
         .unwrap();
     let id_stone_b = b
@@ -289,6 +290,7 @@ fn registry_key_identity_survives_reordered_session_ids() {
             has_collision: true,
             hardness: 1.5,
             tool: ToolTag::Pickaxe,
+            props: zc_registry::BlockProps::DEFAULT,
         })
         .unwrap();
     let reg_b = b.build();
