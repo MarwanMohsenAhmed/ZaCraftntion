@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 538;
+pub const BUILTIN_COUNT: usize = 599;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -122,6 +122,20 @@ pub const DARK_OAK_LEAVES: BlockStateId = BlockStateId::new(478);
 pub const PALE_OAK_LEAVES: BlockStateId = BlockStateId::new(506);
 /// `mangrove_leaves` base state (d7 p0 w0 = base+24).
 pub const MANGROVE_LEAVES: BlockStateId = BlockStateId::new(534);
+/// `azalea_leaves` item state.
+pub const AZALEA_LEAVES: BlockStateId = BlockStateId::new(562);
+/// `flowering_azalea_leaves` item state.
+pub const FLOWERING_AZALEA_LEAVES: BlockStateId = BlockStateId::new(590);
+/// Sponge.
+pub const SPONGE: BlockStateId = BlockStateId::new(594);
+/// Wet sponge.
+pub const WET_SPONGE: BlockStateId = BlockStateId::new(595);
+/// Lapis ore.
+pub const LAPIS_ORE: BlockStateId = BlockStateId::new(596);
+/// Deepslate lapis ore.
+pub const DEEPSLATE_LAPIS_ORE: BlockStateId = BlockStateId::new(597);
+/// Lapis block.
+pub const LAPIS_BLOCK: BlockStateId = BlockStateId::new(598);
 /// mangrove log axis=y (family 281..=292).
 pub const MANGROVE_LOG: BlockStateId = BlockStateId::new(281);
 /// Stripped mangrove log axis=y.
@@ -745,6 +759,10 @@ pub struct LeavesSpecies {
     pub tint: LeavesTint,
     /// Drops apples (oak and dark oak only).
     pub apple: bool,
+    /// Flower for bees (cherry, flowering azalea only).
+    pub is_flower: bool,
+    /// Composter chance percent (30, flowering azalea 50).
+    pub compost: u8,
     /// Map colour.
     pub map_color: u8,
 }
@@ -758,6 +776,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::Biome,
         apple: true,
+        is_flower: false,
+        compost: 30,
         map_color: 7,
     },
     LeavesSpecies {
@@ -767,6 +787,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::Fixed(0x0061_9961),
         apple: false,
+        is_flower: false,
+        compost: 30,
         map_color: 7,
     },
     LeavesSpecies {
@@ -776,6 +798,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::Fixed(0x0080_A755),
         apple: false,
+        is_flower: false,
+        compost: 30,
         map_color: 7,
     },
     LeavesSpecies {
@@ -785,6 +809,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 40,
         tint: LeavesTint::Biome,
         apple: false,
+        is_flower: false,
+        compost: 30,
         map_color: 7,
     },
     LeavesSpecies {
@@ -794,6 +820,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::Biome,
         apple: false,
+        is_flower: false,
+        compost: 30,
         map_color: 7,
     },
     LeavesSpecies {
@@ -803,6 +831,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::None,
         apple: false,
+        is_flower: true,
+        compost: 30,
         map_color: 20,
     },
     LeavesSpecies {
@@ -812,6 +842,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::Biome,
         apple: true,
+        is_flower: false,
+        compost: 30,
         map_color: 7,
     },
     LeavesSpecies {
@@ -821,15 +853,41 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         sapling_denom: 20,
         tint: LeavesTint::None,
         apple: false,
-        map_color: 7,
+        is_flower: false,
+        compost: 30,
+        map_color: 6,
     },
     LeavesSpecies {
         name: "mangrove",
         base: 510,
         sapling_item: "zc:mangrove_propagule",
-        sapling_denom: 20,
+        sapling_denom: 0,
         tint: LeavesTint::Biome,
         apple: false,
+        is_flower: false,
+        compost: 30,
+        map_color: 28,
+    },
+    LeavesSpecies {
+        name: "azalea",
+        base: 538,
+        sapling_item: "zc:azalea",
+        sapling_denom: 20,
+        tint: LeavesTint::None,
+        apple: false,
+        is_flower: false,
+        compost: 30,
+        map_color: 7,
+    },
+    LeavesSpecies {
+        name: "flowering_azalea",
+        base: 566,
+        sapling_item: "zc:flowering_azalea",
+        sapling_denom: 20,
+        tint: LeavesTint::None,
+        apple: false,
+        is_flower: true,
+        compost: 50,
         map_color: 7,
     },
 ];
@@ -1181,7 +1239,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 537] = [
+static BUILTIN_DEFS: [BlockDef; 598] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1879,6 +1937,67 @@ static BUILTIN_DEFS: [BlockDef; 537] = [
     leaves_def("zc:mangrove_leaves/d7.p0.w1"),
     leaves_def("zc:mangrove_leaves/d7.p1.w0"),
     leaves_def("zc:mangrove_leaves/d7.p1.w1"),
+    leaves_def("zc:azalea_leaves/d1.p0.w0"),
+    leaves_def("zc:azalea_leaves/d1.p0.w1"),
+    leaves_def("zc:azalea_leaves/d1.p1.w0"),
+    leaves_def("zc:azalea_leaves/d1.p1.w1"),
+    leaves_def("zc:azalea_leaves/d2.p0.w0"),
+    leaves_def("zc:azalea_leaves/d2.p0.w1"),
+    leaves_def("zc:azalea_leaves/d2.p1.w0"),
+    leaves_def("zc:azalea_leaves/d2.p1.w1"),
+    leaves_def("zc:azalea_leaves/d3.p0.w0"),
+    leaves_def("zc:azalea_leaves/d3.p0.w1"),
+    leaves_def("zc:azalea_leaves/d3.p1.w0"),
+    leaves_def("zc:azalea_leaves/d3.p1.w1"),
+    leaves_def("zc:azalea_leaves/d4.p0.w0"),
+    leaves_def("zc:azalea_leaves/d4.p0.w1"),
+    leaves_def("zc:azalea_leaves/d4.p1.w0"),
+    leaves_def("zc:azalea_leaves/d4.p1.w1"),
+    leaves_def("zc:azalea_leaves/d5.p0.w0"),
+    leaves_def("zc:azalea_leaves/d5.p0.w1"),
+    leaves_def("zc:azalea_leaves/d5.p1.w0"),
+    leaves_def("zc:azalea_leaves/d5.p1.w1"),
+    leaves_def("zc:azalea_leaves/d6.p0.w0"),
+    leaves_def("zc:azalea_leaves/d6.p0.w1"),
+    leaves_def("zc:azalea_leaves/d6.p1.w0"),
+    leaves_def("zc:azalea_leaves/d6.p1.w1"),
+    leaves_def("zc:azalea_leaves/d7.p0.w0"),
+    leaves_def("zc:azalea_leaves/d7.p0.w1"),
+    leaves_def("zc:azalea_leaves/d7.p1.w0"),
+    leaves_def("zc:azalea_leaves/d7.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d1.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d1.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d1.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d1.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d2.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d2.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d2.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d2.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d3.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d3.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d3.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d3.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d4.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d4.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d4.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d4.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d5.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d5.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d5.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d5.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d6.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d6.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d6.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d6.p1.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d7.p0.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d7.p0.w1"),
+    leaves_def("zc:flowering_azalea_leaves/d7.p1.w0"),
+    leaves_def("zc:flowering_azalea_leaves/d7.p1.w1"),
+    opaque_cube("zc:sponge", 0.6, ToolTag::Hoe),
+    opaque_cube("zc:wet_sponge", 0.6, ToolTag::Hoe),
+    opaque_cube("zc:lapis_ore", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_lapis_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:lapis_block", 3.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2120,6 +2239,34 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 34;
             p.sound = SoundGroup::Mud;
         }
+        "zc:sponge" | "zc:wet_sponge" => {
+            p.blast_resistance = 0.6;
+            p.map_color = 18; // COLOR_YELLOW [verify wet]
+            p.sound = SoundGroup::Sponge;
+        }
+        "zc:lapis_ore" | "zc:deepslate_lapis_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = if key.starts_with("zc:deepslate") {
+                59
+            } else {
+                11
+            };
+            p.sound = if key.starts_with("zc:deepslate") {
+                SoundGroup::Deepslate
+            } else {
+                SoundGroup::Stone
+            };
+            p.tool_tier = crate::ToolTier::Stone;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:lapis_lazuli");
+        }
+        "zc:lapis_block" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 27; // COLOR_BLUE [verify]
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Stone;
+            p.requires_correct_tool = true;
+        }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
             || key.starts_with("zc:oak_wood")
@@ -2155,14 +2302,25 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.ignite_odds = 5;
             p.burn_odds = 20;
         }
-        _ if key.contains("_leaves") && !key.contains("azalea") => {
+        _ if key.contains("_leaves") => {
             p.blast_resistance = 0.2;
             p.map_color = if key.starts_with("zc:cherry_leaves") {
                 20
+            } else if key.starts_with("zc:pale_oak_leaves") {
+                6 // METAL, not plant
+            } else if key.starts_with("zc:mangrove_leaves") {
+                28 // COLOR_RED
             } else {
                 7
             };
-            p.sound = SoundGroup::Leaves;
+            // Minecraft: grass sound type, cherry leaves dedicated.
+            p.sound = if key.starts_with("zc:cherry_leaves") {
+                SoundGroup::CherryLeaves
+            } else if key.contains("azalea_leaves") {
+                SoundGroup::AzaleaLeaves
+            } else {
+                SoundGroup::Grass
+            };
             p.ignite_odds = 30;
             p.burn_odds = 60;
             p.random_tick = true;

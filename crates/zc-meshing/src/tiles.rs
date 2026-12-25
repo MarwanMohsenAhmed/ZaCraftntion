@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 129;
+pub const BUILTIN_TILE_COUNT: usize = 136;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -265,8 +265,23 @@ pub const PALE_OAK_LEAVES: u16 = 127;
 /// `mangrove_leaves` tile.
 pub const MANGROVE_LEAVES: u16 = 128;
 
+/// Tile `azalea_leaves`.
+pub const AZALEA_LEAVES: u16 = 129;
+/// Tile `flowering_azalea_leaves`.
+pub const FLOWERING_AZALEA_LEAVES: u16 = 130;
+/// Tile `sponge`.
+pub const SPONGE: u16 = 131;
+/// Tile `wet_sponge`.
+pub const WET_SPONGE: u16 = 132;
+/// Tile `lapis_ore`.
+pub const LAPIS_ORE: u16 = 133;
+/// Tile `deepslate_lapis_ore`.
+pub const DEEPSLATE_LAPIS_ORE: u16 = 134;
+/// Tile `lapis_block`.
+pub const LAPIS_BLOCK: u16 = 135;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
-const LEAVES_TILES: [u16; 9] = [
+const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
     SPRUCE_LEAVES,
     BIRCH_LEAVES,
@@ -276,6 +291,8 @@ const LEAVES_TILES: [u16; 9] = [
     DARK_OAK_LEAVES,
     PALE_OAK_LEAVES,
     MANGROVE_LEAVES,
+    AZALEA_LEAVES,
+    FLOWERING_AZALEA_LEAVES,
 ];
 
 const LOG_TILES: [[u16; 4]; 10] = [
@@ -535,6 +552,11 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => MUDDY_MANGROVE_ROOTS_SIDE,
         },
         builtin::MUD => MUD,
+        builtin::SPONGE => SPONGE,
+        builtin::WET_SPONGE => WET_SPONGE,
+        builtin::LAPIS_ORE => LAPIS_ORE,
+        builtin::DEEPSLATE_LAPIS_ORE => DEEPSLATE_LAPIS_ORE,
+        builtin::LAPIS_BLOCK => LAPIS_BLOCK,
         _ => MISSING,
     }
 }

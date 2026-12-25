@@ -200,7 +200,10 @@ impl UiState {
                 || sapling_stage1
                 || matches!(raw, 309 | 311 | 312)
                 || (zc_registry::builtin::is_leaves(id)
-                    && !matches!(raw, 9 | 338 | 366 | 394 | 422 | 450 | 478 | 506 | 534))
+                    && !matches!(
+                        raw,
+                        9 | 338 | 366 | 394 | 422 | 450 | 478 | 506 | 534 | 562 | 590
+                    ))
             {
                 continue;
             }

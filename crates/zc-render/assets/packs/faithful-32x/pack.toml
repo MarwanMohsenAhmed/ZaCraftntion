@@ -203,6 +203,20 @@ pale_oak_leaves = "tiles/pale_oak_leaves.png"
 
 mangrove_leaves = "tiles/mangrove_leaves.png"
 
+azalea_leaves = "tiles/azalea_leaves.png"
+
+flowering_azalea_leaves = "tiles/flowering_azalea_leaves.png"
+
+sponge = "tiles/sponge.png"
+
+wet_sponge = "tiles/wet_sponge.png"
+
+lapis_ore = "tiles/lapis_ore.png"
+
+deepslate_lapis_ore = "tiles/deepslate_lapis_ore.png"
+
+lapis_block = "tiles/lapis_block.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

@@ -341,6 +341,17 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:dark_oak_leaves", builtin::DARK_OAK_LEAVES),
     block_item("zc:pale_oak_leaves", builtin::PALE_OAK_LEAVES),
     block_item("zc:mangrove_leaves", builtin::MANGROVE_LEAVES),
+    block_item("zc:azalea_leaves", builtin::AZALEA_LEAVES),
+    block_item(
+        "zc:flowering_azalea_leaves",
+        builtin::FLOWERING_AZALEA_LEAVES,
+    ),
+    material("zc:azalea"),
+    material("zc:flowering_azalea"),
+    block_item("zc:sponge", builtin::SPONGE),
+    block_item("zc:wet_sponge", builtin::WET_SPONGE),
+    material("zc:lapis_lazuli"),
+    block_item("zc:lapis_block", builtin::LAPIS_BLOCK),
 ];
 
 /// Item definition by id.
@@ -526,6 +537,11 @@ pub fn resolve_loot(
             let count = 2 + (next_bounded(5) as u8);
             item_by_key("zc:gold_nugget").map_or_else(Vec::new, |id| vec![(id, count)])
         }
+        "zc:lapis_ore" | "zc:deepslate_lapis_ore" => {
+            // 4-9 lapis lazuli uniform (Fortune later).
+            let count = 4 + (next_bounded(6) as u8);
+            item_by_key("zc:lapis_lazuli").map_or_else(Vec::new, |id| vec![(id, count)])
+        }
         key if key.contains("_leaves") => {
             // Species loot: sapling 5% (jungle 2.5%, mangrove
             // propagule), sticks 2%, apple oak-only 0.5%.
@@ -534,7 +550,7 @@ pub fn resolve_loot(
                 .find(|sp| key.starts_with(&format!("zc:{}_leaves", sp.name)));
             let mut out = Vec::new();
             if let Some(sp) = species {
-                if next_bounded(sp.sapling_denom) == 0 {
+                if sp.sapling_denom > 0 && next_bounded(sp.sapling_denom) == 0 {
                     if let Some(id) = item_by_key(sp.sapling_item) {
                         out.push((id, 1));
                     }
@@ -871,6 +887,20 @@ pub static RECIPES: &[Recipe] = &[
         result: "zc:muddy_mangrove_roots",
         result_count: 1,
         ingredients: &[("zc:mud", 1), ("zc:mangrove_roots", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:lapis_block",
+        result_count: 1,
+        ingredients: &[("zc:lapis_lazuli", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:lapis_lazuli",
+        result_count: 9,
+        ingredients: &[("zc:lapis_block", 1)],
         any_of: &[],
         needs_table: false,
     },

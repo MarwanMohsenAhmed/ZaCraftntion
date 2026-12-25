@@ -226,6 +226,12 @@ pub enum SoundGroup {
     MuddyMangroveRoots,
     /// Mud sound type.
     Mud,
+    /// Cherry leaves dedicated sound type.
+    CherryLeaves,
+    /// Azalea leaves dedicated sound type.
+    AzaleaLeaves,
+    /// Sponge sound type.
+    Sponge,
     /// No sound (air, fluids).
     None,
 }
