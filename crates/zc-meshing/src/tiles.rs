@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 40;
+pub const BUILTIN_TILE_COUNT: usize = 42;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -88,6 +88,10 @@ pub const COMMAND_BLOCK: u16 = 37;
 pub const CHAIN_COMMAND_BLOCK: u16 = 38;
 /// Repeat command block tile.
 pub const REPEAT_COMMAND_BLOCK: u16 = 39;
+/// Snowy grass side (`zc:grass_block_snowy` horizontal faces).
+pub const GRASS_SNOW_SIDE: u16 = 40;
+/// Snow top (`zc:grass_block_snowy` `+Y`; snow layer/block later).
+pub const SNOW: u16 = 41;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -101,6 +105,14 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Up => GRASS_TOP,
             Direction::Down => DIRT,
             Direction::South | Direction::North | Direction::East | Direction::West => GRASS_SIDE,
+        },
+        // Snowy grass: snow top, snow-strip side, dirt bottom.
+        builtin::GRASS_BLOCK_SNOWY => match dir {
+            Direction::Up => SNOW,
+            Direction::Down => DIRT,
+            Direction::South | Direction::North | Direction::East | Direction::West => {
+                GRASS_SNOW_SIDE
+            }
         },
         builtin::SAND => SAND,
         builtin::GRAVEL => GRAVEL,

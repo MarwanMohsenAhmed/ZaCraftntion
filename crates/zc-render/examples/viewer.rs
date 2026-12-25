@@ -637,6 +637,28 @@ impl ViewerApp {
                 self.due_updates = due;
             }
 
+            // Random ticks (grass spread/decay; leaves later): sim
+            // samples 3 positions/section/tick like Minecraft
+            // randomTickSpeed 3, behavior acts only on random_tick
+            // schema rows. Sky darkening 0 noon -> 11 midnight.
+            {
+                let chunks = world.sorted_chunk_positions();
+                let positions = sim.next_random_ticks(&chunks);
+                let sky_darkening = ((1.0 - self.target_day_factor) * 11.0).round() as u8;
+                for pos in positions {
+                    let outcome = self.behavior.random_tick(
+                        world,
+                        &self.registry,
+                        pos,
+                        sky_darkening,
+                        &mut |bound| u64::from(sim.rng_mut().next_bounded(bound as u32)),
+                    );
+                    for edit in outcome.edits {
+                        edits.push((edit.pos, edit.old_state, edit.new_state));
+                    }
+                }
+            }
+
             // Replay recording: one delta frame per sim tick.
             if self.recorder.is_some() {
                 self.record_tick += 1;

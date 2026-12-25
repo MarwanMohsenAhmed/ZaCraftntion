@@ -38,6 +38,7 @@
 mod command_block;
 mod falling;
 mod fluid;
+mod grass;
 mod piston;
 mod redstone;
 mod tnt;
@@ -494,6 +495,43 @@ impl BehaviorEngine {
             delay_ticks,
             priority,
         })
+    }
+
+    /// One random tick at `pos` (Minecraft randomTickSpeed sampling is
+    /// the caller's job; `zc-sim` samples 3 positions/section/tick).
+    /// `sky_darkening` is 0 at noon, 11 at midnight. Only blocks whose
+    /// schema row sets `random_tick` act. `next_bounded` is the caller's
+    /// seeded RNG so replays stay deterministic.
+    pub fn random_tick(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+        sky_darkening: u8,
+        next_bounded: &mut dyn FnMut(u64) -> u64,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        let state = world.get_block(pos);
+        let Some(def) = registry.get(state) else {
+            return outcome;
+        };
+        if !def.props.random_tick {
+            return outcome;
+        }
+        if state == builtin::GRASS_BLOCK || state == builtin::GRASS_BLOCK_SNOWY {
+            grass::random_tick_grass(
+                world,
+                registry,
+                pos,
+                sky_darkening,
+                next_bounded,
+                &mut outcome,
+            );
+        }
+        outcome
     }
 
     /// Executes one scheduled behavior step at `pos` for `tick`.

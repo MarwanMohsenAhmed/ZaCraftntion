@@ -1801,3 +1801,122 @@ fn owner_correction_obsidian_cobblestone_stone_interactions() {
         assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), water);
     }
 }
+
+fn set_uniform_sky(world: &mut World, level: u8) {
+    for x in 0..16 {
+        for z in 0..16 {
+            for y in 1..5 {
+                let _ = world.set_sky_light(BlockPos::new(x, y, z), level);
+            }
+        }
+    }
+}
+
+#[test]
+fn grass_spread_decay_and_night_rules() {
+    let registry = Registry::builtin();
+    let mut engine = BehaviorEngine::new();
+    // Deterministic RNG stub cycling dx=+1, dy=0, dz=0 per attempt.
+    let mut cycle = [2u64, 3, 1].into_iter().cycle();
+    let mut pick_east = move |_bound: u64| cycle.next().unwrap();
+
+    // Spread: lit grass beside dirt converts the dirt.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::GRASS_BLOCK, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), builtin::DIRT, &registry)
+            .unwrap();
+        set_uniform_sky(&mut world, 15);
+        let outcome = engine.random_tick(
+            &mut world,
+            &registry,
+            BlockPos::new(4, 1, 4),
+            0,
+            &mut pick_east,
+        );
+        assert_eq!(
+            world.get_block(BlockPos::new(5, 1, 4)),
+            builtin::GRASS_BLOCK
+        );
+        assert_eq!(outcome.edits.len(), 1);
+    }
+    // Night: sky darkening 11 -> brightness 4 < 9, no spread.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::GRASS_BLOCK, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(5, 1, 4), builtin::DIRT, &registry)
+            .unwrap();
+        set_uniform_sky(&mut world, 15);
+        engine.random_tick(
+            &mut world,
+            &registry,
+            BlockPos::new(4, 1, 4),
+            11,
+            &mut pick_east,
+        );
+        assert_eq!(world.get_block(BlockPos::new(5, 1, 4)), builtin::DIRT);
+    }
+    // Decay: grass under opaque stone in darkness reverts to dirt.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::GRASS_BLOCK, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(4, 2, 4), builtin::STONE, &registry)
+            .unwrap();
+        set_uniform_sky(&mut world, 0);
+        engine.random_tick(
+            &mut world,
+            &registry,
+            BlockPos::new(4, 1, 4),
+            0,
+            &mut pick_east,
+        );
+        assert_eq!(world.get_block(BlockPos::new(4, 1, 4)), builtin::DIRT);
+    }
+    // No decay under glass (opacity 0) even at low light.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::GRASS_BLOCK, &registry)
+            .unwrap();
+        world
+            .set_block(BlockPos::new(4, 2, 4), builtin::GLASS, &registry)
+            .unwrap();
+        set_uniform_sky(&mut world, 15);
+        engine.random_tick(
+            &mut world,
+            &registry,
+            BlockPos::new(4, 1, 4),
+            11,
+            &mut pick_east,
+        );
+        assert_eq!(
+            world.get_block(BlockPos::new(4, 1, 4)),
+            builtin::GRASS_BLOCK
+        );
+    }
+    // Non-random-tick blocks never act.
+    {
+        let mut world = make_flat_world(&registry, 0, 0);
+        world
+            .set_block(BlockPos::new(4, 1, 4), builtin::STONE, &registry)
+            .unwrap();
+        set_uniform_sky(&mut world, 15);
+        let outcome = engine.random_tick(
+            &mut world,
+            &registry,
+            BlockPos::new(4, 1, 4),
+            0,
+            &mut pick_east,
+        );
+        assert!(outcome.edits.is_empty());
+    }
+}

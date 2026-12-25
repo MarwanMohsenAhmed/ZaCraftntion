@@ -122,12 +122,14 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "command_block",
     "chain_command_block",
     "repeat_command_block",
+    "grass_snow_side",
+    "snow",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 40);
+    assert!(BUILTIN_TILE_COUNT == 42);
     assert!(BUILTIN_TILE_COUNT <= 64);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
@@ -169,6 +171,8 @@ const _: () = {
     assert!(tiles::COMMAND_BLOCK == 37);
     assert!(tiles::CHAIN_COMMAND_BLOCK == 38);
     assert!(tiles::REPEAT_COMMAND_BLOCK == 39);
+    assert!(tiles::GRASS_SNOW_SIDE == 40);
+    assert!(tiles::SNOW == 41);
 };
 
 /// Resolves a manifest tile name (e.g. `"stone"`, `"oak_leaves"`) to its

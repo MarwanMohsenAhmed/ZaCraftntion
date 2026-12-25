@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 124;
+pub const BUILTIN_COUNT: usize = 125;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -18,6 +18,9 @@ pub const STONE: BlockStateId = BlockStateId::new(1);
 pub const DIRT: BlockStateId = BlockStateId::new(2);
 /// Grass block (`"zc:grass_block"`).
 pub const GRASS_BLOCK: BlockStateId = BlockStateId::new(3);
+/// Grass block with snow above (`"zc:grass_block_snowy"`, Minecraft
+/// `snowy=true`; derivation activates when snow layers exist).
+pub const GRASS_BLOCK_SNOWY: BlockStateId = BlockStateId::new(124);
 /// Sand (`"zc:sand"`).
 pub const SAND: BlockStateId = BlockStateId::new(4);
 /// Gravel (`"zc:gravel"`).
@@ -361,7 +364,7 @@ const fn prop(key: &'static str, emission: u8) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 123] = [
+const BUILTIN_DEFS: [BlockDef; 124] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -641,6 +644,8 @@ const BUILTIN_DEFS: [BlockDef; 123] = [
         -1.0,
         ToolTag::None,
     ),
+    // 124 grass_block snowy=true (append-only; ids never renumber).
+    opaque_cube("zc:grass_block_snowy", 0.6, ToolTag::Shovel),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -724,7 +729,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 10;
             p.sound = SoundGroup::Gravel;
         }
-        "zc:grass_block" => {
+        "zc:grass_block" | "zc:grass_block_snowy" => {
             p.blast_resistance = 0.6;
             p.map_color = 7;
             p.sound = SoundGroup::Grass;

@@ -583,8 +583,8 @@ impl Registry {
         RegistryBuilder::new()
     }
 
-    /// Constructs the built-in seed registry containing 124 block states
-    /// (air + 123 blocks; see [`builtin::BUILTIN_COUNT`]).
+    /// Constructs the built-in seed registry containing 125 block states
+    /// (air + 124 blocks; see [`builtin::BUILTIN_COUNT`]).
     #[must_use]
     pub fn builtin() -> Self {
         builtin::build_builtin_registry()
@@ -807,6 +807,7 @@ mod tests {
             (builtin::STONE, "zc:stone"),
             (builtin::DIRT, "zc:dirt"),
             (builtin::GRASS_BLOCK, "zc:grass_block"),
+            (builtin::GRASS_BLOCK_SNOWY, "zc:grass_block_snowy"),
             (builtin::SAND, "zc:sand"),
             (builtin::GRAVEL, "zc:gravel"),
             (builtin::BEDROCK, "zc:bedrock"),
@@ -1322,9 +1323,9 @@ mod tests {
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
         // Actual last builtin id: repeating command block, powered, west.
         assert!(reg.contains_id(BlockStateId::new(123)));
-        assert!(!reg.contains_id(BlockStateId::new(124)));
+        assert!(!reg.contains_id(BlockStateId::new(125)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(124)).is_none());
+        assert!(reg.get(BlockStateId::new(125)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 
