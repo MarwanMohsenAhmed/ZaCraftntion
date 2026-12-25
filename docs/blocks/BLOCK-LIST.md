@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 30. Done: 0.
+Total: 1168 blocks. Studied: 35. Done: 0.
 
 - grass_block -
 - dirt -
@@ -46,11 +46,11 @@ Total: 1168 blocks. Studied: 30. Done: 0.
 - mangrove_planks -
 - bamboo_planks -
 - bamboo_mosaic -
-- oak_sapling
-- spruce_sapling
-- birch_sapling
-- jungle_sapling
-- acacia_sapling
+- oak_sapling -
+- spruce_sapling -
+- birch_sapling -
+- jungle_sapling -
+- acacia_sapling -
 - cherry_sapling
 - dark_oak_sapling
 - pale_oak_sapling
