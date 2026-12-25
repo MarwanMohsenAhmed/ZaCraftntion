@@ -131,3 +131,53 @@ fn mixed_species_planks_craft_crafting_table() {
     let (key, count, _) = inv2.craft_first(false).unwrap();
     assert_eq!((key, count), ("zc:stick", 4));
 }
+
+#[test]
+fn every_log_form_and_recipe_key_resolves_to_item() {
+    // Wave-12 regression: species-adder silently skipped 24 item
+    // rows; mining those logs dropped nothing while tests stayed
+    // green. Every descriptor form base key and every recipe
+    // result/ingredient must resolve.
+    let registry = zc_registry::Registry::builtin();
+    for species in zc_registry::builtin::WOOD_SPECIES {
+        for form in 0..4_u8 {
+            if let Some(state) = zc_registry::builtin::log_family_state(
+                zc_registry::builtin::WOOD_SPECIES
+                    .iter()
+                    .position(|s| s.name == species.name)
+                    .unwrap(),
+                form,
+                1,
+            ) {
+                let def = registry.get(state).expect("descriptor state in registry");
+                let base = def.key.split('/').next().unwrap();
+                assert!(
+                    zc_items::item_by_key(base).is_some(),
+                    "no item for {base} ({} form {form})",
+                    species.name
+                );
+            }
+        }
+    }
+    for recipe in zc_items::RECIPES {
+        assert!(
+            zc_items::item_by_key(recipe.result).is_some(),
+            "recipe result {} has no item",
+            recipe.result
+        );
+        for (key, _) in recipe.ingredients {
+            assert!(
+                zc_items::item_by_key(key).is_some(),
+                "recipe ingredient {key} has no item"
+            );
+        }
+        for (group, _) in recipe.any_of {
+            for key in *group {
+                assert!(
+                    zc_items::item_by_key(key).is_some(),
+                    "recipe any_of {key} has no item"
+                );
+            }
+        }
+    }
+}

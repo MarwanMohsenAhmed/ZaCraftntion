@@ -269,6 +269,60 @@ pub static ITEMS: &[ItemDef] = &[
         32,
     ),
     tool("zc:golden_hoe", ToolTag::Hoe, ToolTier::Wood, 12.0, 32),
+    // Wave-12 species items appended (append-only ids; the
+    // species-adder anchored insert silently no-opped).
+    fuel_block("zc:birch_log", builtin::BIRCH_LOG, 300),
+    fuel_block("zc:stripped_birch_log", builtin::STRIPPED_BIRCH_LOG, 300),
+    fuel_block("zc:birch_wood", builtin::BIRCH_WOOD, 300),
+    fuel_block("zc:stripped_birch_wood", builtin::STRIPPED_BIRCH_WOOD, 300),
+    fuel_block("zc:jungle_log", builtin::JUNGLE_LOG, 300),
+    fuel_block("zc:stripped_jungle_log", builtin::STRIPPED_JUNGLE_LOG, 300),
+    fuel_block("zc:jungle_wood", builtin::JUNGLE_WOOD, 300),
+    fuel_block(
+        "zc:stripped_jungle_wood",
+        builtin::STRIPPED_JUNGLE_WOOD,
+        300,
+    ),
+    fuel_block("zc:acacia_log", builtin::ACACIA_LOG, 300),
+    fuel_block("zc:stripped_acacia_log", builtin::STRIPPED_ACACIA_LOG, 300),
+    fuel_block("zc:acacia_wood", builtin::ACACIA_WOOD, 300),
+    fuel_block(
+        "zc:stripped_acacia_wood",
+        builtin::STRIPPED_ACACIA_WOOD,
+        300,
+    ),
+    fuel_block("zc:cherry_log", builtin::CHERRY_LOG, 300),
+    fuel_block("zc:stripped_cherry_log", builtin::STRIPPED_CHERRY_LOG, 300),
+    fuel_block("zc:cherry_wood", builtin::CHERRY_WOOD, 300),
+    fuel_block(
+        "zc:stripped_cherry_wood",
+        builtin::STRIPPED_CHERRY_WOOD,
+        300,
+    ),
+    fuel_block("zc:dark_oak_log", builtin::DARK_OAK_LOG, 300),
+    fuel_block(
+        "zc:stripped_dark_oak_log",
+        builtin::STRIPPED_DARK_OAK_LOG,
+        300,
+    ),
+    fuel_block("zc:dark_oak_wood", builtin::DARK_OAK_WOOD, 300),
+    fuel_block(
+        "zc:stripped_dark_oak_wood",
+        builtin::STRIPPED_DARK_OAK_WOOD,
+        300,
+    ),
+    fuel_block("zc:mangrove_log", builtin::MANGROVE_LOG, 300),
+    fuel_block(
+        "zc:stripped_mangrove_log",
+        builtin::STRIPPED_MANGROVE_LOG,
+        300,
+    ),
+    fuel_block("zc:mangrove_wood", builtin::MANGROVE_WOOD, 300),
+    fuel_block(
+        "zc:stripped_mangrove_wood",
+        builtin::STRIPPED_MANGROVE_WOOD,
+        300,
+    ),
 ];
 
 /// Item definition by id.
