@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 50. Done: 0.
+Total: 1168 blocks. Studied: 55. Done: 0.
 
 - grass_block -
 - dirt -
@@ -66,11 +66,11 @@ Total: 1168 blocks. Studied: 50. Done: 0.
 - iron_ore -
 - deepslate_iron_ore -
 - coal_ore -
-- deepslate_coal_ore
-- nether_gold_ore
-- spruce_log
-- birch_log
-- jungle_log
+- deepslate_coal_ore -
+- nether_gold_ore -
+- spruce_log -
+- birch_log -
+- jungle_log -
 - acacia_log
 - cherry_log
 - dark_oak_log
