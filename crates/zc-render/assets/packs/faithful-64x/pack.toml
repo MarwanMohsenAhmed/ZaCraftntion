@@ -106,6 +106,10 @@ dark_oak_sapling = "tiles/dark_oak_sapling.png"
 pale_oak_sapling = "tiles/pale_oak_sapling.png"
 mangrove_propagule = "tiles/mangrove_propagule.png"
 red_sand = "tiles/red_sand.png"
+deepslate_gold_ore = "tiles/deepslate_gold_ore.png"
+deepslate_iron_ore = "tiles/deepslate_iron_ore.png"
+deepslate_coal_ore = "tiles/deepslate_coal_ore.png"
+nether_gold_ore = "tiles/nether_gold_ore.png"
 
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).

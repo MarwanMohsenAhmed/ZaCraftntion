@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 77;
+pub const BUILTIN_TILE_COUNT: usize = 81;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -177,6 +177,14 @@ pub const PALE_OAK_SAPLING: u16 = 74;
 pub const MANGROVE_PROPAGULE: u16 = 75;
 /// `red_sand` tile.
 pub const RED_SAND: u16 = 76;
+/// `deepslate_gold_ore` tile.
+pub const DEEPSLATE_GOLD_ORE: u16 = 77;
+/// `deepslate_iron_ore` tile.
+pub const DEEPSLATE_IRON_ORE: u16 = 78;
+/// `deepslate_coal_ore` tile.
+pub const DEEPSLATE_COAL_ORE: u16 = 79;
+/// `nether_gold_ore` tile.
+pub const NETHER_GOLD_ORE: u16 = 80;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -317,6 +325,10 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::BAMBOO_PLANKS => BAMBOO_PLANKS,
         builtin::BAMBOO_MOSAIC => BAMBOO_MOSAIC,
         builtin::RED_SAND => RED_SAND,
+        builtin::DEEPSLATE_GOLD_ORE => DEEPSLATE_GOLD_ORE,
+        builtin::DEEPSLATE_IRON_ORE => DEEPSLATE_IRON_ORE,
+        builtin::DEEPSLATE_COAL_ORE => DEEPSLATE_COAL_ORE,
+        builtin::NETHER_GOLD_ORE => NETHER_GOLD_ORE,
         builtin::CHERRY_SAPLING | builtin::CHERRY_SAPLING_STAGE1 => CHERRY_SAPLING,
         builtin::DARK_OAK_SAPLING | builtin::DARK_OAK_SAPLING_STAGE1 => DARK_OAK_SAPLING,
         builtin::PALE_OAK_SAPLING | builtin::PALE_OAK_SAPLING_STAGE1 => PALE_OAK_SAPLING,

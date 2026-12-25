@@ -216,6 +216,10 @@ pub enum SoundGroup {
     Leaves,
     /// Bamboo wood (bamboo planks/mosaic - distinct Minecraft sound type).
     BambooWood,
+    /// Deepslate (deepslate + deepslate ores - distinct sound type).
+    Deepslate,
+    /// Cherry wood (cherry log/planks - distinct sound type).
+    CherryWood,
     /// No sound (air, fluids).
     None,
 }

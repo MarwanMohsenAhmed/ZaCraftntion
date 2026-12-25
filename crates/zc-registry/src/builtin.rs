@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 205;
+pub const BUILTIN_COUNT: usize = 209;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -404,6 +404,14 @@ pub const PALE_OAK_SAPLING: BlockStateId = BlockStateId::new(198);
 pub const MANGROVE_PROPAGULE: BlockStateId = BlockStateId::new(199);
 /// `red_sand` (`"zc:red_sand"`).
 pub const RED_SAND: BlockStateId = BlockStateId::new(204);
+/// `deepslate_gold_ore` (`"zc:deepslate_gold_ore"`).
+pub const DEEPSLATE_GOLD_ORE: BlockStateId = BlockStateId::new(205);
+/// `deepslate_iron_ore` (`"zc:deepslate_iron_ore"`).
+pub const DEEPSLATE_IRON_ORE: BlockStateId = BlockStateId::new(206);
+/// `deepslate_coal_ore` (`"zc:deepslate_coal_ore"`).
+pub const DEEPSLATE_COAL_ORE: BlockStateId = BlockStateId::new(207);
+/// `nether_gold_ore` (`"zc:nether_gold_ore"`).
+pub const NETHER_GOLD_ORE: BlockStateId = BlockStateId::new(208);
 
 /// True for any sapling state (186..=195, stage0 block then stage1 block).
 #[must_use]
@@ -675,7 +683,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 204] = [
+const BUILTIN_DEFS: [BlockDef; 208] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1040,6 +1048,10 @@ const BUILTIN_DEFS: [BlockDef; 204] = [
     sapling_def("zc:pale_oak_sapling/stage1"),
     sapling_def("zc:mangrove_propagule/stage1"),
     opaque_cube("zc:red_sand", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:deepslate_gold_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_iron_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_coal_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:nether_gold_ore", 3.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1289,19 +1301,40 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sight_opaque = true;
             p.drop = None; // silk touch only
         }
-        "zc:coal_ore" | "zc:iron_ore" | "zc:gold_ore" | "zc:diamond_ore" => {
+        "zc:coal_ore"
+        | "zc:deepslate_coal_ore"
+        | "zc:iron_ore"
+        | "zc:deepslate_iron_ore"
+        | "zc:gold_ore"
+        | "zc:deepslate_gold_ore"
+        | "zc:nether_gold_ore"
+        | "zc:diamond_ore" => {
             p.blast_resistance = 3.0;
-            p.map_color = 11;
+            // Deepslate variants map DEEPSLATE 59, nether gold 35
+            // [verify], plain ores STONE 11.
+            p.map_color = if key.starts_with("zc:deepslate_") {
+                59
+            } else if key == "zc:nether_gold_ore" {
+                35
+            } else {
+                11
+            };
+            if key.starts_with("zc:deepslate_") {
+                p.sound = SoundGroup::Deepslate;
+            }
             p.requires_correct_tool = true;
+            // Explicit per-ore tier: nether gold is any-pickaxe
+            // (wood), unlike gold_ore iron - no fallthrough defaults.
             p.tool_tier = match key {
-                "zc:coal_ore" => ToolTier::Wood,
-                "zc:iron_ore" => ToolTier::Stone,
+                "zc:coal_ore" | "zc:deepslate_coal_ore" | "zc:nether_gold_ore" => ToolTier::Wood,
+                "zc:iron_ore" | "zc:deepslate_iron_ore" => ToolTier::Stone,
                 _ => ToolTier::Iron,
             };
             p.drop = Some(match key {
-                "zc:coal_ore" => "zc:coal",
-                "zc:iron_ore" => "zc:raw_iron",
-                "zc:gold_ore" => "zc:raw_gold",
+                "zc:coal_ore" | "zc:deepslate_coal_ore" => "zc:coal",
+                "zc:iron_ore" | "zc:deepslate_iron_ore" => "zc:raw_iron",
+                "zc:gold_ore" | "zc:deepslate_gold_ore" => "zc:raw_gold",
+                "zc:nether_gold_ore" => "zc:gold_nugget",
                 _ => "zc:diamond",
             });
         }

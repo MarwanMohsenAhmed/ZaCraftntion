@@ -165,10 +165,15 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:pale_oak_wood", builtin::PALE_OAK_WOOD, 300),
     block_item("zc:bedrock", builtin::BEDROCK),
     block_item("zc:red_sand", builtin::RED_SAND),
+    block_item("zc:deepslate_gold_ore", builtin::DEEPSLATE_GOLD_ORE),
+    block_item("zc:deepslate_iron_ore", builtin::DEEPSLATE_IRON_ORE),
+    block_item("zc:deepslate_coal_ore", builtin::DEEPSLATE_COAL_ORE),
+    block_item("zc:nether_gold_ore", builtin::NETHER_GOLD_ORE),
     block_item("zc:sticky_piston", BlockStateId::new(70)),
     fuel_material("zc:coal", 1600),
     material("zc:raw_iron"),
     material("zc:raw_gold"),
+    material("zc:gold_nugget"),
     material("zc:diamond"),
     material("zc:glowstone_dust"),
     material("zc:flint"),
@@ -424,6 +429,11 @@ pub fn resolve_loot(
                 "zc:gravel"
             };
             item_by_key(key).map_or_else(Vec::new, |id| vec![(id, 1)])
+        }
+        "zc:nether_gold_ore" => {
+            // 2-6 nuggets uniform (Fortune widens later).
+            let count = 2 + (next_bounded(5) as u8);
+            item_by_key("zc:gold_nugget").map_or_else(Vec::new, |id| vec![(id, count)])
         }
         key if key.starts_with("zc:oak_leaves") => {
             let mut out = Vec::new();
