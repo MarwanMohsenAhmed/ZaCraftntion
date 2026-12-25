@@ -34,7 +34,9 @@ fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     let Some(def) = registry.get(hit.block_state) else {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
     };
-    if !is_targetable(def) || !def.is_breakable() {
+    // Creative instant-break includes bedrock (Minecraft); survival
+    // mining gate is break_ticks in the viewer/items path.
+    if !is_targetable(def) {
         return ActionOutcome::Refused(ActionRefusal::Unbreakable);
     }
     match world.set_block(hit.block_pos, BlockStateId::AIR, registry) {

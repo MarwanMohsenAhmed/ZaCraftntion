@@ -84,7 +84,9 @@ pub fn random_tick_sapling(
         .get_sky_light(above)
         .saturating_sub(sky_darkening)
         .max(world.get_block_light(above));
-    if brightness < 9 || next_bounded(7) != 0 {
+    // Mangrove propagule has no light gate (decompiled behaviour).
+    let is_propagule = matches!(state.get(), 199 | 203);
+    if (!is_propagule && brightness < 9) || next_bounded(7) != 0 {
         return;
     }
     if stage == 0 {

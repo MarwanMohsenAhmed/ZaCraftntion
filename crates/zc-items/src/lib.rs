@@ -69,6 +69,14 @@ const fn fuel_block(key: &'static str, state: BlockStateId, fuel_ticks: u16) -> 
         fuel_ticks,
     }
 }
+const fn fuel_material(key: &'static str, fuel_ticks: u16) -> ItemDef {
+    ItemDef {
+        key,
+        max_stack: 64,
+        kind: ItemKind::Material,
+        fuel_ticks,
+    }
+}
 const fn material(key: &'static str) -> ItemDef {
     ItemDef {
         key,
@@ -145,14 +153,19 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:lever", builtin::LEVER_OFF),
     block_item("zc:tnt", builtin::TNT),
     block_item("zc:piston", builtin::PISTON_BASE_FIRST),
+    fuel_block("zc:cherry_sapling", builtin::CHERRY_SAPLING, 100),
+    fuel_block("zc:dark_oak_sapling", builtin::DARK_OAK_SAPLING, 100),
+    fuel_block("zc:pale_oak_sapling", builtin::PALE_OAK_SAPLING, 100),
+    fuel_block("zc:mangrove_propagule", builtin::MANGROVE_PROPAGULE, 100),
     fuel_block("zc:spruce_sapling", builtin::SPRUCE_SAPLING, 100),
     fuel_block("zc:birch_sapling", builtin::BIRCH_SAPLING, 100),
     fuel_block("zc:jungle_sapling", builtin::JUNGLE_SAPLING, 100),
     fuel_block("zc:acacia_sapling", builtin::ACACIA_SAPLING, 100),
     fuel_block("zc:bamboo_mosaic", builtin::BAMBOO_MOSAIC, 300),
     fuel_block("zc:pale_oak_wood", builtin::PALE_OAK_WOOD, 300),
+    block_item("zc:bedrock", builtin::BEDROCK),
     block_item("zc:sticky_piston", BlockStateId::new(70)),
-    material("zc:coal"),
+    fuel_material("zc:coal", 1600),
     material("zc:raw_iron"),
     material("zc:raw_gold"),
     material("zc:diamond"),

@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 196;
+pub const BUILTIN_COUNT: usize = 204;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -386,19 +386,35 @@ pub const BIRCH_SAPLING_STAGE1: BlockStateId = BlockStateId::new(193);
 pub const JUNGLE_SAPLING_STAGE1: BlockStateId = BlockStateId::new(194);
 /// Acacia sapling stage 1.
 pub const ACACIA_SAPLING_STAGE1: BlockStateId = BlockStateId::new(195);
+/// Cherry sapling stage 1 (stage0 196).
+pub const CHERRY_SAPLING_STAGE1: BlockStateId = BlockStateId::new(200);
+/// Dark oak sapling stage 1 (stage0 197; mega-only growth).
+pub const DARK_OAK_SAPLING_STAGE1: BlockStateId = BlockStateId::new(201);
+/// Pale oak sapling stage 1 (stage0 198; mega-only growth).
+pub const PALE_OAK_SAPLING_STAGE1: BlockStateId = BlockStateId::new(202);
+/// Mangrove propagule stage 1 (stage0 199; standing form only today).
+pub const MANGROVE_PROPAGULE_STAGE1: BlockStateId = BlockStateId::new(203);
+/// `cherry_sapling` (`"zc:cherry_sapling"`).
+pub const CHERRY_SAPLING: BlockStateId = BlockStateId::new(196);
+/// `dark_oak_sapling` (`"zc:dark_oak_sapling"`).
+pub const DARK_OAK_SAPLING: BlockStateId = BlockStateId::new(197);
+/// `pale_oak_sapling` (`"zc:pale_oak_sapling"`).
+pub const PALE_OAK_SAPLING: BlockStateId = BlockStateId::new(198);
+/// `mangrove_propagule` (`"zc:mangrove_propagule"`).
+pub const MANGROVE_PROPAGULE: BlockStateId = BlockStateId::new(199);
 
 /// True for any sapling state (186..=195, stage0 block then stage1 block).
 #[must_use]
 pub const fn is_sapling(id: BlockStateId) -> bool {
-    matches!(id.get(), 186..=195)
+    matches!(id.get(), 186..=203)
 }
 
 /// Sapling growth stage 0/1, or `None` if not a sapling.
 #[must_use]
 pub const fn sapling_stage(id: BlockStateId) -> Option<u8> {
     match id.get() {
-        186..=190 => Some(0),
-        191..=195 => Some(1),
+        186..=190 | 196..=199 => Some(0),
+        191..=195 | 200..=203 => Some(1),
         _ => None,
     }
 }
@@ -408,6 +424,7 @@ pub const fn sapling_stage(id: BlockStateId) -> Option<u8> {
 pub const fn sapling_stage1(id: BlockStateId) -> Option<BlockStateId> {
     match id.get() {
         186..=190 => Some(BlockStateId::new(id.get() + 5)),
+        196..=199 => Some(BlockStateId::new(id.get() + 4)),
         _ => None,
     }
 }
@@ -656,7 +673,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 195] = [
+const BUILTIN_DEFS: [BlockDef; 203] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1012,6 +1029,14 @@ const BUILTIN_DEFS: [BlockDef; 195] = [
     sapling_def("zc:birch_sapling/stage1"),
     sapling_def("zc:jungle_sapling/stage1"),
     sapling_def("zc:acacia_sapling/stage1"),
+    sapling_def("zc:cherry_sapling"),
+    sapling_def("zc:dark_oak_sapling"),
+    sapling_def("zc:pale_oak_sapling"),
+    sapling_def("zc:mangrove_propagule"),
+    sapling_def("zc:cherry_sapling/stage1"),
+    sapling_def("zc:dark_oak_sapling/stage1"),
+    sapling_def("zc:pale_oak_sapling/stage1"),
+    sapling_def("zc:mangrove_propagule/stage1"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1116,7 +1141,10 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:bedrock" => {
             p.blast_resistance = 3_600_000.0;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
             p.push = PushReaction::Block;
+            p.spawn_surface = false; // Minecraft isValidSpawn false
             p.drop = None;
         }
         _ if key.starts_with("zc:oak_log")
@@ -1188,7 +1216,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.burn_odds = 5;
             p.drop = Some("zc:pale_oak_wood");
         }
-        _ if key.contains("_sapling") => {
+        _ if key.contains("_sapling") || key.contains("propagule") => {
             p.blast_resistance = 0.0;
             p.map_color = 7;
             p.sound = SoundGroup::Grass;
@@ -1202,6 +1230,10 @@ fn apply_minecraft_props(def: &mut BlockDef) {
                 _ if key.starts_with("zc:birch") => "zc:birch_sapling",
                 _ if key.starts_with("zc:jungle") => "zc:jungle_sapling",
                 _ if key.starts_with("zc:acacia") => "zc:acacia_sapling",
+                _ if key.starts_with("zc:cherry") => "zc:cherry_sapling",
+                _ if key.starts_with("zc:dark_oak") => "zc:dark_oak_sapling",
+                _ if key.starts_with("zc:pale_oak") => "zc:pale_oak_sapling",
+                _ if key.starts_with("zc:mangrove") => "zc:mangrove_propagule",
                 _ => "zc:oak_sapling",
             });
         }

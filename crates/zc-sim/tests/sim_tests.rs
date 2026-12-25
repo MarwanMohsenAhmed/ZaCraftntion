@@ -619,7 +619,7 @@ fn swim_water_ledge_exit_does_not_trap_player() {
 }
 
 #[test]
-fn break_stone_bedrock_refused_and_break_through_water() {
+fn break_stone_bedrock_creative_and_break_through_water() {
     let reg = Registry::builtin();
     let mut world = flat_world(&reg);
 
@@ -664,12 +664,10 @@ fn break_stone_bedrock_refused_and_break_through_water() {
 
     sim.step(&mut world, &reg, &InputFrame::default());
     let r2 = sim.step(&mut world, &reg, &aim_stone);
-    assert_eq!(r2.edits.len(), 0);
-    assert_eq!(
-        r2.break_result,
-        Some(ActionOutcome::Refused(ActionRefusal::Unbreakable))
-    );
-    assert_eq!(world.get_block(BlockPos::new(4, 2, 1)), builtin::BEDROCK);
+    // Creative instant-break includes bedrock (Minecraft parity);
+    // survival refusal lives in break_ticks, not here.
+    assert_eq!(r2.edits.len(), 1);
+    assert_eq!(world.get_block(BlockPos::new(4, 2, 1)), BlockStateId::AIR);
 }
 
 #[test]
