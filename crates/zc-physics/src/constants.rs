@@ -1,6 +1,6 @@
 //! Movement, geometry, and fluid constants owned by `zc-physics`.
 //!
-//! All values use blocks, seconds, and blocks/second. See `docs/PHYSICS-DESIGN-R5A.md`
+//! All values use blocks, seconds, and blocks/second. See `docs/design/PHYSICS-DESIGN-R5A.md`
 //! for the kinematic derivations and gameplay consequences of each value.
 
 use crate::medium::Medium;
