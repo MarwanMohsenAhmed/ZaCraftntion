@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 174;
+pub const BUILTIN_COUNT: usize = 179;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -41,6 +41,16 @@ pub const PODZOL: BlockStateId = BlockStateId::new(171);
 pub const SPRUCE_PLANKS: BlockStateId = BlockStateId::new(172);
 /// `podzol_snowy` (`"zc:podzol_snowy"`, snowy=true; derivation with snow layers).
 pub const PODZOL_SNOWY: BlockStateId = BlockStateId::new(173);
+/// `birch_planks` (`"zc:birch_planks"`).
+pub const BIRCH_PLANKS: BlockStateId = BlockStateId::new(174);
+/// `jungle_planks` (`"zc:jungle_planks"`).
+pub const JUNGLE_PLANKS: BlockStateId = BlockStateId::new(175);
+/// `acacia_planks` (`"zc:acacia_planks"`).
+pub const ACACIA_PLANKS: BlockStateId = BlockStateId::new(176);
+/// `cherry_planks` (`"zc:cherry_planks"`).
+pub const CHERRY_PLANKS: BlockStateId = BlockStateId::new(177);
+/// `dark_oak_planks` (`"zc:dark_oak_planks"`).
+pub const DARK_OAK_PLANKS: BlockStateId = BlockStateId::new(178);
 /// Sand (`"zc:sand"`).
 /// Oak log axis=x (`"zc:oak_log_axis_x"`); legacy `OAK_LOG` (8) is axis=y forever.
 pub const OAK_LOG_AXIS_X: BlockStateId = BlockStateId::new(125);
@@ -545,7 +555,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 173] = [
+const BUILTIN_DEFS: [BlockDef; 178] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -879,6 +889,11 @@ const BUILTIN_DEFS: [BlockDef; 173] = [
     opaque_cube("zc:podzol", 0.5, ToolTag::Shovel),
     opaque_cube("zc:spruce_planks", 2.0, ToolTag::Axe),
     opaque_cube("zc:podzol_snowy", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:birch_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_planks", 2.0, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the

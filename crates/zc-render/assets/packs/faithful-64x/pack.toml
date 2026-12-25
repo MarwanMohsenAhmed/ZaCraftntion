@@ -1,4 +1,4 @@
-# Faithful 64x tiles for ZaCraftntion builtin atlas (56 of 57 tiles).
+# Faithful 64x tiles for ZaCraftntion builtin atlas (61 of 62 tiles).
 # Textures by the Faithful Resource Pack team, https://faithfulpack.net
 # Used under the Faithful License v4 (see LICENSE.txt in this folder):
 # clear credit here and in CREDITS.md, link to faithfulpack.net, only the
@@ -81,6 +81,16 @@ podzol_top = "tiles/podzol_top.png"
 podzol_side = "tiles/podzol_side.png"
 
 spruce_planks = "tiles/spruce_planks.png"
+
+birch_planks = "tiles/birch_planks.png"
+
+jungle_planks = "tiles/jungle_planks.png"
+
+acacia_planks = "tiles/acacia_planks.png"
+
+cherry_planks = "tiles/cherry_planks.png"
+
+dark_oak_planks = "tiles/dark_oak_planks.png"
 
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).

@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 57;
+pub const BUILTIN_TILE_COUNT: usize = 62;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -132,6 +132,21 @@ pub const PODZOL_SIDE: u16 = 55;
 
 /// `spruce_planks` tile.
 pub const SPRUCE_PLANKS: u16 = 56;
+
+/// `birch_planks` tile.
+pub const BIRCH_PLANKS: u16 = 57;
+
+/// `jungle_planks` tile.
+pub const JUNGLE_PLANKS: u16 = 58;
+
+/// `acacia_planks` tile.
+pub const ACACIA_PLANKS: u16 = 59;
+
+/// `cherry_planks` tile.
+pub const CHERRY_PLANKS: u16 = 60;
+
+/// `dark_oak_planks` tile.
+pub const DARK_OAK_PLANKS: u16 = 61;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
@@ -262,6 +277,11 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
                 GRASS_SNOW_SIDE
             }
         },
+        builtin::BIRCH_PLANKS => BIRCH_PLANKS,
+        builtin::JUNGLE_PLANKS => JUNGLE_PLANKS,
+        builtin::ACACIA_PLANKS => ACACIA_PLANKS,
+        builtin::CHERRY_PLANKS => CHERRY_PLANKS,
+        builtin::DARK_OAK_PLANKS => DARK_OAK_PLANKS,
         _ => MISSING,
     }
 }

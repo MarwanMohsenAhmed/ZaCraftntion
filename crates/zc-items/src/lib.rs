@@ -112,6 +112,11 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:oak_wood", builtin::OAK_WOOD, 300),
     fuel_block("zc:stripped_oak_wood", builtin::STRIPPED_OAK_WOOD, 300),
     block_item("zc:crafting_table", builtin::CRAFTING_TABLE),
+    fuel_block("zc:dark_oak_planks", builtin::DARK_OAK_PLANKS, 300),
+    fuel_block("zc:cherry_planks", builtin::CHERRY_PLANKS, 300),
+    fuel_block("zc:acacia_planks", builtin::ACACIA_PLANKS, 300),
+    fuel_block("zc:jungle_planks", builtin::JUNGLE_PLANKS, 300),
+    fuel_block("zc:birch_planks", builtin::BIRCH_PLANKS, 300),
     fuel_block("zc:spruce_planks", builtin::SPRUCE_PLANKS, 300),
     block_item("zc:podzol", builtin::PODZOL),
     block_item("zc:coarse_dirt", builtin::COARSE_DIRT),
@@ -442,6 +447,20 @@ pub struct Recipe {
     pub needs_table: bool,
 }
 
+/// `#minecraft:planks` tag group (bamboo mosaic is NOT a member).
+pub const PLANKS: &[&str] = &[
+    "zc:oak_planks",
+    "zc:spruce_planks",
+    "zc:birch_planks",
+    "zc:jungle_planks",
+    "zc:acacia_planks",
+    "zc:cherry_planks",
+    "zc:dark_oak_planks",
+    "zc:pale_oak_planks",
+    "zc:mangrove_planks",
+    "zc:bamboo_planks",
+];
+
 const LOGS: &[&str] = &[
     "zc:oak_log",
     "zc:stripped_oak_log",
@@ -462,8 +481,8 @@ pub static RECIPES: &[Recipe] = &[
     Recipe {
         result: "zc:crafting_table",
         result_count: 1,
-        ingredients: &[("zc:oak_planks", 4)],
-        any_of: &[],
+        ingredients: &[],
+        any_of: &[(PLANKS, 4)],
         needs_table: false,
     },
     Recipe {
@@ -504,8 +523,8 @@ pub static RECIPES: &[Recipe] = &[
     Recipe {
         result: "zc:stick",
         result_count: 4,
-        ingredients: &[("zc:oak_planks", 2)],
-        any_of: &[],
+        ingredients: &[],
+        any_of: &[(PLANKS, 2)],
         needs_table: false,
     },
     Recipe {
@@ -518,36 +537,36 @@ pub static RECIPES: &[Recipe] = &[
     Recipe {
         result: "zc:oak_slab",
         result_count: 6,
-        ingredients: &[("zc:oak_planks", 3)],
-        any_of: &[],
+        ingredients: &[],
+        any_of: &[(PLANKS, 3)],
         needs_table: true,
     },
     Recipe {
         result: "zc:wooden_pickaxe",
         result_count: 1,
-        ingredients: &[("zc:oak_planks", 3), ("zc:stick", 2)],
-        any_of: &[],
+        ingredients: &[("zc:stick", 2)],
+        any_of: &[(PLANKS, 3)],
         needs_table: true,
     },
     Recipe {
         result: "zc:wooden_axe",
         result_count: 1,
-        ingredients: &[("zc:oak_planks", 3), ("zc:stick", 2)],
-        any_of: &[],
+        ingredients: &[("zc:stick", 2)],
+        any_of: &[(PLANKS, 3)],
         needs_table: true,
     },
     Recipe {
         result: "zc:wooden_shovel",
         result_count: 1,
-        ingredients: &[("zc:oak_planks", 1), ("zc:stick", 2)],
-        any_of: &[],
+        ingredients: &[("zc:stick", 2)],
+        any_of: &[(PLANKS, 1)],
         needs_table: true,
     },
     Recipe {
         result: "zc:wooden_hoe",
         result_count: 1,
-        ingredients: &[("zc:oak_planks", 2), ("zc:stick", 2)],
-        any_of: &[],
+        ingredients: &[("zc:stick", 2)],
+        any_of: &[(PLANKS, 2)],
         needs_table: true,
     },
 ];
@@ -613,13 +632,25 @@ impl Inventory {
                     continue;
                 }
                 for (group, count) in recipe.any_of {
-                    let found = group.iter().find_map(|key| {
-                        item_by_key(key)
-                            .filter(|id| self.count_of(*id) >= u32::from(*count))
-                            .map(|id| (id, *count))
-                    });
-                    if let Some(entry) = found {
-                        plan.push(entry);
+                    // Tag-group: sum across members (mixed #planks),
+                    // drain in group order.
+                    let mut left = u32::from(*count);
+                    let mut entries: Vec<(ItemId, u8)> = Vec::new();
+                    for key in *group {
+                        if left == 0 {
+                            break;
+                        }
+                        if let Some(id) = item_by_key(key) {
+                            let have = self.count_of(id);
+                            if have > 0 {
+                                let take = have.min(left);
+                                entries.push((id, u8::try_from(take).unwrap_or(u8::MAX)));
+                                left -= take;
+                            }
+                        }
+                    }
+                    if left == 0 {
+                        plan.extend(entries);
                     } else {
                         ok = false;
                         break;

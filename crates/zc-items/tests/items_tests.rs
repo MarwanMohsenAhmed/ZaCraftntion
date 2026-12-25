@@ -114,3 +114,20 @@ fn crafting_log_to_planks_table_sticks_and_tool_gate() {
     assert_eq!((key, count), ("zc:oak_slab", 6));
     assert_eq!(inv2.count_of(planks), 0);
 }
+
+#[test]
+fn mixed_species_planks_craft_crafting_table() {
+    // Minecraft #planks: 2 oak + 2 birch = crafting table.
+    let mut inv = Inventory::new();
+    inv.add(ItemStack::new(item_by_key("zc:oak_planks").unwrap(), 2));
+    inv.add(ItemStack::new(item_by_key("zc:birch_planks").unwrap(), 2));
+    let (key, count, _) = inv.craft_first(false).unwrap();
+    assert_eq!((key, count), ("zc:crafting_table", 1));
+    assert_eq!(inv.count_of(item_by_key("zc:oak_planks").unwrap()), 0);
+    assert_eq!(inv.count_of(item_by_key("zc:birch_planks").unwrap()), 0);
+    // Spruce alone also works for sticks (second-class no longer).
+    let mut inv2 = Inventory::new();
+    inv2.add(ItemStack::new(item_by_key("zc:spruce_planks").unwrap(), 2));
+    let (key, count, _) = inv2.craft_first(false).unwrap();
+    assert_eq!((key, count), ("zc:stick", 4));
+}
