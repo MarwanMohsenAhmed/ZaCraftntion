@@ -544,7 +544,12 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
 pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
-        id if builtin::leaves_tinted(id) => TintChannel::Foliage,
+        id if builtin::is_leaves(id) => match builtin::leaves_tint(id) {
+            builtin::LeavesTint::Biome => TintChannel::Foliage,
+            builtin::LeavesTint::Fixed(0x0061_9961) => TintChannel::SpruceLeaves,
+            builtin::LeavesTint::Fixed(_) => TintChannel::BirchLeaves,
+            builtin::LeavesTint::None => TintChannel::None,
+        },
         builtin::WATER
         | builtin::WATER_LEVEL_7
         | builtin::WATER_LEVEL_6

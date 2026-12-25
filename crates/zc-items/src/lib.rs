@@ -545,7 +545,7 @@ pub fn resolve_loot(
                     out.push((id, 1 + (next_bounded(2) as u8)));
                 }
             }
-            if key.starts_with("zc:oak_leaves") && next_bounded(200) == 0 {
+            if species.is_some_and(|sp| sp.apple) && next_bounded(200) == 0 {
                 if let Some(id) = item_by_key("zc:apple") {
                     out.push((id, 1));
                 }

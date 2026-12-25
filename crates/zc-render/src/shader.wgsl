@@ -75,6 +75,8 @@ fn tint_color(channel: u32) -> vec3<f32> {
         case 1u: { return vec3<f32>(0.283, 0.509, 0.100); } // Grass plains #91BD59
         case 2u: { return vec3<f32>(0.184, 0.407, 0.028); } // Foliage plains #77AB2F
         case 3u: { return vec3<f32>(0.050, 0.181, 0.776); } // Water plains #3F76E4
+        case 4u: { return vec3<f32>(0.122, 0.318, 0.122); } // Spruce fixed #619961
+        case 5u: { return vec3<f32>(0.216, 0.393, 0.091); } // Birch fixed #80A755
         default: { return vec3<f32>(1.0, 1.0, 1.0); }       // None
     }
 }

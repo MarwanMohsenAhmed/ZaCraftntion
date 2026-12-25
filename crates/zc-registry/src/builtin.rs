@@ -717,6 +717,17 @@ pub const DEEPSLATE_COAL_ORE: BlockStateId = BlockStateId::new(207);
 /// `nether_gold_ore` (`"zc:nether_gold_ore"`).
 pub const NETHER_GOLD_ORE: BlockStateId = BlockStateId::new(208);
 
+/// Leaves tint mode (three real Minecraft modes).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum LeavesTint {
+    /// Biome foliage colormap.
+    Biome,
+    /// Constant RGB multiplier in every biome (spruce/birch).
+    Fixed(u32),
+    /// Pre-coloured texture, no multiplier (cherry/pale).
+    None,
+}
+
 /// One leaves species: 28 contiguous states (d 1..=7, p, w) for
 /// appended species; oak is legacy (base 0 = special-cased).
 #[derive(Copy, Clone, Debug)]
@@ -729,8 +740,11 @@ pub struct LeavesSpecies {
     pub sapling_item: &'static str,
     /// Sapling drop is 1-in-N (20 = 5%, jungle 40 = 2.5%).
     pub sapling_denom: u64,
-    /// Biome foliage tint (cherry/pale are fixed colour).
-    pub tinted: bool,
+    /// Tint mode: biome foliage, fixed RGB (spruce/birch), or
+    /// pre-coloured (cherry/pale).
+    pub tint: LeavesTint,
+    /// Drops apples (oak and dark oak only).
+    pub apple: bool,
     /// Map colour.
     pub map_color: u8,
 }
@@ -742,7 +756,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 0,
         sapling_item: "zc:oak_sapling",
         sapling_denom: 20,
-        tinted: true,
+        tint: LeavesTint::Biome,
+        apple: true,
         map_color: 7,
     },
     LeavesSpecies {
@@ -750,7 +765,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 314,
         sapling_item: "zc:spruce_sapling",
         sapling_denom: 20,
-        tinted: true,
+        tint: LeavesTint::Fixed(0x0061_9961),
+        apple: false,
         map_color: 7,
     },
     LeavesSpecies {
@@ -758,7 +774,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 342,
         sapling_item: "zc:birch_sapling",
         sapling_denom: 20,
-        tinted: true,
+        tint: LeavesTint::Fixed(0x0080_A755),
+        apple: false,
         map_color: 7,
     },
     LeavesSpecies {
@@ -766,7 +783,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 370,
         sapling_item: "zc:jungle_sapling",
         sapling_denom: 40,
-        tinted: true,
+        tint: LeavesTint::Biome,
+        apple: false,
         map_color: 7,
     },
     LeavesSpecies {
@@ -774,7 +792,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 398,
         sapling_item: "zc:acacia_sapling",
         sapling_denom: 20,
-        tinted: true,
+        tint: LeavesTint::Biome,
+        apple: false,
         map_color: 7,
     },
     LeavesSpecies {
@@ -782,7 +801,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 426,
         sapling_item: "zc:cherry_sapling",
         sapling_denom: 20,
-        tinted: false,
+        tint: LeavesTint::None,
+        apple: false,
         map_color: 20,
     },
     LeavesSpecies {
@@ -790,7 +810,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 454,
         sapling_item: "zc:dark_oak_sapling",
         sapling_denom: 20,
-        tinted: true,
+        tint: LeavesTint::Biome,
+        apple: true,
         map_color: 7,
     },
     LeavesSpecies {
@@ -798,7 +819,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 482,
         sapling_item: "zc:pale_oak_sapling",
         sapling_denom: 20,
-        tinted: false,
+        tint: LeavesTint::None,
+        apple: false,
         map_color: 7,
     },
     LeavesSpecies {
@@ -806,7 +828,8 @@ pub static LEAVES_SPECIES: &[LeavesSpecies] = &[
         base: 510,
         sapling_item: "zc:mangrove_propagule",
         sapling_denom: 20,
-        tinted: true,
+        tint: LeavesTint::Biome,
+        apple: false,
         map_color: 7,
     },
 ];
@@ -864,10 +887,10 @@ pub const fn leaves_species_index(id: BlockStateId) -> usize {
 
 /// True when leaves take biome foliage tint.
 #[must_use]
-pub const fn leaves_tinted(id: BlockStateId) -> bool {
+pub const fn leaves_tint(id: BlockStateId) -> LeavesTint {
     match leaves_props(id) {
-        Some((sp, _, _, _)) => LEAVES_SPECIES[sp].tinted,
-        None => false,
+        Some((sp, _, _, _)) => LEAVES_SPECIES[sp].tint,
+        None => LeavesTint::None,
     }
 }
 

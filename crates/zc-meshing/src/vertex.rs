@@ -31,6 +31,10 @@ pub enum TintChannel {
     Foliage = 2,
     /// Water tint channel (`zc:water`).
     Water = 3,
+    /// Fixed spruce leaves tint #619961.
+    SpruceLeaves = 4,
+    /// Fixed birch leaves tint #80A755.
+    BirchLeaves = 5,
 }
 
 impl TintChannel {
@@ -47,6 +51,8 @@ impl TintChannel {
             1 => Self::Grass,
             2 => Self::Foliage,
             3 => Self::Water,
+            4 => Self::SpruceLeaves,
+            5 => Self::BirchLeaves,
             _ => Self::None,
         }
     }

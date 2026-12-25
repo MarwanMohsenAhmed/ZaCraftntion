@@ -95,48 +95,86 @@ pub fn random_tick_sapling(
         }
         return;
     }
-    // Stage 1: only oak has a tree today.
-    if state != builtin::OAK_SAPLING_STAGE1 {
+    // Stage 1 growers: Single species grow; MegaOnly (dark/pale)
+    // park at stage 1 until 2x2 mega placer; propagule separate.
+    let Some(tree) = tree_for_sapling(state) else {
         return;
-    }
-    grow_oak(world, registry, pos, next_bounded, outcome);
+    };
+    grow_tree(world, registry, pos, tree, next_bounded, outcome);
 }
 
-fn grow_oak(
+/// Approximate single-tree shape per species until Mojang
+/// configured-feature data drives exact placers (zc-trees).
+#[derive(Copy, Clone)]
+struct TreeShape {
+    log: zc_registry::BlockStateId,
+    leaves_species: usize,
+    trunk_min: i32,
+    trunk_span: u64,
+    /// `(dy from trunk top, radius)` canopy layers.
+    layers: &'static [(i32, i32)],
+}
+
+fn tree_for_sapling(state: zc_registry::BlockStateId) -> Option<TreeShape> {
+    // Oak/birch/jungle: blob canopy. Spruce: conical taper.
+    // Acacia: flat umbrella. Cherry: wide drooping blob.
+    const BLOB: &[(i32, i32)] = &[(-2, 2), (-1, 2), (0, 1), (1, 1)];
+    const CONE: &[(i32, i32)] = &[(-4, 2), (-3, 2), (-2, 1), (-1, 1), (0, 1), (1, 0)];
+    const UMBRELLA: &[(i32, i32)] = &[(-1, 3), (0, 2), (1, 1)];
+    const WIDE: &[(i32, i32)] = &[(-2, 3), (-1, 2), (0, 2), (1, 1)];
+    let shape = match state.get() {
+        191 => (builtin::OAK_LOG, 0, 4, 3, BLOB),
+        192 => (builtin::SPRUCE_LOG, 1, 7, 4, CONE),
+        193 => (builtin::BIRCH_LOG, 2, 5, 3, BLOB),
+        194 => (builtin::JUNGLE_LOG, 3, 4, 3, BLOB),
+        195 => (builtin::ACACIA_LOG, 4, 5, 2, UMBRELLA),
+        200 => (builtin::CHERRY_LOG, 5, 5, 3, WIDE),
+        _ => return None,
+    };
+    Some(TreeShape {
+        log: shape.0,
+        leaves_species: shape.1,
+        trunk_min: shape.2,
+        trunk_span: shape.3,
+        layers: shape.4,
+    })
+}
+
+fn grow_tree(
     world: &mut World,
     registry: &Registry,
     pos: BlockPos,
+    tree: TreeShape,
     next_bounded: &mut dyn FnMut(u64) -> u64,
     outcome: &mut BehaviorOutcome,
 ) {
-    let trunk = 4 + i32::try_from(next_bounded(3)).unwrap_or(0); // 4..=6
-                                                                 // Clearance: trunk column must be air/leaves/sapling replaceable.
+    let trunk = tree.trunk_min + i32::try_from(next_bounded(tree.trunk_span)).unwrap_or(0);
     for dy in 1..=trunk + 1 {
         let cell = BlockPos::new(pos.x, pos.y + dy, pos.z);
         let s = world.get_block(cell);
         let replaceable = s.is_air()
-            || builtin::is_oak_leaves(s)
+            || builtin::is_leaves(s)
             || registry.get(s).is_some_and(|d| d.props.replaceable);
         if !replaceable {
             return; // stays stage 1, retry later (Minecraft)
         }
     }
-    let leaves = builtin::oak_leaves_state(7, false, false).unwrap_or(builtin::OAK_LEAVES);
-    // Canopy first (so trunk overwrites centre), Minecraft order-ish.
-    for dy in trunk - 2..=trunk + 1 {
-        let radius: i32 = if dy < trunk { 2 } else { 1 };
+    let leaves =
+        builtin::leaves_state(tree.leaves_species, 7, false, false).unwrap_or(builtin::OAK_LEAVES);
+    for &(dy_off, radius) in tree.layers {
+        let dy = trunk + dy_off;
         for dx in -radius..=radius {
             for dz in -radius..=radius {
                 if dx == 0 && dz == 0 && dy <= trunk {
                     continue;
                 }
-                let corner = dx.abs() == radius && dz.abs() == radius;
+                let corner = dx.abs() == radius && dz.abs() == radius && radius > 0;
                 if corner && (dy == trunk + 1 || next_bounded(2) == 0) {
                     continue;
                 }
                 let cell = BlockPos::new(pos.x + dx, pos.y + dy, pos.z + dz);
                 let s = world.get_block(cell);
-                if s.is_air() || builtin::is_oak_leaves(s) {
+                if s.is_air() || builtin::is_leaves(s) {
                     set(world, registry, outcome, cell, leaves);
                 }
             }
@@ -144,6 +182,6 @@ fn grow_oak(
     }
     for dy in 0..trunk {
         let cell = BlockPos::new(pos.x, pos.y + dy, pos.z);
-        set(world, registry, outcome, cell, builtin::OAK_LOG);
+        set(world, registry, outcome, cell, tree.log);
     }
 }
