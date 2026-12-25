@@ -517,6 +517,34 @@ const SPRUCE_LOGS: &[&str] = &[
     "zc:stripped_spruce_wood",
 ];
 
+const BIRCH_LOGS: &[&str] = &[
+    "zc:birch_log",
+    "zc:stripped_birch_log",
+    "zc:birch_wood",
+    "zc:stripped_birch_wood",
+];
+
+const JUNGLE_LOGS: &[&str] = &[
+    "zc:jungle_log",
+    "zc:stripped_jungle_log",
+    "zc:jungle_wood",
+    "zc:stripped_jungle_wood",
+];
+
+const ACACIA_LOGS: &[&str] = &[
+    "zc:acacia_log",
+    "zc:stripped_acacia_log",
+    "zc:acacia_wood",
+    "zc:stripped_acacia_wood",
+];
+
+const CHERRY_LOGS: &[&str] = &[
+    "zc:cherry_log",
+    "zc:stripped_cherry_log",
+    "zc:cherry_wood",
+    "zc:stripped_cherry_wood",
+];
+
 /// Builtin recipes (Minecraft ratios). Order is craft priority for
 /// the viewer's one-key crafting until a grid UI exists.
 pub static RECIPES: &[Recipe] = &[
@@ -532,6 +560,34 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 4,
         ingredients: &[],
         any_of: &[(SPRUCE_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:birch_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(BIRCH_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:jungle_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(JUNGLE_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:acacia_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(ACACIA_LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:cherry_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(CHERRY_LOGS, 1)],
         needs_table: false,
     },
     Recipe {

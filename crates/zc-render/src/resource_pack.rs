@@ -167,12 +167,28 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "spruce_log",
     "stripped_spruce_log_top",
     "stripped_spruce_log",
+    "birch_log_top",
+    "birch_log",
+    "stripped_birch_log_top",
+    "stripped_birch_log",
+    "jungle_log_top",
+    "jungle_log",
+    "stripped_jungle_log_top",
+    "stripped_jungle_log",
+    "acacia_log_top",
+    "acacia_log",
+    "stripped_acacia_log_top",
+    "stripped_acacia_log",
+    "cherry_log_top",
+    "cherry_log",
+    "stripped_cherry_log_top",
+    "stripped_cherry_log",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 85);
+    assert!(BUILTIN_TILE_COUNT == 101);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

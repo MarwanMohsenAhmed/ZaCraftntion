@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 221;
+pub const BUILTIN_COUNT: usize = 269;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -88,6 +88,38 @@ pub const STRIPPED_SPRUCE_LOG: BlockStateId = BlockStateId::new(212);
 pub const SPRUCE_WOOD: BlockStateId = BlockStateId::new(215);
 /// Stripped spruce wood axis=y.
 pub const STRIPPED_SPRUCE_WOOD: BlockStateId = BlockStateId::new(218);
+/// cherry log axis=y (family 257..=268).
+pub const CHERRY_LOG: BlockStateId = BlockStateId::new(257);
+/// Stripped cherry log axis=y.
+pub const STRIPPED_CHERRY_LOG: BlockStateId = BlockStateId::new(260);
+/// cherry wood axis=y.
+pub const CHERRY_WOOD: BlockStateId = BlockStateId::new(263);
+/// Stripped cherry wood axis=y.
+pub const STRIPPED_CHERRY_WOOD: BlockStateId = BlockStateId::new(266);
+/// acacia log axis=y (family 245..=256).
+pub const ACACIA_LOG: BlockStateId = BlockStateId::new(245);
+/// Stripped acacia log axis=y.
+pub const STRIPPED_ACACIA_LOG: BlockStateId = BlockStateId::new(248);
+/// acacia wood axis=y.
+pub const ACACIA_WOOD: BlockStateId = BlockStateId::new(251);
+/// Stripped acacia wood axis=y.
+pub const STRIPPED_ACACIA_WOOD: BlockStateId = BlockStateId::new(254);
+/// jungle log axis=y (family 233..=244).
+pub const JUNGLE_LOG: BlockStateId = BlockStateId::new(233);
+/// Stripped jungle log axis=y.
+pub const STRIPPED_JUNGLE_LOG: BlockStateId = BlockStateId::new(236);
+/// jungle wood axis=y.
+pub const JUNGLE_WOOD: BlockStateId = BlockStateId::new(239);
+/// Stripped jungle wood axis=y.
+pub const STRIPPED_JUNGLE_WOOD: BlockStateId = BlockStateId::new(242);
+/// birch log axis=y (family 221..=232).
+pub const BIRCH_LOG: BlockStateId = BlockStateId::new(221);
+/// Stripped birch log axis=y.
+pub const STRIPPED_BIRCH_LOG: BlockStateId = BlockStateId::new(224);
+/// birch wood axis=y.
+pub const BIRCH_WOOD: BlockStateId = BlockStateId::new(227);
+/// Stripped birch wood axis=y.
+pub const STRIPPED_BIRCH_WOOD: BlockStateId = BlockStateId::new(230);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -144,6 +176,54 @@ pub const WOOD_SPECIES: &[WoodSpecies] = &[
         map_inner: 34,
         map_bark: 26,
         sound: SoundGroup::Wood,
+    },
+    WoodSpecies {
+        name: "birch",
+        states: [
+            [222, 221, 223],
+            [225, 224, 226],
+            [228, 227, 229],
+            [231, 230, 232],
+        ],
+        map_inner: 2,
+        map_bark: 14,
+        sound: SoundGroup::Wood,
+    },
+    WoodSpecies {
+        name: "jungle",
+        states: [
+            [234, 233, 235],
+            [237, 236, 238],
+            [240, 239, 241],
+            [243, 242, 244],
+        ],
+        map_inner: 10,
+        map_bark: 34,
+        sound: SoundGroup::Wood,
+    },
+    WoodSpecies {
+        name: "acacia",
+        states: [
+            [246, 245, 247],
+            [249, 248, 250],
+            [252, 251, 253],
+            [255, 254, 256],
+        ],
+        map_inner: 15,
+        map_bark: 11,
+        sound: SoundGroup::Wood,
+    },
+    WoodSpecies {
+        name: "cherry",
+        states: [
+            [258, 257, 259],
+            [261, 260, 262],
+            [264, 263, 265],
+            [267, 266, 268],
+        ],
+        map_inner: 36,
+        map_bark: 43,
+        sound: SoundGroup::CherryWood,
     },
 ];
 
@@ -779,7 +859,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 220] = [
+static BUILTIN_DEFS: [BlockDef; 268] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -1160,6 +1240,54 @@ const BUILTIN_DEFS: [BlockDef; 220] = [
     opaque_cube("zc:stripped_spruce_wood", 2.0, ToolTag::Axe),
     opaque_cube("zc:stripped_spruce_wood/axis_x", 2.0, ToolTag::Axe),
     opaque_cube("zc:stripped_spruce_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_birch_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_birch_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_birch_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_birch_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_birch_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_birch_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_jungle_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_jungle_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_jungle_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_jungle_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_jungle_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_jungle_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_acacia_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_acacia_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_acacia_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_acacia_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_acacia_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_acacia_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_cherry_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_cherry_log/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_cherry_log/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_wood/axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_cherry_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_cherry_wood/axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_cherry_wood/axis_z", 2.0, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -1218,7 +1346,9 @@ fn apply_minecraft_props(def: &mut BlockDef) {
     // Defaults by shape: full opaque cubes are sight-opaque spawn surfaces.
     p.sight_opaque = def.opacity == 15;
     p.spawn_surface = def.has_collision && def.shape == BlockShape::FullCube;
-    p.drop = Some(key);
+    // Variant keys (`zc:spruce_log/axis_x`, `.../stage1`) drop the
+    // base item; arms below override where Minecraft differs.
+    p.drop = Some(key.split('/').next().unwrap_or(key));
     let family = key
         .trim_start_matches("zc:")
         .split(['_', '/'])
@@ -1288,6 +1418,62 @@ fn apply_minecraft_props(def: &mut BlockDef) {
                 26
             };
             p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        _ if key.starts_with("zc:birch_log")
+            || key.starts_with("zc:stripped_birch")
+            || key.starts_with("zc:birch_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
+                2
+            } else {
+                14
+            };
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        _ if key.starts_with("zc:jungle_log")
+            || key.starts_with("zc:stripped_jungle")
+            || key.starts_with("zc:jungle_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
+                10
+            } else {
+                34
+            };
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        _ if key.starts_with("zc:acacia_log")
+            || key.starts_with("zc:stripped_acacia")
+            || key.starts_with("zc:acacia_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
+                15
+            } else {
+                11
+            };
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 5;
+        }
+        _ if key.starts_with("zc:cherry_log")
+            || key.starts_with("zc:stripped_cherry")
+            || key.starts_with("zc:cherry_wood") =>
+        {
+            p.blast_resistance = 2.0;
+            p.map_color = if key.contains("stripped") || !key.contains("axis_") {
+                36
+            } else {
+                43
+            };
+            p.sound = SoundGroup::CherryWood;
             p.ignite_odds = 5;
             p.burn_odds = 5;
         }

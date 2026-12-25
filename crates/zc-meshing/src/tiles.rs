@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 85;
+pub const BUILTIN_TILE_COUNT: usize = 101;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -169,7 +169,43 @@ pub const STRIPPED_SPRUCE_LOG_SIDE: u16 = 84;
 /// Per-species log tiles `[end, side, stripped_end, stripped_side]`,
 /// parallel to `builtin::WOOD_SPECIES` (oak, pale oak, spruce).
 /// Pale wood is bark on every face until its log form lands.
-const LOG_TILES: [[u16; 4]; 3] = [
+/// birch log end grain.
+pub const BIRCH_LOG_END: u16 = 85;
+/// birch log bark.
+pub const BIRCH_LOG_SIDE: u16 = 86;
+/// Stripped birch log end grain.
+pub const STRIPPED_BIRCH_LOG_END: u16 = 87;
+/// Stripped birch log side.
+pub const STRIPPED_BIRCH_LOG_SIDE: u16 = 88;
+
+/// jungle log end grain.
+pub const JUNGLE_LOG_END: u16 = 89;
+/// jungle log bark.
+pub const JUNGLE_LOG_SIDE: u16 = 90;
+/// Stripped jungle log end grain.
+pub const STRIPPED_JUNGLE_LOG_END: u16 = 91;
+/// Stripped jungle log side.
+pub const STRIPPED_JUNGLE_LOG_SIDE: u16 = 92;
+
+/// acacia log end grain.
+pub const ACACIA_LOG_END: u16 = 93;
+/// acacia log bark.
+pub const ACACIA_LOG_SIDE: u16 = 94;
+/// Stripped acacia log end grain.
+pub const STRIPPED_ACACIA_LOG_END: u16 = 95;
+/// Stripped acacia log side.
+pub const STRIPPED_ACACIA_LOG_SIDE: u16 = 96;
+
+/// cherry log end grain.
+pub const CHERRY_LOG_END: u16 = 97;
+/// cherry log bark.
+pub const CHERRY_LOG_SIDE: u16 = 98;
+/// Stripped cherry log end grain.
+pub const STRIPPED_CHERRY_LOG_END: u16 = 99;
+/// Stripped cherry log side.
+pub const STRIPPED_CHERRY_LOG_SIDE: u16 = 100;
+
+const LOG_TILES: [[u16; 4]; 7] = [
     [
         OAK_LOG_END,
         OAK_LOG_SIDE,
@@ -182,6 +218,30 @@ const LOG_TILES: [[u16; 4]; 3] = [
         SPRUCE_LOG_SIDE,
         STRIPPED_SPRUCE_LOG_END,
         STRIPPED_SPRUCE_LOG_SIDE,
+    ],
+    [
+        BIRCH_LOG_END,
+        BIRCH_LOG_SIDE,
+        STRIPPED_BIRCH_LOG_END,
+        STRIPPED_BIRCH_LOG_SIDE,
+    ],
+    [
+        JUNGLE_LOG_END,
+        JUNGLE_LOG_SIDE,
+        STRIPPED_JUNGLE_LOG_END,
+        STRIPPED_JUNGLE_LOG_SIDE,
+    ],
+    [
+        ACACIA_LOG_END,
+        ACACIA_LOG_SIDE,
+        STRIPPED_ACACIA_LOG_END,
+        STRIPPED_ACACIA_LOG_SIDE,
+    ],
+    [
+        CHERRY_LOG_END,
+        CHERRY_LOG_SIDE,
+        STRIPPED_CHERRY_LOG_END,
+        STRIPPED_CHERRY_LOG_SIDE,
     ],
 ];
 /// `oak_sapling` tile.

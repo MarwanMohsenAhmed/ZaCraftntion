@@ -115,6 +115,38 @@ spruce_log = "tiles/spruce_log.png"
 stripped_spruce_log_top = "tiles/stripped_spruce_log_top.png"
 stripped_spruce_log = "tiles/stripped_spruce_log.png"
 
+birch_log_top = "tiles/birch_log_top.png"
+
+birch_log = "tiles/birch_log.png"
+
+stripped_birch_log_top = "tiles/stripped_birch_log_top.png"
+
+stripped_birch_log = "tiles/stripped_birch_log.png"
+
+jungle_log_top = "tiles/jungle_log_top.png"
+
+jungle_log = "tiles/jungle_log.png"
+
+stripped_jungle_log_top = "tiles/stripped_jungle_log_top.png"
+
+stripped_jungle_log = "tiles/stripped_jungle_log.png"
+
+acacia_log_top = "tiles/acacia_log_top.png"
+
+acacia_log = "tiles/acacia_log.png"
+
+stripped_acacia_log_top = "tiles/stripped_acacia_log_top.png"
+
+stripped_acacia_log = "tiles/stripped_acacia_log.png"
+
+cherry_log_top = "tiles/cherry_log_top.png"
+
+cherry_log = "tiles/cherry_log.png"
+
+stripped_cherry_log_top = "tiles/stripped_cherry_log_top.png"
+
+stripped_cherry_log = "tiles/stripped_cherry_log.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
