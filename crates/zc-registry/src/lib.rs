@@ -583,8 +583,8 @@ impl Registry {
         RegistryBuilder::new()
     }
 
-    /// Constructs the built-in seed registry containing 125 block states
-    /// (air + 124 blocks; see [`builtin::BUILTIN_COUNT`]).
+    /// Constructs the built-in seed registry containing 164 block states
+    /// (air + 163 blocks; see [`builtin::BUILTIN_COUNT`]).
     #[must_use]
     pub fn builtin() -> Self {
         builtin::build_builtin_registry()
@@ -1028,8 +1028,8 @@ mod tests {
                 "zc:piston_head_west",
             ),
         ];
-        assert_eq!(checks.len() + 36, builtin::BUILTIN_COUNT);
-        // Command blocks: kind x powered x facing, keys follow the layout.
+        assert_eq!(checks.len() + 75, builtin::BUILTIN_COUNT); // +36 command +39 log/leaves/crafting appended
+                                                               // Command blocks: kind x powered x facing, keys follow the layout.
         let facings = ["up", "down", "south", "north", "east", "west"];
         let bases = [
             "command_block",
@@ -1321,11 +1321,11 @@ mod tests {
         let reg = Registry::builtin();
         assert!(reg.contains_id(builtin::AIR));
         assert!(reg.contains_id(builtin::REDSTONE_LAMP_LIT));
-        // Actual last builtin id: repeating command block, powered, west.
-        assert!(reg.contains_id(BlockStateId::new(123)));
-        assert!(!reg.contains_id(BlockStateId::new(125)));
+        // Last builtin id: crafting table (163); 164 is out of range.
+        assert!(reg.contains_id(BlockStateId::new(163)));
+        assert!(!reg.contains_id(BlockStateId::new(164)));
         assert!(!reg.contains_id(BlockStateId::new(u16::MAX)));
-        assert!(reg.get(BlockStateId::new(125)).is_none());
+        assert!(reg.get(BlockStateId::new(164)).is_none());
         assert!(reg.id_by_key("zc:missing").is_none());
         assert!(reg.get_by_key("zc:missing").is_none());
 

@@ -187,6 +187,16 @@ impl UiState {
             if id.is_air() {
                 continue;
             }
+            // Creative inventory lists items, not state variants:
+            // snowy grass, log axis variants, and leaves
+            // distance/persistent/waterlogged states share one item.
+            let raw = id.get();
+            if raw == 124
+                || matches!(raw, 125 | 126 | 128 | 129 | 131 | 132 | 134 | 135)
+                || (136..=162).contains(&raw)
+            {
+                continue;
+            }
             if needle.is_empty() || def.key.to_ascii_lowercase().contains(&needle) {
                 entries.push((id, def.key));
             }

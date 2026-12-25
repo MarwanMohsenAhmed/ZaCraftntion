@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 42;
+pub const BUILTIN_TILE_COUNT: usize = 47;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -92,11 +92,22 @@ pub const REPEAT_COMMAND_BLOCK: u16 = 39;
 pub const GRASS_SNOW_SIDE: u16 = 40;
 /// Snow top (`zc:grass_block_snowy` `+Y`; snow layer/block later).
 pub const SNOW: u16 = 41;
+/// Stripped oak log end grain.
+pub const STRIPPED_OAK_LOG_END: u16 = 42;
+/// Stripped oak log side.
+pub const STRIPPED_OAK_LOG_SIDE: u16 = 43;
+/// Crafting table top.
+pub const CRAFTING_TABLE_TOP: u16 = 44;
+/// Crafting table side.
+pub const CRAFTING_TABLE_SIDE: u16 = 45;
+/// Crafting table front.
+pub const CRAFTING_TABLE_FRONT: u16 = 46;
 
 /// Resolves the texture tile ID for a block state and outward face direction.
 ///
 /// Unknown/custom block states outside the 124 builtin IDs return [`MISSING`].
 #[must_use]
+#[allow(clippy::too_many_lines)] // one flat tile table, grows per block wave
 pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
     match id {
         builtin::STONE => STONE,
@@ -122,7 +133,34 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Up | Direction::Down => OAK_LOG_END,
             Direction::South | Direction::North | Direction::East | Direction::West => OAK_LOG_SIDE,
         },
-        builtin::OAK_LEAVES => OAK_LEAVES,
+        id if builtin::is_oak_leaves(id) => OAK_LEAVES,
+        id if builtin::oak_log_family(id).is_some() => {
+            let (family, axis) = match builtin::oak_log_family(id) {
+                Some(v) => v,
+                None => (0, 1),
+            };
+            let stripped = family == 1 || family == 3;
+            let wood = family >= 2;
+            let end_face = !wood
+                && matches!(
+                    (axis, dir),
+                    (1, Direction::Up | Direction::Down)
+                        | (0, Direction::East | Direction::West)
+                        | (2, Direction::South | Direction::North)
+                );
+            match (stripped, end_face) {
+                (false, true) => OAK_LOG_END,
+                (false, false) => OAK_LOG_SIDE,
+                (true, true) => STRIPPED_OAK_LOG_END,
+                (true, false) => STRIPPED_OAK_LOG_SIDE,
+            }
+        }
+        builtin::CRAFTING_TABLE => match dir {
+            Direction::Up => CRAFTING_TABLE_TOP,
+            Direction::Down => OAK_PLANKS,
+            Direction::South => CRAFTING_TABLE_FRONT,
+            Direction::North | Direction::East | Direction::West => CRAFTING_TABLE_SIDE,
+        },
         builtin::OAK_PLANKS | builtin::OAK_SLAB_BOTTOM | builtin::OAK_SLAB_TOP => OAK_PLANKS,
         builtin::GLASS => GLASS,
         builtin::WATER
@@ -183,7 +221,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
 pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
-        builtin::OAK_LEAVES => TintChannel::Foliage,
+        id if builtin::is_oak_leaves(id) => TintChannel::Foliage,
         builtin::WATER
         | builtin::WATER_LEVEL_7
         | builtin::WATER_LEVEL_6

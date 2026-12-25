@@ -1,4 +1,4 @@
-# Faithful 32x tiles for ZaCraftntion builtin atlas (41 of 42 tiles).
+# Faithful 32x tiles for ZaCraftntion builtin atlas (46 of 47 tiles).
 # Textures by the Faithful Resource Pack team, https://faithfulpack.net
 # Used under the Faithful License v4 (see LICENSE.txt in this folder):
 # clear credit here and in CREDITS.md, link to faithfulpack.net, only the
@@ -56,6 +56,11 @@ chain_command_block = "tiles/chain_command_block.png"
 repeat_command_block = "tiles/repeat_command_block.png"
 grass_snow_side = "tiles/grass_snow_side.png"
 snow = "tiles/snow.png"
+stripped_oak_log_end = "tiles/stripped_oak_log_end.png"
+stripped_oak_log_side = "tiles/stripped_oak_log_side.png"
+crafting_table_top = "tiles/crafting_table_top.png"
+crafting_table_side = "tiles/crafting_table_side.png"
+crafting_table_front = "tiles/crafting_table_front.png"
 
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).

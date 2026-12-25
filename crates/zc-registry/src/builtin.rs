@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 125;
+pub const BUILTIN_COUNT: usize = 164;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -21,6 +21,152 @@ pub const GRASS_BLOCK: BlockStateId = BlockStateId::new(3);
 /// Grass block with snow above (`"zc:grass_block_snowy"`, Minecraft
 /// `snowy=true`; derivation activates when snow layers exist).
 pub const GRASS_BLOCK_SNOWY: BlockStateId = BlockStateId::new(124);
+/// Sand (`"zc:sand"`).
+/// Oak log axis=x (`"zc:oak_log_axis_x"`); legacy `OAK_LOG` (8) is axis=y forever.
+pub const OAK_LOG_AXIS_X: BlockStateId = BlockStateId::new(125);
+/// Oak log axis=z.
+pub const OAK_LOG_AXIS_Z: BlockStateId = BlockStateId::new(126);
+/// Stripped oak log axis=y.
+pub const STRIPPED_OAK_LOG: BlockStateId = BlockStateId::new(127);
+/// Stripped oak log axis=x.
+pub const STRIPPED_OAK_LOG_AXIS_X: BlockStateId = BlockStateId::new(128);
+/// Stripped oak log axis=z.
+pub const STRIPPED_OAK_LOG_AXIS_Z: BlockStateId = BlockStateId::new(129);
+/// Oak wood (bark all faces) axis=y.
+pub const OAK_WOOD: BlockStateId = BlockStateId::new(130);
+/// Oak wood axis=x.
+pub const OAK_WOOD_AXIS_X: BlockStateId = BlockStateId::new(131);
+/// Oak wood axis=z.
+pub const OAK_WOOD_AXIS_Z: BlockStateId = BlockStateId::new(132);
+/// Stripped oak wood axis=y.
+pub const STRIPPED_OAK_WOOD: BlockStateId = BlockStateId::new(133);
+/// Stripped oak wood axis=x.
+pub const STRIPPED_OAK_WOOD_AXIS_X: BlockStateId = BlockStateId::new(134);
+/// Stripped oak wood axis=z.
+pub const STRIPPED_OAK_WOOD_AXIS_Z: BlockStateId = BlockStateId::new(135);
+/// First appended oak-leaves state (136..=162; legacy 9 = d7/p0/w0).
+pub const OAK_LEAVES_FIRST: BlockStateId = BlockStateId::new(136);
+/// Last appended oak-leaves state.
+pub const OAK_LEAVES_LAST: BlockStateId = BlockStateId::new(162);
+/// Crafting table.
+pub const CRAFTING_TABLE: BlockStateId = BlockStateId::new(163);
+
+/// Axis encoding for log-family helpers: 0=x, 1=y, 2=z (Minecraft axis order in keys).
+#[must_use]
+pub const fn oak_log_family_state(family: u8, axis: u8) -> Option<BlockStateId> {
+    // family: 0 log, 1 stripped log, 2 wood, 3 stripped wood.
+    let id = match (family, axis) {
+        (0, 1) => 8,
+        (0, 0) => 125,
+        (0, 2) => 126,
+        (1, 1) => 127,
+        (1, 0) => 128,
+        (1, 2) => 129,
+        (2, 1) => 130,
+        (2, 0) => 131,
+        (2, 2) => 132,
+        (3, 1) => 133,
+        (3, 0) => 134,
+        (3, 2) => 135,
+        _ => return None,
+    };
+    Some(BlockStateId::new(id))
+}
+
+/// `(family, axis)` for any oak log/wood state, else `None`.
+#[must_use]
+pub const fn oak_log_family(id: BlockStateId) -> Option<(u8, u8)> {
+    match id.get() {
+        8 => Some((0, 1)),
+        125 => Some((0, 0)),
+        126 => Some((0, 2)),
+        127 => Some((1, 1)),
+        128 => Some((1, 0)),
+        129 => Some((1, 2)),
+        130 => Some((2, 1)),
+        131 => Some((2, 0)),
+        132 => Some((2, 2)),
+        133 => Some((3, 1)),
+        134 => Some((3, 0)),
+        135 => Some((3, 2)),
+        _ => None,
+    }
+}
+
+/// True for any oak leaves state (legacy 9 or appended 136..=162).
+#[must_use]
+pub const fn is_oak_leaves(id: BlockStateId) -> bool {
+    id.get() == 9 || (id.get() >= 136 && id.get() <= 162)
+}
+
+/// Leaves state for distance 1..=7, persistent, waterlogged.
+/// Legacy id 9 is (7, false, false) so old saves/terrain keep meaning.
+#[must_use]
+pub const fn oak_leaves_state(
+    distance: u8,
+    persistent: bool,
+    waterlogged: bool,
+) -> Option<BlockStateId> {
+    if distance == 0 || distance > 7 {
+        return None;
+    }
+    if distance == 7 && !persistent && !waterlogged {
+        return Some(BlockStateId::new(9));
+    }
+    // Appended order: d 1..=7, p 0..=1, w 0..=1, skipping (7,0,0).
+    let mut idx: u16 = 136;
+    let mut d = 1;
+    while d <= 7 {
+        let mut p = 0;
+        while p <= 1 {
+            let mut w = 0;
+            while w <= 1 {
+                if !(d == 7 && p == 0 && w == 0) {
+                    if d == distance && (p == 1) == persistent && (w == 1) == waterlogged {
+                        return Some(BlockStateId::new(idx));
+                    }
+                    idx += 1;
+                }
+                w += 1;
+            }
+            p += 1;
+        }
+        d += 1;
+    }
+    None
+}
+
+/// `(distance, persistent, waterlogged)` for an oak leaves state.
+#[must_use]
+pub const fn oak_leaves_props(id: BlockStateId) -> Option<(u8, bool, bool)> {
+    if id.get() == 9 {
+        return Some((7, false, false));
+    }
+    if !is_oak_leaves(id) {
+        return None;
+    }
+    let mut idx: u16 = 136;
+    let mut d = 1;
+    while d <= 7 {
+        let mut p = 0;
+        while p <= 1 {
+            let mut w = 0;
+            while w <= 1 {
+                if !(d == 7 && p == 0 && w == 0) {
+                    if idx == id.get() {
+                        return Some((d, p == 1, w == 1));
+                    }
+                    idx += 1;
+                }
+                w += 1;
+            }
+            p += 1;
+        }
+        d += 1;
+    }
+    None
+}
+
 /// Sand (`"zc:sand"`).
 pub const SAND: BlockStateId = BlockStateId::new(4);
 /// Gravel (`"zc:gravel"`).
@@ -364,7 +510,22 @@ const fn prop(key: &'static str, emission: u8) -> BlockDef {
     }
 }
 
-const BUILTIN_DEFS: [BlockDef; 124] = [
+const fn leaves_def(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 1,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::FullCube,
+        has_collision: true,
+        hardness: 0.2,
+        tool: ToolTag::Hoe,
+        props: BlockProps::DEFAULT,
+    }
+}
+
+const BUILTIN_DEFS: [BlockDef; 163] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -646,6 +807,48 @@ const BUILTIN_DEFS: [BlockDef; 124] = [
     ),
     // 124 grass_block snowy=true (append-only; ids never renumber).
     opaque_cube("zc:grass_block_snowy", 0.6, ToolTag::Shovel),
+    // 125..=135 oak log family axis/stripped/wood (append-only).
+    opaque_cube("zc:oak_log_axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:oak_log_axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_oak_log", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_oak_log_axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_oak_log_axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:oak_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:oak_wood_axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:oak_wood_axis_z", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_oak_wood", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_oak_wood_axis_x", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stripped_oak_wood_axis_z", 2.0, ToolTag::Axe),
+    // 136..=162 oak leaves distance/persistent/waterlogged (legacy 9 = d7.p0.w0).
+    leaves_def("zc:oak_leaves/d1.p0.w0"),
+    leaves_def("zc:oak_leaves/d1.p0.w1"),
+    leaves_def("zc:oak_leaves/d1.p1.w0"),
+    leaves_def("zc:oak_leaves/d1.p1.w1"),
+    leaves_def("zc:oak_leaves/d2.p0.w0"),
+    leaves_def("zc:oak_leaves/d2.p0.w1"),
+    leaves_def("zc:oak_leaves/d2.p1.w0"),
+    leaves_def("zc:oak_leaves/d2.p1.w1"),
+    leaves_def("zc:oak_leaves/d3.p0.w0"),
+    leaves_def("zc:oak_leaves/d3.p0.w1"),
+    leaves_def("zc:oak_leaves/d3.p1.w0"),
+    leaves_def("zc:oak_leaves/d3.p1.w1"),
+    leaves_def("zc:oak_leaves/d4.p0.w0"),
+    leaves_def("zc:oak_leaves/d4.p0.w1"),
+    leaves_def("zc:oak_leaves/d4.p1.w0"),
+    leaves_def("zc:oak_leaves/d4.p1.w1"),
+    leaves_def("zc:oak_leaves/d5.p0.w0"),
+    leaves_def("zc:oak_leaves/d5.p0.w1"),
+    leaves_def("zc:oak_leaves/d5.p1.w0"),
+    leaves_def("zc:oak_leaves/d5.p1.w1"),
+    leaves_def("zc:oak_leaves/d6.p0.w0"),
+    leaves_def("zc:oak_leaves/d6.p0.w1"),
+    leaves_def("zc:oak_leaves/d6.p1.w0"),
+    leaves_def("zc:oak_leaves/d6.p1.w1"),
+    leaves_def("zc:oak_leaves/d7.p0.w1"),
+    leaves_def("zc:oak_leaves/d7.p1.w0"),
+    leaves_def("zc:oak_leaves/d7.p1.w1"),
+    // 163 crafting table.
+    opaque_cube("zc:crafting_table", 2.5, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -753,14 +956,42 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.push = PushReaction::Block;
             p.drop = None;
         }
-        "zc:oak_log" => {
+        _ if key.starts_with("zc:oak_log")
+            || key.starts_with("zc:stripped_oak_log")
+            || key.starts_with("zc:oak_wood")
+            || key.starts_with("zc:stripped_oak_wood") =>
+        {
             p.blast_resistance = 2.0;
-            p.map_color = 13;
+            // Map colour: end grain WOOD 13 on axis=y / stripped,
+            // bark PODZOL 34 on lying log/wood (Minecraft).
+            p.map_color = if (key.contains("axis_x") || key.contains("axis_z"))
+                && !key.contains("stripped")
+            {
+                34
+            } else {
+                13
+            };
             p.sound = SoundGroup::Wood;
             p.ignite_odds = 5;
             p.burn_odds = 5;
+            p.drop = Some(if key.starts_with("zc:stripped_oak_wood") {
+                "zc:stripped_oak_wood"
+            } else if key.starts_with("zc:oak_wood") {
+                "zc:oak_wood"
+            } else if key.starts_with("zc:stripped_oak_log") {
+                "zc:stripped_oak_log"
+            } else {
+                "zc:oak_log"
+            });
         }
-        "zc:oak_leaves" => {
+        "zc:crafting_table" => {
+            p.blast_resistance = 2.5;
+            p.map_color = 13;
+            p.sound = SoundGroup::Wood;
+            p.ignite_odds = 5;
+            p.burn_odds = 20;
+        }
+        _ if key.starts_with("zc:oak_leaves") => {
             p.blast_resistance = 0.2;
             p.map_color = 7;
             p.sound = SoundGroup::Leaves;

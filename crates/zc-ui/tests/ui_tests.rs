@@ -213,9 +213,10 @@ fn inventory_filter_pick_slot_keys_scroll_and_empty_filter_safe() {
     let mut ui = UiState::new();
     ui.open_screen(Screen::Inventory);
 
-    // All non-air states are listed; air is skipped.
+    // Items listed, not state variants: air, snowy grass, 8 log-axis
+    // and 27 leaves states are skipped.
     let all_entries = ui.filtered_inventory_entries(&reg);
-    assert_eq!(all_entries.len(), reg.len() - 1);
+    assert_eq!(all_entries.len(), reg.len() - 37);
     assert!(all_entries.iter().all(|(id, _)| !id.is_air()));
 
     // Number keys 1..=9 select target hotbar slots 0..=8.

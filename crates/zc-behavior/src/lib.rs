@@ -39,6 +39,7 @@ mod command_block;
 mod falling;
 mod fluid;
 mod grass;
+mod leaves;
 mod piston;
 mod redstone;
 mod tnt;
@@ -395,6 +396,9 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
     }
+    if builtin::is_oak_leaves(state) {
+        return Some(PRIORITY_FLUID);
+    }
     if is_tnt(state) {
         return Some(PRIORITY_TNT_PRIME);
     }
@@ -476,6 +480,9 @@ impl BehaviorEngine {
         if is_falling_block(state) {
             return Some(self.config.falling_tick_delay);
         }
+        if builtin::is_oak_leaves(state) {
+            return Some(1);
+        }
         if is_redstone_block(state) || is_tnt(state) {
             return Some(REDSTONE_TICK_DELAY);
         }
@@ -537,6 +544,9 @@ impl BehaviorEngine {
         if !def.props.random_tick {
             return outcome;
         }
+        if builtin::is_oak_leaves(state) {
+            leaves::random_tick_leaves(world, registry, pos, &mut outcome);
+        }
         if state == builtin::GRASS_BLOCK || state == builtin::GRASS_BLOCK_SNOWY {
             grass::random_tick_grass(
                 world,
@@ -577,6 +587,9 @@ impl BehaviorEngine {
         // anvil later), not an id pair.
         if registry.get(state).is_some_and(|d| d.props.gravity) {
             return falling::step_falling(self, world, registry, pos, state);
+        }
+        if builtin::is_oak_leaves(state) {
+            return leaves::step_leaves(self, world, registry, pos);
         }
         if is_redstone_block(state) {
             return redstone::step_redstone(self, world, registry, pos, state);

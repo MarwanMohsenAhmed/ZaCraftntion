@@ -377,12 +377,12 @@ fn inventory_edge_cases_filter_unicode_cap_shrink_scroll_air_target_slot() {
 
     // 2. Real builtin registry: air excluded, unicode/control ignored, 64-char cap enforced.
     let reg = Registry::builtin();
-    assert_eq!(reg.len(), 125);
+    assert_eq!(reg.len(), 164);
     let mut ctx = UiCtx::new(1280, 720, &reg, &tile_mapper);
     ctx.selected_slot = 255; // hostile out-of-range slot clamps to 8
     ui.open_screen(Screen::Inventory);
     assert_eq!(ui.inventory_target_slot(&ctx), 8);
-    assert_eq!(ui.filtered_inventory_entries(&reg).len(), 124); // 125 states minus air
+    assert_eq!(ui.filtered_inventory_entries(&reg).len(), 127); // 164 - air - snowy - 8 axis - 27 leaves states
 
     // Non-ASCII and control characters are ignored.
     for bad in [

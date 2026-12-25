@@ -108,6 +108,10 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:oak_log", builtin::OAK_LOG, 300),
     block_item("zc:oak_leaves", builtin::OAK_LEAVES),
     fuel_block("zc:oak_planks", builtin::OAK_PLANKS, 300),
+    fuel_block("zc:stripped_oak_log", builtin::STRIPPED_OAK_LOG, 300),
+    fuel_block("zc:oak_wood", builtin::OAK_WOOD, 300),
+    fuel_block("zc:stripped_oak_wood", builtin::STRIPPED_OAK_WOOD, 300),
+    block_item("zc:crafting_table", builtin::CRAFTING_TABLE),
     block_item("zc:glass", builtin::GLASS),
     block_item("zc:coal_ore", builtin::COAL_ORE),
     block_item("zc:iron_ore", builtin::IRON_ORE),
@@ -384,7 +388,7 @@ pub fn resolve_loot(
             };
             item_by_key(key).map_or_else(Vec::new, |id| vec![(id, 1)])
         }
-        "zc:oak_leaves" => {
+        key if key.starts_with("zc:oak_leaves") => {
             let mut out = Vec::new();
             if next_bounded(20) == 0 {
                 if let Some(id) = item_by_key("zc:oak_sapling") {
@@ -407,5 +411,188 @@ pub fn resolve_loot(
             Some(id) => vec![(id, 1)],
             None => Vec::new(),
         },
+    }
+}
+
+/// One crafting recipe: ingredient counts by item key, result, and
+/// whether it needs a crafting table (3x3) vs inventory 2x2/shapeless.
+/// Tag ingredients (`#minecraft:planks`) are represented by listing
+/// every accepted item key in `any_of` groups until a tag system lands.
+#[derive(Copy, Clone, Debug)]
+pub struct Recipe {
+    /// Result item key.
+    pub result: &'static str,
+    /// Result count.
+    pub result_count: u8,
+    /// Required ingredients `(key, count)`; all must be present.
+    pub ingredients: &'static [(&'static str, u8)],
+    /// Alternative single-ingredient groups: one key from the group
+    /// satisfies `count` (e.g. any log -> planks).
+    pub any_of: &'static [(&'static [&'static str], u8)],
+    /// True when a crafting table must be in reach (3x3 shaped).
+    pub needs_table: bool,
+}
+
+const LOGS: &[&str] = &[
+    "zc:oak_log",
+    "zc:stripped_oak_log",
+    "zc:oak_wood",
+    "zc:stripped_oak_wood",
+];
+
+/// Builtin recipes (Minecraft ratios). Order is craft priority for
+/// the viewer's one-key crafting until a grid UI exists.
+pub static RECIPES: &[Recipe] = &[
+    Recipe {
+        result: "zc:oak_planks",
+        result_count: 4,
+        ingredients: &[],
+        any_of: &[(LOGS, 1)],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:crafting_table",
+        result_count: 1,
+        ingredients: &[("zc:oak_planks", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stick",
+        result_count: 4,
+        ingredients: &[("zc:oak_planks", 2)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:torch",
+        result_count: 4,
+        ingredients: &[("zc:coal", 1), ("zc:stick", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:oak_slab",
+        result_count: 6,
+        ingredients: &[("zc:oak_planks", 3)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:wooden_pickaxe",
+        result_count: 1,
+        ingredients: &[("zc:oak_planks", 3), ("zc:stick", 2)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:wooden_axe",
+        result_count: 1,
+        ingredients: &[("zc:oak_planks", 3), ("zc:stick", 2)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:wooden_shovel",
+        result_count: 1,
+        ingredients: &[("zc:oak_planks", 1), ("zc:stick", 2)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:wooden_hoe",
+        result_count: 1,
+        ingredients: &[("zc:oak_planks", 2), ("zc:stick", 2)],
+        any_of: &[],
+        needs_table: true,
+    },
+];
+
+impl Inventory {
+    /// Removes `count` of `item` across slots; false (no change) if short.
+    pub fn remove_items(&mut self, item: ItemId, count: u8) -> bool {
+        if self.count_of(item) < u32::from(count) {
+            return false;
+        }
+        let mut left = count;
+        for slot in &mut self.slots {
+            if left == 0 {
+                break;
+            }
+            if let Some(stack) = slot.as_mut() {
+                if stack.item == item {
+                    let take = stack.count.min(left);
+                    stack.count -= take;
+                    left -= take;
+                    if stack.count == 0 {
+                        *slot = None;
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    /// Crafts the first recipe whose ingredients are present
+    /// (`table_in_reach` gates 3x3 recipes). Returns result key/count.
+    /// Ingredients are consumed only on success; result overflow is
+    /// returned as leftover stack for the caller to drop.
+    pub fn craft_first(
+        &mut self,
+        table_in_reach: bool,
+    ) -> Option<(&'static str, u8, Option<ItemStack>)> {
+        // Table recipes first when a table is in reach (3 planks at a
+        // table means slab/tools, not sticks); then 2x2 recipes.
+        for pass_table in [true, false] {
+            for recipe in RECIPES {
+                if recipe.needs_table != pass_table {
+                    continue;
+                }
+                if recipe.needs_table && !table_in_reach {
+                    continue;
+                }
+                // Resolve ingredient plan first (no mutation on failure).
+                let mut plan: Vec<(ItemId, u8)> = Vec::new();
+                let mut ok = true;
+                for (key, count) in recipe.ingredients {
+                    match item_by_key(key) {
+                        Some(id) if self.count_of(id) >= u32::from(*count) => {
+                            plan.push((id, *count));
+                        }
+                        _ => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if !ok {
+                    continue;
+                }
+                for (group, count) in recipe.any_of {
+                    let found = group.iter().find_map(|key| {
+                        item_by_key(key)
+                            .filter(|id| self.count_of(*id) >= u32::from(*count))
+                            .map(|id| (id, *count))
+                    });
+                    if let Some(entry) = found {
+                        plan.push(entry);
+                    } else {
+                        ok = false;
+                        break;
+                    }
+                }
+                if !ok {
+                    continue;
+                }
+                for (id, count) in plan {
+                    let removed = self.remove_items(id, count);
+                    debug_assert!(removed);
+                }
+                let result_id = item_by_key(recipe.result)?;
+                let leftover = self.add(ItemStack::new(result_id, recipe.result_count));
+                return Some((recipe.result, recipe.result_count, leftover));
+            }
+        }
+        None
     }
 }

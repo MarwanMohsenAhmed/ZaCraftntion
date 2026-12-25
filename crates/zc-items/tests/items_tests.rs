@@ -88,3 +88,29 @@ fn inventory_merging_and_tool_break() {
     assert!(inv.damage_tool(2)); // 59th use breaks
     assert!(inv.slots[2].is_none());
 }
+
+#[test]
+fn crafting_log_to_planks_table_sticks_and_tool_gate() {
+    let mut inv = Inventory::new();
+    let log = item_by_key("zc:oak_log").unwrap();
+    inv.add(ItemStack::new(log, 1));
+    let (key, count, _) = inv.craft_first(false).unwrap();
+    assert_eq!((key, count), ("zc:oak_planks", 4));
+    // 4 planks -> crafting table (priority before sticks).
+    let (key, _, _) = inv.craft_first(false).unwrap();
+    assert_eq!(key, "zc:crafting_table");
+    // Tool recipe gated without table in reach.
+    let planks = item_by_key("zc:oak_planks").unwrap();
+    let stick = item_by_key("zc:stick").unwrap();
+    inv.add(ItemStack::new(planks, 3));
+    inv.add(ItemStack::new(stick, 2));
+    // Without table: sticks recipe (2 planks) fires instead of pickaxe.
+    let (key, _, _) = inv.craft_first(false).unwrap();
+    assert_eq!(key, "zc:stick");
+    // Fresh inventory with table and no sticks: slab recipe fires.
+    let mut inv2 = Inventory::new();
+    inv2.add(ItemStack::new(planks, 3));
+    let (key, count, _) = inv2.craft_first(true).unwrap();
+    assert_eq!((key, count), ("zc:oak_slab", 6));
+    assert_eq!(inv2.count_of(planks), 0);
+}

@@ -487,6 +487,7 @@ impl ViewerApp {
         println!("  W / A / S / D   : Move | Space jump/swim | Shift sprint | Ctrl/C sneak");
         println!("  F               : Toggle fly mode | 1-9 / wheel: hotbar slot");
         println!("  F4              : Toggle Survival (timed mining/drops/inventory) / Creative");
+        println!("  X               : Craft first available recipe (tools/slab need crafting table near)");
         println!("  V               : Toggle free-fly camera (drag look, wheel speed)");
         println!("Seed Controls (also pass --seed <decimal | 0xHEX | \"text\"> on CLI):");
         println!("  R               : Next seed (seed + 1) | Shift+R random | B previous");
@@ -615,6 +616,46 @@ impl ViewerApp {
                     let slot = usize::from(sim.player().selected_slot);
                     self.inventory.consume_one(slot);
                     sync_hotbar(&self.inventory, sim);
+                }
+                // Axe right-click strips log/wood (use beats place;
+                // hotbar mirror is air for tools so sim placed nothing).
+                if self.place_held {
+                    let slot = usize::from(sim.player().selected_slot);
+                    let held_axe = self.inventory.slots[slot]
+                        .and_then(|st| item_def(st.item))
+                        .is_some_and(|d| {
+                            matches!(
+                                d.kind,
+                                ItemKind::Tool {
+                                    tag: zc_registry::ToolTag::Axe,
+                                    ..
+                                }
+                            )
+                        });
+                    if held_axe {
+                        let eye = sim.player().eye_position();
+                        let dir = sim.player().look_direction();
+                        if let Some(hit) = raycast(world, &self.registry, eye, dir, 5.0) {
+                            if let Some((family, axis)) = builtin::oak_log_family(hit.block_state) {
+                                if family == 0 || family == 2 {
+                                    if let Some(stripped) =
+                                        builtin::oak_log_family_state(family + 1, axis)
+                                    {
+                                        if world
+                                            .set_block(hit.block_pos, stripped, &self.registry)
+                                            .is_ok()
+                                        {
+                                            edits.push((hit.block_pos, hit.block_state, stripped));
+                                            if self.inventory.damage_tool(slot) {
+                                                println!("[items] Axe broke!");
+                                                sync_hotbar(&self.inventory, sim);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if self.break_held && !suppress_break {
                     let eye = sim.player().eye_position();
@@ -853,7 +894,26 @@ impl ViewerApp {
                         &mut |bound| u64::from(sim.rng_mut().next_bounded(bound as u32)),
                     );
                     for edit in outcome.edits {
+                        // Leaves decay drops the same loot table as mining.
+                        if builtin::is_oak_leaves(edit.old_state) && edit.new_state.is_air() {
+                            if let Some(def) = self.registry.get(edit.old_state).copied() {
+                                let loot = resolve_loot(&def, None, &mut |b| {
+                                    u64::from(sim.rng_mut().next_bounded(b as u32))
+                                });
+                                let center = PhysicsVec3::new(
+                                    f64::from(edit.pos.x) + 0.5,
+                                    f64::from(edit.pos.y) + 0.25,
+                                    f64::from(edit.pos.z) + 0.5,
+                                );
+                                for (item, count) in loot {
+                                    let _ = self.entities.spawn_item_drop(center, item.0, count);
+                                }
+                            }
+                        }
                         edits.push((edit.pos, edit.old_state, edit.new_state));
+                        for req in self.behavior.neighbor_changed(world, edit.pos) {
+                            let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
+                        }
                     }
                 }
             }
@@ -2349,6 +2409,58 @@ impl ApplicationHandler for ViewerApp {
                                     "Creative: instant break/place"
                                 }
                             );
+                        }
+                        KeyCode::KeyX if pressed && !event.repeat => {
+                            // One-key crafting until grid UI: first
+                            // recipe with ingredients present; 3x3
+                            // recipes need a crafting table within 4.
+                            let table_near = match (self.sim.as_ref(), self.world.as_ref()) {
+                                (Some(sim), Some(world)) => {
+                                    let f = sim.player().feet;
+                                    let (cx, cy, cz) = (
+                                        f.x.floor() as i32,
+                                        f.y.floor() as i32,
+                                        f.z.floor() as i32,
+                                    );
+                                    let mut found = false;
+                                    for dx in -4..=4 {
+                                        for dy in -2..=2 {
+                                            for dz in -4..=4 {
+                                                if world.get_block(zc_world::BlockPos::new(
+                                                    cx + dx,
+                                                    cy + dy,
+                                                    cz + dz,
+                                                )) == builtin::CRAFTING_TABLE
+                                                {
+                                                    found = true;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    found
+                                }
+                                _ => false,
+                            };
+                            match self.inventory.craft_first(table_near) {
+                                Some((key, count, leftover)) => {
+                                    println!("[craft] {count}x {key}");
+                                    if let (Some(left), Some(sim)) = (leftover, self.sim.as_ref())
+                                    {
+                                        let feet = sim.player().feet;
+                                        let _ = self.entities.spawn_item_drop(
+                                            feet,
+                                            left.item.0,
+                                            left.count,
+                                        );
+                                    }
+                                    if let Some(sim) = self.sim.as_mut() {
+                                        sync_hotbar(&self.inventory, sim);
+                                    }
+                                }
+                                None => println!(
+                                    "[craft] nothing craftable (log->planks, 4 planks->table, 2 planks->sticks; tools/slab need table near)"
+                                ),
+                            }
                         }
                         KeyCode::KeyT if pressed && !event.repeat => {
                             let day_len = self.ui_settings.day_length_ticks.max(1);

@@ -108,6 +108,25 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
             place_id = oriented;
         }
     }
+    // Logs: axis comes from the clicked face (Minecraft), not look:
+    // top/bottom -> y, east/west -> x, south/north -> z.
+    if let Some((family, _)) = builtin::oak_log_family(place_id) {
+        let axis = match hit.face {
+            zc_world::Direction::Up | zc_world::Direction::Down => 1,
+            zc_world::Direction::East | zc_world::Direction::West => 0,
+            zc_world::Direction::South | zc_world::Direction::North => 2,
+        };
+        if let Some(oriented) = builtin::oak_log_family_state(family, axis) {
+            place_id = oriented;
+        }
+    }
+    // Player-placed leaves are persistent (never decay), distance 7
+    // until neighbour maintenance recomputes it.
+    if builtin::is_oak_leaves(place_id) {
+        if let Some(persistent) = builtin::oak_leaves_state(7, true, false) {
+            place_id = persistent;
+        }
+    }
     if place_id.is_air() || !registry.contains_id(place_id) {
         return ActionOutcome::Refused(ActionRefusal::InvalidHotbarState);
     }
