@@ -382,7 +382,7 @@ fn inventory_edge_cases_filter_unicode_cap_shrink_scroll_air_target_slot() {
     ctx.selected_slot = 255; // hostile out-of-range slot clamps to 8
     ui.open_screen(Screen::Inventory);
     assert_eq!(ui.inventory_target_slot(&ctx), 8);
-    assert_eq!(ui.filtered_inventory_entries(&reg).len(), 123);
+    assert_eq!(ui.filtered_inventory_entries(&reg).len(), 124); // 125 states minus air
 
     // Non-ASCII and control characters are ignored.
     for bad in [
