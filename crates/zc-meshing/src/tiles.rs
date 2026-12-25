@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 164;
+pub const BUILTIN_TILE_COUNT: usize = 181;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -339,6 +339,41 @@ pub const BUSH: u16 = 162;
 /// Tile `short_dry_grass`.
 pub const SHORT_DRY_GRASS: u16 = 163;
 
+/// Tile `dandelion`.
+pub const DANDELION: u16 = 164;
+/// Tile `golden_dandelion`.
+pub const GOLDEN_DANDELION: u16 = 165;
+/// Tile `torchflower`.
+pub const TORCHFLOWER: u16 = 166;
+/// Tile `poppy`.
+pub const POPPY: u16 = 167;
+/// Tile `blue_orchid`.
+pub const BLUE_ORCHID: u16 = 168;
+/// Tile `allium`.
+pub const ALLIUM: u16 = 169;
+/// Tile `azure_bluet`.
+pub const AZURE_BLUET: u16 = 170;
+/// Tile `red_tulip`.
+pub const RED_TULIP: u16 = 171;
+/// Tile `orange_tulip`.
+pub const ORANGE_TULIP: u16 = 172;
+/// Tile `white_tulip`.
+pub const WHITE_TULIP: u16 = 173;
+/// Tile `pink_tulip`.
+pub const PINK_TULIP: u16 = 174;
+/// Tile `oxeye_daisy`.
+pub const OXEYE_DAISY: u16 = 175;
+/// Tile `cornflower`.
+pub const CORNFLOWER: u16 = 176;
+/// Tile `wither_rose`.
+pub const WITHER_ROSE: u16 = 177;
+/// Tile `lily_of_the_valley`.
+pub const LILY_OF_THE_VALLEY: u16 = 178;
+/// Tile `brown_mushroom`.
+pub const BROWN_MUSHROOM: u16 = 179;
+/// Tile `red_mushroom`.
+pub const RED_MUSHROOM: u16 = 180;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -655,6 +690,23 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::DEAD_BUSH => DEAD_BUSH,
         builtin::BUSH => BUSH,
         builtin::SHORT_DRY_GRASS => SHORT_DRY_GRASS,
+        builtin::DANDELION => DANDELION,
+        builtin::GOLDEN_DANDELION => GOLDEN_DANDELION,
+        builtin::TORCHFLOWER => TORCHFLOWER,
+        builtin::POPPY => POPPY,
+        builtin::BLUE_ORCHID => BLUE_ORCHID,
+        builtin::ALLIUM => ALLIUM,
+        builtin::AZURE_BLUET => AZURE_BLUET,
+        builtin::RED_TULIP => RED_TULIP,
+        builtin::ORANGE_TULIP => ORANGE_TULIP,
+        builtin::WHITE_TULIP => WHITE_TULIP,
+        builtin::PINK_TULIP => PINK_TULIP,
+        builtin::OXEYE_DAISY => OXEYE_DAISY,
+        builtin::CORNFLOWER => CORNFLOWER,
+        builtin::WITHER_ROSE => WITHER_ROSE,
+        builtin::LILY_OF_THE_VALLEY => LILY_OF_THE_VALLEY,
+        builtin::BROWN_MUSHROOM => BROWN_MUSHROOM,
+        builtin::RED_MUSHROOM => RED_MUSHROOM,
         _ => MISSING,
     }
 }
@@ -664,7 +716,8 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
 pub const fn tint_for_face(id: BlockStateId, dir: Direction) -> TintChannel {
     match id {
         builtin::GRASS_BLOCK if matches!(dir, Direction::Up) => TintChannel::Grass,
-        builtin::SHORT_GRASS | builtin::FERN | builtin::BUSH => TintChannel::Foliage,
+        builtin::SHORT_GRASS | builtin::FERN => TintChannel::Grass,
+        builtin::BUSH => TintChannel::Foliage,
         id if builtin::is_leaves(id) => match builtin::leaves_tint(id) {
             builtin::LeavesTint::Biome => TintChannel::Foliage,
             builtin::LeavesTint::Fixed(0x0061_9961) => TintChannel::SpruceLeaves,

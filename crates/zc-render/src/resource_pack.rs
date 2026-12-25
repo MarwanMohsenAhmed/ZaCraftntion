@@ -246,12 +246,29 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "dead_bush",
     "bush",
     "short_dry_grass",
+    "dandelion",
+    "golden_dandelion",
+    "torchflower",
+    "poppy",
+    "blue_orchid",
+    "allium",
+    "azure_bluet",
+    "red_tulip",
+    "orange_tulip",
+    "white_tulip",
+    "pink_tulip",
+    "oxeye_daisy",
+    "cornflower",
+    "wither_rose",
+    "lily_of_the_valley",
+    "brown_mushroom",
+    "red_mushroom",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 164);
+    assert!(BUILTIN_TILE_COUNT == 181);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

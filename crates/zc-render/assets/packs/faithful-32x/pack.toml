@@ -273,6 +273,40 @@ bush = "tiles/bush.png"
 
 blue_wool = "tiles/blue_wool.png"
 
+dandelion = "tiles/dandelion.png"
+
+golden_dandelion = "tiles/golden_dandelion.png"
+
+torchflower = "tiles/torchflower.png"
+
+poppy = "tiles/poppy.png"
+
+blue_orchid = "tiles/blue_orchid.png"
+
+allium = "tiles/allium.png"
+
+azure_bluet = "tiles/azure_bluet.png"
+
+red_tulip = "tiles/red_tulip.png"
+
+orange_tulip = "tiles/orange_tulip.png"
+
+white_tulip = "tiles/white_tulip.png"
+
+pink_tulip = "tiles/pink_tulip.png"
+
+oxeye_daisy = "tiles/oxeye_daisy.png"
+
+cornflower = "tiles/cornflower.png"
+
+wither_rose = "tiles/wither_rose.png"
+
+lily_of_the_valley = "tiles/lily_of_the_valley.png"
+
+brown_mushroom = "tiles/brown_mushroom.png"
+
+red_mushroom = "tiles/red_mushroom.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

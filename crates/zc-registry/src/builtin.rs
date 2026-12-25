@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 626;
+pub const BUILTIN_COUNT: usize = 643;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -241,6 +241,41 @@ pub const DEAD_BUSH: BlockStateId = BlockStateId::new(623);
 pub const BUSH: BlockStateId = BlockStateId::new(624);
 /// Short dry grass.
 pub const SHORT_DRY_GRASS: BlockStateId = BlockStateId::new(625);
+
+/// `dandelion`.
+pub const DANDELION: BlockStateId = BlockStateId::new(626);
+/// `golden_dandelion`.
+pub const GOLDEN_DANDELION: BlockStateId = BlockStateId::new(627);
+/// `torchflower`.
+pub const TORCHFLOWER: BlockStateId = BlockStateId::new(628);
+/// `poppy`.
+pub const POPPY: BlockStateId = BlockStateId::new(629);
+/// `blue_orchid`.
+pub const BLUE_ORCHID: BlockStateId = BlockStateId::new(630);
+/// `allium`.
+pub const ALLIUM: BlockStateId = BlockStateId::new(631);
+/// `azure_bluet`.
+pub const AZURE_BLUET: BlockStateId = BlockStateId::new(632);
+/// `red_tulip`.
+pub const RED_TULIP: BlockStateId = BlockStateId::new(633);
+/// `orange_tulip`.
+pub const ORANGE_TULIP: BlockStateId = BlockStateId::new(634);
+/// `white_tulip`.
+pub const WHITE_TULIP: BlockStateId = BlockStateId::new(635);
+/// `pink_tulip`.
+pub const PINK_TULIP: BlockStateId = BlockStateId::new(636);
+/// `oxeye_daisy`.
+pub const OXEYE_DAISY: BlockStateId = BlockStateId::new(637);
+/// `cornflower`.
+pub const CORNFLOWER: BlockStateId = BlockStateId::new(638);
+/// `wither_rose`.
+pub const WITHER_ROSE: BlockStateId = BlockStateId::new(639);
+/// `lily_of_the_valley`.
+pub const LILY_OF_THE_VALLEY: BlockStateId = BlockStateId::new(640);
+/// `brown_mushroom`.
+pub const BROWN_MUSHROOM: BlockStateId = BlockStateId::new(641);
+/// `red_mushroom`.
+pub const RED_MUSHROOM: BlockStateId = BlockStateId::new(642);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1313,7 +1348,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 625] = [
+static BUILTIN_DEFS: [BlockDef; 642] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2099,6 +2134,23 @@ static BUILTIN_DEFS: [BlockDef; 625] = [
     sapling_def("zc:dead_bush"),
     sapling_def("zc:bush"),
     sapling_def("zc:short_dry_grass"),
+    sapling_def("zc:dandelion"),
+    sapling_def("zc:golden_dandelion"),
+    sapling_def("zc:torchflower"),
+    sapling_def("zc:poppy"),
+    sapling_def("zc:blue_orchid"),
+    sapling_def("zc:allium"),
+    sapling_def("zc:azure_bluet"),
+    sapling_def("zc:red_tulip"),
+    sapling_def("zc:orange_tulip"),
+    sapling_def("zc:white_tulip"),
+    sapling_def("zc:pink_tulip"),
+    sapling_def("zc:oxeye_daisy"),
+    sapling_def("zc:cornflower"),
+    sapling_def("zc:wither_rose"),
+    sapling_def("zc:lily_of_the_valley"),
+    sapling_def("zc:brown_mushroom"),
+    sapling_def("zc:red_mushroom"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2175,7 +2227,7 @@ fn wool_map_color(key: &str) -> u8 {
 /// Ground plants that pop without support (620..=624).
 #[must_use]
 pub const fn is_ground_plant(id: BlockStateId) -> bool {
-    id.get() >= 621 && id.get() <= 625
+    id.get() >= 621 && id.get() <= 642
 }
 
 #[allow(clippy::too_many_lines)] // per-family data table, split by family later
@@ -2416,7 +2468,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:note_block" => {
             p.blast_resistance = 0.8;
-            p.map_color = 10;
+            p.map_color = 13; // WOOD
             p.sound = SoundGroup::Wood;
         }
         _ if key.ends_with("_wool") => {
@@ -2428,8 +2480,10 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:cobweb" => {
             p.blast_resistance = 4.0;
-            p.map_color = 8;
+            p.map_color = 3; // WOOL
             p.sound = SoundGroup::Cobweb;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true; // shears/sword only drop
             p.spawn_surface = false;
             p.drop = Some("zc:string");
         }
@@ -2451,6 +2505,94 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.spawn_surface = false;
             p.replaceable = true;
             p.drop = None; // seeds/sticks loot in items engine
+        }
+        "zc:dandelion" | "zc:golden_dandelion" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 18;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:torchflower" | "zc:orange_tulip" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 15;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:poppy" | "zc:red_tulip" | "zc:red_mushroom" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 28;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:blue_orchid" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 23;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:allium" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 24;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:azure_bluet" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 22;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:white_tulip" | "zc:oxeye_daisy" | "zc:lily_of_the_valley" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 8;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:pink_tulip" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 20;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:cornflower" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 27;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:wither_rose" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 29;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
+        }
+        "zc:brown_mushroom" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 34;
+            p.sound = SoundGroup::Grass;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = true;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

@@ -807,7 +807,9 @@ fn step_ground_plant(
     let support = world.get_block(below);
     let sandy = matches!(support.get(), 4 | 204); // sand, red sand
     let dry = matches!(state.get(), 623 | 625);
-    if builtin::sapling_can_survive_on(support) || (dry && sandy) {
+    let mushroom = matches!(state.get(), 641 | 642);
+    let opaque_below = registry.get(support).is_some_and(|d| d.opacity >= 15);
+    if builtin::sapling_can_survive_on(support) || (dry && sandy) || (mushroom && opaque_below) {
         return outcome;
     }
     if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) && state.get() == 623 {
