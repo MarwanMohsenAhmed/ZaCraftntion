@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 129. Done: 0.
+Total: 1168 blocks. Studied: 135. Done: 0.
 
 - grass_block -
 - dirt -
@@ -156,7 +156,7 @@ Total: 1168 blocks. Studied: 129. Done: 0.
 - tall_seagrass
 - piston
 - piston_head
-- white_wool
+- white_wool -
 - orange_wool
 - magenta_wool
 - light_blue_wool
@@ -212,20 +212,20 @@ Total: 1168 blocks. Studied: 129. Done: 0.
 - obsidian -
 - torch -
 - wall_torch -
-- fire
+- fire -
 - soul_fire
 - spawner
 - creaking_heart
 - oak_stairs
-- chest
+- chest -
 - redstone_wire
 - diamond_ore
 - deepslate_diamond_ore
 - diamond_block
 - crafting_table
-- wheat
-- farmland
-- furnace
+- wheat -
+- farmland -
+- furnace -
 - oak_sign
 - spruce_sign
 - birch_sign
