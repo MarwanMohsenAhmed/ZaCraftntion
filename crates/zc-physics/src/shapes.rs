@@ -1,14 +1,110 @@
 //! Collision and raycast shape mapping from `zc-registry` block definitions.
 
+use zc_registry::builtin::{DoorHinge, HorizontalFacing, TrapdoorHalf};
 use zc_registry::{builtin, BlockDef, BlockShape, BlockStateId, Registry, RenderLayer};
 use zc_world::{BlockPos, World, MAX_Y, MIN_Y};
 
 use crate::math::{Aabb, Vec3};
 
+#[inline]
+fn door_shape(facing: HorizontalFacing, open: bool, hinge: DoorHinge) -> Aabb {
+    let t = 3.0 / 16.0;
+    let side = if !open {
+        facing
+    } else if hinge == DoorHinge::Left {
+        facing.clockwise()
+    } else {
+        facing.counter_clockwise()
+    };
+    match side {
+        // Door occupies the edge opposite its opening direction (flush with closed side).
+        HorizontalFacing::North => Aabb::new(Vec3::new(0.0, 0.0, 1.0 - t), Vec3::ONE),
+        HorizontalFacing::South => Aabb::new(Vec3::ZERO, Vec3::new(1.0, 1.0, t)),
+        HorizontalFacing::East => Aabb::new(Vec3::ZERO, Vec3::new(t, 1.0, 1.0)),
+        HorizontalFacing::West => Aabb::new(Vec3::new(1.0 - t, 0.0, 0.0), Vec3::ONE),
+    }
+}
+
+#[inline]
+fn trapdoor_shape(facing: HorizontalFacing, half: TrapdoorHalf, open: bool) -> Aabb {
+    let t = 3.0 / 16.0;
+    if !open {
+        return match half {
+            TrapdoorHalf::Bottom => Aabb::new(Vec3::ZERO, Vec3::new(1.0, t, 1.0)),
+            TrapdoorHalf::Top => Aabb::new(Vec3::new(0.0, 1.0 - t, 0.0), Vec3::ONE),
+        };
+    }
+    match facing {
+        HorizontalFacing::North => Aabb::new(Vec3::new(0.0, 0.0, 1.0 - t), Vec3::ONE),
+        HorizontalFacing::South => Aabb::new(Vec3::ZERO, Vec3::new(1.0, 1.0, t)),
+        HorizontalFacing::East => Aabb::new(Vec3::ZERO, Vec3::new(t, 1.0, 1.0)),
+        HorizontalFacing::West => Aabb::new(Vec3::new(1.0 - t, 0.0, 0.0), Vec3::ONE),
+    }
+}
+
+#[inline]
+fn fence_gate_shape(facing: HorizontalFacing) -> Aabb {
+    match facing {
+        HorizontalFacing::North | HorizontalFacing::South => Aabb::new(
+            Vec3::new(0.0, 0.0, 6.0 / 16.0),
+            Vec3::new(1.0, 1.0, 10.0 / 16.0),
+        ),
+        HorizontalFacing::East | HorizontalFacing::West => Aabb::new(
+            Vec3::new(6.0 / 16.0, 0.0, 0.0),
+            Vec3::new(10.0 / 16.0, 1.0, 1.0),
+        ),
+    }
+}
+
 /// Local `[0, 1]^3` extents for [`BlockShape::NonFull`] blocks, matching
 /// `zc-meshing`'s `non_full_extents` boxes without depending on `zc-meshing`.
 #[inline]
 fn non_full_shape(id: BlockStateId) -> Aabb {
+    if let Some(dp) = builtin::door_props(id) {
+        return door_shape(dp.facing, dp.open, dp.hinge);
+    }
+    if let Some(tp) = builtin::trapdoor_props(id) {
+        return trapdoor_shape(tp.facing, tp.half, tp.open);
+    }
+    if let Some(gp) = builtin::fence_gate_props(id) {
+        return fence_gate_shape(gp.facing);
+    }
+    if id == builtin::SOUL_SAND {
+        return Aabb::new(Vec3::ZERO, Vec3::new(1.0, 14.0 / 16.0, 1.0));
+    }
+    if builtin::is_repeater(id) || builtin::is_comparator(id) {
+        return Aabb::new(Vec3::ZERO, Vec3::new(1.0, 2.0 / 16.0, 1.0));
+    }
+    if builtin::is_daylight_detector(id) {
+        return Aabb::new(Vec3::ZERO, Vec3::new(1.0, 6.0 / 16.0, 1.0));
+    }
+    if builtin::is_pressure_plate(id) {
+        return Aabb::new(
+            Vec3::new(1.0 / 16.0, 0.0, 1.0 / 16.0),
+            Vec3::new(15.0 / 16.0, 1.0 / 16.0, 15.0 / 16.0),
+        );
+    }
+    if builtin::is_rail(id) {
+        return Aabb::new(Vec3::ZERO, Vec3::new(1.0, 2.0 / 16.0, 1.0));
+    }
+    if builtin::is_button(id) {
+        return Aabb::new(
+            Vec3::new(5.0 / 16.0, 0.0, 6.0 / 16.0),
+            Vec3::new(11.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0),
+        );
+    }
+    if builtin::is_lever_any(id) {
+        return Aabb::new(
+            Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
+            Vec3::new(10.0 / 16.0, 8.0 / 16.0, 10.0 / 16.0),
+        );
+    }
+    if builtin::is_tripwire_hook(id) || builtin::is_tripwire(id) {
+        return Aabb::new(
+            Vec3::new(4.0 / 16.0, 0.0, 4.0 / 16.0),
+            Vec3::new(12.0 / 16.0, 4.0 / 16.0, 12.0 / 16.0),
+        );
+    }
     match id {
         builtin::TORCH | builtin::REDSTONE_TORCH | builtin::REDSTONE_TORCH_OFF => Aabb::new(
             Vec3::new(7.0 / 16.0, 0.0, 7.0 / 16.0),
@@ -17,10 +113,6 @@ fn non_full_shape(id: BlockStateId) -> Aabb {
         builtin::LANTERN => Aabb::new(
             Vec3::new(5.0 / 16.0, 8.0 / 16.0, 5.0 / 16.0),
             Vec3::new(11.0 / 16.0, 1.0, 11.0 / 16.0),
-        ),
-        builtin::LEVER_OFF | builtin::LEVER_ON => Aabb::new(
-            Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
-            Vec3::new(10.0 / 16.0, 8.0 / 16.0, 10.0 / 16.0),
         ),
         id if builtin::is_redstone_wire(id) => {
             Aabb::new(Vec3::ZERO, Vec3::new(1.0, 1.0 / 16.0, 1.0))

@@ -8,7 +8,9 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 1784;
+pub const BUILTIN_COUNT: usize = 1784 + crate::wave2_states::WAVE2_STATE_COUNT;
+
+pub use crate::wave2_states::*;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -6143,16 +6145,75 @@ const fn lava_flow(key: &'static str) -> BlockDef {
     }
 }
 
-const _: () = assert!(BUILTIN_DEFS.len() + 1 == BUILTIN_COUNT);
+const _: () =
+    assert!(BUILTIN_DEFS.len() + 1 + crate::wave2_states::WAVE2_DEFS.len() == BUILTIN_COUNT);
 
 pub(crate) fn build_builtin_registry() -> Registry {
     let mut b = RegistryBuilder::with_capacity(BUILTIN_COUNT);
+    let mut next_raw: u16 = 1;
     for mut def in BUILTIN_DEFS {
+        let id = BlockStateId::new(next_raw);
         apply_minecraft_props(&mut def);
+        apply_wave2_static_props(id, &mut def);
         b.register(def)
             .expect("built-in block definitions are statically valid");
+        next_raw += 1;
+    }
+    for mut def in crate::wave2_states::WAVE2_DEFS {
+        let id = BlockStateId::new(next_raw);
+        apply_minecraft_props(&mut def);
+        apply_wave2_static_props(id, &mut def);
+        b.register(def)
+            .expect("wave2 block definitions are statically valid");
+        next_raw += 1;
     }
     b.build()
+}
+
+fn apply_wave2_static_props(id: BlockStateId, def: &mut BlockDef) {
+    if copper_next_oxidized(id).is_some() {
+        def.props.random_tick = true;
+    }
+    if id == BLUE_ICE {
+        def.hardness = 2.8;
+        def.props.friction = 0.989;
+    } else if id == ICE || id == PACKED_ICE {
+        def.props.friction = 0.98;
+    } else if id == POWDER_SNOW {
+        def.has_collision = false;
+        def.props.spawn_surface = false;
+    } else if id == SLIME_BLOCK {
+        def.hardness = 0.0;
+        def.props.friction = 0.8;
+    } else if id == HONEY_BLOCK {
+        def.hardness = 0.0;
+    } else if id == SOUL_SAND {
+        def.shape = BlockShape::NonFull;
+    } else if is_observer(id) {
+        def.props.blast_resistance = 3.0;
+        def.props.map_color = 11;
+        def.props.sound = SoundGroup::Stone;
+        def.props.tool_tier = ToolTier::Wood;
+        def.props.requires_correct_tool = true;
+    } else if is_target(id) {
+        def.props.blast_resistance = 0.5;
+        def.props.map_color = 14;
+        def.props.sound = SoundGroup::Grass;
+    } else if is_door(id)
+        || is_trapdoor(id)
+        || is_fence_gate(id)
+        || is_rail(id)
+        || is_repeater(id)
+        || is_comparator(id)
+        || is_button(id)
+        || is_pressure_plate(id)
+        || is_tripwire_hook(id)
+        || is_tripwire(id)
+        || is_lever_any(id)
+    {
+        def.props.push = PushReaction::Destroy;
+        def.props.spawn_surface = false;
+    }
 }
 
 /// Fills Phase-0 gameplay properties with Minecraft values (26.1 data +

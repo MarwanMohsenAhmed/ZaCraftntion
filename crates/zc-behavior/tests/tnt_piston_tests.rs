@@ -719,16 +719,14 @@ fn piston_strong_solid_power_depower_retract_and_head_cell_no_self_power() {
     let piston = BlockPos::new(2, 1, 0);
     world.set_block(stone, builtin::STONE, &registry).unwrap();
     world.set_block(piston, piston_ret, &registry).unwrap();
-    world
-        .set_block(lever, builtin::LEVER_ON, &registry)
-        .unwrap();
+    let east_lever_on = builtin::lever_state(east, true);
+    let east_lever_off = builtin::lever_state(east, false);
+    world.set_block(lever, east_lever_on, &registry).unwrap();
     queue.enqueue_all(0, &engine.neighbor_changed(&registry, &world, lever));
     let (t1, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, 0, 20);
     assert_eq!(world.get_block(piston), piston_ext);
 
-    world
-        .set_block(lever, builtin::LEVER_OFF, &registry)
-        .unwrap();
+    world.set_block(lever, east_lever_off, &registry).unwrap();
     queue.enqueue_all(t1, &engine.neighbor_changed(&registry, &world, lever));
     let (t2, _) = run_until_idle(&mut engine, &mut world, &registry, &mut queue, t1, 20);
     assert_eq!(world.get_block(piston), piston_ret);

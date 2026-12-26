@@ -928,6 +928,7 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:verdant_froglight", builtin::VERDANT_FROGLIGHT),
     block_item("zc:pearlescent_froglight", builtin::PEARLESCENT_FROGLIGHT),
     material("zc:bone_meal"),
+    material("zc:honeycomb"),
     tool("zc:shears", ToolTag::Shears, ToolTier::Iron, 5.0, 238),
     block_item("zc:oak_stairs", builtin::OAK_STAIRS),
     block_item("zc:cobblestone_stairs", builtin::COBBLESTONE_STAIRS),

@@ -9,7 +9,8 @@ use zc_physics::constants::{
     TERMINAL_VELOCITY, WALK_SPEED,
 };
 use zc_physics::{
-    move_and_collide, query_aabb_medium, query_point_medium, AxisContacts, Medium, Vec3,
+    move_and_collide, query_aabb_medium, query_block_contact, query_point_medium, AxisContacts,
+    Medium, Vec3,
 };
 use zc_registry::Registry;
 use zc_world::World;
@@ -231,26 +232,33 @@ pub(crate) fn step_movement(
             Vec3::new(vx * TICK_DT, dy, vz * TICK_DT)
         }
         MoveMode::Walk => {
+            let contact = query_block_contact(world, registry, player.aabb(), player.feet);
             let sprinting = input.sprint && input.forward && !input.back && !input.sneak;
-            let target_speed = if input.sneak {
+            let base_speed = if input.sneak {
                 SNEAK_SPEED
             } else if sprinting {
                 SPRINT_SPEED
             } else {
                 WALK_SPEED
             };
+            let target_speed = base_speed * contact.speed_factor;
+            let friction_scale = if contact.ground_friction > 0.601 {
+                ((1.0 - contact.ground_friction) / 0.4).clamp(0.01, 1.0)
+            } else {
+                1.0
+            };
 
-            let (vx, vz) = if player.on_ground {
+            let (mut vx, mut vz) = if player.on_ground {
                 if has_wish {
                     approach_xz(
                         player.velocity.x,
                         player.velocity.z,
                         wish_x * target_speed,
                         wish_z * target_speed,
-                        GROUND_ACCELERATION * TICK_DT,
+                        GROUND_ACCELERATION * friction_scale * TICK_DT,
                     )
                 } else {
-                    let damp = (1.0 - GROUND_FRICTION * TICK_DT).max(0.0);
+                    let damp = (1.0 - GROUND_FRICTION * friction_scale * TICK_DT).max(0.0);
                     let nx = player.velocity.x * damp;
                     let nz = player.velocity.z * damp;
                     if nx * nx + nz * nz < VELOCITY_STOP_EPS * VELOCITY_STOP_EPS {
@@ -280,7 +288,7 @@ pub(crate) fn step_movement(
 
             let mut vy = player.velocity.y;
             if trackers.jump_buffer_ticks > 0 && trackers.coyote_ticks > 0 {
-                vy = JUMP_VELOCITY;
+                vy = JUMP_VELOCITY * contact.jump_factor;
                 player.on_ground = false;
                 trackers.coyote_ticks = 0;
                 trackers.jump_buffer_ticks = 0;
@@ -294,7 +302,26 @@ pub(crate) fn step_movement(
                 }
             }
 
-            let (dy, vy_next) = integrate_vertical_step(vy, GRAVITY, TERMINAL_VELOCITY, TICK_DT);
+            let (mut dy, mut vy_next) =
+                integrate_vertical_step(vy, GRAVITY, TERMINAL_VELOCITY, TICK_DT);
+
+            if contact.in_cobweb {
+                vx *= 0.25;
+                vz *= 0.25;
+                vy_next *= 0.05;
+                dy = vy_next * TICK_DT;
+            } else if contact.in_powder_snow {
+                vx *= 0.9;
+                vz *= 0.9;
+                if vy_next < -1.0 {
+                    vy_next = -1.0;
+                    dy = vy_next * TICK_DT;
+                }
+            } else if contact.beside_honey && !player.on_ground && vy_next < -1.0 {
+                vy_next = -1.0;
+                dy = vy_next * TICK_DT;
+            }
+
             player.velocity = Vec3::new(vx, vy_next, vz);
             Vec3::new(vx * TICK_DT, dy, vz * TICK_DT)
         }
@@ -309,14 +336,25 @@ pub(crate) fn step_movement(
     if moved.contacts.pos_z || moved.contacts.neg_z {
         player.velocity.z = 0.0;
     }
+    let mut bounced_on_slime = false;
     if moved.contacts.neg_y && player.velocity.y < 0.0 {
-        player.velocity.y = 0.0;
+        if player.mode == MoveMode::Walk && !input.sneak {
+            let post_contact = query_block_contact(world, registry, moved.aabb, moved.feet_center);
+            if post_contact.on_slime && player.velocity.y < -0.5 {
+                player.velocity.y = -player.velocity.y;
+                bounced_on_slime = true;
+            } else {
+                player.velocity.y = 0.0;
+            }
+        } else {
+            player.velocity.y = 0.0;
+        }
     }
     if moved.contacts.pos_y && player.velocity.y > 0.0 {
         player.velocity.y = 0.0;
     }
 
-    player.on_ground = if player.mode == MoveMode::Fly {
+    player.on_ground = if player.mode == MoveMode::Fly || bounced_on_slime {
         false
     } else {
         moved.on_ground

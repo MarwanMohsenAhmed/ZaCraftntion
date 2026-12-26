@@ -9,7 +9,10 @@ use crate::{
     ACTION_COOLDOWN_TICKS, INTERACT_REACH,
 };
 use zc_physics::{is_targetable, raycast, would_block_overlap_aabb, RaycastHit};
-use zc_registry::builtin::{self, SlabType};
+use zc_registry::builtin::{
+    self, ComparatorMode, DoorHalf, DoorHinge, DoorProps, FenceGateProps, HorizontalFacing,
+    SlabType, TrapdoorHalf, TrapdoorProps,
+};
 use zc_registry::{BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
 
@@ -76,11 +79,24 @@ fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
         return ActionOutcome::Refused(ActionRefusal::Unbreakable);
     }
     match world.set_block(hit.block_pos, BlockStateId::AIR, registry) {
-        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
-            pos: hit.block_pos,
-            old_state,
-            new_state: BlockStateId::AIR,
-        }),
+        Ok(old_state) => {
+            if let Some(dp) = builtin::door_props(old_state) {
+                if let Some(ppos) = partner_door_pos(hit.block_pos, dp.half) {
+                    if ppos.is_in_bounds()
+                        && world.contains_chunk(ppos.chunk_pos())
+                        && builtin::door_props(world.get_block(ppos))
+                            .is_some_and(|pp| pp.family == dp.family && pp.half != dp.half)
+                    {
+                        let _ = world.set_block(ppos, BlockStateId::AIR, registry);
+                    }
+                }
+            }
+            ActionOutcome::Succeeded(BlockEdit {
+                pos: hit.block_pos,
+                old_state,
+                new_state: BlockStateId::AIR,
+            })
+        }
         Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
     }
 }
@@ -95,6 +111,65 @@ fn facing_from_look(dir: zc_physics::Vec3) -> u8 {
         (false, true) => 4 + u8::from(dir.x < 0.0),
         (false, false) => 2 + u8::from(dir.z < 0.0),
     }
+}
+
+fn horizontal_facing_from_look(dir: zc_physics::Vec3) -> HorizontalFacing {
+    if dir.x.abs() >= dir.z.abs() {
+        if dir.x >= 0.0 {
+            HorizontalFacing::East
+        } else {
+            HorizontalFacing::West
+        }
+    } else if dir.z >= 0.0 {
+        HorizontalFacing::South
+    } else {
+        HorizontalFacing::North
+    }
+}
+
+const fn dir_from_h(f: HorizontalFacing) -> Direction {
+    match f {
+        HorizontalFacing::North => Direction::North,
+        HorizontalFacing::East => Direction::East,
+        HorizontalFacing::South => Direction::South,
+        HorizontalFacing::West => Direction::West,
+    }
+}
+
+fn partner_door_pos(pos: BlockPos, half: DoorHalf) -> Option<BlockPos> {
+    match half {
+        DoorHalf::Lower => pos.checked_offset(Direction::Up),
+        DoorHalf::Upper => pos.checked_offset(Direction::Down),
+    }
+}
+
+fn sync_door_copper_transform(
+    world: &mut World,
+    registry: &Registry,
+    pos: BlockPos,
+    state: BlockStateId,
+    transform: fn(BlockStateId) -> Option<BlockStateId>,
+) -> Vec<BlockEdit> {
+    let mut extra = Vec::new();
+    if let Some(dp) = builtin::door_props(state) {
+        if let Some(ppos) = partner_door_pos(pos, dp.half) {
+            if ppos.is_in_bounds() && world.contains_chunk(ppos.chunk_pos()) {
+                let pstate = world.get_block(ppos);
+                if let Some(new_pstate) = transform(pstate) {
+                    if let Ok(old_state) = world.set_block(ppos, new_pstate, registry) {
+                        if old_state != new_pstate {
+                            extra.push(BlockEdit {
+                                pos: ppos,
+                                old_state,
+                                new_state: new_pstate,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    extra
 }
 
 fn sapling_supported(world: &World, pos: BlockPos) -> bool {
@@ -206,19 +281,65 @@ fn try_use_item(
     match held_use_item {
         HeldUseItem::None => None,
         HeldUseItem::Axe => {
-            let stripped = builtin::stripped_form(hit.block_state)?;
-            let res = match world.set_block(hit.block_pos, stripped, registry) {
+            if let Some(stripped) = builtin::stripped_form(hit.block_state) {
+                let res = match world.set_block(hit.block_pos, stripped, registry) {
+                    Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state: stripped,
+                    }),
+                    Err(_) => return None,
+                };
+                return Some(PlaceAttempt::from_use(
+                    Some(res),
+                    Vec::new(),
+                    UseAction::AxeStrip,
+                    UseCost::Durability,
+                ));
+            }
+            if let Some(unwaxed) = builtin::copper_unwax(hit.block_state) {
+                let res = match world.set_block(hit.block_pos, unwaxed, registry) {
+                    Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state: unwaxed,
+                    }),
+                    Err(_) => return None,
+                };
+                let extra = sync_door_copper_transform(
+                    world,
+                    registry,
+                    hit.block_pos,
+                    hit.block_state,
+                    builtin::copper_unwax,
+                );
+                return Some(PlaceAttempt::from_use(
+                    Some(res),
+                    extra,
+                    UseAction::AxeScrape,
+                    UseCost::Durability,
+                ));
+            }
+            let scraped = builtin::copper_prev_oxidized(hit.block_state)?;
+            let res = match world.set_block(hit.block_pos, scraped, registry) {
                 Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
                     pos: hit.block_pos,
                     old_state,
-                    new_state: stripped,
+                    new_state: scraped,
                 }),
                 Err(_) => return None,
             };
+            let extra = sync_door_copper_transform(
+                world,
+                registry,
+                hit.block_pos,
+                hit.block_state,
+                builtin::copper_prev_oxidized,
+            );
             Some(PlaceAttempt::from_use(
                 Some(res),
-                Vec::new(),
-                UseAction::AxeStrip,
+                extra,
+                UseAction::AxeScrape,
                 UseCost::Durability,
             ))
         }
@@ -453,6 +574,30 @@ fn try_use_item(
                 UseCost::Durability,
             ))
         }
+        HeldUseItem::Honeycomb => {
+            let waxed = builtin::copper_wax(hit.block_state)?;
+            let res = match world.set_block(hit.block_pos, waxed, registry) {
+                Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                    pos: hit.block_pos,
+                    old_state,
+                    new_state: waxed,
+                }),
+                Err(_) => return None,
+            };
+            let extra = sync_door_copper_transform(
+                world,
+                registry,
+                hit.block_pos,
+                hit.block_state,
+                builtin::copper_wax,
+            );
+            Some(PlaceAttempt::from_use(
+                Some(res),
+                extra,
+                UseAction::WaxCopper,
+                UseCost::ConsumeOne,
+            ))
+        }
     }
 }
 
@@ -479,14 +624,10 @@ fn try_place(
     let sneak_bypass = sneak && !player.selected_block().is_air();
 
     if !sneak_bypass {
-        // Right-clicking a lever toggles it instead of placing (R6b). This runs
-        // before hotbar validation so an empty/invalid hand can still toggle.
-        let toggled = match hit.block_state {
-            builtin::LEVER_OFF => Some(builtin::LEVER_ON),
-            builtin::LEVER_ON => Some(builtin::LEVER_OFF),
-            _ => None,
-        };
-        if let Some(new_state) = toggled {
+        // Right-clicking interactive blocks (lever, repeater, comparator, daylight detector,
+        // button, non-iron door/trapdoor, fence gate) runs before hotbar validation.
+        if let Some((att_dir, powered)) = builtin::lever_props(hit.block_state) {
+            let new_state = builtin::lever_state(att_dir, !powered);
             let res = match world.set_block(hit.block_pos, new_state, registry) {
                 Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
                     pos: hit.block_pos,
@@ -502,11 +643,227 @@ fn try_place(
                 UseCost::None,
             );
         }
-
-        // Held non-block item use-on-block (axe strip, hoe till, shovel flatten,
-        // bone meal, shears).
+        if let Some((facing, delay, locked, powered)) = builtin::repeater_props(hit.block_state) {
+            let next_delay = if delay >= 4 { 1 } else { delay + 1 };
+            let new_state = builtin::repeater_state(facing, next_delay, locked, powered);
+            let res = match world.set_block(hit.block_pos, new_state, registry) {
+                Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                    pos: hit.block_pos,
+                    old_state,
+                    new_state,
+                }),
+                Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+            };
+            return PlaceAttempt::from_use(
+                Some(res),
+                Vec::new(),
+                UseAction::CycleRepeater,
+                UseCost::None,
+            );
+        }
+        if let Some((facing, mode, power)) = builtin::comparator_props(hit.block_state) {
+            let next_mode = match mode {
+                ComparatorMode::Compare => ComparatorMode::Subtract,
+                ComparatorMode::Subtract => ComparatorMode::Compare,
+            };
+            let new_state = builtin::comparator_state(facing, next_mode, power);
+            let res = match world.set_block(hit.block_pos, new_state, registry) {
+                Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                    pos: hit.block_pos,
+                    old_state,
+                    new_state,
+                }),
+                Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+            };
+            return PlaceAttempt::from_use(
+                Some(res),
+                Vec::new(),
+                UseAction::ToggleComparatorMode,
+                UseCost::None,
+            );
+        }
+        if let Some((inverted, power)) = builtin::daylight_detector_props(hit.block_state) {
+            let new_state = builtin::daylight_detector_state(!inverted, power);
+            let res = match world.set_block(hit.block_pos, new_state, registry) {
+                Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                    pos: hit.block_pos,
+                    old_state,
+                    new_state,
+                }),
+                Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+            };
+            return PlaceAttempt::from_use(
+                Some(res),
+                Vec::new(),
+                UseAction::ToggleDaylightDetector,
+                UseCost::None,
+            );
+        }
+        if let Some((family, att_dir, powered)) = builtin::button_props(hit.block_state) {
+            if !powered {
+                if let Some(new_state) = builtin::button_state(family, att_dir, true) {
+                    let res = match world.set_block(hit.block_pos, new_state, registry) {
+                        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state,
+                        }),
+                        Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                    };
+                    return PlaceAttempt::from_use(
+                        Some(res),
+                        Vec::new(),
+                        UseAction::PressButton,
+                        UseCost::None,
+                    );
+                }
+            }
+        }
+        // Held non-block item use-on-block runs before copper door/trapdoor hand-toggle
+        // so honeycomb waxes and axe scrapes copper doors/trapdoors instead of toggling them.
         if let Some(attempt) = try_use_item(world, registry, held_use_item, &hit, rng) {
             return attempt;
+        }
+        if let Some(mut dp) = builtin::door_props(hit.block_state) {
+            if !builtin::door_is_iron(dp.family) {
+                let new_open = !dp.open;
+                dp.open = new_open;
+                if let Some(new_state) = builtin::door_state(dp) {
+                    let res = match world.set_block(hit.block_pos, new_state, registry) {
+                        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state,
+                        }),
+                        Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                    };
+                    let mut extra = Vec::new();
+                    if let Some(ppos) = partner_door_pos(hit.block_pos, dp.half) {
+                        if ppos.is_in_bounds() && world.contains_chunk(ppos.chunk_pos()) {
+                            if let Some(mut pp) = builtin::door_props(world.get_block(ppos)) {
+                                if pp.family == dp.family && pp.half != dp.half {
+                                    pp.open = new_open;
+                                    if let Some(np) = builtin::door_state(pp) {
+                                        if let Ok(old_state) = world.set_block(ppos, np, registry) {
+                                            if old_state != np {
+                                                extra.push(BlockEdit {
+                                                    pos: ppos,
+                                                    old_state,
+                                                    new_state: np,
+                                                });
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Double-door sync on hand toggle.
+                    let side_dir = match dp.hinge {
+                        DoorHinge::Left => dir_from_h(dp.facing.clockwise()),
+                        DoorHinge::Right => dir_from_h(dp.facing.counter_clockwise()),
+                    };
+                    if let Some(dbl_pos) = hit.block_pos.checked_offset(side_dir) {
+                        if dbl_pos.is_in_bounds() && world.contains_chunk(dbl_pos.chunk_pos()) {
+                            if let Some(mut dbl) = builtin::door_props(world.get_block(dbl_pos)) {
+                                if dbl.half == dp.half
+                                    && dbl.facing == dp.facing
+                                    && dbl.hinge != dp.hinge
+                                    && !builtin::door_is_iron(dbl.family)
+                                {
+                                    dbl.open = new_open;
+                                    if let Some(ns) = builtin::door_state(dbl) {
+                                        if let Ok(old_state) =
+                                            world.set_block(dbl_pos, ns, registry)
+                                        {
+                                            if old_state != ns {
+                                                extra.push(BlockEdit {
+                                                    pos: dbl_pos,
+                                                    old_state,
+                                                    new_state: ns,
+                                                });
+                                            }
+                                        }
+                                    }
+                                    if let Some(dbl_p) = partner_door_pos(dbl_pos, dbl.half) {
+                                        if dbl_p.is_in_bounds()
+                                            && world.contains_chunk(dbl_p.chunk_pos())
+                                        {
+                                            if let Some(mut dpp) =
+                                                builtin::door_props(world.get_block(dbl_p))
+                                            {
+                                                if dpp.family == dbl.family && dpp.half != dbl.half
+                                                {
+                                                    dpp.open = new_open;
+                                                    if let Some(nps) = builtin::door_state(dpp) {
+                                                        if let Ok(old_state) =
+                                                            world.set_block(dbl_p, nps, registry)
+                                                        {
+                                                            if old_state != nps {
+                                                                extra.push(BlockEdit {
+                                                                    pos: dbl_p,
+                                                                    old_state,
+                                                                    new_state: nps,
+                                                                });
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return PlaceAttempt::from_use(
+                        Some(res),
+                        extra,
+                        UseAction::ToggleDoor,
+                        UseCost::None,
+                    );
+                }
+            }
+        }
+        if let Some(mut tp) = builtin::trapdoor_props(hit.block_state) {
+            if !builtin::trapdoor_is_iron(tp.family) {
+                tp.open = !tp.open;
+                if let Some(new_state) = builtin::trapdoor_state(tp) {
+                    let res = match world.set_block(hit.block_pos, new_state, registry) {
+                        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state,
+                        }),
+                        Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                    };
+                    return PlaceAttempt::from_use(
+                        Some(res),
+                        Vec::new(),
+                        UseAction::ToggleTrapdoor,
+                        UseCost::None,
+                    );
+                }
+            }
+        }
+        if let Some(mut gp) = builtin::fence_gate_props(hit.block_state) {
+            gp.open = !gp.open;
+            if let Some(new_state) = builtin::fence_gate_state(gp) {
+                let res = match world.set_block(hit.block_pos, new_state, registry) {
+                    Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state,
+                    }),
+                    Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                };
+                return PlaceAttempt::from_use(
+                    Some(res),
+                    Vec::new(),
+                    UseAction::ToggleFenceGate,
+                    UseCost::None,
+                );
+            }
         }
     }
 
@@ -548,6 +905,57 @@ fn try_place(
     if let Some((species, _, _, _)) = builtin::leaves_props(place_id) {
         if let Some(persistent) = builtin::leaves_state(species, 7, true, false) {
             place_id = persistent;
+        }
+    }
+    let hfacing = horizontal_facing_from_look(player.look_direction());
+    if builtin::is_repeater(place_id) {
+        place_id = builtin::repeater_state(hfacing, 1, false, false);
+    } else if builtin::is_comparator(place_id) {
+        place_id = builtin::comparator_state(hfacing, ComparatorMode::Compare, 0);
+    } else if builtin::is_observer(place_id) {
+        place_id = builtin::observer_state(facing_from_look(player.look_direction()), false);
+    } else if builtin::is_lever_any(place_id) {
+        let att_dir = u8::try_from(hit.face.opposite().index()).unwrap_or(1);
+        place_id = builtin::lever_state(att_dir, false);
+    } else if let Some((family, _, _)) = builtin::button_props(place_id) {
+        let att_dir = u8::try_from(hit.face.opposite().index()).unwrap_or(1);
+        if let Some(oriented) = builtin::button_state(family, att_dir, false) {
+            place_id = oriented;
+        }
+    } else if builtin::is_tripwire_hook(place_id) {
+        let hook_facing =
+            HorizontalFacing::from_dir_index(u8::try_from(hit.face.index()).unwrap_or(3))
+                .unwrap_or(hfacing.opposite());
+        place_id = builtin::tripwire_hook_state(hook_facing, false, false);
+    } else if let Some(tp) = builtin::trapdoor_props(place_id) {
+        let half = match hit.face {
+            Direction::Up => TrapdoorHalf::Bottom,
+            Direction::Down => TrapdoorHalf::Top,
+            _ => {
+                if hit.hit_point.y - f64::from(hit.block_pos.y) > 0.5 {
+                    TrapdoorHalf::Top
+                } else {
+                    TrapdoorHalf::Bottom
+                }
+            }
+        };
+        if let Some(oriented) = builtin::trapdoor_state(TrapdoorProps {
+            family: tp.family,
+            facing: hfacing.opposite(),
+            half,
+            open: false,
+            powered: false,
+        }) {
+            place_id = oriented;
+        }
+    } else if let Some(gp) = builtin::fence_gate_props(place_id) {
+        if let Some(oriented) = builtin::fence_gate_state(FenceGateProps {
+            family: gp.family,
+            facing: hfacing,
+            open: false,
+            powered: false,
+        }) {
+            place_id = oriented;
         }
     }
     if place_id.is_air() || !registry.contains_id(place_id) {
@@ -684,6 +1092,97 @@ fn try_place(
     }
     if would_block_overlap_aabb(place_pos, place_id, registry, player.aabb()) {
         return PlaceAttempt::from_outcome(ActionOutcome::Refused(ActionRefusal::OverlapsPlayer));
+    }
+
+    // Two-cell vertical door placement with double-door hinge auto-mirroring.
+    if let Some(dp) = builtin::door_props(place_id) {
+        let Some(upper_pos) = place_pos.checked_offset(Direction::Up) else {
+            return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                ActionRefusal::OutOfBoundsOrUnloaded,
+            ));
+        };
+        if !upper_pos.is_in_bounds() || !world.contains_chunk(upper_pos.chunk_pos()) {
+            return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                ActionRefusal::OutOfBoundsOrUnloaded,
+            ));
+        }
+        let upper_existing = world.get_block(upper_pos);
+        let upper_replaceable = registry
+            .get(upper_existing)
+            .is_some_and(|def| def.props.replaceable);
+        if !upper_replaceable {
+            return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                ActionRefusal::TargetOccupied,
+            ));
+        }
+        let mut hinge = DoorHinge::Left;
+        let left_dir = dir_from_h(hfacing.counter_clockwise());
+        if let Some(left_pos) = place_pos.checked_offset(left_dir) {
+            if left_pos.is_in_bounds() && world.contains_chunk(left_pos.chunk_pos()) {
+                if let Some(lp) = builtin::door_props(world.get_block(left_pos)) {
+                    if lp.half == DoorHalf::Lower
+                        && lp.facing == hfacing
+                        && lp.hinge == DoorHinge::Left
+                    {
+                        hinge = DoorHinge::Right;
+                    }
+                }
+            }
+        }
+        let lower_props = DoorProps {
+            family: dp.family,
+            half: DoorHalf::Lower,
+            facing: hfacing,
+            open: false,
+            hinge,
+            powered: false,
+        };
+        let upper_props = DoorProps {
+            half: DoorHalf::Upper,
+            ..lower_props
+        };
+        let Some(lower_id) = builtin::door_state(lower_props) else {
+            return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                ActionRefusal::InvalidHotbarState,
+            ));
+        };
+        let Some(upper_id) = builtin::door_state(upper_props) else {
+            return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                ActionRefusal::InvalidHotbarState,
+            ));
+        };
+        if would_block_overlap_aabb(place_pos, lower_id, registry, player.aabb())
+            || would_block_overlap_aabb(upper_pos, upper_id, registry, player.aabb())
+        {
+            return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                ActionRefusal::OverlapsPlayer,
+            ));
+        }
+        let res = match world.set_block(place_pos, lower_id, registry) {
+            Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                pos: place_pos,
+                old_state,
+                new_state: lower_id,
+            }),
+            Err(_) => {
+                return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                    ActionRefusal::OutOfBoundsOrUnloaded,
+                ));
+            }
+        };
+        let mut extra = Vec::new();
+        if let Ok(old_upper) = world.set_block(upper_pos, upper_id, registry) {
+            extra.push(BlockEdit {
+                pos: upper_pos,
+                old_state: old_upper,
+                new_state: upper_id,
+            });
+        }
+        return PlaceAttempt {
+            result: Some(res),
+            extra_edits: extra,
+            use_action: None,
+        };
     }
 
     let res = match world.set_block(place_pos, place_id, registry) {

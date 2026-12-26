@@ -1118,6 +1118,10 @@ pub const NETHER_GOLD_ORE: u16 = 80;
 #[allow(clippy::too_many_lines)] // one flat tile table, grows per block wave
 #[allow(clippy::match_same_arms)] // slab arms share parent tiles
 pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
+    let id = match builtin::wave2_base_state(id) {
+        Some(base) => base,
+        None => id,
+    };
     match id {
         builtin::STONE => STONE,
         builtin::DIRT => DIRT,

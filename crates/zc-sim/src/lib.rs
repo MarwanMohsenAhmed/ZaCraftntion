@@ -138,6 +138,8 @@ pub enum HeldUseItem {
     BoneMeal,
     /// Shears tool (carves pumpkins).
     Shears,
+    /// Honeycomb consumable (waxes un-waxed copper blocks).
+    Honeycomb,
 }
 
 /// Kind of use-on-block action that succeeded during a simulation tick.
@@ -155,6 +157,24 @@ pub enum UseAction {
     BoneMeal,
     /// Carved a pumpkin with shears.
     ShearsCarve,
+    /// Waxed an un-waxed copper block with honeycomb.
+    WaxCopper,
+    /// Scraped wax or one oxidation stage from a copper block with an axe.
+    AxeScrape,
+    /// Hand-toggled a non-iron door.
+    ToggleDoor,
+    /// Hand-toggled a non-iron trapdoor.
+    ToggleTrapdoor,
+    /// Hand-toggled a fence gate.
+    ToggleFenceGate,
+    /// Cycled a redstone repeater's delay (1 -> 2 -> 3 -> 4 -> 1).
+    CycleRepeater,
+    /// Toggled a redstone comparator between Compare and Subtract mode.
+    ToggleComparatorMode,
+    /// Toggled a daylight detector between normal and inverted mode.
+    ToggleDaylightDetector,
+    /// Pressed a button.
+    PressButton,
 }
 
 /// Survival inventory cost incurred by a [`UseAction`].

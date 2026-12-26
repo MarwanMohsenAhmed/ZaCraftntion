@@ -295,11 +295,12 @@ fn inventory_filter_pick_slot_keys_scroll_and_empty_filter_safe() {
     let small_ctx = UiCtx::new(320, 240, &reg, &tile_mapper);
     let small_layout = compute_inventory_layout(320, 240, all_entries.len(), 0);
     assert!(small_layout.max_scroll_row > 0);
-    for _ in 0..500 {
+    let scroll_steps = small_layout.max_scroll_row + 16;
+    for _ in 0..scroll_steps {
         ui.handle(UiEvent::Key(UiKey::Down), &small_ctx);
     }
     assert_eq!(ui.inventory_scroll_row(), small_layout.max_scroll_row);
-    for _ in 0..500 {
+    for _ in 0..scroll_steps {
         ui.handle(UiEvent::Key(UiKey::Up), &small_ctx);
     }
     assert_eq!(ui.inventory_scroll_row(), 0);

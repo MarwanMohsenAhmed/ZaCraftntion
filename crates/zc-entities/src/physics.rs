@@ -7,7 +7,8 @@ use zc_physics::constants::{
 };
 use zc_physics::{
     fluid_constants, integrate_vertical_step, is_aabb_free, move_and_collide, query_aabb_medium,
-    query_point_medium, Aabb, Medium, MediumOverlap, MoveResult, Vec3,
+    query_block_contact, query_point_medium, Aabb, BlockContact, Medium, MediumOverlap, MoveResult,
+    Vec3,
 };
 use zc_registry::Registry;
 use zc_world::World;
@@ -128,33 +129,61 @@ fn integrate_fluid_step(
     (vx * TICK_DT, vy * TICK_DT, vz * TICK_DT, vy)
 }
 
-fn integrate_dry_step(entity: &mut Entity, steering: SteeringIntent) -> (f64, f64, f64, f64) {
+fn integrate_dry_step(
+    entity: &mut Entity,
+    steering: SteeringIntent,
+    contact: BlockContact,
+) -> (f64, f64, f64, f64) {
     let moving = steering.desired_vx != 0.0 || steering.desired_vz != 0.0;
+    let friction_scale = if contact.ground_friction > 0.601 {
+        ((1.0 - contact.ground_friction) / 0.4).clamp(0.01, 1.0)
+    } else {
+        1.0
+    };
     let rate = if entity.on_ground {
         if moving {
-            GROUND_ACCELERATION
+            GROUND_ACCELERATION * friction_scale
         } else {
-            GROUND_FRICTION
+            GROUND_FRICTION * friction_scale
         }
     } else {
         AIR_ACCELERATION
     };
-    let mut vx = approach_axis(entity.velocity.x, steering.desired_vx, rate * TICK_DT);
-    let mut vz = approach_axis(entity.velocity.z, steering.desired_vz, rate * TICK_DT);
+    let target_vx = steering.desired_vx * contact.speed_factor;
+    let target_vz = steering.desired_vz * contact.speed_factor;
+    let mut vx = approach_axis(entity.velocity.x, target_vx, rate * TICK_DT);
+    let mut vz = approach_axis(entity.velocity.z, target_vz, rate * TICK_DT);
     if !entity.on_ground {
         let air_drag = (1.0 - AIR_DRAG * TICK_DT).max(0.0);
         vx *= air_drag;
         vz *= air_drag;
     }
-    entity.velocity.x = vx;
-    entity.velocity.z = vz;
 
     let mut vy = entity.velocity.y;
     if steering.wants_jump && entity.on_ground {
-        vy = JUMP_VELOCITY;
+        vy = JUMP_VELOCITY * contact.jump_factor;
     }
 
-    let (step_dy, next_vy) = integrate_vertical_step(vy, GRAVITY, TERMINAL_VELOCITY, TICK_DT);
+    let (mut step_dy, mut next_vy) =
+        integrate_vertical_step(vy, GRAVITY, TERMINAL_VELOCITY, TICK_DT);
+    if contact.in_cobweb {
+        vx *= 0.25;
+        vz *= 0.25;
+        next_vy *= 0.05;
+        step_dy = next_vy * TICK_DT;
+    } else if contact.in_powder_snow {
+        vx *= 0.9;
+        vz *= 0.9;
+        if next_vy < -1.0 {
+            next_vy = -1.0;
+            step_dy = next_vy * TICK_DT;
+        }
+    } else if contact.beside_honey && !entity.on_ground && next_vy < -1.0 {
+        next_vy = -1.0;
+        step_dy = next_vy * TICK_DT;
+    }
+    entity.velocity.x = vx;
+    entity.velocity.z = vz;
     (vx * TICK_DT, step_dy, vz * TICK_DT, next_vy)
 }
 
@@ -182,10 +211,11 @@ pub(crate) fn step_entity_physics(
         entity.velocity.z = 0.0;
     }
 
+    let pre_contact = query_block_contact(world, registry, entity.aabb(), entity.feet);
     let (dx, dy, dz, post_vy) = if medium.is_in_fluid() {
         integrate_fluid_step(entity, world, registry, medium, steering)
     } else {
-        integrate_dry_step(entity, steering)
+        integrate_dry_step(entity, steering, pre_contact)
     };
 
     let old_aabb = entity.aabb();
@@ -200,11 +230,18 @@ pub(crate) fn step_entity_physics(
     if moved.contacts.pos_z || moved.contacts.neg_z {
         entity.velocity.z = 0.0;
     }
-    entity.velocity.y = if moved.contacts.neg_y || moved.contacts.pos_y {
-        0.0
+    let post_contact = query_block_contact(world, registry, moved.aabb, moved.feet_center);
+    let bounced_on_slime = moved.contacts.neg_y && post_contact.on_slime && post_vy < -0.5;
+    if bounced_on_slime {
+        entity.velocity.y = -post_vy;
+        entity.on_ground = false;
     } else {
-        post_vy
-    };
+        entity.velocity.y = if moved.contacts.neg_y || moved.contacts.pos_y {
+            0.0
+        } else {
+            post_vy
+        };
+    }
 
     // Check fluid contact before, after, and across any downward vertical sweep so
     // shallow 1-block water pools and high-speed passes through water always break falls.
@@ -225,9 +262,15 @@ pub(crate) fn step_entity_physics(
         }
     };
 
+    let fall_reset_block = pre_contact.in_cobweb
+        || pre_contact.in_powder_snow
+        || post_contact.in_cobweb
+        || post_contact.in_powder_snow
+        || post_contact.on_slime;
+
     let mut landed_fall_blocks = None;
     let mut fall_damage = 0.0;
-    if touched_fluid {
+    if touched_fluid || fall_reset_block {
         entity.fall_distance = 0.0;
     } else {
         if moved.actual_delta.y < 0.0 {
@@ -236,7 +279,11 @@ pub(crate) fn step_entity_physics(
         if moved.on_ground {
             if !was_on_ground && entity.fall_distance > 0.0 {
                 landed_fall_blocks = Some(entity.fall_distance);
-                fall_damage = compute_fall_damage(entity.fall_distance, -post_vy);
+                let mut dmg = compute_fall_damage(entity.fall_distance, -post_vy);
+                if post_contact.on_honey {
+                    dmg *= 0.2;
+                }
+                fall_damage = dmg;
             }
             entity.fall_distance = 0.0;
         }

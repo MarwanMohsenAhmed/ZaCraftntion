@@ -509,8 +509,9 @@ fn strong_solid_powers_impulse_weak_does_not_and_wire_loop_no_oscillation() {
     let s_lever = BlockPos::new(2, 1, 4);
     let s_stone = BlockPos::new(3, 1, 4);
     let s_cmd = BlockPos::new(4, 1, 4);
+    let east_lever_on = builtin::lever_state(u8::try_from(Direction::East.index()).unwrap(), true);
     solid_world
-        .set_block(s_lever, builtin::LEVER_ON, &registry)
+        .set_block(s_lever, east_lever_on, &registry)
         .unwrap();
     solid_world
         .set_block(s_stone, builtin::STONE, &registry)

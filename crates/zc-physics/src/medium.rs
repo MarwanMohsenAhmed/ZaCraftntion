@@ -166,3 +166,133 @@ pub fn query_aabb_medium(world: &World, registry: &Registry, aabb: Aabb) -> Medi
     }
     overlap
 }
+
+/// Per-tick special block contact properties under and overlapping an entity AABB
+/// (ice slipperiness, soul sand slowdown, cobweb, powder snow, slime bounce, honey).
+#[derive(Copy, Clone, Debug, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct BlockContact {
+    /// Block directly supporting the entity's feet.
+    pub ground_block: BlockStateId,
+    /// Ground slipperiness (`0.6` default, `0.98` ice/packed ice, `0.989` blue ice, `0.8` slime).
+    pub ground_friction: f64,
+    /// Horizontal speed multiplier (`0.4` on soul sand or honey block, else `1.0`).
+    pub speed_factor: f64,
+    /// Jump velocity multiplier (`0.5` on honey block, else `1.0`).
+    pub jump_factor: f64,
+    /// `true` if the entity AABB overlaps a cobweb cell.
+    pub in_cobweb: bool,
+    /// `true` if the entity AABB overlaps a powder snow cell.
+    pub in_powder_snow: bool,
+    /// `true` if the supporting block is a slime block.
+    pub on_slime: bool,
+    /// `true` if the supporting block is a honey block.
+    pub on_honey: bool,
+    /// `true` if the entity is horizontally touching a honey block (for wall-sliding).
+    pub beside_honey: bool,
+}
+
+impl Default for BlockContact {
+    fn default() -> Self {
+        Self {
+            ground_block: BlockStateId::AIR,
+            ground_friction: 0.6,
+            speed_factor: 1.0,
+            jump_factor: 1.0,
+            in_cobweb: false,
+            in_powder_snow: false,
+            on_slime: false,
+            on_honey: false,
+            beside_honey: false,
+        }
+    }
+}
+
+/// Queries special block contacts for an entity with bounding box `aabb` and feet at `feet`.
+#[must_use]
+pub fn query_block_contact(
+    world: &World,
+    registry: &Registry,
+    aabb: Aabb,
+    feet: Vec3,
+) -> BlockContact {
+    let mut out = BlockContact::default();
+    if !aabb.is_finite()
+        || aabb.min.x > aabb.max.x
+        || aabb.min.y > aabb.max.y
+        || aabb.min.z > aabb.max.z
+        || !feet.is_finite()
+    {
+        return out;
+    }
+
+    // Check supporting block just below feet (for soul sand 14/16, feet.y sits at y + 14/16,
+    // so feet.y - 0.05 still lands inside the soul sand cell!).
+    let gx = floor_to_i32(feet.x);
+    let gy = floor_to_i32(feet.y - 0.05);
+    let gz = floor_to_i32(feet.z);
+    let gpos = BlockPos::new(gx, gy, gz);
+    if gpos.is_in_bounds() && world.contains_chunk(gpos.chunk_pos()) {
+        let gid = world.get_block(gpos);
+        out.ground_block = gid;
+        if let Some(def) = registry.get(gid) {
+            out.ground_friction = f64::from(def.props.friction).clamp(0.0, 0.995);
+        }
+        if gid == builtin::SOUL_SAND {
+            out.speed_factor = 0.4;
+        } else if gid == builtin::HONEY_BLOCK {
+            out.speed_factor = 0.4;
+            out.jump_factor = 0.5;
+            out.on_honey = true;
+        } else if gid == builtin::SLIME_BLOCK {
+            out.on_slime = true;
+        }
+    }
+
+    // Scan cells overlapping AABB for cobweb & powder snow.
+    let min_x = floor_to_i32(aabb.min.x + CONTACT_EPS);
+    let max_x = floor_to_i32(aabb.max.x - CONTACT_EPS);
+    let min_y = floor_to_i32(aabb.min.y + CONTACT_EPS);
+    let max_y = floor_to_i32(aabb.max.y - CONTACT_EPS);
+    let min_z = floor_to_i32(aabb.min.z + CONTACT_EPS);
+    let max_z = floor_to_i32(aabb.max.z - CONTACT_EPS);
+
+    for y in min_y..=max_y {
+        for z in min_z..=max_z {
+            for x in min_x..=max_x {
+                let pos = BlockPos::new(x, y, z);
+                if !pos.is_in_bounds() || !world.contains_chunk(pos.chunk_pos()) {
+                    continue;
+                }
+                let id = world.get_block(pos);
+                if id == builtin::COBWEB {
+                    out.in_cobweb = true;
+                } else if id == builtin::POWDER_SNOW {
+                    out.in_powder_snow = true;
+                }
+            }
+        }
+    }
+
+    // Check 0.08-block horizontal expansion for honey-block wall sliding.
+    let h_min_x = floor_to_i32(aabb.min.x - 0.08);
+    let h_max_x = floor_to_i32(aabb.max.x + 0.08);
+    let h_min_z = floor_to_i32(aabb.min.z - 0.08);
+    let h_max_z = floor_to_i32(aabb.max.z + 0.08);
+    'honey: for y in min_y..=max_y {
+        for z in h_min_z..=h_max_z {
+            for x in h_min_x..=h_max_x {
+                let pos = BlockPos::new(x, y, z);
+                if pos.is_in_bounds()
+                    && world.contains_chunk(pos.chunk_pos())
+                    && world.get_block(pos) == builtin::HONEY_BLOCK
+                {
+                    out.beside_honey = true;
+                    break 'honey;
+                }
+            }
+        }
+    }
+
+    out
+}

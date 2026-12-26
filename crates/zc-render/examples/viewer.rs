@@ -95,6 +95,9 @@ fn held_use_item_for(inventory: &Inventory, slot: u8) -> HeldUseItem {
     if def.key == "zc:bone_meal" {
         return HeldUseItem::BoneMeal;
     }
+    if def.key == "zc:honeycomb" {
+        return HeldUseItem::Honeycomb;
+    }
     match def.kind {
         ItemKind::Tool {
             tag: zc_registry::ToolTag::Axe,

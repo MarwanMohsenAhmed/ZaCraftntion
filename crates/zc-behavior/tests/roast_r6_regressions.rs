@@ -320,9 +320,8 @@ fn f04_falling_sand_converts_occupants_survive() {
     let sand_a = BlockPos::new(2, 2, 0);
     let land_a = BlockPos::new(2, 1, 0);
     let lamp_a = BlockPos::new(3, 1, 0);
-    world
-        .set_block(lever_a, builtin::LEVER_ON, &registry)
-        .unwrap();
+    let east_lever_on = builtin::lever_state(u8::try_from(Direction::East.index()).unwrap(), true);
+    world.set_block(lever_a, east_lever_on, &registry).unwrap();
     world
         .set_block(lamp_a, builtin::REDSTONE_LAMP, &registry)
         .unwrap();

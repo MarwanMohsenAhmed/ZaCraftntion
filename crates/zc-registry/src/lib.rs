@@ -41,6 +41,7 @@
 #![forbid(unsafe_code)]
 
 pub mod builtin;
+mod wave2_states;
 
 use std::collections::HashMap;
 use std::error::Error;

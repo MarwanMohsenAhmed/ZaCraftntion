@@ -45,6 +45,8 @@ pub use collision::{
 };
 pub use constants::{fluid_constants, integrate_vertical_step, FluidConstants};
 pub use math::{Aabb, Vec3, CONTACT_EPS, GROUND_PROBE_EPS};
-pub use medium::{query_aabb_medium, query_point_medium, Medium, MediumOverlap};
+pub use medium::{
+    query_aabb_medium, query_block_contact, query_point_medium, BlockContact, Medium, MediumOverlap,
+};
 pub use raycast::{raycast, RaycastHit};
 pub use shapes::{block_collision_aabb, collision_shape, is_targetable, targeting_shape};

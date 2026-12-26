@@ -36,11 +36,14 @@
 #![forbid(unsafe_code)]
 
 mod command_block;
+mod copper;
+mod doors;
 mod falling;
 mod fluid;
 mod grass;
 mod leaves;
 mod piston;
+mod rails;
 mod redstone;
 mod sapling;
 mod sponge;
@@ -53,10 +56,15 @@ use zc_registry::{BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
 
 pub use command_block::is_command_block_powered;
+pub use doors::{dir_from_horizontal, door_partner_pos, find_double_door_partner};
 pub use piston::{direction_from_facing, is_piston_powered};
+pub use rails::{is_rail_signal_powered, resolve_rail_shape, RAIL_POWER_PROPAGATION_LIMIT};
 pub use redstone::{
-    compute_wire_power, is_lamp_powered, is_redstone_conductor, is_strongly_powered_solid,
-    is_torch_inhibited, is_weakly_powered_solid,
+    comparator_side_signal, compute_comparator_output, compute_plate_power, compute_wire_power,
+    diode_rear_signal, is_lamp_powered, is_position_powered, is_redstone_conductor,
+    is_repeater_locked, is_strongly_powered_solid, is_torch_inhibited, is_weakly_powered_solid,
+    signal_from_neighbor, strong_power_in_dir, strong_power_of_solid, weak_power_in_dir,
+    weak_power_of_solid, TRIPWIRE_MAX_LENGTH,
 };
 pub use tnt::{is_tnt_powered, tnt_chain_fuse_ticks};
 
@@ -326,10 +334,44 @@ pub const fn is_falling_block(state: BlockStateId) -> bool {
     state.get() == builtin::SAND.get() || state.get() == builtin::GRAVEL.get()
 }
 
-/// Returns `true` if `state` is an active redstone power source (`LEVER_ON` or lit `REDSTONE_TORCH`).
+/// Returns `true` if `state` is an active redstone power source.
 #[must_use]
 pub const fn is_redstone_source(state: BlockStateId) -> bool {
-    state.get() == builtin::LEVER_ON.get() || state.get() == builtin::REDSTONE_TORCH.get()
+    if matches!(builtin::lever_props(state), Some((_, true)))
+        || state.get() == builtin::REDSTONE_TORCH.get()
+        || state.get() == builtin::REDSTONE_BLOCK.get()
+        || matches!(builtin::button_props(state), Some((_, _, true)))
+        || matches!(builtin::repeater_props(state), Some((_, _, _, true)))
+        || matches!(builtin::observer_props(state), Some((_, true)))
+        || matches!(builtin::tripwire_hook_props(state), Some((_, true, true)))
+        || matches!(
+            builtin::rail_props(state),
+            Some((builtin::RailKind::Detector, _, true))
+        )
+    {
+        return true;
+    }
+    if let Some((_, _, p)) = builtin::comparator_props(state) {
+        if p > 0 {
+            return true;
+        }
+    }
+    if let Some((_, _, p)) = builtin::pressure_plate_props(state) {
+        if p > 0 {
+            return true;
+        }
+    }
+    if let Some(p) = builtin::target_power(state) {
+        if p > 0 {
+            return true;
+        }
+    }
+    if let Some((_, p)) = builtin::daylight_detector_props(state) {
+        if p > 0 {
+            return true;
+        }
+    }
+    false
 }
 
 /// Returns `true` if `state` is a redstone torch (lit or unlit).
@@ -338,10 +380,10 @@ pub const fn is_redstone_torch(state: BlockStateId) -> bool {
     state.get() == builtin::REDSTONE_TORCH.get() || state.get() == builtin::REDSTONE_TORCH_OFF.get()
 }
 
-/// Returns `true` if `state` is a lever (off or on).
+/// Returns `true` if `state` is a lever (off or on, any attachment face).
 #[must_use]
 pub const fn is_lever(state: BlockStateId) -> bool {
-    state.get() == builtin::LEVER_OFF.get() || state.get() == builtin::LEVER_ON.get()
+    builtin::is_lever_any(state)
 }
 
 /// Returns `true` if `state` is a redstone lamp (unlit or lit).
@@ -350,14 +392,21 @@ pub const fn is_redstone_lamp(state: BlockStateId) -> bool {
     state.get() == builtin::REDSTONE_LAMP.get() || state.get() == builtin::REDSTONE_LAMP_LIT.get()
 }
 
-/// Returns `true` if `state` participates in core redstone scheduled updates
-/// (wire, redstone torch, lever, or redstone lamp).
+/// Returns `true` if `state` participates in core redstone scheduled updates.
 #[must_use]
 pub const fn is_redstone_block(state: BlockStateId) -> bool {
     builtin::is_redstone_wire(state)
         || is_redstone_torch(state)
         || is_lever(state)
         || is_redstone_lamp(state)
+        || builtin::is_repeater(state)
+        || builtin::is_comparator(state)
+        || builtin::is_observer(state)
+        || builtin::is_button(state)
+        || builtin::is_pressure_plate(state)
+        || builtin::is_target(state)
+        || builtin::is_tripwire_hook(state)
+        || builtin::is_tripwire(state)
 }
 
 /// Returns `true` if `state` is unprimed `TNT` (`builtin::TNT`).
@@ -420,6 +469,28 @@ pub const fn update_delay(state: BlockStateId) -> Option<u64> {
         // Lit lamp waits 4 ticks before turning off.
         return Some(LAMP_OFF_TICK_DELAY);
     }
+    if let Some((_, delay, _, _)) = builtin::repeater_props(state) {
+        return Some(delay as u64 * 2);
+    }
+    if builtin::is_comparator(state) {
+        return Some(2);
+    }
+    if builtin::is_observer(state)
+        || builtin::is_button(state)
+        || builtin::is_pressure_plate(state)
+        || builtin::is_target(state)
+        || builtin::is_tripwire_hook(state)
+        || builtin::is_tripwire(state)
+    {
+        return None;
+    }
+    if builtin::is_door(state)
+        || builtin::is_trapdoor(state)
+        || builtin::is_fence_gate(state)
+        || builtin::is_rail(state)
+    {
+        return Some(0);
+    }
     if is_redstone_block(state) || is_tnt(state) {
         return Some(REDSTONE_TICK_DELAY);
     }
@@ -453,7 +524,13 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_tnt(state) {
         return Some(PRIORITY_TNT_PRIME);
     }
-    if is_redstone_block(state) || builtin::is_note_block(state) {
+    if is_redstone_block(state)
+        || builtin::is_note_block(state)
+        || builtin::is_door(state)
+        || builtin::is_trapdoor(state)
+        || builtin::is_fence_gate(state)
+        || builtin::is_rail(state)
+    {
         return Some(PRIORITY_REDSTONE);
     }
     if builtin::is_piston_base(state) {
@@ -551,6 +628,28 @@ impl BehaviorEngine {
         }
         if state == builtin::REDSTONE_LAMP_LIT {
             return Some(LAMP_OFF_TICK_DELAY);
+        }
+        if let Some((_, delay, _, _)) = builtin::repeater_props(state) {
+            return Some(u64::from(delay) * 2);
+        }
+        if builtin::is_comparator(state) {
+            return Some(2);
+        }
+        if builtin::is_observer(state)
+            || builtin::is_button(state)
+            || builtin::is_pressure_plate(state)
+            || builtin::is_target(state)
+            || builtin::is_tripwire_hook(state)
+            || builtin::is_tripwire(state)
+        {
+            return None;
+        }
+        if builtin::is_door(state)
+            || builtin::is_trapdoor(state)
+            || builtin::is_fence_gate(state)
+            || builtin::is_rail(state)
+        {
+            return Some(0);
         }
         if is_redstone_block(state) || is_tnt(state) {
             return Some(REDSTONE_TICK_DELAY);
@@ -651,6 +750,9 @@ impl BehaviorEngine {
                 &mut outcome,
             );
         }
+        if builtin::copper_oxidation_stage(state).is_some() {
+            copper::random_tick_copper(world, registry, pos, next_bounded, &mut outcome);
+        }
         outcome
     }
 
@@ -697,6 +799,26 @@ impl BehaviorEngine {
         if builtin::is_note_block(state) {
             let mut outcome = BehaviorOutcome::default();
             step_note_block(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
+        if builtin::is_door(state) {
+            let mut outcome = BehaviorOutcome::default();
+            doors::step_door_immediate(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
+        if builtin::is_trapdoor(state) {
+            let mut outcome = BehaviorOutcome::default();
+            doors::step_trapdoor_immediate(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
+        if builtin::is_fence_gate(state) {
+            let mut outcome = BehaviorOutcome::default();
+            doors::step_fence_gate_immediate(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
+        if builtin::is_rail(state) {
+            let mut outcome = BehaviorOutcome::default();
+            rails::step_rail_immediate(world, registry, pos, state, &mut outcome);
             return outcome;
         }
         if is_tnt(state) {
@@ -747,9 +869,21 @@ impl BehaviorEngine {
         for dir in NEIGHBOR_ORDER {
             if let Some(n_pos) = pos.checked_offset(dir) {
                 if is_loaded_in_bounds(world, n_pos) {
-                    if let Some(req) =
-                        self.schedule_request_for(registry, n_pos, world.get_block(n_pos))
-                    {
+                    let n_state = world.get_block(n_pos);
+                    if let Some((obs_dir_idx, obs_powered)) = builtin::observer_props(n_state) {
+                        if !obs_powered
+                            && piston::direction_from_facing(obs_dir_idx) == Some(dir.opposite())
+                        {
+                            push_schedule_dedup(
+                                &mut requests,
+                                ScheduleRequest {
+                                    pos: n_pos,
+                                    delay_ticks: 2,
+                                    priority: PRIORITY_REDSTONE,
+                                },
+                            );
+                        }
+                    } else if let Some(req) = self.schedule_request_for(registry, n_pos, n_state) {
                         push_schedule_dedup(&mut requests, req);
                     }
                 }
@@ -905,6 +1039,16 @@ impl BehaviorEngine {
                 }
             } else if builtin::is_note_block(state) {
                 step_note_block(world, registry, pos, state, &mut outcome);
+            } else if builtin::is_door(state) {
+                doors::step_door_immediate(world, registry, pos, state, &mut outcome);
+            } else if builtin::is_trapdoor(state) {
+                doors::step_trapdoor_immediate(world, registry, pos, state, &mut outcome);
+            } else if builtin::is_fence_gate(state) {
+                doors::step_fence_gate_immediate(world, registry, pos, state, &mut outcome);
+            } else if builtin::is_rail(state) {
+                rails::step_rail_immediate(world, registry, pos, state, &mut outcome);
+            } else if builtin::is_tripwire_hook(state) || builtin::is_tripwire(state) {
+                redstone::recompute_tripwire_around(self, world, registry, pos, &mut outcome);
             } else if let Some(concrete) = builtin::concrete_from_powder(state) {
                 let touches_water = NEIGHBOR_ORDER.iter().any(|&dir| {
                     pos.checked_offset(dir)
@@ -1037,6 +1181,203 @@ impl BehaviorEngine {
             }
         }
 
+        outcome
+    }
+
+    /// Presses a button at `pos`, setting it powered and scheduling its release
+    /// (`30` ticks for wooden buttons, `20` ticks for stone/blackstone buttons).
+    pub fn press_button(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        let Some((family, attached_dir, powered)) = builtin::button_props(world.get_block(pos))
+        else {
+            return outcome;
+        };
+        if powered {
+            return outcome;
+        }
+        if let Some(on_state) = builtin::button_state(family, attached_dir, true) {
+            if commit_edit(world, registry, pos, on_state, &mut outcome) {
+                let imm = self.immediate_neighbor_update(world, registry, pos);
+                merge_outcome(&mut outcome, imm);
+                outcome.push_schedule(ScheduleRequest {
+                    pos,
+                    delay_ticks: builtin::button_pulse_ticks(family),
+                    priority: PRIORITY_REDSTONE,
+                });
+            }
+        }
+        outcome
+    }
+
+    /// Updates a pressure plate at `pos` from overlapping entity presence.
+    ///
+    /// - Wood plates: `entity_count > 0` -> power 15 (20-tick release delay).
+    /// - Stone/blackstone plates: `has_living` -> power 15 (20-tick release delay).
+    /// - Light weighted (gold): `min(entity_count, 15)` (10-tick release delay).
+    /// - Heavy weighted (iron): `min(ceil(entity_count / 10), 15)` (10-tick release delay).
+    pub fn update_pressure_plate(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+        entity_count: usize,
+        has_living: bool,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        let Some((family, kind, cur_power)) = builtin::pressure_plate_props(world.get_block(pos))
+        else {
+            return outcome;
+        };
+        let target = redstone::compute_plate_power(kind, entity_count, has_living);
+        let release_delay = match kind {
+            builtin::PlateKind::LightWeighted | builtin::PlateKind::HeavyWeighted => 10,
+            builtin::PlateKind::Wood | builtin::PlateKind::Stone => 20,
+        };
+        if target > 0 {
+            if target != cur_power {
+                if let Some(new_state) = builtin::pressure_plate_state(family, target) {
+                    if commit_edit(world, registry, pos, new_state, &mut outcome) {
+                        let imm = self.immediate_neighbor_update(world, registry, pos);
+                        merge_outcome(&mut outcome, imm);
+                    }
+                }
+            }
+        } else if cur_power > 0 {
+            outcome.push_schedule(ScheduleRequest {
+                pos,
+                delay_ticks: release_delay,
+                priority: PRIORITY_REDSTONE,
+            });
+        }
+        outcome
+    }
+
+    /// Triggers a target block at `pos` with analog signal `strength` (`1..=15`).
+    /// Arrows hold for `20` ticks; other projectiles hold for `8` ticks.
+    pub fn trigger_target(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+        strength: u8,
+        is_arrow: bool,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        if !builtin::is_target(world.get_block(pos)) {
+            return outcome;
+        }
+        let clamped = strength.clamp(1, 15);
+        let new_state = builtin::target_state(clamped);
+        let changed = commit_edit(world, registry, pos, new_state, &mut outcome);
+        if changed {
+            let imm = self.immediate_neighbor_update(world, registry, pos);
+            merge_outcome(&mut outcome, imm);
+        }
+        outcome.push_schedule(ScheduleRequest {
+            pos,
+            delay_ticks: if is_arrow { 20 } else { 8 },
+            priority: PRIORITY_REDSTONE,
+        });
+        outcome
+    }
+
+    /// Updates a daylight detector at `pos` for the current `sky_darkening` (`0` = noon, `11` = midnight).
+    pub fn update_daylight_detector(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+        sky_darkening: u8,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        let Some((inverted, cur_power)) = builtin::daylight_detector_props(world.get_block(pos))
+        else {
+            return outcome;
+        };
+        let sky = world.get_sky_light(pos).min(15);
+        let eff = sky.saturating_sub(sky_darkening);
+        let desired = if inverted { 15 - eff } else { eff };
+        if desired != cur_power {
+            let new_state = builtin::daylight_detector_state(inverted, desired);
+            if commit_edit(world, registry, pos, new_state, &mut outcome) {
+                let imm = self.immediate_neighbor_update(world, registry, pos);
+                merge_outcome(&mut outcome, imm);
+            }
+        }
+        outcome
+    }
+
+    /// Triggers a tripwire cell at `pos` (entity contact), energizing any paired
+    /// tripwire hooks along its line for `10` ticks.
+    pub fn trigger_tripwire(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        let Some((attached, _powered)) = builtin::tripwire_props(world.get_block(pos)) else {
+            return outcome;
+        };
+        let new_wire = builtin::tripwire_state(attached, true);
+        let _ = commit_edit(world, registry, pos, new_wire, &mut outcome);
+        redstone::recompute_tripwire_around(self, world, registry, pos, &mut outcome);
+        let imm = self.immediate_neighbor_update(world, registry, pos);
+        merge_outcome(&mut outcome, imm);
+        outcome.push_schedule(ScheduleRequest {
+            pos,
+            delay_ticks: 10,
+            priority: PRIORITY_REDSTONE,
+        });
+        outcome
+    }
+
+    /// Updates a detector rail's powered state at `pos` (minecart/entity presence).
+    pub fn set_detector_rail_powered(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        pos: BlockPos,
+        occupied: bool,
+    ) -> BehaviorOutcome {
+        let mut outcome = BehaviorOutcome::default();
+        if !is_loaded_in_bounds(world, pos) {
+            return outcome;
+        }
+        let Some((builtin::RailKind::Detector, shape, cur_powered)) =
+            builtin::rail_props(world.get_block(pos))
+        else {
+            return outcome;
+        };
+        if cur_powered == occupied {
+            return outcome;
+        }
+        if let Some(new_state) = builtin::rail_state(builtin::RailKind::Detector, shape, occupied) {
+            if commit_edit(world, registry, pos, new_state, &mut outcome) {
+                let imm = self.immediate_neighbor_update(world, registry, pos);
+                merge_outcome(&mut outcome, imm);
+            }
+        }
         outcome
     }
 
