@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 924;
+pub const BUILTIN_COUNT: usize = 927;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -866,6 +866,13 @@ pub const WAXED_EXPOSED_COPPER_GRATE: BlockStateId = BlockStateId::new(921);
 pub const WAXED_WEATHERED_COPPER_GRATE: BlockStateId = BlockStateId::new(922);
 /// `waxed_oxidized_copper_grate`.
 pub const WAXED_OXIDIZED_COPPER_GRATE: BlockStateId = BlockStateId::new(923);
+
+/// `brown_mushroom_block`.
+pub const BROWN_MUSHROOM_BLOCK: BlockStateId = BlockStateId::new(924);
+/// `red_mushroom_block`.
+pub const RED_MUSHROOM_BLOCK: BlockStateId = BlockStateId::new(925);
+/// `mushroom_stem`.
+pub const MUSHROOM_STEM: BlockStateId = BlockStateId::new(926);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -2009,7 +2016,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 923] = [
+static BUILTIN_DEFS: [BlockDef; 926] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3097,6 +3104,9 @@ static BUILTIN_DEFS: [BlockDef; 923] = [
     opaque_cube("zc:waxed_exposed_copper_grate", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:waxed_weathered_copper_grate", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:waxed_oxidized_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:brown_mushroom_block", 0.2, ToolTag::Axe),
+    opaque_cube("zc:red_mushroom_block", 0.2, ToolTag::Axe),
+    opaque_cube("zc:mushroom_stem", 0.2, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4302,6 +4312,21 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 6.0;
             p.map_color = 55;
             p.sound = SoundGroup::Metal;
+        }
+        "zc:brown_mushroom_block" => {
+            p.blast_resistance = 0.2;
+            p.map_color = 26;
+            p.sound = SoundGroup::Wood;
+        }
+        "zc:red_mushroom_block" => {
+            p.blast_resistance = 0.2;
+            p.map_color = 28;
+            p.sound = SoundGroup::Wood;
+        }
+        "zc:mushroom_stem" => {
+            p.blast_resistance = 0.2;
+            p.map_color = 14;
+            p.sound = SoundGroup::Wood;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

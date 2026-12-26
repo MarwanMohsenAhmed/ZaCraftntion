@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 451;
+pub const BUILTIN_TILE_COUNT: usize = 454;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -946,6 +946,13 @@ pub const CHISELED_RESIN_BRICKS: u16 = 449;
 /// Tile `nether_quartz_ore`.
 pub const NETHER_QUARTZ_ORE: u16 = 450;
 
+/// Tile `brown_mushroom_block`.
+pub const BROWN_MUSHROOM_BLOCK: u16 = 451;
+/// Tile `red_mushroom_block`.
+pub const RED_MUSHROOM_BLOCK: u16 = 452;
+/// Tile `mushroom_stem`.
+pub const MUSHROOM_STEM: u16 = 453;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1670,6 +1677,9 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         },
         builtin::CHISELED_RESIN_BRICKS => CHISELED_RESIN_BRICKS,
         builtin::NETHER_QUARTZ_ORE => NETHER_QUARTZ_ORE,
+        builtin::BROWN_MUSHROOM_BLOCK => BROWN_MUSHROOM_BLOCK,
+        builtin::RED_MUSHROOM_BLOCK => RED_MUSHROOM_BLOCK,
+        builtin::MUSHROOM_STEM => MUSHROOM_STEM,
         _ => MISSING,
     }
 }

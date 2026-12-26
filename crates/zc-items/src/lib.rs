@@ -784,6 +784,9 @@ pub static ITEMS: &[ItemDef] = &[
         "zc:waxed_oxidized_copper_grate",
         builtin::WAXED_OXIDIZED_COPPER_GRATE,
     ),
+    block_item("zc:brown_mushroom_block", builtin::BROWN_MUSHROOM_BLOCK),
+    block_item("zc:red_mushroom_block", builtin::RED_MUSHROOM_BLOCK),
+    block_item("zc:mushroom_stem", builtin::MUSHROOM_STEM),
 ];
 
 /// Item definition by id.

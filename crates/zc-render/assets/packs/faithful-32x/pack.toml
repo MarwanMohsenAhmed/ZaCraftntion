@@ -847,6 +847,12 @@ chiseled_resin_bricks = "tiles/chiseled_resin_bricks.png"
 
 nether_quartz_ore = "tiles/nether_quartz_ore.png"
 
+brown_mushroom_block = "tiles/brown_mushroom_block.png"
+
+red_mushroom_block = "tiles/red_mushroom_block.png"
+
+mushroom_stem = "tiles/mushroom_stem.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
