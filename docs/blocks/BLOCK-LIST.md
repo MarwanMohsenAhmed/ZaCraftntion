@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 470. Done: 0.
+Total: 1168 blocks. Studied: 475. Done: 0.
 
 - grass_block -
 - dirt -
@@ -144,15 +144,15 @@ Total: 1168 blocks. Studied: 470. Done: 0.
 - black_bed -
 - powered_rail -
 - detector_rail -
-- sticky_piston
+- sticky_piston -
 - cobweb -
 - short_grass -
 - fern -
 - dead_bush -
-- bush
-- short_dry_grass
-- tall_dry_grass
-- seagrass
+- bush -
+- short_dry_grass -
+- tall_dry_grass -
+- seagrass -
 - tall_seagrass
 - piston
 - piston_head
