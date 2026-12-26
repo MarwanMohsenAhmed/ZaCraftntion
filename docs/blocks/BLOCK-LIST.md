@@ -411,7 +411,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - end_portal_frame
 - end_stone -
 - dragon_egg
-- redstone_lamp
+- redstone_lamp -
 - cocoa
 - sandstone_stairs
 - emerald_ore
@@ -499,7 +499,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - quartz_pillar
 - quartz_stairs
 - activator_rail
-- dropper
+- dropper -
 - white_terracotta -
 - orange_terracotta -
 - magenta_terracotta -
@@ -554,22 +554,22 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - dark_prismarine_slab
 - sea_lantern
 - hay_block -
-- white_carpet
-- orange_carpet
-- magenta_carpet
-- light_blue_carpet
-- yellow_carpet
-- lime_carpet
-- pink_carpet
-- gray_carpet
-- light_gray_carpet
-- cyan_carpet
-- purple_carpet
-- blue_carpet
-- brown_carpet
-- green_carpet
-- red_carpet
-- black_carpet
+- white_carpet -
+- orange_carpet -
+- magenta_carpet -
+- light_blue_carpet -
+- yellow_carpet -
+- lime_carpet -
+- pink_carpet -
+- gray_carpet -
+- light_gray_carpet -
+- cyan_carpet -
+- purple_carpet -
+- blue_carpet -
+- brown_carpet -
+- green_carpet -
+- red_carpet -
+- black_carpet -
 - terracotta -
 - coal_block
 - packed_ice
@@ -579,7 +579,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - peony
 - tall_grass
 - large_fern
-- white_banner
+- white_banner -
 - orange_banner
 - magenta_banner
 - light_blue_banner
@@ -694,7 +694,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - structure_void
 - observer
 - shulker_box
-- white_shulker_box
+- white_shulker_box -
 - orange_shulker_box
 - magenta_shulker_box
 - light_blue_shulker_box
