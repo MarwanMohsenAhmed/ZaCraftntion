@@ -769,6 +769,12 @@ barrel_side = "tiles/barrel_side.png"
 
 barrel_bottom = "tiles/barrel_bottom.png"
 
+cactus_top = "tiles/cactus_top.png"
+
+cactus_side = "tiles/cactus_side.png"
+
+cactus_bottom = "tiles/cactus_bottom.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
