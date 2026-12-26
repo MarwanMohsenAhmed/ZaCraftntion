@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 216;
+pub const BUILTIN_TILE_COUNT: usize = 225;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -448,6 +448,25 @@ pub const MYCELIUM_SIDE: u16 = 214;
 /// Tile `nether_bricks`.
 pub const NETHER_BRICKS: u16 = 215;
 
+/// Tile `end_stone`.
+pub const END_STONE: u16 = 216;
+/// Tile `end_stone_bricks`.
+pub const END_STONE_BRICKS: u16 = 217;
+/// Tile `prismarine`.
+pub const PRISMARINE: u16 = 218;
+/// Tile `prismarine_bricks`.
+pub const PRISMARINE_BRICKS: u16 = 219;
+/// Tile `dark_prismarine`.
+pub const DARK_PRISMARINE: u16 = 220;
+/// Tile `hay_block_top`.
+pub const HAY_BLOCK_TOP: u16 = 221;
+/// Tile `hay_block_side`.
+pub const HAY_BLOCK_SIDE: u16 = 222;
+/// Tile `bone_block_top`.
+pub const BONE_BLOCK_TOP: u16 = 223;
+/// Tile `bone_block_side`.
+pub const BONE_BLOCK_SIDE: u16 = 224;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -836,6 +855,19 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => MYCELIUM_SIDE,
         },
         builtin::NETHER_BRICKS => NETHER_BRICKS,
+        builtin::END_STONE => END_STONE,
+        builtin::END_STONE_BRICKS => END_STONE_BRICKS,
+        builtin::PRISMARINE => PRISMARINE,
+        builtin::PRISMARINE_BRICKS => PRISMARINE_BRICKS,
+        builtin::DARK_PRISMARINE => DARK_PRISMARINE,
+        builtin::HAY_BLOCK => match dir {
+            Direction::Up | Direction::Down => HAY_BLOCK_TOP,
+            _ => HAY_BLOCK_SIDE,
+        },
+        builtin::BONE_BLOCK => match dir {
+            Direction::Up | Direction::Down => BONE_BLOCK_TOP,
+            _ => BONE_BLOCK_SIDE,
+        },
         _ => MISSING,
     }
 }

@@ -432,6 +432,14 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:mycelium", builtin::MYCELIUM),
     block_item("zc:nether_bricks", builtin::NETHER_BRICKS),
     material("zc:melon_slice"),
+    block_item("zc:end_stone", builtin::END_STONE),
+    block_item("zc:end_stone_bricks", builtin::END_STONE_BRICKS),
+    block_item("zc:prismarine", builtin::PRISMARINE),
+    block_item("zc:prismarine_bricks", builtin::PRISMARINE_BRICKS),
+    block_item("zc:dark_prismarine", builtin::DARK_PRISMARINE),
+    block_item("zc:hay_block", builtin::HAY_BLOCK),
+    block_item("zc:bone_block", builtin::BONE_BLOCK),
+    material("zc:bone_meal"),
 ];
 
 /// Item definition by id.
@@ -1182,6 +1190,20 @@ pub static RECIPES: &[Recipe] = &[
         ingredients: &[("zc:glowstone_dust", 4)],
         any_of: &[],
         needs_table: false,
+    },
+    Recipe {
+        result: "zc:hay_block",
+        result_count: 1,
+        ingredients: &[("zc:wheat", 9)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:bone_block",
+        result_count: 1,
+        ingredients: &[("zc:bone_meal", 9)],
+        any_of: &[],
+        needs_table: true,
     },
     Recipe {
         result: "zc:crafting_table",

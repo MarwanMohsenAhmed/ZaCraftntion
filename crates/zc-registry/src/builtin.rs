@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 681;
+pub const BUILTIN_COUNT: usize = 688;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -346,6 +346,21 @@ pub const MELON: BlockStateId = BlockStateId::new(678);
 pub const MYCELIUM: BlockStateId = BlockStateId::new(679);
 /// `nether_bricks`.
 pub const NETHER_BRICKS: BlockStateId = BlockStateId::new(680);
+
+/// `end_stone`.
+pub const END_STONE: BlockStateId = BlockStateId::new(681);
+/// `end_stone_bricks`.
+pub const END_STONE_BRICKS: BlockStateId = BlockStateId::new(682);
+/// `prismarine`.
+pub const PRISMARINE: BlockStateId = BlockStateId::new(683);
+/// `prismarine_bricks`.
+pub const PRISMARINE_BRICKS: BlockStateId = BlockStateId::new(684);
+/// `dark_prismarine`.
+pub const DARK_PRISMARINE: BlockStateId = BlockStateId::new(685);
+/// `hay_block`.
+pub const HAY_BLOCK: BlockStateId = BlockStateId::new(686);
+/// `bone_block`.
+pub const BONE_BLOCK: BlockStateId = BlockStateId::new(687);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1441,7 +1456,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 680] = [
+static BUILTIN_DEFS: [BlockDef; 687] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2282,6 +2297,13 @@ static BUILTIN_DEFS: [BlockDef; 680] = [
     opaque_cube("zc:melon", 1.0, ToolTag::Axe),
     opaque_cube("zc:mycelium", 0.6, ToolTag::Shovel),
     opaque_cube("zc:nether_bricks", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:end_stone", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:end_stone_bricks", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:prismarine", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:prismarine_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:dark_prismarine", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:hay_block", 0.5, ToolTag::None),
+    opaque_cube("zc:bone_block", 2.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2817,6 +2839,34 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 1.0;
             p.map_color = 15;
             p.sound = SoundGroup::Wood;
+        }
+        "zc:hay_block" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 18;
+            p.sound = SoundGroup::Grass;
+            p.ignite_odds = 60;
+            p.burn_odds = 20;
+        }
+        "zc:bone_block" => {
+            p.blast_resistance = 2.0;
+            p.map_color = 8;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:end_stone" | "zc:end_stone_bricks" => {
+            p.blast_resistance = 9.0;
+            p.map_color = 18;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:prismarine" | "zc:prismarine_bricks" | "zc:dark_prismarine" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 27;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

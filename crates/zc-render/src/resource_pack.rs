@@ -298,12 +298,21 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "mycelium_top",
     "mycelium_side",
     "nether_bricks",
+    "end_stone",
+    "end_stone_bricks",
+    "prismarine",
+    "prismarine_bricks",
+    "dark_prismarine",
+    "hay_block_top",
+    "hay_block_side",
+    "bone_block_top",
+    "bone_block_side",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 216);
+    assert!(BUILTIN_TILE_COUNT == 225);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

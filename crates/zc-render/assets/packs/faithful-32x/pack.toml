@@ -377,6 +377,24 @@ mycelium_side = "tiles/mycelium_side.png"
 
 nether_bricks = "tiles/nether_bricks.png"
 
+end_stone = "tiles/end_stone.png"
+
+end_stone_bricks = "tiles/end_stone_bricks.png"
+
+prismarine = "tiles/prismarine.png"
+
+prismarine_bricks = "tiles/prismarine_bricks.png"
+
+dark_prismarine = "tiles/dark_prismarine.png"
+
+hay_block_top = "tiles/hay_block_top.png"
+
+hay_block_side = "tiles/hay_block_side.png"
+
+bone_block_top = "tiles/bone_block_top.png"
+
+bone_block_side = "tiles/bone_block_side.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
