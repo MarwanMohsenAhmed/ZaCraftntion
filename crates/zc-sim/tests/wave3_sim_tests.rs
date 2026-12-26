@@ -131,6 +131,7 @@ fn right_click_interactions_bed_ender_chest_bell_and_sign_wax() {
         &registry,
         &InputFrame {
             place_held: true,
+            pitch: -0.18,
             ..Default::default()
         },
     );

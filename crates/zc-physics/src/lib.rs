@@ -49,4 +49,7 @@ pub use medium::{
     query_aabb_medium, query_block_contact, query_point_medium, BlockContact, Medium, MediumOverlap,
 };
 pub use raycast::{raycast, RaycastHit};
-pub use shapes::{block_collision_aabb, collision_shape, is_targetable, targeting_shape};
+pub use shapes::{
+    block_collision_aabb, block_collision_boxes, block_targeting_boxes, collision_shape,
+    is_targetable, targeting_shape,
+};

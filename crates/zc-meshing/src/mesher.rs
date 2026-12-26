@@ -576,6 +576,18 @@ impl PlaneSample {
     }
 }
 
+/// Computes cropped UVs for a Wave 4 multi-box model face from block-local `[0, 1]^3` coordinates.
+#[inline]
+fn crop_uv_for_box(local_pos: [f32; 3], dir: Direction) -> [f32; 2] {
+    match dir {
+        Direction::Up | Direction::Down => [local_pos[0], local_pos[2]],
+        Direction::South => [local_pos[0], 1.0 - local_pos[1]],
+        Direction::North => [1.0 - local_pos[0], 1.0 - local_pos[1]],
+        Direction::East => [1.0 - local_pos[2], 1.0 - local_pos[1]],
+        Direction::West => [local_pos[2], 1.0 - local_pos[1]],
+    }
+}
+
 /// Computes cropped side UVs for slabs and fluids while keeping top/bottom UVs full `[0, 1]`.
 #[inline]
 fn adjust_uv(base_uv: [f32; 2], extents: BoxExtents, dir: Direction) -> [f32; 2] {
@@ -907,12 +919,30 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
                     }
                 }
 
-                let boxes: Vec<BoxExtents> = if builtin::is_redstone_wire(block_id) {
+                let boxes: Vec<(BoxExtents, bool)> = if builtin::is_redstone_wire(block_id) {
                     wire_boxes(snapshot, lx, ly, lz)
+                        .into_iter()
+                        .map(|b| (b, false))
+                        .collect()
+                } else if let Some(mboxes) =
+                    zc_registry::shapes::wave4_model_boxes(block_id, neighbors, registry)
+                {
+                    mboxes
+                        .into_iter()
+                        .map(|mb| {
+                            (
+                                BoxExtents {
+                                    min: mb.min,
+                                    max: mb.max,
+                                },
+                                mb.uv_crop,
+                            )
+                        })
+                        .collect()
                 } else {
-                    vec![extents]
+                    vec![(extents, false)]
                 };
-                for extents in boxes {
+                for (extents, uv_crop) in boxes {
                     for (face_idx, dir) in Direction::ALL
                         .into_iter()
                         .enumerate()
@@ -1032,6 +1062,8 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
                                 && matches!(dir, Direction::Up | Direction::Down)
                             {
                                 [px - origin_x, pz - origin_z]
+                            } else if uv_crop {
+                                crop_uv_for_box([px - origin_x, py - origin_y, pz - origin_z], dir)
                             } else if is_non_full_prop {
                                 spec.uv
                             } else {

@@ -1070,6 +1070,22 @@ fn try_place(
                 );
             }
         }
+        if let Some(bites) = builtin::cake_bites(hit.block_state) {
+            let new_state = if bites < 6 {
+                builtin::cake_state(bites + 1)
+            } else {
+                BlockStateId::AIR
+            };
+            let res = match world.set_block(hit.block_pos, new_state, registry) {
+                Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                    pos: hit.block_pos,
+                    old_state,
+                    new_state,
+                }),
+                Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+            };
+            return PlaceAttempt::from_outcome(res);
+        }
         if builtin::composter_level(hit.block_state) == Some(8) {
             let old_state = hit.block_state;
             let dropped =
@@ -1337,11 +1353,103 @@ fn try_place(
         place_id = builtin::dropper_state(facing_from_look(player.look_direction()));
     } else if builtin::crafter_facing(place_id).is_some() {
         place_id = builtin::crafter_state(facing_from_look(player.look_direction()));
+    } else if let Some((base, _, _)) = builtin::stairs_props(place_id) {
+        let is_top = match hit.face {
+            Direction::Up => false,
+            Direction::Down => true,
+            _ => hit.hit_point.y - f64::from(hit.block_pos.y) > 0.5,
+        };
+        if let Some(oriented) = builtin::stairs_state(base, hfacing, is_top) {
+            place_id = oriented;
+        }
+    } else if let Some((base, _)) = builtin::lantern_props(place_id) {
+        let hanging = matches!(hit.face, Direction::Down);
+        if let Some(oriented) = builtin::lantern_state(base, hanging) {
+            place_id = oriented;
+        }
+    } else if let Some((base, _)) = builtin::chain_props(place_id) {
+        let axis = match hit.face {
+            Direction::East | Direction::West => 0,
+            Direction::Up | Direction::Down => 1,
+            Direction::North | Direction::South => 2,
+        };
+        if let Some(oriented) = builtin::chain_state(base, axis) {
+            place_id = oriented;
+        }
+    } else if builtin::ladder_facing(place_id).is_some() {
+        let ladder_f =
+            HorizontalFacing::from_dir_index(u8::try_from(hit.face.index()).unwrap_or(3))
+                .unwrap_or(hfacing.opposite());
+        place_id = builtin::ladder_state(ladder_f);
+    } else if let Some((base, _)) = builtin::rod_props(place_id) {
+        let dir_idx = u8::try_from(hit.face.index()).unwrap_or(0);
+        if let Some(oriented) = builtin::rod_state(base, dir_idx) {
+            place_id = oriented;
+        }
     }
     if place_id.is_air() || !registry.contains_id(place_id) {
         return PlaceAttempt::from_outcome(ActionOutcome::Refused(
             ActionRefusal::InvalidHotbarState,
         ));
+    }
+
+    // Wave 4 in-place stacking: candles (1..=4), segmented cover (1..=4), snow layers (1..=8).
+    if let (Some((held_base, _, _)), Some((hit_base, count, lit))) = (
+        builtin::candle_props(place_id),
+        builtin::candle_props(hit.block_state),
+    ) {
+        if held_base == hit_base && count < 4 {
+            if let Some(stacked) = builtin::candle_state(hit_base, count + 1, lit) {
+                let res = match world.set_block(hit.block_pos, stacked, registry) {
+                    Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state: stacked,
+                    }),
+                    Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                };
+                return PlaceAttempt::from_outcome(res);
+            }
+        }
+    }
+    if let (Some((held_base, _)), Some((hit_base, count))) = (
+        builtin::segmented_cover_props(place_id),
+        builtin::segmented_cover_props(hit.block_state),
+    ) {
+        if held_base == hit_base && count < 4 {
+            if let Some(stacked) = builtin::segmented_cover_state(hit_base, count + 1) {
+                let res = match world.set_block(hit.block_pos, stacked, registry) {
+                    Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state: stacked,
+                    }),
+                    Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                };
+                return PlaceAttempt::from_outcome(res);
+            }
+        }
+    }
+    if builtin::snow_layers(place_id).is_some() {
+        if let Some(layers) = builtin::snow_layers(hit.block_state) {
+            if layers < 8 {
+                let stacked = builtin::snow_layer_state(layers + 1);
+                if would_block_overlap_aabb(hit.block_pos, stacked, registry, player.aabb()) {
+                    return PlaceAttempt::from_outcome(ActionOutcome::Refused(
+                        ActionRefusal::OverlapsPlayer,
+                    ));
+                }
+                let res = match world.set_block(hit.block_pos, stacked, registry) {
+                    Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state: stacked,
+                    }),
+                    Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
+                };
+                return PlaceAttempt::from_outcome(res);
+            }
+        }
     }
 
     // Slab double-merge Case 1: clicking the inner face of an existing same-family

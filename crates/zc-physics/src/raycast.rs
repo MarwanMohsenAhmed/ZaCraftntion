@@ -4,7 +4,7 @@ use zc_registry::{BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World, MAX_Y, MIN_Y};
 
 use crate::math::{Aabb, Vec3};
-use crate::shapes::targeting_shape;
+use crate::shapes::for_each_block_targeting_aabb;
 
 /// Result of a successful [`raycast`] hit against a targetable block.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -225,17 +225,22 @@ pub fn raycast(
             }
         } else {
             let id = world.get_block(cell);
-            if let Some(local) = registry.get(id).and_then(|def| targeting_shape(id, def)) {
-                let world_box = Aabb::from_block_local(cell, local);
+            let mut best_hit: Option<(f64, Direction)> = None;
+            for_each_block_targeting_aabb(world, registry, cell, |world_box| {
                 if let Some((t, face)) = ray_aabb_intersect(origin, dir, world_box, max_distance) {
-                    return Some(RaycastHit {
-                        block_pos: cell,
-                        face,
-                        distance: t,
-                        hit_point: origin + dir * t,
-                        block_state: id,
-                    });
+                    if best_hit.is_none_or(|(best_t, _)| t < best_t) {
+                        best_hit = Some((t, face));
+                    }
                 }
+            });
+            if let Some((t, face)) = best_hit {
+                return Some(RaycastHit {
+                    block_pos: cell,
+                    face,
+                    distance: t,
+                    hit_point: origin + dir * t,
+                    block_state: id,
+                });
             }
         }
 

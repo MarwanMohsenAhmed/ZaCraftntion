@@ -211,3 +211,131 @@ pub fn targeting_shape(id: BlockStateId, def: &BlockDef) -> Option<Aabb> {
         )),
     }
 }
+
+#[inline]
+fn sample_cardinal_neighbors(
+    world: &World,
+    pos: BlockPos,
+) -> zc_registry::shapes::CardinalNeighbors {
+    let get = |dx: i32, dy: i32, dz: i32| -> BlockStateId {
+        let np = BlockPos::new(pos.x + dx, pos.y + dy, pos.z + dz);
+        if np.y < MIN_Y || np.y > MAX_Y || !world.contains_chunk(np.chunk_pos()) {
+            BlockStateId::AIR
+        } else {
+            world.get_block(np)
+        }
+    };
+    [
+        get(0, 1, 0),  // Up
+        get(0, -1, 0), // Down
+        get(0, 0, 1),  // South
+        get(0, 0, -1), // North
+        get(1, 0, 0),  // East
+        get(-1, 0, 0), // West
+    ]
+}
+
+#[inline]
+fn model_box_to_world_aabb(pos: BlockPos, mb: zc_registry::shapes::ModelBox) -> Aabb {
+    let local = Aabb::new(
+        Vec3::new(
+            f64::from(mb.min[0]),
+            f64::from(mb.min[1]),
+            f64::from(mb.min[2]),
+        ),
+        Vec3::new(
+            f64::from(mb.max[0]),
+            f64::from(mb.max[1]),
+            f64::from(mb.max[2]),
+        ),
+    );
+    Aabb::from_block_local(pos, local)
+}
+
+/// Visits every world-space collision [`Aabb`] for the block cell at `pos`.
+///
+/// For standard single-box blocks this performs zero heap allocations.
+/// For Wave 4 multi-box models (stairs, walls, fences, panes, etc.) it visits
+/// each sub-box resolved from the cell's 6 cardinal neighbors.
+#[inline]
+pub fn for_each_block_collision_aabb(
+    world: &World,
+    registry: &Registry,
+    pos: BlockPos,
+    mut f: impl FnMut(Aabb),
+) {
+    if !world.contains_chunk(pos.chunk_pos()) || pos.y < MIN_Y {
+        f(Aabb::unit_cube(pos));
+        return;
+    }
+    if pos.y > MAX_Y {
+        return;
+    }
+    let id = world.get_block(pos);
+    let Some(def) = registry.get(id) else {
+        return;
+    };
+    if !def.has_collision {
+        return;
+    }
+    if zc_registry::shapes::has_wave4_model(id) {
+        let neighbors = sample_cardinal_neighbors(world, pos);
+        if let Some(boxes) = zc_registry::shapes::wave4_model_boxes(id, neighbors, registry) {
+            for mb in boxes {
+                f(model_box_to_world_aabb(pos, mb));
+            }
+            return;
+        }
+    }
+    if let Some(local) = collision_shape(id, def) {
+        f(Aabb::from_block_local(pos, local));
+    }
+}
+
+/// Returns all world-space collision [`Aabb`]s for the block cell at `pos`.
+#[must_use]
+pub fn block_collision_boxes(world: &World, registry: &Registry, pos: BlockPos) -> Vec<Aabb> {
+    let mut out = Vec::new();
+    for_each_block_collision_aabb(world, registry, pos, |aabb| out.push(aabb));
+    out
+}
+
+/// Visits every world-space targeting [`Aabb`] for raycasting the block cell at `pos`.
+#[inline]
+pub fn for_each_block_targeting_aabb(
+    world: &World,
+    registry: &Registry,
+    pos: BlockPos,
+    mut f: impl FnMut(Aabb),
+) {
+    if !world.contains_chunk(pos.chunk_pos()) || pos.y < MIN_Y || pos.y > MAX_Y {
+        return;
+    }
+    let id = world.get_block(pos);
+    let Some(def) = registry.get(id) else {
+        return;
+    };
+    if !is_targetable(def) {
+        return;
+    }
+    if zc_registry::shapes::has_wave4_model(id) {
+        let neighbors = sample_cardinal_neighbors(world, pos);
+        if let Some(boxes) = zc_registry::shapes::wave4_model_boxes(id, neighbors, registry) {
+            for mb in boxes {
+                f(model_box_to_world_aabb(pos, mb));
+            }
+            return;
+        }
+    }
+    if let Some(local) = targeting_shape(id, def) {
+        f(Aabb::from_block_local(pos, local));
+    }
+}
+
+/// Returns all world-space targeting [`Aabb`]s for raycasting the block cell at `pos`.
+#[must_use]
+pub fn block_targeting_boxes(world: &World, registry: &Registry, pos: BlockPos) -> Vec<Aabb> {
+    let mut out = Vec::new();
+    for_each_block_targeting_aabb(world, registry, pos, |aabb| out.push(aabb));
+    out
+}

@@ -41,8 +41,10 @@
 #![forbid(unsafe_code)]
 
 pub mod builtin;
+pub mod shapes;
 mod wave2_states;
 mod wave3_states;
+mod wave4_states;
 
 use std::collections::HashMap;
 use std::error::Error;

@@ -1122,7 +1122,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         Some(base) => base,
         None => match builtin::wave3_base_state(id) {
             Some(base) => base,
-            None => id,
+            None => builtin::wave4_base_state(id),
         },
     };
     match id {
@@ -2472,8 +2472,23 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         | builtin::WAXED_WEATHERED_COPPER_GOLEM_STATUE
         | builtin::WAXED_OXIDIZED_COPPER_GOLEM_STATUE => COPPER_BLOCK,
         builtin::NETHER_PORTAL | builtin::NETHER_WART | builtin::NETHER_SPROUTS => NETHERRACK,
+        builtin::WHITE_STAINED_GLASS_PANE => WHITE_STAINED_GLASS,
+        builtin::ORANGE_STAINED_GLASS_PANE => ORANGE_STAINED_GLASS,
+        builtin::MAGENTA_STAINED_GLASS_PANE => MAGENTA_STAINED_GLASS,
+        builtin::LIGHT_BLUE_STAINED_GLASS_PANE => LIGHT_BLUE_STAINED_GLASS,
+        builtin::YELLOW_STAINED_GLASS_PANE => YELLOW_STAINED_GLASS,
+        builtin::LIME_STAINED_GLASS_PANE => LIME_STAINED_GLASS,
+        builtin::PINK_STAINED_GLASS_PANE => PINK_STAINED_GLASS,
+        builtin::GRAY_STAINED_GLASS_PANE => GRAY_STAINED_GLASS,
+        builtin::LIGHT_GRAY_STAINED_GLASS_PANE => LIGHT_GRAY_STAINED_GLASS,
+        builtin::CYAN_STAINED_GLASS_PANE => CYAN_STAINED_GLASS,
+        builtin::PURPLE_STAINED_GLASS_PANE => PURPLE_STAINED_GLASS,
+        builtin::BLUE_STAINED_GLASS_PANE => BLUE_STAINED_GLASS,
+        builtin::BROWN_STAINED_GLASS_PANE => BROWN_STAINED_GLASS,
+        builtin::GREEN_STAINED_GLASS_PANE => GREEN_STAINED_GLASS,
+        builtin::RED_STAINED_GLASS_PANE => RED_STAINED_GLASS,
+        builtin::BLACK_STAINED_GLASS_PANE => BLACK_STAINED_GLASS,
         builtin::CAKE
-        | builtin::WHITE_STAINED_GLASS_PANE
         | builtin::DRIED_GHAST
         | builtin::CANDLE
         | builtin::CANDLE_CAKE
@@ -2527,30 +2542,25 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::POTTED_RED_MUSHROOM | builtin::POTTED_BROWN_MUSHROOM => BROWN_MUSHROOM,
         builtin::CARROTS | builtin::POTATOES | builtin::PITCHER_CROP => WHEAT_STAGE7,
         builtin::DAYLIGHT_DETECTOR | builtin::LIGHT => GLOWSTONE,
-        builtin::ORANGE_STAINED_GLASS_PANE
-        | builtin::ORANGE_CANDLE_CAKE
+        builtin::ORANGE_CANDLE_CAKE
         | builtin::OPEN_EYEBLOSSOM
         | builtin::CLOSED_EYEBLOSSOM
         | builtin::POTTED_OPEN_EYEBLOSSOM
         | builtin::POTTED_CLOSED_EYEBLOSSOM => ORANGE_WOOL,
-        builtin::MAGENTA_STAINED_GLASS_PANE | builtin::MAGENTA_CANDLE_CAKE => MAGENTA_WOOL,
-        builtin::LIGHT_BLUE_STAINED_GLASS_PANE | builtin::LIGHT_BLUE_CANDLE_CAKE => LIGHT_BLUE_WOOL,
-        builtin::YELLOW_STAINED_GLASS_PANE | builtin::YELLOW_CANDLE_CAKE => YELLOW_WOOL,
-        builtin::LIME_STAINED_GLASS_PANE | builtin::LIME_CANDLE_CAKE => LIME_WOOL,
-        builtin::PINK_STAINED_GLASS_PANE | builtin::PINK_CANDLE_CAKE | builtin::PINK_PETALS => {
-            PINK_WOOL
-        }
-        builtin::GRAY_STAINED_GLASS_PANE | builtin::GRAY_CANDLE_CAKE => GRAY_WOOL,
-        builtin::LIGHT_GRAY_STAINED_GLASS_PANE | builtin::LIGHT_GRAY_CANDLE_CAKE => LIGHT_GRAY_WOOL,
-        builtin::CYAN_STAINED_GLASS_PANE | builtin::CYAN_CANDLE_CAKE => CYAN_WOOL,
-        builtin::PURPLE_STAINED_GLASS_PANE | builtin::PURPLE_CANDLE_CAKE => PURPLE_WOOL,
-        builtin::BLUE_STAINED_GLASS_PANE | builtin::BLUE_CANDLE_CAKE => BLUE_WOOL,
-        builtin::BROWN_STAINED_GLASS_PANE | builtin::BROWN_CANDLE_CAKE | builtin::LEAF_LITTER => {
-            BROWN_WOOL
-        }
-        builtin::GREEN_STAINED_GLASS_PANE | builtin::GREEN_CANDLE_CAKE => GREEN_WOOL,
-        builtin::RED_STAINED_GLASS_PANE | builtin::RED_CANDLE_CAKE => RED_WOOL,
-        builtin::BLACK_STAINED_GLASS_PANE | builtin::BLACK_CANDLE_CAKE => BLACK_WOOL,
+        builtin::MAGENTA_CANDLE_CAKE => MAGENTA_WOOL,
+        builtin::LIGHT_BLUE_CANDLE_CAKE => LIGHT_BLUE_WOOL,
+        builtin::YELLOW_CANDLE_CAKE => YELLOW_WOOL,
+        builtin::LIME_CANDLE_CAKE => LIME_WOOL,
+        builtin::PINK_CANDLE_CAKE | builtin::PINK_PETALS => PINK_WOOL,
+        builtin::GRAY_CANDLE_CAKE => GRAY_WOOL,
+        builtin::LIGHT_GRAY_CANDLE_CAKE => LIGHT_GRAY_WOOL,
+        builtin::CYAN_CANDLE_CAKE => CYAN_WOOL,
+        builtin::PURPLE_CANDLE_CAKE => PURPLE_WOOL,
+        builtin::BLUE_CANDLE_CAKE => BLUE_WOOL,
+        builtin::BROWN_CANDLE_CAKE | builtin::LEAF_LITTER => BROWN_WOOL,
+        builtin::GREEN_CANDLE_CAKE => GREEN_WOOL,
+        builtin::RED_CANDLE_CAKE => RED_WOOL,
+        builtin::BLACK_CANDLE_CAKE => BLACK_WOOL,
         builtin::PALE_OAK_FENCE_GATE => PALE_MOSS_BLOCK,
         builtin::CHORUS_PLANT => PURPUR_BLOCK,
         builtin::DIRT_PATH => DIRT,

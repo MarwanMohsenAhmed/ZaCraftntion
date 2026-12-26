@@ -8,11 +8,14 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize =
-    1784 + crate::wave2_states::WAVE2_STATE_COUNT + crate::wave3_states::WAVE3_STATE_COUNT;
+pub const BUILTIN_COUNT: usize = 1784
+    + crate::wave2_states::WAVE2_STATE_COUNT
+    + crate::wave3_states::WAVE3_STATE_COUNT
+    + crate::wave4_states::WAVE4_STATE_COUNT;
 
 pub use crate::wave2_states::*;
 pub use crate::wave3_states::*;
+pub use crate::wave4_states::*;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -6152,6 +6155,7 @@ const _: () = assert!(
         + 1
         + crate::wave2_states::WAVE2_DEFS.len()
         + crate::wave3_states::WAVE3_DEFS.len()
+        + crate::wave4_states::WAVE4_DEFS.len()
         == BUILTIN_COUNT
 );
 
@@ -6163,6 +6167,7 @@ pub(crate) fn build_builtin_registry() -> Registry {
         apply_minecraft_props(&mut def);
         apply_wave2_static_props(id, &mut def);
         apply_wave3_static_props(id, &mut def);
+        apply_wave4_static_props(id, &mut def);
         b.register(def)
             .expect("built-in block definitions are statically valid");
         next_raw += 1;
@@ -6172,6 +6177,7 @@ pub(crate) fn build_builtin_registry() -> Registry {
         apply_minecraft_props(&mut def);
         apply_wave2_static_props(id, &mut def);
         apply_wave3_static_props(id, &mut def);
+        apply_wave4_static_props(id, &mut def);
         b.register(def)
             .expect("wave2 block definitions are statically valid");
         next_raw += 1;
@@ -6181,11 +6187,104 @@ pub(crate) fn build_builtin_registry() -> Registry {
         apply_minecraft_props(&mut def);
         apply_wave2_static_props(id, &mut def);
         apply_wave3_static_props(id, &mut def);
+        apply_wave4_static_props(id, &mut def);
         b.register(def)
             .expect("wave3 block definitions are statically valid");
         next_raw += 1;
     }
+    for mut def in crate::wave4_states::WAVE4_DEFS {
+        let id = BlockStateId::new(next_raw);
+        apply_minecraft_props(&mut def);
+        apply_wave2_static_props(id, &mut def);
+        apply_wave3_static_props(id, &mut def);
+        apply_wave4_static_props(id, &mut def);
+        b.register(def)
+            .expect("wave4 block definitions are statically valid");
+        next_raw += 1;
+    }
     b.build()
+}
+
+fn apply_wave4_static_props(id: BlockStateId, def: &mut BlockDef) {
+    if !crate::shapes::has_wave4_model(id) {
+        return;
+    }
+    def.shape = BlockShape::NonFull;
+    def.face_occlusion = face_mask::NONE;
+    def.opacity = 0;
+
+    let base = wave4_base_state(id);
+    let raw = base.get();
+
+    // Non-colliding decorative / climbable / aquatic Wave 4 shapes.
+    let no_collision = ladder_facing(id).is_some()
+        || is_surface_cling(base)
+        || segmented_cover_props(id).is_some()
+        || is_coral_fan_or_plant(base)
+        || base == SEA_PICKLE
+        || base == BIG_DRIPLEAF_STEM
+        || base == SMALL_DRIPLEAF
+        || base == MOSS_CARPET
+        || base == PALE_MOSS_CARPET
+        || base == KELP
+        || base == KELP_PLANT
+        || base == SEAGRASS
+        || base == TALL_SEAGRASS
+        || (1517..=1532).contains(&raw) // banners
+        || snow_layers(id) == Some(1);
+    def.has_collision = !no_collision;
+
+    // Render layer overrides.
+    if base == GLASS_PANE || (1501..=1516).contains(&raw) {
+        def.render_layer = RenderLayer::Translucent;
+    } else if ladder_facing(id).is_some()
+        || is_surface_cling(base)
+        || segmented_cover_props(id).is_some()
+        || is_coral_fan_or_plant(base)
+        || base == SCAFFOLDING
+        || base == BIG_DRIPLEAF
+        || base == BIG_DRIPLEAF_STEM
+        || base == SMALL_DRIPLEAF
+        || is_potted_or_pot(base)
+        || is_amethyst_bud(base)
+        || base == POINTED_DRIPSTONE
+        || chain_props(id).is_some()
+        || lantern_props(id).is_some()
+        || is_pane_or_bars(base)
+        || base == KELP
+        || base == KELP_PLANT
+        || base == SEAGRASS
+        || base == TALL_SEAGRASS
+    {
+        def.render_layer = RenderLayer::Cutout;
+    }
+
+    // Light emission for Wave 4 light-emitting families.
+    if let Some((b, _hanging)) = lantern_props(id) {
+        def.emission = if b == SOUL_LANTERN.get() { 10 } else { 15 };
+    } else if base == END_ROD {
+        def.emission = 14;
+    } else if base == GLOW_LICHEN {
+        def.emission = 7;
+    } else if base == AMETHYST_CLUSTER {
+        def.emission = 5;
+    } else if base == LARGE_AMETHYST_BUD {
+        def.emission = 4;
+    } else if base == MEDIUM_AMETHYST_BUD {
+        def.emission = 2;
+    } else if base == SMALL_AMETHYST_BUD {
+        def.emission = 1;
+    } else if base == SEA_PICKLE {
+        def.emission = 6;
+    } else if let Some((_b, count, lit)) = candle_props(id) {
+        def.emission = if lit {
+            count.saturating_mul(3).min(12)
+        } else {
+            0
+        };
+    } else if let Some((_b, lit)) = candle_cake_props(id) {
+        def.emission = if lit { 3 } else { 0 };
+    }
 }
 
 fn apply_wave2_static_props(id: BlockStateId, def: &mut BlockDef) {

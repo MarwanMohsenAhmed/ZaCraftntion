@@ -5,7 +5,7 @@ use zc_world::{BlockPos, World, MAX_Y};
 
 use crate::constants::STEP_HEIGHT;
 use crate::math::{floor_to_i32, Aabb, Vec3, CONTACT_EPS, GROUND_PROBE_EPS};
-use crate::shapes::{block_collision_aabb, collision_shape};
+use crate::shapes::{collision_shape, for_each_block_collision_aabb};
 
 /// Per-face contact flags reported by [`move_and_collide`].
 #[allow(clippy::struct_excessive_bools)]
@@ -242,20 +242,19 @@ fn sweep_axis(
             for cell_b in min_b..=max_b {
                 for cell_c in min_c..=max_c {
                     let pos = block_pos_for_axis(axis, cell_a, cell_b, cell_c);
-                    let Some(block_box) = block_collision_aabb(world, registry, pos) else {
-                        continue;
-                    };
-                    if !overlaps_perp(aabb, block_box, axis) {
-                        continue;
-                    }
-                    let face = axis_min(block_box, axis);
-                    if face >= lead - CONTACT_EPS {
-                        let allowed = (face - lead).max(0.0);
-                        if allowed < best_d || (hit_plane.is_none() && allowed <= best_d) {
-                            best_d = allowed;
-                            hit_plane = Some(face);
+                    for_each_block_collision_aabb(world, registry, pos, |block_box| {
+                        if !overlaps_perp(aabb, block_box, axis) {
+                            return;
                         }
-                    }
+                        let face = axis_min(block_box, axis);
+                        if face >= lead - CONTACT_EPS {
+                            let allowed = (face - lead).max(0.0);
+                            if allowed < best_d || (hit_plane.is_none() && allowed <= best_d) {
+                                best_d = allowed;
+                                hit_plane = Some(face);
+                            }
+                        }
+                    });
                 }
             }
         }
@@ -279,20 +278,19 @@ fn sweep_axis(
             for cell_b in min_b..=max_b {
                 for cell_c in min_c..=max_c {
                     let pos = block_pos_for_axis(axis, cell_a, cell_b, cell_c);
-                    let Some(block_box) = block_collision_aabb(world, registry, pos) else {
-                        continue;
-                    };
-                    if !overlaps_perp(aabb, block_box, axis) {
-                        continue;
-                    }
-                    let face = axis_max(block_box, axis);
-                    if face <= lead + CONTACT_EPS {
-                        let allowed = (face - lead).min(0.0);
-                        if allowed > best_d || (hit_plane.is_none() && allowed >= best_d) {
-                            best_d = allowed;
-                            hit_plane = Some(face);
+                    for_each_block_collision_aabb(world, registry, pos, |block_box| {
+                        if !overlaps_perp(aabb, block_box, axis) {
+                            return;
                         }
-                    }
+                        let face = axis_max(block_box, axis);
+                        if face <= lead + CONTACT_EPS {
+                            let allowed = (face - lead).min(0.0);
+                            if allowed > best_d || (hit_plane.is_none() && allowed >= best_d) {
+                                best_d = allowed;
+                                hit_plane = Some(face);
+                            }
+                        }
+                    });
                 }
             }
             if axis == Axis::Y && cell_a > MAX_Y + 1 && hit_plane.is_none() {
@@ -469,10 +467,14 @@ pub fn is_aabb_free(world: &World, registry: &Registry, aabb: Aabb) -> bool {
         for z in min_z..=max_z {
             for x in min_x..=max_x {
                 let pos = BlockPos::new(x, y, z);
-                if let Some(block_box) = block_collision_aabb(world, registry, pos) {
+                let mut blocked = false;
+                for_each_block_collision_aabb(world, registry, pos, |block_box| {
                     if block_box.intersects_with_eps(aabb, CONTACT_EPS) {
-                        return false;
+                        blocked = true;
                     }
+                });
+                if blocked {
+                    return false;
                 }
             }
         }
@@ -499,6 +501,30 @@ pub fn would_block_overlap_aabb(
     let Some(def) = registry.get(block_id) else {
         return false;
     };
+    if !def.has_collision {
+        return false;
+    }
+    if zc_registry::shapes::has_wave4_model(block_id) {
+        if let Some(boxes) =
+            zc_registry::shapes::wave4_model_boxes(block_id, [BlockStateId::AIR; 6], registry)
+        {
+            return boxes.into_iter().any(|mb| {
+                let local = Aabb::new(
+                    Vec3::new(
+                        f64::from(mb.min[0]),
+                        f64::from(mb.min[1]),
+                        f64::from(mb.min[2]),
+                    ),
+                    Vec3::new(
+                        f64::from(mb.max[0]),
+                        f64::from(mb.max[1]),
+                        f64::from(mb.max[2]),
+                    ),
+                );
+                Aabb::from_block_local(block_pos, local).intersects_with_eps(aabb, CONTACT_EPS)
+            });
+        }
+    }
     let Some(local) = collision_shape(block_id, def) else {
         return false;
     };
