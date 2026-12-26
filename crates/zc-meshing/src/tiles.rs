@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 429;
+pub const BUILTIN_TILE_COUNT: usize = 434;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -897,6 +897,17 @@ pub const CRACKED_NETHER_BRICKS: u16 = 427;
 /// Tile `red_nether_bricks`.
 pub const RED_NETHER_BRICKS: u16 = 428;
 
+/// Tile `crimson_planks`.
+pub const CRIMSON_PLANKS: u16 = 429;
+/// Tile `warped_planks`.
+pub const WARPED_PLANKS: u16 = 430;
+/// Tile `polished_basalt_top`.
+pub const POLISHED_BASALT_TOP: u16 = 431;
+/// Tile `polished_basalt_side`.
+pub const POLISHED_BASALT_SIDE: u16 = 432;
+/// Tile `quartz_bricks`.
+pub const QUARTZ_BRICKS: u16 = 433;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1574,6 +1585,13 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::CHISELED_NETHER_BRICKS => CHISELED_NETHER_BRICKS,
         builtin::CRACKED_NETHER_BRICKS => CRACKED_NETHER_BRICKS,
         builtin::RED_NETHER_BRICKS => RED_NETHER_BRICKS,
+        builtin::CRIMSON_PLANKS => CRIMSON_PLANKS,
+        builtin::WARPED_PLANKS => WARPED_PLANKS,
+        builtin::POLISHED_BASALT => match dir {
+            Direction::Up | Direction::Down => POLISHED_BASALT_TOP,
+            _ => POLISHED_BASALT_SIDE,
+        },
+        builtin::QUARTZ_BRICKS => QUARTZ_BRICKS,
         _ => MISSING,
     }
 }

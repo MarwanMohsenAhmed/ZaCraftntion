@@ -803,6 +803,16 @@ cracked_nether_bricks = "tiles/cracked_nether_bricks.png"
 
 red_nether_bricks = "tiles/red_nether_bricks.png"
 
+crimson_planks = "tiles/crimson_planks.png"
+
+warped_planks = "tiles/warped_planks.png"
+
+polished_basalt_top = "tiles/polished_basalt_top.png"
+
+polished_basalt_side = "tiles/polished_basalt_side.png"
+
+quartz_bricks = "tiles/quartz_bricks.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

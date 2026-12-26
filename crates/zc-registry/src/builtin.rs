@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 885;
+pub const BUILTIN_COUNT: usize = 889;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -778,6 +778,15 @@ pub const CHISELED_NETHER_BRICKS: BlockStateId = BlockStateId::new(882);
 pub const CRACKED_NETHER_BRICKS: BlockStateId = BlockStateId::new(883);
 /// `red_nether_bricks`.
 pub const RED_NETHER_BRICKS: BlockStateId = BlockStateId::new(884);
+
+/// `crimson_planks`.
+pub const CRIMSON_PLANKS: BlockStateId = BlockStateId::new(885);
+/// `warped_planks`.
+pub const WARPED_PLANKS: BlockStateId = BlockStateId::new(886);
+/// `polished_basalt`.
+pub const POLISHED_BASALT: BlockStateId = BlockStateId::new(887);
+/// `quartz_bricks`.
+pub const QUARTZ_BRICKS: BlockStateId = BlockStateId::new(888);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1921,7 +1930,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 884] = [
+static BUILTIN_DEFS: [BlockDef; 888] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2966,6 +2975,10 @@ static BUILTIN_DEFS: [BlockDef; 884] = [
     opaque_cube("zc:chiseled_nether_bricks", 2.0, ToolTag::Pickaxe),
     opaque_cube("zc:cracked_nether_bricks", 2.0, ToolTag::Pickaxe),
     opaque_cube("zc:red_nether_bricks", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:crimson_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:warped_planks", 2.0, ToolTag::Axe),
+    opaque_cube("zc:polished_basalt", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:quartz_bricks", 0.8, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4067,6 +4080,26 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:chiseled_nether_bricks" | "zc:cracked_nether_bricks" | "zc:red_nether_bricks" => {
             p.blast_resistance = 6.0;
             p.map_color = 28;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:crimson_planks" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 53;
+            p.sound = SoundGroup::Wood;
+        }
+        "zc:warped_planks" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 55;
+            p.sound = SoundGroup::Wood;
+        }
+        "zc:polished_basalt" => {
+            p.blast_resistance = 4.2;
+            p.map_color = 26;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:quartz_bricks" => {
+            p.blast_resistance = 0.8;
+            p.map_color = 14;
             p.sound = SoundGroup::Stone;
         }
         _ if key.starts_with("zc:oak_log")
