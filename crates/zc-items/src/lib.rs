@@ -694,6 +694,11 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:chiseled_red_sandstone", builtin::CHISELED_RED_SANDSTONE),
     block_item("zc:cut_red_sandstone", builtin::CUT_RED_SANDSTONE),
     block_item("zc:smooth_red_sandstone", builtin::SMOOTH_RED_SANDSTONE),
+    block_item("zc:crimson_nylium", builtin::CRIMSON_NYLIUM),
+    block_item("zc:warped_nylium", builtin::WARPED_NYLIUM),
+    block_item("zc:chiseled_nether_bricks", builtin::CHISELED_NETHER_BRICKS),
+    block_item("zc:cracked_nether_bricks", builtin::CRACKED_NETHER_BRICKS),
+    block_item("zc:red_nether_bricks", builtin::RED_NETHER_BRICKS),
 ];
 
 /// Item definition by id.

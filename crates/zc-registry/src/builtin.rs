@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 880;
+pub const BUILTIN_COUNT: usize = 885;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -767,6 +767,17 @@ pub const CHISELED_RED_SANDSTONE: BlockStateId = BlockStateId::new(877);
 pub const CUT_RED_SANDSTONE: BlockStateId = BlockStateId::new(878);
 /// `smooth_red_sandstone`.
 pub const SMOOTH_RED_SANDSTONE: BlockStateId = BlockStateId::new(879);
+
+/// `crimson_nylium`.
+pub const CRIMSON_NYLIUM: BlockStateId = BlockStateId::new(880);
+/// `warped_nylium`.
+pub const WARPED_NYLIUM: BlockStateId = BlockStateId::new(881);
+/// `chiseled_nether_bricks`.
+pub const CHISELED_NETHER_BRICKS: BlockStateId = BlockStateId::new(882);
+/// `cracked_nether_bricks`.
+pub const CRACKED_NETHER_BRICKS: BlockStateId = BlockStateId::new(883);
+/// `red_nether_bricks`.
+pub const RED_NETHER_BRICKS: BlockStateId = BlockStateId::new(884);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1910,7 +1921,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 879] = [
+static BUILTIN_DEFS: [BlockDef; 884] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2950,6 +2961,11 @@ static BUILTIN_DEFS: [BlockDef; 879] = [
     opaque_cube("zc:chiseled_red_sandstone", 0.8, ToolTag::Pickaxe),
     opaque_cube("zc:cut_red_sandstone", 0.8, ToolTag::Pickaxe),
     opaque_cube("zc:smooth_red_sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:crimson_nylium", 0.4, ToolTag::Pickaxe),
+    opaque_cube("zc:warped_nylium", 0.4, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_nether_bricks", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cracked_nether_bricks", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:red_nether_bricks", 2.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4036,6 +4052,21 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         | "zc:smooth_red_sandstone" => {
             p.blast_resistance = 0.8;
             p.map_color = 15;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:crimson_nylium" => {
+            p.blast_resistance = 0.4;
+            p.map_color = 28;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:warped_nylium" => {
+            p.blast_resistance = 0.4;
+            p.map_color = 58;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:chiseled_nether_bricks" | "zc:cracked_nether_bricks" | "zc:red_nether_bricks" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 28;
             p.sound = SoundGroup::Stone;
         }
         _ if key.starts_with("zc:oak_log")

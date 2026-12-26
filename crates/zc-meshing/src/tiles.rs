@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 422;
+pub const BUILTIN_TILE_COUNT: usize = 429;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -882,6 +882,21 @@ pub const CHISELED_RED_SANDSTONE: u16 = 420;
 /// Tile `cut_red_sandstone`.
 pub const CUT_RED_SANDSTONE: u16 = 421;
 
+/// Tile `crimson_nylium`.
+pub const CRIMSON_NYLIUM: u16 = 422;
+/// Tile `crimson_nylium_side`.
+pub const CRIMSON_NYLIUM_SIDE: u16 = 423;
+/// Tile `warped_nylium`.
+pub const WARPED_NYLIUM: u16 = 424;
+/// Tile `warped_nylium_side`.
+pub const WARPED_NYLIUM_SIDE: u16 = 425;
+/// Tile `chiseled_nether_bricks`.
+pub const CHISELED_NETHER_BRICKS: u16 = 426;
+/// Tile `cracked_nether_bricks`.
+pub const CRACKED_NETHER_BRICKS: u16 = 427;
+/// Tile `red_nether_bricks`.
+pub const RED_NETHER_BRICKS: u16 = 428;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1546,6 +1561,19 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => CUT_RED_SANDSTONE,
         },
         builtin::SMOOTH_RED_SANDSTONE => RED_SANDSTONE_TOP,
+        builtin::CRIMSON_NYLIUM => match dir {
+            Direction::Up => CRIMSON_NYLIUM,
+            Direction::Down => NETHERRACK,
+            _ => CRIMSON_NYLIUM_SIDE,
+        },
+        builtin::WARPED_NYLIUM => match dir {
+            Direction::Up => WARPED_NYLIUM,
+            Direction::Down => NETHERRACK,
+            _ => WARPED_NYLIUM_SIDE,
+        },
+        builtin::CHISELED_NETHER_BRICKS => CHISELED_NETHER_BRICKS,
+        builtin::CRACKED_NETHER_BRICKS => CRACKED_NETHER_BRICKS,
+        builtin::RED_NETHER_BRICKS => RED_NETHER_BRICKS,
         _ => MISSING,
     }
 }
