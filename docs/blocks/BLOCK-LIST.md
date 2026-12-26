@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 480. Done: 0.
+Total: 1168 blocks. Studied: 485. Done: 0.
 
 - grass_block -
 - dirt -
@@ -175,12 +175,12 @@ Total: 1168 blocks. Studied: 480. Done: 0.
 - moving_piston -
 - dandelion -
 - golden_dandelion -
-- torchflower
+- torchflower -
 - poppy -
-- blue_orchid
-- allium
-- azure_bluet
-- red_tulip
+- blue_orchid -
+- allium -
+- azure_bluet -
+- red_tulip -
 - orange_tulip
 - white_tulip
 - pink_tulip
