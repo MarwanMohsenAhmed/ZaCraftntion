@@ -679,6 +679,9 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:resin_bricks", builtin::RESIN_BRICKS),
     block_item("zc:pale_moss_block", builtin::PALE_MOSS_BLOCK),
     block_item("zc:creaking_heart", builtin::CREAKING_HEART),
+    block_item("zc:slime_block", builtin::SLIME_BLOCK),
+    block_item("zc:honey_block", builtin::HONEY_BLOCK),
+    block_item("zc:target", builtin::TARGET),
 ];
 
 /// Item definition by id.

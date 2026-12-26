@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 865;
+pub const BUILTIN_COUNT: usize = 868;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -731,6 +731,13 @@ pub const RESIN_BRICKS: BlockStateId = BlockStateId::new(862);
 pub const PALE_MOSS_BLOCK: BlockStateId = BlockStateId::new(863);
 /// `creaking_heart`.
 pub const CREAKING_HEART: BlockStateId = BlockStateId::new(864);
+
+/// `slime_block`.
+pub const SLIME_BLOCK: BlockStateId = BlockStateId::new(865);
+/// `honey_block`.
+pub const HONEY_BLOCK: BlockStateId = BlockStateId::new(866);
+/// `target`.
+pub const TARGET: BlockStateId = BlockStateId::new(867);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1874,7 +1881,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 864] = [
+static BUILTIN_DEFS: [BlockDef; 867] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2899,6 +2906,9 @@ static BUILTIN_DEFS: [BlockDef; 864] = [
     opaque_cube("zc:resin_bricks", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:pale_moss_block", 0.1, ToolTag::Hoe),
     opaque_cube("zc:creaking_heart", 10.0, ToolTag::Axe),
+    glass_def("zc:slime_block"),
+    glass_def("zc:honey_block"),
+    opaque_cube("zc:target", 0.5, ToolTag::Hoe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3937,6 +3947,23 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
+        }
+        "zc:slime_block" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 19;
+            p.sound = SoundGroup::Grass;
+            p.friction = 0.8;
+        }
+        "zc:honey_block" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 15;
+            p.sound = SoundGroup::Grass;
+            p.friction = 0.8;
+        }
+        "zc:target" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 8;
+            p.sound = SoundGroup::Grass;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

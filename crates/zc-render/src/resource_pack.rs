@@ -476,12 +476,18 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "pale_moss_block",
     "creaking_heart_top",
     "creaking_heart",
+    "slime_block",
+    "honey_block_top",
+    "honey_block_side",
+    "honey_block_bottom",
+    "target_top",
+    "target_side",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 394);
+    assert!(BUILTIN_TILE_COUNT == 400);
     assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

@@ -733,6 +733,18 @@ creaking_heart_top = "tiles/creaking_heart_top.png"
 
 creaking_heart = "tiles/creaking_heart.png"
 
+slime_block = "tiles/slime_block.png"
+
+honey_block_top = "tiles/honey_block_top.png"
+
+honey_block_side = "tiles/honey_block_side.png"
+
+honey_block_bottom = "tiles/honey_block_bottom.png"
+
+target_top = "tiles/target_top.png"
+
+target_side = "tiles/target_side.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 394;
+pub const BUILTIN_TILE_COUNT: usize = 400;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -820,6 +820,19 @@ pub const CREAKING_HEART_TOP: u16 = 392;
 /// Tile `creaking_heart`.
 pub const CREAKING_HEART: u16 = 393;
 
+/// Tile `slime_block`.
+pub const SLIME_BLOCK: u16 = 394;
+/// Tile `honey_block_top`.
+pub const HONEY_BLOCK_TOP: u16 = 395;
+/// Tile `honey_block_side`.
+pub const HONEY_BLOCK_SIDE: u16 = 396;
+/// Tile `honey_block_bottom`.
+pub const HONEY_BLOCK_BOTTOM: u16 = 397;
+/// Tile `target_top`.
+pub const TARGET_TOP: u16 = 398;
+/// Tile `target_side`.
+pub const TARGET_SIDE: u16 = 399;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1425,6 +1438,16 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::CREAKING_HEART => match dir {
             Direction::Up | Direction::Down => CREAKING_HEART_TOP,
             _ => CREAKING_HEART,
+        },
+        builtin::SLIME_BLOCK => SLIME_BLOCK,
+        builtin::HONEY_BLOCK => match dir {
+            Direction::Up => HONEY_BLOCK_TOP,
+            Direction::Down => HONEY_BLOCK_BOTTOM,
+            _ => HONEY_BLOCK_SIDE,
+        },
+        builtin::TARGET => match dir {
+            Direction::Up | Direction::Down => TARGET_TOP,
+            _ => TARGET_SIDE,
         },
         _ => MISSING,
     }
