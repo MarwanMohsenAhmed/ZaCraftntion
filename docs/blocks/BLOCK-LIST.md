@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 180. Done: 0.
+Total: 1168 blocks. Studied: 200. Done: 0.
 
 - grass_block -
 - dirt -
@@ -316,7 +316,7 @@ Total: 1168 blocks. Studied: 180. Done: 0.
 - jack_o_lantern
 - cake
 - repeater
-- white_stained_glass
+- white_stained_glass -
 - orange_stained_glass
 - magenta_stained_glass
 - light_blue_stained_glass
@@ -500,7 +500,7 @@ Total: 1168 blocks. Studied: 180. Done: 0.
 - quartz_stairs
 - activator_rail
 - dropper
-- white_terracotta
+- white_terracotta -
 - orange_terracotta
 - magenta_terracotta
 - light_blue_terracotta
@@ -710,7 +710,7 @@ Total: 1168 blocks. Studied: 180. Done: 0.
 - green_shulker_box
 - red_shulker_box
 - black_shulker_box
-- white_glazed_terracotta
+- white_glazed_terracotta -
 - orange_glazed_terracotta
 - magenta_glazed_terracotta
 - light_blue_glazed_terracotta
@@ -726,23 +726,23 @@ Total: 1168 blocks. Studied: 180. Done: 0.
 - green_glazed_terracotta
 - red_glazed_terracotta
 - black_glazed_terracotta
-- white_concrete
-- orange_concrete
-- magenta_concrete
-- light_blue_concrete
-- yellow_concrete
-- lime_concrete
-- pink_concrete
-- gray_concrete
-- light_gray_concrete
-- cyan_concrete
-- purple_concrete
-- blue_concrete
-- brown_concrete
-- green_concrete
-- red_concrete
-- black_concrete
-- white_concrete_powder
+- white_concrete -
+- orange_concrete -
+- magenta_concrete -
+- light_blue_concrete -
+- yellow_concrete -
+- lime_concrete -
+- pink_concrete -
+- gray_concrete -
+- light_gray_concrete -
+- cyan_concrete -
+- purple_concrete -
+- blue_concrete -
+- brown_concrete -
+- green_concrete -
+- red_concrete -
+- black_concrete -
+- white_concrete_powder -
 - orange_concrete_powder
 - magenta_concrete_powder
 - light_blue_concrete_powder
