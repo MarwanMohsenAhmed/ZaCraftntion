@@ -745,6 +745,19 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:waxed_exposed_copper", builtin::WAXED_EXPOSED_COPPER),
     block_item("zc:waxed_weathered_copper", builtin::WAXED_WEATHERED_COPPER),
     block_item("zc:waxed_oxidized_copper", builtin::WAXED_OXIDIZED_COPPER),
+    block_item("zc:waxed_cut_copper", builtin::WAXED_CUT_COPPER),
+    block_item(
+        "zc:waxed_exposed_cut_copper",
+        builtin::WAXED_EXPOSED_CUT_COPPER,
+    ),
+    block_item(
+        "zc:waxed_weathered_cut_copper",
+        builtin::WAXED_WEATHERED_CUT_COPPER,
+    ),
+    block_item(
+        "zc:waxed_oxidized_cut_copper",
+        builtin::WAXED_OXIDIZED_CUT_COPPER,
+    ),
 ];
 
 /// Item definition by id.
