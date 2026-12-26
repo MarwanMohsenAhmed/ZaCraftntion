@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 511. Done: 0.
+Total: 1168 blocks. Studied: 518. Done: 0.
 
 - grass_block -
 - dirt -
@@ -296,7 +296,7 @@ Total: 1168 blocks. Studied: 511. Done: 0.
 - ice -
 - snow_block -
 - cactus -
-- cactus_flower
+- cactus_flower -
 - clay -
 - sugar_cane -
 - jukebox -
@@ -1085,10 +1085,10 @@ Total: 1168 blocks. Studied: 511. Done: 0.
 - exposed_copper_grate -
 - weathered_copper_grate -
 - oxidized_copper_grate -
-- waxed_copper_grate
-- waxed_exposed_copper_grate
-- waxed_weathered_copper_grate
-- waxed_oxidized_copper_grate
+- waxed_copper_grate -
+- waxed_exposed_copper_grate -
+- waxed_weathered_copper_grate -
+- waxed_oxidized_copper_grate -
 - copper_bulb -
 - exposed_copper_bulb
 - weathered_copper_bulb
@@ -1131,7 +1131,7 @@ Total: 1168 blocks. Studied: 511. Done: 0.
 - moss_carpet
 - pink_petals -
 - wildflowers -
-- leaf_litter
+- leaf_litter -
 - moss_block -
 - big_dripleaf -
 - big_dripleaf_stem
@@ -1183,4 +1183,4 @@ Total: 1168 blocks. Studied: 511. Done: 0.
 - closed_eyeblossom
 - potted_open_eyeblossom
 - potted_closed_eyeblossom
-- firefly_bush
+- firefly_bush -

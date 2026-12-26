@@ -1,9 +1,10 @@
 # poppy — deep analysis and exact-parity plan
 
 Block: `minecraft:poppy` → ZaCraftntion `zc:poppy`, state **629**,
-tile **167**. Analysed at HEAD `c76ee01` (registry 643 states,
-tiles 181/256; landed wave 22, `1766445`). Concurrent uncommitted
-work in the tree is the parent's and is not counted as landed here.
+tile **167**. Landed wave 22 (`1766445`); first analysed at
+`c76ee01`, **re-audited at HEAD `6dd5608`** after the wave-23
+flower audit fixes. Concurrent uncommitted work in the tree is
+the parent's and is not counted as landed here.
 Sources: PrismarineJS minecraft-data 26.1 + 1.21.11 local dumps
 (blocks/items read directly), Minecraft Wiki `Poppy` / `Flower` /
 `Block tag` (map colour, flammability, support list, generation,
@@ -14,38 +15,31 @@ Wiki-sourced.
 
 ## 0. Verdict in one paragraph
 
-The static skeleton is right — single state, hardness/blast
+The static row is now correct — single state 629, hardness/blast
 **0/0**, cross plant, no collision, opacity 0, instant break,
-self-drop, stack-64 item, Faithful tile in both packs, untinted
-pre-coloured texture — but the wave-22 flower arm shipped three
-data errors that are visible or behavioural today. **(1) Map
-colour is 28 (COLOR_RED, the dye colour); Minecraft's is
-7 PLANT** — the same clone-from-appearance class as lapis block
-27→32 and pale leaves 7→6, and it almost certainly infects every
-sibling row in the arm, since the arm was built from dye colours,
-not map colours. **(2) `replaceable = true` is wrong:** poppy is
-in `#small_flowers` / `#flowers` / `#replaceable_by_trees`, not
-`#replaceable`, so in Minecraft you cannot place a block into a
-poppy's cell and silently delete it — ours allows exactly that,
-lootless. Short grass *is* replaceable; the flower arm copied
-the plant arm without splitting that bit. **(3) Flammability is
-0/0; Minecraft JE is flammable (60)** and does not catch fire
-from lava — inert today only because there is no fire engine,
-but the data row is wrong in the schema that engine will read.
-Around those, the survival loop is absent at both ends: terrain
-generates no vegetation (biomes are Ocean/Plains/Forest/Desert/
-RockyHills, no flower patches or gradients), placement has no
-support gate (poppy places floating/on stone, then pops lootless
-a tick later — Minecraft refuses the placement and pays the item
-when support is removed), and every consumer is missing: no red
-dye item or dyeing, no suspicious stew/food/effects, no composter
-(65%), no bees (pollination, breeding/leading, 5% nest roll), no
-flower pot (`potted_poppy` is BLOCK-LIST ~444), no bone meal.
-`--` after the three XS data fixes + placement gate + pop loot +
-pin tests at family criteria, with generation/dye/stew/bees as
-recorded loop deferrals — or held until vegetation generation
-lands, since natural patches are this block's survival identity
-(owner Q1).
+self-drop, stack-64 item, Faithful tile 167 in both packs,
+untinted pre-coloured texture, **map colour 7 PLANT**,
+**`replaceable = false`**, flammability **60/100**, placement
+support gate, and the **red dye item + 1 poppy → 1 red dye
+recipe** (all fixed/landed in the wave-23 flower audit; the
+first analysis's three data errors are closed). What remains
+wrong today: **(1) support-loss pop is lootless** —
+`step_ground_plant` drops only a stick for dead bush, so
+breaking the soil under a poppy deletes it, where Minecraft
+drops the poppy (same for piston-destroy/fluid wash-away when
+those paths land). **(2) The soil predicate is stale:**
+`sapling_can_survive_on` still lists only the wave-13 dirt set,
+so poppy is refused on — and pops off — farmland (650–657),
+mycelium (679), moss block (817), rooted dirt (874) and pale
+moss block (863), all landed blocks that support it in
+Minecraft. Around those, the survival loop is absent at both
+ends: terrain generates no vegetation (five biomes, no flower
+patches or gradients), and consumers are missing — dyeing
+(only the dye recipe landed), suspicious stew/food/effects,
+composter (65%), bees, flower pot, bone meal. `--` held per
+programme rule (no partial `--`); nearest honest milestone is
+pop loot + soil-predicate refresh + pin tests, with
+generation/consumers as recorded deferrals.
 
 ## 1. Minecraft spec
 
@@ -189,106 +183,90 @@ configured-feature data, none asserted here.
 - **Decoration / flower pot** (§1.3). **Enderman holdable**
   (§1.1 tags). No fuel value, no smelting, no brewing use.
 
-## 2. Current ZaCraftntion behaviour (HEAD `c76ee01`)
+## 2. Current ZaCraftntion behaviour (HEAD `6dd5608`)
 
 ### 2.1 What is exact
 
 - State 629 (`builtin::POPPY`), one state, `sapling_def` cross
   shape: hardness 0, opacity 0, emission 0, cutout, no
   collision, `ToolTag::None` — instant break, any hand.
-- Props arm (`builtin.rs` flower groups): blast 0.0, sound
-  `Grass`, push `Destroy`, `spawn_surface = false`. Self-drop
-  via the default `p.drop = Some(key)` before the arm (the arm
-  does not null it), so `resolve_loot` falls through to
-  `(poppy, 1)` — correct, and Fortune-proof by absence.
+- Flower props arm (`builtin.rs`, 15 small flowers): blast 0.0,
+  **map colour 7 PLANT** (not dye colour), sound `Grass`,
+  **ignite/burn 60/100**, push `Destroy`, `spawn_surface =
+  false`, **`replaceable = false`** (short grass/fern/dead
+  bush correctly keep `true` in their own arm). Self-drop via
+  default `p.drop = Some(key)`; `resolve_loot` → `(poppy, 1)`,
+  Fortune-proof by absence.
 - Item row `block_item("zc:poppy", builtin::POPPY)`, stack 64,
-  `/give` resolvable, creative entry present.
-- Tile 167, Faithful `poppy.png` bundled in both 32x and 64x
-  packs and registered in both `pack.toml`s; `tint_for_face`
-  returns `None` for poppy — pre-coloured, correct in every
-  biome (contrast short grass, which needed the Grass channel).
-- Support pop exists: `is_ground_plant` covers 621..=642,
-  `step_ground_plant` schedules on neighbour change and pops to
-  air when `sapling_can_survive_on` fails. The landed soil set
-  (dirt/grass/snowy grass/coarse/podzol/snowy podzol/muddy
-  roots/mud) is a correct subset of §1.3 — missing soils
-  (rooted dirt, mycelium, moss, farmland, pale moss) are absent
-  blocks, not wrong answers. Sand correctly does not support
-  poppy (the `dry` exception is dead bush/short dry grass only),
-  and the mushroom opaque-below exception does not leak to it.
+  `/give` resolvable, creative entry present. **Red dye landed:**
+  `zc:red_dye` material + shapeless 1 poppy → 1 dye,
+  `needs_table: false` (inventory-legal, correct). Dyeing
+  wool/beds/etc. and dye mixing are absent — the recipe alone
+  is not dyeing parity.
+- Tile 167, Faithful `poppy.png` in both 32x/64x packs;
+  `tint_for_face` returns `None` — pre-coloured, correct.
+- **Placement gate landed:** `try_place` refuses ground plants
+  (621–642) without soil below (dry plants keep the sand
+  exception; wheat farmland-only). Minecraft's refuse-up-front
+  behaviour, not place-then-pop.
+- Support pop exists: `is_ground_plant` 621–642,
+  `step_ground_plant` pops to air when soil fails; sand
+  correctly does not support poppy, mushroom opaque-below
+  exception does not leak to it.
 
 ### 2.2 What is wrong today
 
-1. **Map colour 28, should be 7 PLANT.** The arm groups
-   `"zc:poppy" | "zc:red_tulip" | "zc:red_mushroom"` at 28 —
-   that is the dye/appearance colour. Sibling warning: the
-   whole wave-22 arm was assigned dye colours (dandelion 18,
-   blue orchid 23, allium 24, cornflower 27…); Minecraft small
-   flowers are uniformly 7 PLANT as far as poppy verifies, so
-   every flower row needs the same audit before a map consumer
-   exists. Red mushroom sharing the arm is a second question —
-   mushroom map colours are not verified here and must not be
-   swept to 7 on poppy's evidence.
-2. **`replaceable = true`, should be false.** `try_place`
-   accepts any replaceable existing cell, so placing a block
-   into a poppy deletes it silently with no drop — a survival
-   item-destruction path Minecraft does not have. Same arm, so
-   all 15 small flowers share it; short grass/fern/dead bush
-   keeping `replaceable = true` is correct and must stay.
-3. **Flammability 0/0, should be ignite 60** (burn odds
-   [verify — plant family convention 60/100 as landed for short
-   grass; confirm poppy's pair from decompiled `FireBlock`
-   odds before encoding]) with catches-from-lava **false**.
-   `BlockProps` has no lava-ignition bit today; when the fire
-   engine lands, "flammable but lava-safe" needs representation
-   or poppy will ignite from lava pools it should survive
-   beside. (Lava *flowing into* the cell still destroys it with
-   drop, §1.2 — different rule.)
-4. **No placement support gate.** `try_place` gates saplings
-   only; poppy places floating/on stone/on sand, then pops on
-   the scheduled check. Minecraft refuses up front (§1.3).
-   Same gap as short grass — one generic ground-plant gate
-   fixes the family; the soil predicate is shared
-   (`sapling_can_survive_on`, rename owed).
-5. **Pop is lootless.** `step_ground_plant` drops only for dead
-   bush (stick); poppy support-loss, and by extension
-   piston-destroy and fluid wash-away when those paths land,
-   must drop the poppy item. The outcome `drops` channel already
-   carries `(pos, key)` — poppy needs no RNG, just the key.
-   Replacement-overwrite must stay lootless *and* become
-   impossible via fix 2; do not merge the two paths.
-6. **Targeting box full height** (2..14 × 0..16) vs Minecraft's
-   shorter plant outline [verify extents, §1.1]. Minor, but it
-   is the sapling box inherited wholesale; pin once for the
-   flower family.
+1. **Pop is lootless.** `step_ground_plant` pushes a drop only
+   for dead bush (623 → stick). Poppy support-loss must drop
+   the poppy item (§1.2); piston-destroy and fluid wash-away
+   must reuse the same drop when they land. The outcome
+   `drops` channel already carries `(pos, key)` — no RNG
+   needed. Replacement-overwrite is now impossible (fix:
+   `replaceable = false`), so the two paths must not merge.
+2. **Soil predicate stale.** `sapling_can_survive_on` =
+   {dirt, grass, snowy grass, coarse dirt, podzol, snowy
+   podzol, muddy roots ×3, mud} — its own comment says
+   "farmland/mycelium/mud/moss join when those blocks land",
+   and they have: farmland 650–657, mycelium 679, moss block
+   817, rooted dirt 874, pale moss block 863 [verify pale moss
+   in soil tag]. Poppy placement is refused on all of them
+   and pops off them — observable today, family-wide (every
+   ground plant + saplings share the predicate; check sapling
+   soil set separately before widening — sapling and flower
+   soil sets are similar but not identical in Minecraft).
+3. **No lava-ignition bit.** Flammability 60/100 is recorded
+   but `BlockProps` cannot express "flammable, catches from
+   lava: No"; when the fire engine lands, poppy would ignite
+   from lava pools it should survive beside. (Lava *flowing
+   into* the cell still destroys it with drop, §1.2.)
+4. **Targeting box full height** (2..14 × 0..16) vs
+   Minecraft's shorter plant outline [verify extents, §1.1].
+   Inherited sapling box; pin once for the flower family.
+5. **Zero tests name poppy.** The wave-23 fixes shipped
+   without per-block pins; map/replaceable/flammability/pop
+   loot can regress silently (family-arm class).
 
 ### 2.3 What is absent (systems, not row data)
 
 - **Generation**: `zc-terrain` has five biomes and zero
-  vegetation scatter — no flower patches, no gradients, no
-  village/mansion/camp structures. Poppy is creative/`/give`-
-  fed; there is nothing to break in survival. This is the
-  block's identity gap, shared with every flower/grass.
-- **Consumers**: no `zc:red_dye` item, no dyeing recipes or
-  dye-mixing, no bowl/stew/food/effect system (Night Vision
-  needs an effects + HUD/render path, not just a recipe), no
-  composter block or `compost_chance` item field (leaves carry
-  compost in their descriptor; `ItemDef` has nowhere to put
-  poppy's 65%), no bees/nests/honey, no flower pot block, no
-  bone meal item or use-on-block seam, no iron golem/enderman/
-  villager-gift/trader sources.
-- **Flower identity data**: `BlockProps` has no `is_flower`;
-  the only flower flags in tree are on `LEAVES_SPECIES`
-  (cherry/flowering-azalea). When bees land, poppy and the
-  other 14 small flowers need the bit as data — deriving it
-  from `is_ground_plant` would sweep in short grass, fern,
-  dead bush, bush, dry grass, and both mushrooms, all wrong.
+  vegetation scatter — no flower patches, gradients, or
+  village/mansion sources. Poppy is creative/`/give`-fed;
+  nothing to break in survival. Identity gap, shared with
+  every flower/grass.
+- **Consumers**: no dyeing/mixing, no bowl/stew/food/effect
+  system (Night Vision needs effects + render path), no
+  composter or `compost_chance` on `ItemDef` (poppy 65%), no
+  bees/nests/honey, no flower pot, no bone meal item or
+  use-on-block seam, no golem/enderman/villager/trader/chest
+  sources.
+- **Flower identity data**: `is_flower` exists only on the
+  leaves descriptor (cherry/flowering azalea); `BlockProps`
+  has none. Deriving it from `is_ground_plant` would sweep in
+  grass/fern/dead bush/bush/dry grass/mushrooms — all wrong
+  for bees.
 - **Fire engine, fluid wash-away, piston-destroy loot,
   explosion decay**: shared deferrals; poppy's data (push
-  Destroy, flammability after fix 3) is ready for them.
-- **Zero tests name poppy.** The map/replaceable/flammability
-  errors shipped green for the same reason sandstone's harvest
-  gate did: family arm, no per-block pin.
+  Destroy, 60/100) is ready for them.
 
 ## 3. Gap table
 
@@ -297,16 +275,16 @@ configured-feature data, none asserted here.
 | State/hardness/blast/opacity | 1 state, 0/0, filterLight 0 | exact (629) | — |
 | Shape/collision/tint | cross, none, untinted | exact; tile 167 both packs | — |
 | Break/loot | instant, self-drop always | exact via default drop | — |
-| Map colour | **7 PLANT** | **28 COLOR_RED** | XS fix, family-wide audit |
-| Replaceable | **false** (not in tag) | **true** — silent lootless deletion | XS fix, behavioural |
-| Flammability | JE 60, lava-safe | 0/0, no lava bit in schema | XS data, engine deferred |
-| Placement gate | refused off-soil | places anywhere, pops later | S, family gate |
+| Map colour | 7 PLANT | 7 (fixed wave 23) | — |
+| Replaceable | false (not in tag) | false (fixed wave 23) | — |
+| Flammability | JE 60, lava-safe | 60/100; no lava bit in schema | XS schema, engine deferred |
+| Placement gate | refused off-soil | refused (landed) | — |
 | Support pop loot | drops poppy | lootless | XS via drops channel |
-| Soil set | dirt family + rooted/mycelium/moss/farmland/mud… | correct landed subset | grows with blocks |
+| Soil set | dirt family + rooted/mycelium/moss/farmland/pale moss/mud | stale subset; refuses/pops on 5 landed soils | XS predicate refresh |
 | Targeting outline | plant box < full height [verify] | 2..14 × full height | XS once verified |
 | Generation | patches + gradients, most biomes | none; 5 biomes, no vegetation | L, identity gap |
 | Bone meal | grass scatter 15×5×15 biome-gated; on poppy nothing (JE) | no item/seam | M, with use-on-block |
-| Red dye | 1 poppy → 1 dye, dyeing + mixing | no item/recipes | S item+recipe, M dyeing |
+| Red dye | 1 poppy → 1 dye, dyeing + mixing | item+recipe landed; dyeing absent | M dyeing |
 | Suspicious stew | Night Vision 5 s | no food/effects | L |
 | Composter | 65% | no block/field | M |
 | Bees | pollinate, breed/lead, 5% nest ≤2 blocks | no bees, no `is_flower` on props | L |
@@ -315,92 +293,76 @@ configured-feature data, none asserted here.
 
 ## 4. Plan (dependency order)
 
-1. **XS data fixes, one commit, family-audited** (`zc-registry`):
-   poppy map 28→7 after checking each sibling flower row
-   against its own Wiki infobox (expected uniform 7; mushrooms
-   verified separately, not swept); `replaceable = false` for
-   the 15 small flowers only; ignite odds 60 with burn odds
-   verified from decompiled fire odds. Record the lava-safe
-   requirement on `BlockProps` design notes for the fire wave
-   (do not fake a bit nothing reads — or add it with the fire
-   engine's first consumer).
-2. **Placement gate + pop loot** (`zc-sim`, `zc-behavior`):
-   generic ground-plant support gate in `try_place` reusing the
-   soil predicate (rename `sapling_can_survive_on` →
-   vegetation soil predicate; mushrooms keep their opaque
-   rule, dead/dry keep sand); `step_ground_plant` drops the
-   plant's own item key for flowers (dead bush stick and
-   grass seed-roll paths unchanged). Piston/fluid/explosion
-   destroy paths reuse the same drop when they land.
-3. **Identity data** (`zc-registry`, `zc-items`): `is_flower`
-   on `BlockProps` (true for 15 small flowers; cherry/flowering
-   azalea leaves migrate from descriptor when bees consume it)
-   and `compost_chance` on `ItemDef` (poppy 65) — land with or
-   just before their first consumers (bees, composter), not as
-   dead fields, unless the family wave wants the table pinned
-   once. Stew effect mapping (poppy → Night Vision 5 s) is
-   item-side data in the food wave, keyed by flower item.
-4. **Red dye** (`zc-items`): `zc:red_dye` material + shapeless
-   1 poppy → 1 dye, inventory-legal (`needs_table: false` —
-   the sandstone over-gate lesson). Dyeing wool/beds/etc. and
-   dye mixing are their own wave; the recipe alone must not be
-   presented as dyeing parity. Guard test already covers recipe
-   keys resolving to items.
+1. **Pop loot + soil refresh (XS, one commit)** (`zc-behavior`,
+   `zc-registry`): `step_ground_plant` drops the plant's own
+   item key for flowers (dead-bush stick and grass seed-roll
+   paths unchanged); widen the soil predicate with farmland
+   650–657, mycelium 679, moss 817, rooted dirt 874, pale
+   moss 863 [verify tag] — after checking the sapling soil
+   set separately, splitting predicates if they differ.
+   Rename `sapling_can_survive_on` to a vegetation-soil name.
+2. **Pin tests** (§5) in the same commit — the wave-23 fixes
+   currently have none.
+3. **Identity data with first consumers** (`zc-registry`,
+   `zc-items`): `is_flower` on `BlockProps` when bees land
+   (15 small flowers true; leaves descriptor migrates),
+   `compost_chance` on `ItemDef` (poppy 65) with the
+   composter, lava-ignition bit with the fire engine, stew
+   effect mapping (poppy → Night Vision 5 s) item-side in
+   the food wave. No dead schema ahead of consumers.
+4. **Dyeing wave**: red dye onto wool/beds/banners/candles/
+   concrete powder/terracotta + mixing (red+white→pink,
+   red+yellow→orange). Recipe already landed; do not present
+   it as dyeing parity.
 5. **Vegetation generation** (`zc-terrain` + biome wave):
    flower patch feature (poppy+dandelion default pair, biome
-   exclusion/weight table, jungle/savanna ×2, gradient species
-   selection for plains/meadow/flower-forest) from Mojang
-   configured-feature data — needs the biome set to grow first
-   (meadow, flower forest, jungle, savanna, windswept hills do
-   not exist). Bone-meal grass scatter reuses the same biome
-   flower table at 15×5×15; bone meal on poppy itself is a
-   no-op in JE and must stay one.
-6. **Consumers as their systems land**: flower pot family
-   (`potted_poppy` drops pot+poppy), composter (65%), bees
-   (pollination/breeding/5% nest roll reading `is_flower`),
-   suspicious stew + effects, golem/enderman/villager/trader/
-   chest sources. Each records poppy's pinned numbers from §1
-   rather than re-deriving them.
+   exclusion/weight table, jungle/savanna ×2, gradient
+   species selection) from Mojang configured-feature data —
+   needs meadow/flower-forest/jungle/savanna/windswept biomes
+   first. Bone-meal grass scatter reuses the biome flower
+   table at 15×5×15; bone meal on poppy itself is a JE no-op
+   and must stay one.
+6. **Consumers as systems land**: flower pot (`potted_poppy`
+   drops pot+poppy), composter (65%), bees (pollination/
+   breeding/5% nest ≤2 blocks reading `is_flower`), stew +
+   effects, golem/enderman/villager/trader/chest sources —
+   each using §1's pinned numbers.
 
 ## 5. Pin tests to add
 
-- Registry: state 629 key/hardness/blast/opacity; **map == 7**
-  (anti-dye-colour pin); **`replaceable == false`** while
-  short_grass stays true (the split that was missed);
-  ignite odds == 60; push Destroy; drop key == `zc:poppy`.
+- Registry: state 629 key/hardness/blast/opacity; map == 7
+  (anti-dye-colour pin); `replaceable == false` while
+  short_grass stays true; ignite/burn == 60/100; push
+  Destroy; drop key == `zc:poppy`.
 - Loot: `resolve_loot` hand/any tool → exactly 1 poppy;
   support-loss pop → 1 poppy drop in outcome; placement into
   poppy cell refused and poppy survives.
-- Placement: refused on stone/sand/floating, accepted on every
-  landed soil (dirt, grass, snowy grass, coarse, podzol, snowy
-  podzol, mud, muddy roots); pop on soil removal drops item.
+- Placement: refused on stone/sand/floating, accepted on
+  every soil incl. farmland/mycelium/moss/rooted dirt/pale
+  moss (the stale-predicate regression pin); pop on soil
+  removal drops item.
 - Meshing/render: tile 167 both packs, tint channel None on all
   faces; pack manifest contains `poppy` (substring-bug class:
   `bush`/`blue_wool` precedent).
-- When consumers land: dye recipe 1→1 off-table; compost 65
+- Dye recipe 1→1 off-table (landed, pin it); when consumers
+  land: compost 65
   (not 30/50); stew effect Night Vision 100 ticks; bee nest
   roll only within 2 blocks and only for `is_flower` blocks
   (short grass negative pin).
 
 ## 6. Owner questions
 
-- **Q1 `--` criteria**: after XS fixes + gate + pop loot + pins
-  at family criteria (recommended, generation/dye/stew/bees as
-  named deferrals), or hold until vegetation generation gives
-  it a survival source? Same decision as short grass — decide
-  once for the flower family.
-- **Q2 family audit scope**: fix all 15 flower map colours +
-  replaceable bits in one commit on poppy's evidence pattern,
-  or verify each sibling infobox first? (Recommend: verify
-  quickly per flower, one commit — mushrooms excluded until
-  their own check.)
-- **Q3 identity fields now or with consumers**: `is_flower` /
-  `compost_chance` pinned in the family wave, or deferred to
-  bee/composter waves to avoid dead schema?
-- **Q4 generation data**: Mojang configured-feature pull for
-  patch weights/gradients/exclusions vs approximate scatter in
-  current five biomes first? (Recommend pull; gradient logic
-  is not guessable from prose.)
+- **Q1 `--` criteria** (programme-wide, not poppy-specific):
+  no `--` for partial work; poppy's nearest milestone is pop
+  loot + soil refresh + pins, generation/consumers deferred.
+  Decide once for the flower family.
+- **Q2 soil predicate split**: one vegetation-soil predicate
+  for saplings + flowers, or split if Minecraft's sets differ
+  (verify before widening)?
+- **Q3 generation data**: Mojang configured-feature pull for
+  patch weights/gradients/exclusions vs approximate scatter
+  in current five biomes first? (Recommend pull; gradient
+  logic is not guessable from prose.)
 
 ## 7. Uncertainties flagged, not asserted
 
