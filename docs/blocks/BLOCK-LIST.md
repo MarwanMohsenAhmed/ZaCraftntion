@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 456. Done: 0.
+Total: 1168 blocks. Studied: 463. Done: 0.
 
 - grass_block -
 - dirt -
@@ -996,10 +996,10 @@ Total: 1168 blocks. Studied: 456. Done: 0.
 - black_candle_cake
 - amethyst_block -
 - budding_amethyst -
-- amethyst_cluster
+- amethyst_cluster -
 - large_amethyst_bud
 - medium_amethyst_bud
-- small_amethyst_bud
+- small_amethyst_bud -
 - tuff -
 - tuff_slab
 - tuff_stairs
@@ -1018,10 +1018,10 @@ Total: 1168 blocks. Studied: 456. Done: 0.
 - tinted_glass
 - powder_snow -
 - sculk_sensor -
-- calibrated_sculk_sensor
+- calibrated_sculk_sensor -
 - sculk -
-- sculk_vein
-- sculk_catalyst
+- sculk_vein -
+- sculk_catalyst -
 - sculk_shrieker -
 - copper_block -
 - exposed_copper -
@@ -1161,9 +1161,9 @@ Total: 1168 blocks. Studied: 456. Done: 0.
 - cracked_deepslate_tiles -
 - infested_deepslate -
 - smooth_basalt -
-- raw_iron_block
+- raw_iron_block -
 - raw_copper_block -
-- raw_gold_block
+- raw_gold_block -
 - potted_azalea_bush
 - potted_flowering_azalea_bush
 - ochre_froglight
