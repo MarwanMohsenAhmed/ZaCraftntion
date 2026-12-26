@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 658. Done: 0.
+Total: 1168 blocks. Studied: 678. Done: 0.
 
 - grass_block -
 - dirt -
@@ -308,14 +308,14 @@ Total: 1168 blocks. Studied: 658. Done: 0.
 - polished_basalt -
 - soul_torch -
 - soul_wall_torch -
-- copper_torch
-- copper_wall_torch
+- copper_torch -
+- copper_wall_torch -
 - glowstone -
-- nether_portal
+- nether_portal -
 - carved_pumpkin -
 - jack_o_lantern -
 - cake -
-- repeater
+- repeater -
 - white_stained_glass -
 - orange_stained_glass -
 - magenta_stained_glass -
@@ -358,23 +358,23 @@ Total: 1168 blocks. Studied: 658. Done: 0.
 - red_mushroom_block -
 - mushroom_stem -
 - iron_bars -
-- copper_bars
-- exposed_copper_bars
-- weathered_copper_bars
-- oxidized_copper_bars
-- waxed_copper_bars
-- waxed_exposed_copper_bars
-- waxed_weathered_copper_bars
-- waxed_oxidized_copper_bars
+- copper_bars -
+- exposed_copper_bars -
+- weathered_copper_bars -
+- oxidized_copper_bars -
+- waxed_copper_bars -
+- waxed_exposed_copper_bars -
+- waxed_weathered_copper_bars -
+- waxed_oxidized_copper_bars -
 - iron_chain -
-- copper_chain
-- exposed_copper_chain
-- weathered_copper_chain
-- oxidized_copper_chain
-- waxed_copper_chain
-- waxed_exposed_copper_chain
-- waxed_weathered_copper_chain
-- waxed_oxidized_copper_chain
+- copper_chain -
+- exposed_copper_chain -
+- weathered_copper_chain -
+- oxidized_copper_chain -
+- waxed_copper_chain -
+- waxed_exposed_copper_chain -
+- waxed_weathered_copper_chain -
+- waxed_oxidized_copper_chain -
 - glass_pane -
 - pumpkin -
 - melon -
