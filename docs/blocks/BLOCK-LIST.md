@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 410. Done: 0.
+Total: 1168 blocks. Studied: 419. Done: 0.
 
 - grass_block -
 - dirt -
@@ -306,7 +306,7 @@ Total: 1168 blocks. Studied: 410. Done: 0.
 - soul_soil -
 - basalt -
 - polished_basalt
-- soul_torch
+- soul_torch -
 - soul_wall_torch
 - copper_torch
 - copper_wall_torch
@@ -357,7 +357,7 @@ Total: 1168 blocks. Studied: 410. Done: 0.
 - brown_mushroom_block
 - red_mushroom_block
 - mushroom_stem
-- iron_bars
+- iron_bars -
 - copper_bars
 - exposed_copper_bars
 - weathered_copper_bars
@@ -611,9 +611,9 @@ Total: 1168 blocks. Studied: 410. Done: 0.
 - green_wall_banner
 - red_wall_banner
 - black_wall_banner
-- red_sandstone
-- chiseled_red_sandstone
-- cut_red_sandstone
+- red_sandstone -
+- chiseled_red_sandstone -
+- cut_red_sandstone -
 - red_sandstone_stairs
 - oak_slab -
 - spruce_slab
@@ -640,10 +640,10 @@ Total: 1168 blocks. Studied: 410. Done: 0.
 - red_sandstone_slab
 - cut_red_sandstone_slab
 - purpur_slab
-- smooth_stone
+- smooth_stone -
 - smooth_sandstone
 - smooth_quartz
-- smooth_red_sandstone
+- smooth_red_sandstone -
 - spruce_fence_gate
 - birch_fence_gate
 - jungle_fence_gate
@@ -875,8 +875,8 @@ Total: 1168 blocks. Studied: 410. Done: 0.
 - waxed_exposed_copper_lantern
 - waxed_weathered_copper_lantern
 - waxed_oxidized_copper_lantern
-- campfire
-- soul_campfire
+- campfire -
+- soul_campfire -
 - sweet_berry_bush
 - warped_stem
 - stripped_warped_stem
