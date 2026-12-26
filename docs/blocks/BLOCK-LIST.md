@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 398. Done: 0.
+Total: 1168 blocks. Studied: 404. Done: 0.
 
 - grass_block -
 - dirt -
@@ -295,10 +295,10 @@ Total: 1168 blocks. Studied: 398. Done: 0.
 - snow
 - ice -
 - snow_block -
-- cactus
+- cactus -
 - cactus_flower
 - clay -
-- sugar_cane
+- sugar_cane -
 - jukebox -
 - oak_fence -
 - netherrack -
@@ -412,7 +412,7 @@ Total: 1168 blocks. Studied: 398. Done: 0.
 - end_stone -
 - dragon_egg -
 - redstone_lamp -
-- cocoa
+- cocoa -
 - sandstone_stairs
 - emerald_ore -
 - deepslate_emerald_ore -
@@ -457,8 +457,8 @@ Total: 1168 blocks. Studied: 398. Done: 0.
 - potted_brown_mushroom
 - potted_dead_bush
 - potted_cactus
-- carrots
-- potatoes
+- carrots -
+- potatoes -
 - oak_button
 - spruce_button
 - birch_button
@@ -681,7 +681,7 @@ Total: 1168 blocks. Studied: 398. Done: 0.
 - torchflower_crop
 - pitcher_crop
 - pitcher_plant
-- beetroots
+- beetroots -
 - dirt_path
 - end_gateway
 - repeating_command_block
