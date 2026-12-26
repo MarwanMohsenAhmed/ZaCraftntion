@@ -424,6 +424,14 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:clay", builtin::CLAY),
     block_item("zc:terracotta", builtin::TERRACOTTA),
     material("zc:clay_ball"),
+    block_item("zc:netherrack", builtin::NETHERRACK),
+    block_item("zc:soul_sand", builtin::SOUL_SAND),
+    block_item("zc:pumpkin", builtin::PUMPKIN),
+    block_item("zc:carved_pumpkin", builtin::CARVED_PUMPKIN),
+    block_item("zc:melon", builtin::MELON),
+    block_item("zc:mycelium", builtin::MYCELIUM),
+    block_item("zc:nether_bricks", builtin::NETHER_BRICKS),
+    material("zc:melon_slice"),
 ];
 
 /// Item definition by id.
@@ -639,6 +647,14 @@ pub fn resolve_loot(
             } else {
                 item_by_key("zc:wheat_seeds").map_or_else(Vec::new, |id| vec![(id, 1)])
             }
+        }
+        "zc:glowstone" => {
+            let count = 2 + (next_bounded(3) as u8);
+            item_by_key("zc:glowstone_dust").map_or_else(Vec::new, |id| vec![(id, count)])
+        }
+        "zc:melon" => {
+            let count = 3 + (next_bounded(5) as u8);
+            item_by_key("zc:melon_slice").map_or_else(Vec::new, |id| vec![(id, count)])
         }
         "zc:bookshelf" => item_by_key("zc:book").map_or_else(Vec::new, |id| vec![(id, 3)]),
         "zc:short_grass" | "zc:fern" => {
@@ -1157,6 +1173,13 @@ pub static RECIPES: &[Recipe] = &[
         result: "zc:clay",
         result_count: 1,
         ingredients: &[("zc:clay_ball", 4)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:glowstone",
+        result_count: 1,
+        ingredients: &[("zc:glowstone_dust", 4)],
         any_of: &[],
         needs_table: false,
     },

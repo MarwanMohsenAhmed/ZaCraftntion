@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 674;
+pub const BUILTIN_COUNT: usize = 681;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -331,6 +331,21 @@ pub const CHISELED_STONE_BRICKS: BlockStateId = BlockStateId::new(671);
 pub const CLAY: BlockStateId = BlockStateId::new(672);
 /// `terracotta`.
 pub const TERRACOTTA: BlockStateId = BlockStateId::new(673);
+
+/// `netherrack`.
+pub const NETHERRACK: BlockStateId = BlockStateId::new(674);
+/// `soul_sand`.
+pub const SOUL_SAND: BlockStateId = BlockStateId::new(675);
+/// `pumpkin`.
+pub const PUMPKIN: BlockStateId = BlockStateId::new(676);
+/// `carved_pumpkin`.
+pub const CARVED_PUMPKIN: BlockStateId = BlockStateId::new(677);
+/// `melon`.
+pub const MELON: BlockStateId = BlockStateId::new(678);
+/// `mycelium`.
+pub const MYCELIUM: BlockStateId = BlockStateId::new(679);
+/// `nether_bricks`.
+pub const NETHER_BRICKS: BlockStateId = BlockStateId::new(680);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1426,7 +1441,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 673] = [
+static BUILTIN_DEFS: [BlockDef; 680] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2260,6 +2275,13 @@ static BUILTIN_DEFS: [BlockDef; 673] = [
     opaque_cube("zc:chiseled_stone_bricks", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:clay", 0.6, ToolTag::Shovel),
     opaque_cube("zc:terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:netherrack", 0.4, ToolTag::Pickaxe),
+    opaque_cube("zc:soul_sand", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:pumpkin", 1.0, ToolTag::Axe),
+    opaque_cube("zc:carved_pumpkin", 1.0, ToolTag::Axe),
+    opaque_cube("zc:melon", 1.0, ToolTag::Axe),
+    opaque_cube("zc:mycelium", 0.6, ToolTag::Shovel),
+    opaque_cube("zc:nether_bricks", 2.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2757,6 +2779,45 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
         }
+        "zc:netherrack" => {
+            p.blast_resistance = 0.4;
+            p.map_color = 28;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:soul_sand" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 26;
+            p.sound = SoundGroup::Sand;
+        }
+        "zc:glowstone" => {
+            p.blast_resistance = 0.3;
+            p.map_color = 18;
+            p.sound = SoundGroup::Glass;
+            p.drop = Some("zc:glowstone_dust"); // 2-4 via loot arm
+        }
+        "zc:melon" => {
+            p.blast_resistance = 1.0;
+            p.map_color = 19;
+            p.sound = SoundGroup::Wood;
+            p.drop = Some("zc:melon_slice"); // 3-7 via loot arm
+        }
+        "zc:mycelium" => {
+            p.blast_resistance = 0.6;
+            p.map_color = 24;
+            p.sound = SoundGroup::Grass;
+        }
+        "zc:nether_bricks" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 28;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:pumpkin" | "zc:carved_pumpkin" => {
+            p.blast_resistance = 1.0;
+            p.map_color = 15;
+            p.sound = SoundGroup::Wood;
+        }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
             || key.starts_with("zc:oak_wood")
@@ -2953,11 +3014,6 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 3.5;
             p.sound = SoundGroup::Metal;
             p.spawn_surface = false;
-        }
-        "zc:glowstone" => {
-            p.blast_resistance = 0.3;
-            p.sound = SoundGroup::Glass;
-            p.drop = Some("zc:glowstone_dust");
         }
         "zc:redstone_lamp" | "zc:redstone_lamp_lit" => {
             p.blast_resistance = 0.3;

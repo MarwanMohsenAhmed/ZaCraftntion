@@ -357,6 +357,26 @@ clay = "tiles/clay.png"
 
 terracotta = "tiles/terracotta.png"
 
+netherrack = "tiles/netherrack.png"
+
+soul_sand = "tiles/soul_sand.png"
+
+pumpkin_top = "tiles/pumpkin_top.png"
+
+pumpkin_side = "tiles/pumpkin_side.png"
+
+carved_pumpkin = "tiles/carved_pumpkin.png"
+
+melon_top = "tiles/melon_top.png"
+
+melon_side = "tiles/melon_side.png"
+
+mycelium_top = "tiles/mycelium_top.png"
+
+mycelium_side = "tiles/mycelium_side.png"
+
+nether_bricks = "tiles/nether_bricks.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

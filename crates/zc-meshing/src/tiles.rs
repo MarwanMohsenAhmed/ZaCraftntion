@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 206;
+pub const BUILTIN_TILE_COUNT: usize = 216;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -427,6 +427,27 @@ pub const CLAY: u16 = 204;
 /// Tile `terracotta`.
 pub const TERRACOTTA: u16 = 205;
 
+/// Tile `netherrack`.
+pub const NETHERRACK: u16 = 206;
+/// Tile `soul_sand`.
+pub const SOUL_SAND: u16 = 207;
+/// Tile `pumpkin_top`.
+pub const PUMPKIN_TOP: u16 = 208;
+/// Tile `pumpkin_side`.
+pub const PUMPKIN_SIDE: u16 = 209;
+/// Tile `carved_pumpkin`.
+pub const CARVED_PUMPKIN: u16 = 210;
+/// Tile `melon_top`.
+pub const MELON_TOP: u16 = 211;
+/// Tile `melon_side`.
+pub const MELON_SIDE: u16 = 212;
+/// Tile `mycelium_top`.
+pub const MYCELIUM_TOP: u16 = 213;
+/// Tile `mycelium_side`.
+pub const MYCELIUM_SIDE: u16 = 214;
+/// Tile `nether_bricks`.
+pub const NETHER_BRICKS: u16 = 215;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -795,6 +816,26 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::CHISELED_STONE_BRICKS => CHISELED_STONE_BRICKS,
         builtin::CLAY => CLAY,
         builtin::TERRACOTTA => TERRACOTTA,
+        builtin::NETHERRACK => NETHERRACK,
+        builtin::SOUL_SAND => SOUL_SAND,
+        builtin::PUMPKIN => match dir {
+            Direction::Up | Direction::Down => PUMPKIN_TOP,
+            _ => PUMPKIN_SIDE,
+        },
+        builtin::CARVED_PUMPKIN => match dir {
+            Direction::Up | Direction::Down => PUMPKIN_TOP,
+            _ => CARVED_PUMPKIN,
+        },
+        builtin::MELON => match dir {
+            Direction::Up | Direction::Down => MELON_TOP,
+            _ => MELON_SIDE,
+        },
+        builtin::MYCELIUM => match dir {
+            Direction::Up => MYCELIUM_TOP,
+            Direction::Down => DIRT,
+            _ => MYCELIUM_SIDE,
+        },
+        builtin::NETHER_BRICKS => NETHER_BRICKS,
         _ => MISSING,
     }
 }
