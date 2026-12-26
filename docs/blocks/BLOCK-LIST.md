@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 435. Done: 0.
+Total: 1168 blocks. Studied: 447. Done: 0.
 
 - grass_block -
 - dirt -
@@ -348,12 +348,12 @@ Total: 1168 blocks. Studied: 435. Done: 0.
 - chiseled_stone_bricks
 - packed_mud -
 - mud_bricks -
-- infested_stone
-- infested_cobblestone
-- infested_stone_bricks
-- infested_mossy_stone_bricks
-- infested_cracked_stone_bricks
-- infested_chiseled_stone_bricks
+- infested_stone -
+- infested_cobblestone -
+- infested_stone_bricks -
+- infested_mossy_stone_bricks -
+- infested_cracked_stone_bricks -
+- infested_chiseled_stone_bricks -
 - brown_mushroom_block
 - red_mushroom_block
 - mushroom_stem
@@ -469,17 +469,17 @@ Total: 1168 blocks. Studied: 435. Done: 0.
 - pale_oak_button
 - mangrove_button
 - bamboo_button
-- skeleton_skull
+- skeleton_skull -
 - skeleton_wall_skull
-- wither_skeleton_skull
+- wither_skeleton_skull -
 - wither_skeleton_wall_skull
-- zombie_head
+- zombie_head -
 - zombie_wall_head
-- player_head
+- player_head -
 - player_wall_head
 - creeper_head
 - creeper_wall_head
-- dragon_head
+- dragon_head -
 - dragon_wall_head
 - piglin_head
 - piglin_wall_head
@@ -1159,7 +1159,7 @@ Total: 1168 blocks. Studied: 435. Done: 0.
 - chiseled_deepslate
 - cracked_deepslate_bricks
 - cracked_deepslate_tiles
-- infested_deepslate
+- infested_deepslate -
 - smooth_basalt -
 - raw_iron_block
 - raw_copper_block -
