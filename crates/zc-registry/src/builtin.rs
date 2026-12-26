@@ -12,12 +12,14 @@ pub const BUILTIN_COUNT: usize = 1784
     + crate::wave2_states::WAVE2_STATE_COUNT
     + crate::wave3_states::WAVE3_STATE_COUNT
     + crate::wave4_states::WAVE4_STATE_COUNT
-    + crate::wave5_states::WAVE5_STATE_COUNT;
+    + crate::wave5_states::WAVE5_STATE_COUNT
+    + crate::wave6_states::WAVE6_STATE_COUNT;
 
 pub use crate::wave2_states::*;
 pub use crate::wave3_states::*;
 pub use crate::wave4_states::*;
 pub use crate::wave5_states::*;
+pub use crate::wave6_states::*;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -6162,6 +6164,7 @@ const _: () = assert!(
         + crate::wave3_states::WAVE3_DEFS.len()
         + crate::wave4_states::WAVE4_DEFS.len()
         + crate::wave5_states::WAVE5_DEFS.len()
+        + crate::wave6_states::WAVE6_DEFS.len()
         == BUILTIN_COUNT
 );
 
@@ -6219,6 +6222,17 @@ pub(crate) fn build_builtin_registry() -> Registry {
         apply_wave5_static_props(id, &mut def);
         b.register(def)
             .expect("wave5 block definitions are statically valid");
+        next_raw += 1;
+    }
+    for mut def in crate::wave6_states::WAVE6_DEFS {
+        let id = BlockStateId::new(next_raw);
+        apply_minecraft_props(&mut def);
+        apply_wave2_static_props(id, &mut def);
+        apply_wave3_static_props(id, &mut def);
+        apply_wave4_static_props(id, &mut def);
+        apply_wave5_static_props(id, &mut def);
+        b.register(def)
+            .expect("wave6 block definitions are statically valid");
         next_raw += 1;
     }
     b.build()
@@ -6287,6 +6301,34 @@ fn apply_wave5_static_props(id: BlockStateId, def: &mut BlockDef) {
                 _ => BlockShape::SlabBottom,
             };
         }
+    }
+    apply_wave6_static_props(id, def);
+}
+
+fn apply_wave6_static_props(id: BlockStateId, def: &mut BlockDef) {
+    if id == NETHER_PORTAL || id == NETHER_PORTAL_Z {
+        def.emission = 11;
+        def.has_collision = false;
+    } else if id == END_PORTAL || id == END_GATEWAY {
+        def.emission = 15;
+        def.has_collision = false;
+    } else if id == STRUCTURE_VOID || is_moving_piston(id) {
+        def.has_collision = false;
+    } else if id == DRAGON_EGG {
+        def.props.gravity = true;
+        def.shape = BlockShape::NonFull;
+        def.face_occlusion = face_mask::NONE;
+    } else if id == HEAVY_CORE || id == HEAVY_CORE_WATERLOGGED {
+        def.shape = BlockShape::NonFull;
+        def.face_occlusion = face_mask::NONE;
+        def.props.blast_resistance = 30.0;
+    } else if id == DRIED_GHAST
+        || id == CREAKING_HEART
+        || dried_ghast_props(id).is_some()
+        || id == CREAKING_HEART_AWAKE
+        || id == CREAKING_HEART_DORMANT
+    {
+        def.props.random_tick = true;
     }
 }
 

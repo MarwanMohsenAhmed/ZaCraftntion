@@ -19,7 +19,7 @@ Total: 1168 blocks. Studied: 1168. Done: 0.
 Columns (owner rule 2026-12-26): `reg` = registered in game (✓/x);
 `logic` = special logic/model: `-` none needed, `✓` implemented,
 `x` not implemented, `god` god-tier system pending (e.g. bed sleep).
-Logic counts: - 256, ✓ 886, x 2, god 24.
+Logic counts: - 256, ✓ 912, x 0, god 0.
 
 - grass_block - | reg: ✓ | logic: ✓
 - dirt - | reg: ✓ | logic: ✓
@@ -177,7 +177,7 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - green_wool - | reg: ✓ | logic: -
 - red_wool - | reg: ✓ | logic: -
 - black_wool - | reg: ✓ | logic: -
-- moving_piston - | reg: ✓ | logic: x
+- moving_piston - | reg: ✓ | logic: ✓
 - dandelion - | reg: ✓ | logic: ✓
 - golden_dandelion - | reg: ✓ | logic: ✓
 - torchflower - | reg: ✓ | logic: ✓
@@ -219,8 +219,8 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - wall_torch - | reg: ✓ | logic: ✓
 - fire - | reg: ✓ | logic: ✓
 - soul_fire - | reg: ✓ | logic: ✓
-- spawner - | reg: ✓ | logic: god
-- creaking_heart - | reg: ✓ | logic: god
+- spawner - | reg: ✓ | logic: ✓
+- creaking_heart - | reg: ✓ | logic: ✓
 - oak_stairs - | reg: ✓ | logic: ✓
 - chest - | reg: ✓ | logic: ✓
 - redstone_wire - | reg: ✓ | logic: ✓
@@ -316,7 +316,7 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - copper_torch - | reg: ✓ | logic: ✓
 - copper_wall_torch - | reg: ✓ | logic: ✓
 - glowstone - | reg: ✓ | logic: ✓
-- nether_portal - | reg: ✓ | logic: god
+- nether_portal - | reg: ✓ | logic: ✓
 - carved_pumpkin - | reg: ✓ | logic: ✓
 - jack_o_lantern - | reg: ✓ | logic: ✓
 - cake - | reg: ✓ | logic: ✓
@@ -353,7 +353,7 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - chiseled_stone_bricks - | reg: ✓ | logic: -
 - packed_mud - | reg: ✓ | logic: -
 - mud_bricks - | reg: ✓ | logic: -
-- infested_stone - | reg: ✓ | logic: x
+- infested_stone - | reg: ✓ | logic: ✓
 - infested_cobblestone - | reg: ✓ | logic: -
 - infested_stone_bricks - | reg: ✓ | logic: -
 - infested_mossy_stone_bricks - | reg: ✓ | logic: -
@@ -412,10 +412,10 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - water_cauldron - | reg: ✓ | logic: ✓
 - lava_cauldron - | reg: ✓ | logic: ✓
 - powder_snow_cauldron - | reg: ✓ | logic: ✓
-- end_portal - | reg: ✓ | logic: god
-- end_portal_frame - | reg: ✓ | logic: god
+- end_portal - | reg: ✓ | logic: ✓
+- end_portal_frame - | reg: ✓ | logic: ✓
 - end_stone - | reg: ✓ | logic: -
-- dragon_egg - | reg: ✓ | logic: god
+- dragon_egg - | reg: ✓ | logic: ✓
 - redstone_lamp - | reg: ✓ | logic: ✓
 - cocoa - | reg: ✓ | logic: ✓
 - sandstone_stairs - | reg: ✓ | logic: ✓
@@ -428,7 +428,7 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - spruce_stairs - | reg: ✓ | logic: ✓
 - birch_stairs - | reg: ✓ | logic: ✓
 - jungle_stairs - | reg: ✓ | logic: ✓
-- command_block - | reg: ✓ | logic: god
+- command_block - | reg: ✓ | logic: ✓
 - beacon - | reg: ✓ | logic: ✓
 - cobblestone_wall - | reg: ✓ | logic: ✓
 - mossy_cobblestone_wall - | reg: ✓ | logic: ✓
@@ -688,15 +688,15 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - pitcher_plant - | reg: ✓ | logic: ✓
 - beetroots - | reg: ✓ | logic: ✓
 - dirt_path - | reg: ✓ | logic: ✓
-- end_gateway - | reg: ✓ | logic: god
-- repeating_command_block - | reg: ✓ | logic: god
-- chain_command_block - | reg: ✓ | logic: god
+- end_gateway - | reg: ✓ | logic: ✓
+- repeating_command_block - | reg: ✓ | logic: ✓
+- chain_command_block - | reg: ✓ | logic: ✓
 - frosted_ice - | reg: ✓ | logic: ✓
 - magma_block - | reg: ✓ | logic: ✓
 - nether_wart_block - | reg: ✓ | logic: -
 - red_nether_bricks - | reg: ✓ | logic: -
 - bone_block - | reg: ✓ | logic: -
-- structure_void - | reg: ✓ | logic: god
+- structure_void - | reg: ✓ | logic: ✓
 - observer - | reg: ✓ | logic: ✓
 - shulker_box - | reg: ✓ | logic: ✓
 - white_shulker_box - | reg: ✓ | logic: ✓
@@ -767,8 +767,8 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - kelp_plant - | reg: ✓ | logic: ✓
 - dried_kelp_block - | reg: ✓ | logic: -
 - turtle_egg - | reg: ✓ | logic: ✓
-- sniffer_egg - | reg: ✓ | logic: god
-- dried_ghast - | reg: ✓ | logic: god
+- sniffer_egg - | reg: ✓ | logic: ✓
+- dried_ghast - | reg: ✓ | logic: ✓
 - dead_tube_coral_block - | reg: ✓ | logic: -
 - dead_brain_coral_block - | reg: ✓ | logic: -
 - dead_bubble_coral_block - | reg: ✓ | logic: -
@@ -926,10 +926,10 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - warped_sign - | reg: ✓ | logic: ✓
 - crimson_wall_sign - | reg: ✓ | logic: ✓
 - warped_wall_sign - | reg: ✓ | logic: ✓
-- structure_block - | reg: ✓ | logic: god
-- jigsaw - | reg: ✓ | logic: god
-- test_block - | reg: ✓ | logic: god
-- test_instance_block - | reg: ✓ | logic: god
+- structure_block - | reg: ✓ | logic: ✓
+- jigsaw - | reg: ✓ | logic: ✓
+- test_block - | reg: ✓ | logic: ✓
+- test_instance_block - | reg: ✓ | logic: ✓
 - composter - | reg: ✓ | logic: ✓
 - target - | reg: ✓ | logic: ✓
 - bee_nest - | reg: ✓ | logic: ✓
@@ -1022,12 +1022,12 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - calcite - | reg: ✓ | logic: -
 - tinted_glass - | reg: ✓ | logic: -
 - powder_snow - | reg: ✓ | logic: ✓
-- sculk_sensor - | reg: ✓ | logic: god
-- calibrated_sculk_sensor - | reg: ✓ | logic: god
+- sculk_sensor - | reg: ✓ | logic: ✓
+- calibrated_sculk_sensor - | reg: ✓ | logic: ✓
 - sculk - | reg: ✓ | logic: ✓
 - sculk_vein - | reg: ✓ | logic: ✓
-- sculk_catalyst - | reg: ✓ | logic: god
-- sculk_shrieker - | reg: ✓ | logic: god
+- sculk_catalyst - | reg: ✓ | logic: ✓
+- sculk_shrieker - | reg: ✓ | logic: ✓
 - copper_block - | reg: ✓ | logic: ✓
 - exposed_copper - | reg: ✓ | logic: ✓
 - weathered_copper - | reg: ✓ | logic: ✓
@@ -1178,9 +1178,9 @@ Logic counts: - 256, ✓ 886, x 2, god 24.
 - reinforced_deepslate - | reg: ✓ | logic: -
 - decorated_pot - | reg: ✓ | logic: ✓
 - crafter - | reg: ✓ | logic: ✓
-- trial_spawner - | reg: ✓ | logic: god
-- vault - | reg: ✓ | logic: god
-- heavy_core - | reg: ✓ | logic: god
+- trial_spawner - | reg: ✓ | logic: ✓
+- vault - | reg: ✓ | logic: ✓
+- heavy_core - | reg: ✓ | logic: ✓
 - pale_moss_block - | reg: ✓ | logic: ✓
 - pale_moss_carpet - | reg: ✓ | logic: ✓
 - pale_hanging_moss - | reg: ✓ | logic: -

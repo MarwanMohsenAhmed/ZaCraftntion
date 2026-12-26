@@ -46,6 +46,7 @@ mod wave2_states;
 mod wave3_states;
 mod wave4_states;
 mod wave5_states;
+mod wave6_states;
 
 use std::collections::HashMap;
 use std::error::Error;

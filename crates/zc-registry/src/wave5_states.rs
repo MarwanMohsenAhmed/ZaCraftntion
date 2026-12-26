@@ -4671,7 +4671,9 @@ pub const fn copper_bulb_state(base_id: u16, lit: bool, powered: bool) -> Option
 #[must_use]
 pub const fn is_waterlogged(id: BlockStateId) -> bool {
     let r = id.get();
-    r == 309 || (r >= WATERLOGGED_FIRST && r < WATERLOGGED_FIRST + WATERLOGGED_COUNT as u16)
+    r == 309
+        || (r >= WATERLOGGED_FIRST && r < WATERLOGGED_FIRST + WATERLOGGED_COUNT as u16)
+        || crate::wave6_states::is_wave6_waterlogged(id)
 }
 
 /// Toggles waterlogging on a supported block state, returning `None` if not waterloggable.
@@ -4689,7 +4691,7 @@ pub const fn waterlog_state(id: BlockStateId, waterlogged: bool) -> Option<Block
         }
         i += 1;
     }
-    None
+    crate::wave6_states::wave6_waterlog_state(id, waterlogged)
 }
 
 /// Maps any Wave 5 appended state back to its canonical base state for tile/shape lookup.

@@ -152,6 +152,12 @@ pub enum HeldUseItem {
     Bucket,
     /// Archaeology brush (brushes suspicious sand and gravel).
     Brush,
+    /// Eye of Ender (inserts into an empty end portal frame and activates the portal).
+    EyeOfEnder,
+    /// Standard trial key (unlocks a standard vault).
+    TrialKey,
+    /// Ominous trial key (unlocks an ominous vault).
+    OminousTrialKey,
 }
 
 /// Kind of use-on-block action that succeeded during a simulation tick.
@@ -225,6 +231,14 @@ pub enum UseAction {
     BrushArchaeology,
     /// Harvested sweet berries or glow berries by hand.
     HarvestBerries,
+    /// Inserted an Eye of Ender into an end portal frame.
+    InsertEndEye,
+    /// Teleported a dragon egg by hand interaction.
+    TeleportDragonEgg,
+    /// Unlocked a trial vault with a trial key.
+    UnlockVault,
+    /// Lit a Nether portal frame with flint and steel.
+    LightPortal,
 }
 
 /// Survival inventory cost incurred by a [`UseAction`].

@@ -1023,6 +1023,28 @@ fn try_use_item(
                 }
             }
             let target = hit.block_pos.checked_offset(hit.face)?;
+            if hit.block_state == builtin::OBSIDIAN {
+                let portal_beh =
+                    zc_behavior::portals::try_light_nether_portal(world, registry, target);
+                let mut pedits: Vec<BlockEdit> = portal_beh
+                    .edits
+                    .into_iter()
+                    .map(|e| BlockEdit {
+                        pos: e.pos,
+                        old_state: e.old_state,
+                        new_state: e.new_state,
+                    })
+                    .collect();
+                if !pedits.is_empty() {
+                    let first = pedits.remove(0);
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(first)),
+                        pedits,
+                        UseAction::LightPortal,
+                        UseCost::Durability,
+                    ));
+                }
+            }
             let beh = zc_behavior::fire::ignite_at(world, registry, target);
             let mut edits: Vec<BlockEdit> = beh
                 .edits
@@ -1247,6 +1269,91 @@ fn try_use_item(
             }
             None
         }
+        HeldUseItem::EyeOfEnder => {
+            if hit.block_state == builtin::END_PORTAL_FRAME {
+                if let Ok(old_state) =
+                    world.set_block(hit.block_pos, builtin::END_PORTAL_FRAME_EYE, registry)
+                {
+                    let act = zc_behavior::portals::try_activate_end_portal(
+                        world,
+                        registry,
+                        hit.block_pos,
+                    );
+                    let extra: Vec<BlockEdit> = act
+                        .edits
+                        .into_iter()
+                        .map(|e| BlockEdit {
+                            pos: e.pos,
+                            old_state: e.old_state,
+                            new_state: e.new_state,
+                        })
+                        .collect();
+                    return Some(PlaceAttempt::from_use_pos(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: builtin::END_PORTAL_FRAME_EYE,
+                        })),
+                        extra,
+                        UseAction::InsertEndEye,
+                        UseCost::ConsumeOne,
+                        hit.block_pos,
+                    ));
+                }
+            }
+            None
+        }
+        HeldUseItem::TrialKey | HeldUseItem::OminousTrialKey => {
+            if matches!(
+                hit.block_state,
+                builtin::VAULT
+                    | builtin::VAULT_ACTIVE
+                    | builtin::VAULT_UNLOCKING
+                    | builtin::VAULT_EJECTING
+                    | builtin::VAULT_OMINOUS_ACTIVE
+            ) {
+                let key_is_ominous = held_use_item == HeldUseItem::OminousTrialKey;
+                let mut vs = zc_behavior::god_systems::VaultState {
+                    ominous: key_is_ominous || hit.block_state == builtin::VAULT_OMINOUS_ACTIVE,
+                    ..Default::default()
+                };
+                let mut beh = zc_behavior::BehaviorOutcome::default();
+                if let Some(loot) = zc_behavior::god_systems::try_unlock_vault(
+                    world,
+                    registry,
+                    hit.block_pos,
+                    &mut vs,
+                    "player",
+                    key_is_ominous,
+                    &mut beh,
+                ) {
+                    let mut edits: Vec<BlockEdit> = beh
+                        .edits
+                        .into_iter()
+                        .map(|e| BlockEdit {
+                            pos: e.pos,
+                            old_state: e.old_state,
+                            new_state: e.new_state,
+                        })
+                        .collect();
+                    let first = if edits.is_empty() {
+                        None
+                    } else {
+                        Some(ActionOutcome::Succeeded(edits.remove(0)))
+                    };
+                    let mut att = PlaceAttempt::from_use_pos(
+                        first,
+                        edits,
+                        UseAction::UnlockVault,
+                        UseCost::ConsumeOne,
+                        hit.block_pos,
+                    );
+                    att.dropped_items.push(BeItemStack::new(loot, 1));
+                    return Some(att);
+                }
+            }
+            None
+        }
     }
 }
 
@@ -1375,6 +1482,34 @@ fn try_place(
         // so honeycomb waxes and axe scrapes copper doors/trapdoors instead of toggling them.
         if let Some(attempt) = try_use_item(world, registry, held_use_item, &hit, rng) {
             return attempt;
+        }
+        if hit.block_state == builtin::DRAGON_EGG {
+            let mut next_u64 = |bound: u64| {
+                let b = u32::try_from(bound).unwrap_or(u32::MAX);
+                u64::from(rng.next_bounded(b))
+            };
+            if let Some(dest) = zc_behavior::portals::teleport_dragon_egg(
+                world,
+                registry,
+                hit.block_pos,
+                &mut next_u64,
+            ) {
+                return PlaceAttempt::from_use_pos(
+                    Some(ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state: builtin::DRAGON_EGG,
+                        new_state: builtin::AIR,
+                    })),
+                    vec![BlockEdit {
+                        pos: dest,
+                        old_state: builtin::AIR,
+                        new_state: builtin::DRAGON_EGG,
+                    }],
+                    UseAction::TeleportDragonEgg,
+                    UseCost::None,
+                    dest,
+                );
+            }
         }
         if let Some(mut dp) = builtin::door_props(hit.block_state) {
             if !builtin::door_is_iron(dp.family) {

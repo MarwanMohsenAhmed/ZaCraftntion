@@ -42,13 +42,16 @@ mod doors;
 mod falling;
 pub mod fire;
 mod fluid;
+pub mod god_systems;
 mod grass;
 mod leaves;
 mod piston;
 pub mod plants;
+pub mod portals;
 mod rails;
 mod redstone;
 mod sapling;
+pub mod sculk;
 mod sponge;
 mod tnt;
 pub mod workstations;
@@ -541,6 +544,8 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
         || builtin::is_fence_gate(state)
         || builtin::is_rail(state)
         || builtin::copper_bulb_props(state).is_some()
+        || builtin::sculk_sensor_props(state).is_some()
+        || builtin::sculk_shrieker_props(state).is_some()
     {
         return Some(PRIORITY_REDSTONE);
     }
@@ -791,6 +796,19 @@ impl BehaviorEngine {
             next_bounded,
             &mut outcome,
         );
+        if builtin::dried_ghast_props(state).is_some() {
+            let _ = god_systems::tick_dried_ghast(world, registry, pos, &mut outcome);
+        }
+        if matches!(
+            state,
+            builtin::CREAKING_HEART
+                | builtin::CREAKING_HEART_AWAKE
+                | builtin::CREAKING_HEART_DORMANT
+        ) {
+            let is_night = sky_darkening >= 4;
+            let _ =
+                god_systems::update_creaking_heart(world, registry, pos, is_night, &mut outcome);
+        }
         outcome
     }
 
@@ -874,6 +892,13 @@ impl BehaviorEngine {
         if builtin::copper_bulb_props(state).is_some() {
             let mut outcome = BehaviorOutcome::default();
             world_growth::step_copper_bulb(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
+        if builtin::sculk_sensor_props(state).is_some()
+            || builtin::sculk_shrieker_props(state).is_some()
+        {
+            let mut outcome = BehaviorOutcome::default();
+            sculk::step_sculk_scheduled(world, registry, pos, state, &mut outcome);
             return outcome;
         }
         if builtin::is_waterlogged(state) {
@@ -1096,6 +1121,14 @@ impl BehaviorEngine {
                 world_growth::step_copper_bulb(world, registry, pos, state, &mut outcome);
             } else if state == builtin::SOUL_FIRE || builtin::fire_age(state).is_some() {
                 let _ = fire::check_fire_immediate(world, registry, pos, state, &mut outcome);
+            } else if builtin::is_nether_portal(state) {
+                let _ = portals::check_nether_portal_integrity(
+                    world,
+                    registry,
+                    pos,
+                    state,
+                    &mut outcome,
+                );
             } else if builtin::is_door(state) {
                 doors::step_door_immediate(world, registry, pos, state, &mut outcome);
             } else if builtin::is_trapdoor(state) {
