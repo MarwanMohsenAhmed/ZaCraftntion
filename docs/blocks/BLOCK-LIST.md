@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 372. Done: 0.
+Total: 1168 blocks. Studied: 375. Done: 0.
 
 - grass_block -
 - dirt -
@@ -1024,9 +1024,9 @@ Total: 1168 blocks. Studied: 372. Done: 0.
 - sculk_catalyst
 - sculk_shrieker
 - copper_block -
-- exposed_copper
-- weathered_copper
-- oxidized_copper
+- exposed_copper -
+- weathered_copper -
+- oxidized_copper -
 - copper_ore -
 - deepslate_copper_ore -
 - oxidized_cut_copper -

@@ -698,24 +698,24 @@ pub const CUT_COPPER: BlockStateId = BlockStateId::new(846);
 pub const CHISELED_COPPER: BlockStateId = BlockStateId::new(847);
 /// `copper_grate`.
 pub const COPPER_GRATE: BlockStateId = BlockStateId::new(848);
-/// `exposed_copper_block`.
-pub const EXPOSED_COPPER_BLOCK: BlockStateId = BlockStateId::new(849);
+/// `exposed_copper`.
+pub const EXPOSED_COPPER: BlockStateId = BlockStateId::new(849);
 /// `exposed_cut_copper`.
 pub const EXPOSED_CUT_COPPER: BlockStateId = BlockStateId::new(850);
 /// `exposed_chiseled_copper`.
 pub const EXPOSED_CHISELED_COPPER: BlockStateId = BlockStateId::new(851);
 /// `exposed_copper_grate`.
 pub const EXPOSED_COPPER_GRATE: BlockStateId = BlockStateId::new(852);
-/// `weathered_copper_block`.
-pub const WEATHERED_COPPER_BLOCK: BlockStateId = BlockStateId::new(853);
+/// `weathered_copper`.
+pub const WEATHERED_COPPER: BlockStateId = BlockStateId::new(853);
 /// `weathered_cut_copper`.
 pub const WEATHERED_CUT_COPPER: BlockStateId = BlockStateId::new(854);
 /// `weathered_chiseled_copper`.
 pub const WEATHERED_CHISELED_COPPER: BlockStateId = BlockStateId::new(855);
 /// `weathered_copper_grate`.
 pub const WEATHERED_COPPER_GRATE: BlockStateId = BlockStateId::new(856);
-/// `oxidized_copper_block`.
-pub const OXIDIZED_COPPER_BLOCK: BlockStateId = BlockStateId::new(857);
+/// `oxidized_copper`.
+pub const OXIDIZED_COPPER: BlockStateId = BlockStateId::new(857);
 /// `oxidized_cut_copper`.
 pub const OXIDIZED_CUT_COPPER: BlockStateId = BlockStateId::new(858);
 /// `oxidized_chiseled_copper`.
@@ -2874,15 +2874,15 @@ static BUILTIN_DEFS: [BlockDef; 860] = [
     opaque_cube("zc:cut_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:copper_grate", 3.0, ToolTag::Pickaxe),
-    opaque_cube("zc:exposed_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:exposed_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:exposed_cut_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:exposed_chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:exposed_copper_grate", 3.0, ToolTag::Pickaxe),
-    opaque_cube("zc:weathered_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:weathered_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:weathered_cut_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:weathered_chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:weathered_copper_grate", 3.0, ToolTag::Pickaxe),
-    opaque_cube("zc:oxidized_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oxidized_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:oxidized_cut_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:oxidized_chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:oxidized_copper_grate", 3.0, ToolTag::Pickaxe),
