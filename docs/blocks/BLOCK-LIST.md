@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 342. Done: 0.
+Total: 1168 blocks. Studied: 358. Done: 0.
 
 - grass_block -
 - dirt -
@@ -408,9 +408,9 @@ Total: 1168 blocks. Studied: 342. Done: 0.
 - lava_cauldron
 - powder_snow_cauldron
 - end_portal
-- end_portal_frame
+- end_portal_frame -
 - end_stone -
-- dragon_egg
+- dragon_egg -
 - redstone_lamp -
 - cocoa
 - sandstone_stairs
@@ -552,7 +552,7 @@ Total: 1168 blocks. Studied: 342. Done: 0.
 - prismarine_slab
 - prismarine_brick_slab
 - dark_prismarine_slab
-- sea_lantern
+- sea_lantern -
 - hay_block -
 - white_carpet -
 - orange_carpet -
@@ -671,9 +671,9 @@ Total: 1168 blocks. Studied: 342. Done: 0.
 - pale_oak_door
 - mangrove_door
 - bamboo_door
-- end_rod
-- chorus_plant
-- chorus_flower
+- end_rod -
+- chorus_plant -
+- chorus_flower -
 - purpur_block -
 - purpur_pillar
 - purpur_stairs
@@ -764,16 +764,16 @@ Total: 1168 blocks. Studied: 342. Done: 0.
 - turtle_egg
 - sniffer_egg
 - dried_ghast
-- dead_tube_coral_block
-- dead_brain_coral_block
-- dead_bubble_coral_block
-- dead_fire_coral_block
-- dead_horn_coral_block
-- tube_coral_block
-- brain_coral_block
-- bubble_coral_block
-- fire_coral_block
-- horn_coral_block
+- dead_tube_coral_block -
+- dead_brain_coral_block -
+- dead_bubble_coral_block -
+- dead_fire_coral_block -
+- dead_horn_coral_block -
+- tube_coral_block -
+- brain_coral_block -
+- bubble_coral_block -
+- fire_coral_block -
+- horn_coral_block -
 - dead_tube_coral
 - dead_brain_coral
 - dead_bubble_coral
