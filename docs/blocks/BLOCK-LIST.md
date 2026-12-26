@@ -16,1171 +16,1176 @@ mark `--`.
 
 Total: 1168 blocks. Studied: 1168. Done: 0.
 
-- grass_block -
-- dirt -
-- stone -
-- cobblestone -
-- sand -
-- gravel -
-- oak_log -
-- oak_leaves -
-- oak_planks -
-- glass -
-- air -
-- granite -
-- polished_granite -
-- diorite -
-- polished_diorite -
-- andesite -
-- polished_andesite -
-- coarse_dirt -
-- podzol -
-- spruce_planks -
-- birch_planks -
-- jungle_planks -
-- acacia_planks -
-- cherry_planks -
-- dark_oak_planks -
-- pale_oak_wood -
-- pale_oak_planks -
-- mangrove_planks -
-- bamboo_planks -
-- bamboo_mosaic -
-- oak_sapling -
-- spruce_sapling -
-- birch_sapling -
-- jungle_sapling -
-- acacia_sapling -
-- cherry_sapling -
-- dark_oak_sapling -
-- pale_oak_sapling -
-- mangrove_propagule -
-- bedrock -
-- water -
-- lava -
-- suspicious_sand -
-- red_sand -
-- suspicious_gravel -
-- gold_ore -
-- deepslate_gold_ore -
-- iron_ore -
-- deepslate_iron_ore -
-- coal_ore -
-- deepslate_coal_ore -
-- nether_gold_ore -
-- spruce_log -
-- birch_log -
-- jungle_log -
-- acacia_log -
-- cherry_log -
-- dark_oak_log -
-- pale_oak_log -
-- mangrove_log -
-- mangrove_roots -
-- muddy_mangrove_roots -
-- bamboo_block -
-- stripped_spruce_log -
-- stripped_birch_log -
-- stripped_jungle_log -
-- stripped_acacia_log -
-- stripped_cherry_log -
-- stripped_dark_oak_log -
-- stripped_pale_oak_log -
-- stripped_oak_log -
-- stripped_mangrove_log -
-- stripped_bamboo_block -
-- oak_wood -
-- spruce_wood -
-- birch_wood -
-- jungle_wood -
-- acacia_wood -
-- cherry_wood -
-- dark_oak_wood -
-- mangrove_wood -
-- stripped_oak_wood -
-- stripped_spruce_wood -
-- stripped_birch_wood -
-- stripped_jungle_wood -
-- stripped_acacia_wood -
-- stripped_cherry_wood -
-- stripped_dark_oak_wood -
-- stripped_pale_oak_wood -
-- stripped_mangrove_wood -
-- spruce_leaves -
-- birch_leaves -
-- jungle_leaves -
-- acacia_leaves -
-- cherry_leaves -
-- dark_oak_leaves -
-- pale_oak_leaves -
-- mangrove_leaves -
-- azalea_leaves -
-- flowering_azalea_leaves -
-- sponge -
-- wet_sponge -
-- lapis_ore -
-- deepslate_lapis_ore -
-- lapis_block -
-- dispenser -
-- sandstone -
-- chiseled_sandstone -
-- cut_sandstone -
-- note_block -
-- white_bed -
-- orange_bed -
-- magenta_bed -
-- light_blue_bed -
-- yellow_bed -
-- lime_bed -
-- pink_bed -
-- gray_bed -
-- light_gray_bed -
-- cyan_bed -
-- purple_bed -
-- blue_bed -
-- brown_bed -
-- green_bed -
-- red_bed -
-- black_bed -
-- powered_rail -
-- detector_rail -
-- sticky_piston -
-- cobweb -
-- short_grass -
-- fern -
-- dead_bush -
-- bush -
-- short_dry_grass -
-- tall_dry_grass -
-- seagrass -
-- tall_seagrass -
-- piston -
-- piston_head -
-- white_wool -
-- orange_wool -
-- magenta_wool -
-- light_blue_wool -
-- yellow_wool -
-- lime_wool -
-- pink_wool -
-- gray_wool -
-- light_gray_wool -
-- cyan_wool -
-- purple_wool -
-- blue_wool -
-- brown_wool -
-- green_wool -
-- red_wool -
-- black_wool -
-- moving_piston -
-- dandelion -
-- golden_dandelion -
-- torchflower -
-- poppy -
-- blue_orchid -
-- allium -
-- azure_bluet -
-- red_tulip -
-- orange_tulip -
-- white_tulip -
-- pink_tulip -
-- oxeye_daisy -
-- cornflower -
-- wither_rose -
-- lily_of_the_valley -
-- brown_mushroom -
-- red_mushroom -
-- gold_block -
-- iron_block -
-- bricks -
-- tnt -
-- bookshelf -
-- chiseled_bookshelf -
-- acacia_shelf -
-- bamboo_shelf -
-- birch_shelf -
-- cherry_shelf -
-- crimson_shelf -
-- dark_oak_shelf -
-- jungle_shelf -
-- mangrove_shelf -
-- oak_shelf -
-- pale_oak_shelf -
-- spruce_shelf -
-- warped_shelf -
-- mossy_cobblestone -
-- obsidian -
-- torch -
-- wall_torch -
-- fire -
-- soul_fire -
-- spawner -
-- creaking_heart -
-- oak_stairs -
-- chest -
-- redstone_wire -
-- diamond_ore -
-- deepslate_diamond_ore -
-- diamond_block -
-- crafting_table -
-- wheat -
-- farmland -
-- furnace -
-- oak_sign -
-- spruce_sign -
-- birch_sign -
-- acacia_sign -
-- cherry_sign -
-- jungle_sign -
-- dark_oak_sign -
-- pale_oak_sign -
-- mangrove_sign -
-- bamboo_sign -
-- oak_door -
-- ladder -
-- rail -
-- cobblestone_stairs -
-- oak_wall_sign -
-- spruce_wall_sign -
-- birch_wall_sign -
-- acacia_wall_sign -
-- cherry_wall_sign -
-- jungle_wall_sign -
-- dark_oak_wall_sign -
-- pale_oak_wall_sign -
-- mangrove_wall_sign -
-- bamboo_wall_sign -
-- oak_hanging_sign -
-- spruce_hanging_sign -
-- birch_hanging_sign -
-- acacia_hanging_sign -
-- cherry_hanging_sign -
-- jungle_hanging_sign -
-- dark_oak_hanging_sign -
-- pale_oak_hanging_sign -
-- crimson_hanging_sign -
-- warped_hanging_sign -
-- mangrove_hanging_sign -
-- bamboo_hanging_sign -
-- oak_wall_hanging_sign -
-- spruce_wall_hanging_sign -
-- birch_wall_hanging_sign -
-- acacia_wall_hanging_sign -
-- cherry_wall_hanging_sign -
-- jungle_wall_hanging_sign -
-- dark_oak_wall_hanging_sign -
-- pale_oak_wall_hanging_sign -
-- mangrove_wall_hanging_sign -
-- crimson_wall_hanging_sign -
-- warped_wall_hanging_sign -
-- bamboo_wall_hanging_sign -
-- lever -
-- stone_pressure_plate -
-- iron_door -
-- oak_pressure_plate -
-- spruce_pressure_plate -
-- birch_pressure_plate -
-- jungle_pressure_plate -
-- acacia_pressure_plate -
-- cherry_pressure_plate -
-- dark_oak_pressure_plate -
-- pale_oak_pressure_plate -
-- mangrove_pressure_plate -
-- bamboo_pressure_plate -
-- redstone_ore -
-- deepslate_redstone_ore -
-- redstone_torch -
-- redstone_wall_torch -
-- stone_button -
-- snow -
-- ice -
-- snow_block -
-- cactus -
-- cactus_flower -
-- clay -
-- sugar_cane -
-- jukebox -
-- oak_fence -
-- netherrack -
-- soul_sand -
-- soul_soil -
-- basalt -
-- polished_basalt -
-- soul_torch -
-- soul_wall_torch -
-- copper_torch -
-- copper_wall_torch -
-- glowstone -
-- nether_portal -
-- carved_pumpkin -
-- jack_o_lantern -
-- cake -
-- repeater -
-- white_stained_glass -
-- orange_stained_glass -
-- magenta_stained_glass -
-- light_blue_stained_glass -
-- yellow_stained_glass -
-- lime_stained_glass -
-- pink_stained_glass -
-- gray_stained_glass -
-- light_gray_stained_glass -
-- cyan_stained_glass -
-- purple_stained_glass -
-- blue_stained_glass -
-- brown_stained_glass -
-- green_stained_glass -
-- red_stained_glass -
-- black_stained_glass -
-- oak_trapdoor -
-- spruce_trapdoor -
-- birch_trapdoor -
-- jungle_trapdoor -
-- acacia_trapdoor -
-- cherry_trapdoor -
-- dark_oak_trapdoor -
-- pale_oak_trapdoor -
-- mangrove_trapdoor -
-- bamboo_trapdoor -
-- stone_bricks -
-- mossy_stone_bricks -
-- cracked_stone_bricks -
-- chiseled_stone_bricks -
-- packed_mud -
-- mud_bricks -
-- infested_stone -
-- infested_cobblestone -
-- infested_stone_bricks -
-- infested_mossy_stone_bricks -
-- infested_cracked_stone_bricks -
-- infested_chiseled_stone_bricks -
-- brown_mushroom_block -
-- red_mushroom_block -
-- mushroom_stem -
-- iron_bars -
-- copper_bars -
-- exposed_copper_bars -
-- weathered_copper_bars -
-- oxidized_copper_bars -
-- waxed_copper_bars -
-- waxed_exposed_copper_bars -
-- waxed_weathered_copper_bars -
-- waxed_oxidized_copper_bars -
-- iron_chain -
-- copper_chain -
-- exposed_copper_chain -
-- weathered_copper_chain -
-- oxidized_copper_chain -
-- waxed_copper_chain -
-- waxed_exposed_copper_chain -
-- waxed_weathered_copper_chain -
-- waxed_oxidized_copper_chain -
-- glass_pane -
-- pumpkin -
-- melon -
-- attached_pumpkin_stem -
-- attached_melon_stem -
-- pumpkin_stem -
-- melon_stem -
-- vine -
-- glow_lichen -
-- resin_clump -
-- oak_fence_gate -
-- brick_stairs -
-- stone_brick_stairs -
-- mud_brick_stairs -
-- mycelium -
-- lily_pad -
-- resin_block -
-- resin_bricks -
-- resin_brick_stairs -
-- resin_brick_slab -
-- resin_brick_wall -
-- chiseled_resin_bricks -
-- nether_bricks -
-- nether_brick_fence -
-- nether_brick_stairs -
-- nether_wart -
-- enchanting_table -
-- brewing_stand -
-- cauldron -
-- water_cauldron -
-- lava_cauldron -
-- powder_snow_cauldron -
-- end_portal -
-- end_portal_frame -
-- end_stone -
-- dragon_egg -
-- redstone_lamp -
-- cocoa -
-- sandstone_stairs -
-- emerald_ore -
-- deepslate_emerald_ore -
-- ender_chest -
-- tripwire_hook -
-- tripwire -
-- emerald_block -
-- spruce_stairs -
-- birch_stairs -
-- jungle_stairs -
-- command_block -
-- beacon -
-- cobblestone_wall -
-- mossy_cobblestone_wall -
-- flower_pot -
-- potted_torchflower -
-- potted_oak_sapling -
-- potted_spruce_sapling -
-- potted_birch_sapling -
-- potted_jungle_sapling -
-- potted_acacia_sapling -
-- potted_cherry_sapling -
-- potted_dark_oak_sapling -
-- potted_pale_oak_sapling -
-- potted_mangrove_propagule -
-- potted_fern -
-- potted_dandelion -
-- potted_golden_dandelion -
-- potted_poppy -
-- potted_blue_orchid -
-- potted_allium -
-- potted_azure_bluet -
-- potted_red_tulip -
-- potted_orange_tulip -
-- potted_white_tulip -
-- potted_pink_tulip -
-- potted_oxeye_daisy -
-- potted_cornflower -
-- potted_lily_of_the_valley -
-- potted_wither_rose -
-- potted_red_mushroom -
-- potted_brown_mushroom -
-- potted_dead_bush -
-- potted_cactus -
-- carrots -
-- potatoes -
-- oak_button -
-- spruce_button -
-- birch_button -
-- jungle_button -
-- acacia_button -
-- cherry_button -
-- dark_oak_button -
-- pale_oak_button -
-- mangrove_button -
-- bamboo_button -
-- skeleton_skull -
-- skeleton_wall_skull -
-- wither_skeleton_skull -
-- wither_skeleton_wall_skull -
-- zombie_head -
-- zombie_wall_head -
-- player_head -
-- player_wall_head -
-- creeper_head -
-- creeper_wall_head -
-- dragon_head -
-- dragon_wall_head -
-- piglin_head -
-- piglin_wall_head -
-- anvil -
-- chipped_anvil -
-- damaged_anvil -
-- trapped_chest -
-- light_weighted_pressure_plate -
-- heavy_weighted_pressure_plate -
-- comparator -
-- daylight_detector -
-- redstone_block -
-- nether_quartz_ore -
-- hopper -
-- quartz_block -
-- chiseled_quartz_block -
-- quartz_pillar -
-- quartz_stairs -
-- activator_rail -
-- dropper -
-- white_terracotta -
-- orange_terracotta -
-- magenta_terracotta -
-- light_blue_terracotta -
-- yellow_terracotta -
-- lime_terracotta -
-- pink_terracotta -
-- gray_terracotta -
-- light_gray_terracotta -
-- cyan_terracotta -
-- purple_terracotta -
-- blue_terracotta -
-- brown_terracotta -
-- green_terracotta -
-- red_terracotta -
-- black_terracotta -
-- white_stained_glass_pane -
-- orange_stained_glass_pane -
-- magenta_stained_glass_pane -
-- light_blue_stained_glass_pane -
-- yellow_stained_glass_pane -
-- lime_stained_glass_pane -
-- pink_stained_glass_pane -
-- gray_stained_glass_pane -
-- light_gray_stained_glass_pane -
-- cyan_stained_glass_pane -
-- purple_stained_glass_pane -
-- blue_stained_glass_pane -
-- brown_stained_glass_pane -
-- green_stained_glass_pane -
-- red_stained_glass_pane -
-- black_stained_glass_pane -
-- acacia_stairs -
-- cherry_stairs -
-- dark_oak_stairs -
-- pale_oak_stairs -
-- mangrove_stairs -
-- bamboo_stairs -
-- bamboo_mosaic_stairs -
-- slime_block -
-- barrier -
-- light -
-- iron_trapdoor -
-- prismarine -
-- prismarine_bricks -
-- dark_prismarine -
-- prismarine_stairs -
-- prismarine_brick_stairs -
-- dark_prismarine_stairs -
-- prismarine_slab -
-- prismarine_brick_slab -
-- dark_prismarine_slab -
-- sea_lantern -
-- hay_block -
-- white_carpet -
-- orange_carpet -
-- magenta_carpet -
-- light_blue_carpet -
-- yellow_carpet -
-- lime_carpet -
-- pink_carpet -
-- gray_carpet -
-- light_gray_carpet -
-- cyan_carpet -
-- purple_carpet -
-- blue_carpet -
-- brown_carpet -
-- green_carpet -
-- red_carpet -
-- black_carpet -
-- terracotta -
-- coal_block -
-- packed_ice -
-- sunflower -
-- lilac -
-- rose_bush -
-- peony -
-- tall_grass -
-- large_fern -
-- white_banner -
-- orange_banner -
-- magenta_banner -
-- light_blue_banner -
-- yellow_banner -
-- lime_banner -
-- pink_banner -
-- gray_banner -
-- light_gray_banner -
-- cyan_banner -
-- purple_banner -
-- blue_banner -
-- brown_banner -
-- green_banner -
-- red_banner -
-- black_banner -
-- white_wall_banner -
-- orange_wall_banner -
-- magenta_wall_banner -
-- light_blue_wall_banner -
-- yellow_wall_banner -
-- lime_wall_banner -
-- pink_wall_banner -
-- gray_wall_banner -
-- light_gray_wall_banner -
-- cyan_wall_banner -
-- purple_wall_banner -
-- blue_wall_banner -
-- brown_wall_banner -
-- green_wall_banner -
-- red_wall_banner -
-- black_wall_banner -
-- red_sandstone -
-- chiseled_red_sandstone -
-- cut_red_sandstone -
-- red_sandstone_stairs -
-- oak_slab -
-- spruce_slab -
-- birch_slab -
-- jungle_slab -
-- acacia_slab -
-- cherry_slab -
-- dark_oak_slab -
-- pale_oak_slab -
-- mangrove_slab -
-- bamboo_slab -
-- bamboo_mosaic_slab -
-- stone_slab -
-- smooth_stone_slab -
-- sandstone_slab -
-- cut_sandstone_slab -
-- petrified_oak_slab -
-- cobblestone_slab -
-- brick_slab -
-- stone_brick_slab -
-- mud_brick_slab -
-- nether_brick_slab -
-- quartz_slab -
-- red_sandstone_slab -
-- cut_red_sandstone_slab -
-- purpur_slab -
-- smooth_stone -
-- smooth_sandstone -
-- smooth_quartz -
-- smooth_red_sandstone -
-- spruce_fence_gate -
-- birch_fence_gate -
-- jungle_fence_gate -
-- acacia_fence_gate -
-- cherry_fence_gate -
-- dark_oak_fence_gate -
-- pale_oak_fence_gate -
-- mangrove_fence_gate -
-- bamboo_fence_gate -
-- spruce_fence -
-- birch_fence -
-- jungle_fence -
-- acacia_fence -
-- cherry_fence -
-- dark_oak_fence -
-- pale_oak_fence -
-- mangrove_fence -
-- bamboo_fence -
-- spruce_door -
-- birch_door -
-- jungle_door -
-- acacia_door -
-- cherry_door -
-- dark_oak_door -
-- pale_oak_door -
-- mangrove_door -
-- bamboo_door -
-- end_rod -
-- chorus_plant -
-- chorus_flower -
-- purpur_block -
-- purpur_pillar -
-- purpur_stairs -
-- end_stone_bricks -
-- torchflower_crop -
-- pitcher_crop -
-- pitcher_plant -
-- beetroots -
-- dirt_path -
-- end_gateway -
-- repeating_command_block -
-- chain_command_block -
-- frosted_ice -
-- magma_block -
-- nether_wart_block -
-- red_nether_bricks -
-- bone_block -
-- structure_void -
-- observer -
-- shulker_box -
-- white_shulker_box -
-- orange_shulker_box -
-- magenta_shulker_box -
-- light_blue_shulker_box -
-- yellow_shulker_box -
-- lime_shulker_box -
-- pink_shulker_box -
-- gray_shulker_box -
-- light_gray_shulker_box -
-- cyan_shulker_box -
-- purple_shulker_box -
-- blue_shulker_box -
-- brown_shulker_box -
-- green_shulker_box -
-- red_shulker_box -
-- black_shulker_box -
-- white_glazed_terracotta -
-- orange_glazed_terracotta -
-- magenta_glazed_terracotta -
-- light_blue_glazed_terracotta -
-- yellow_glazed_terracotta -
-- lime_glazed_terracotta -
-- pink_glazed_terracotta -
-- gray_glazed_terracotta -
-- light_gray_glazed_terracotta -
-- cyan_glazed_terracotta -
-- purple_glazed_terracotta -
-- blue_glazed_terracotta -
-- brown_glazed_terracotta -
-- green_glazed_terracotta -
-- red_glazed_terracotta -
-- black_glazed_terracotta -
-- white_concrete -
-- orange_concrete -
-- magenta_concrete -
-- light_blue_concrete -
-- yellow_concrete -
-- lime_concrete -
-- pink_concrete -
-- gray_concrete -
-- light_gray_concrete -
-- cyan_concrete -
-- purple_concrete -
-- blue_concrete -
-- brown_concrete -
-- green_concrete -
-- red_concrete -
-- black_concrete -
-- white_concrete_powder -
-- orange_concrete_powder -
-- magenta_concrete_powder -
-- light_blue_concrete_powder -
-- yellow_concrete_powder -
-- lime_concrete_powder -
-- pink_concrete_powder -
-- gray_concrete_powder -
-- light_gray_concrete_powder -
-- cyan_concrete_powder -
-- purple_concrete_powder -
-- blue_concrete_powder -
-- brown_concrete_powder -
-- green_concrete_powder -
-- red_concrete_powder -
-- black_concrete_powder -
-- kelp -
-- kelp_plant -
-- dried_kelp_block -
-- turtle_egg -
-- sniffer_egg -
-- dried_ghast -
-- dead_tube_coral_block -
-- dead_brain_coral_block -
-- dead_bubble_coral_block -
-- dead_fire_coral_block -
-- dead_horn_coral_block -
-- tube_coral_block -
-- brain_coral_block -
-- bubble_coral_block -
-- fire_coral_block -
-- horn_coral_block -
-- dead_tube_coral -
-- dead_brain_coral -
-- dead_bubble_coral -
-- dead_fire_coral -
-- dead_horn_coral -
-- tube_coral -
-- brain_coral -
-- bubble_coral -
-- fire_coral -
-- horn_coral -
-- dead_tube_coral_fan -
-- dead_brain_coral_fan -
-- dead_bubble_coral_fan -
-- dead_fire_coral_fan -
-- dead_horn_coral_fan -
-- tube_coral_fan -
-- brain_coral_fan -
-- bubble_coral_fan -
-- fire_coral_fan -
-- horn_coral_fan -
-- dead_tube_coral_wall_fan -
-- dead_brain_coral_wall_fan -
-- dead_bubble_coral_wall_fan -
-- dead_fire_coral_wall_fan -
-- dead_horn_coral_wall_fan -
-- tube_coral_wall_fan -
-- brain_coral_wall_fan -
-- bubble_coral_wall_fan -
-- fire_coral_wall_fan -
-- horn_coral_wall_fan -
-- sea_pickle -
-- blue_ice -
-- conduit -
-- bamboo_sapling -
-- bamboo -
-- potted_bamboo -
-- void_air -
-- cave_air -
-- bubble_column -
-- polished_granite_stairs -
-- smooth_red_sandstone_stairs -
-- mossy_stone_brick_stairs -
-- polished_diorite_stairs -
-- mossy_cobblestone_stairs -
-- end_stone_brick_stairs -
-- stone_stairs -
-- smooth_sandstone_stairs -
-- smooth_quartz_stairs -
-- granite_stairs -
-- andesite_stairs -
-- red_nether_brick_stairs -
-- polished_andesite_stairs -
-- diorite_stairs -
-- polished_granite_slab -
-- smooth_red_sandstone_slab -
-- mossy_stone_brick_slab -
-- polished_diorite_slab -
-- mossy_cobblestone_slab -
-- end_stone_brick_slab -
-- smooth_sandstone_slab -
-- smooth_quartz_slab -
-- granite_slab -
-- andesite_slab -
-- red_nether_brick_slab -
-- polished_andesite_slab -
-- diorite_slab -
-- brick_wall -
-- prismarine_wall -
-- red_sandstone_wall -
-- mossy_stone_brick_wall -
-- granite_wall -
-- stone_brick_wall -
-- mud_brick_wall -
-- nether_brick_wall -
-- andesite_wall -
-- red_nether_brick_wall -
-- sandstone_wall -
-- end_stone_brick_wall -
-- diorite_wall -
-- scaffolding -
-- loom -
-- barrel -
-- smoker -
-- blast_furnace -
-- cartography_table -
-- fletching_table -
-- grindstone -
-- lectern -
-- smithing_table -
-- stonecutter -
-- bell -
-- lantern -
-- soul_lantern -
-- copper_lantern -
-- exposed_copper_lantern -
-- weathered_copper_lantern -
-- oxidized_copper_lantern -
-- waxed_copper_lantern -
-- waxed_exposed_copper_lantern -
-- waxed_weathered_copper_lantern -
-- waxed_oxidized_copper_lantern -
-- campfire -
-- soul_campfire -
-- sweet_berry_bush -
-- warped_stem -
-- stripped_warped_stem -
-- warped_hyphae -
-- stripped_warped_hyphae -
-- warped_nylium -
-- warped_fungus -
-- warped_wart_block -
-- warped_roots -
-- nether_sprouts -
-- crimson_stem -
-- stripped_crimson_stem -
-- crimson_hyphae -
-- stripped_crimson_hyphae -
-- crimson_nylium -
-- crimson_fungus -
-- shroomlight -
-- weeping_vines -
-- weeping_vines_plant -
-- twisting_vines -
-- twisting_vines_plant -
-- crimson_roots -
-- crimson_planks -
-- warped_planks -
-- crimson_slab -
-- warped_slab -
-- crimson_pressure_plate -
-- warped_pressure_plate -
-- crimson_fence -
-- warped_fence -
-- crimson_trapdoor -
-- warped_trapdoor -
-- crimson_fence_gate -
-- warped_fence_gate -
-- crimson_stairs -
-- warped_stairs -
-- crimson_button -
-- warped_button -
-- crimson_door -
-- warped_door -
-- crimson_sign -
-- warped_sign -
-- crimson_wall_sign -
-- warped_wall_sign -
-- structure_block -
-- jigsaw -
-- test_block -
-- test_instance_block -
-- composter -
-- target -
-- bee_nest -
-- beehive -
-- honey_block -
-- honeycomb_block -
-- netherite_block -
-- ancient_debris -
-- crying_obsidian -
-- respawn_anchor -
-- potted_crimson_fungus -
-- potted_warped_fungus -
-- potted_crimson_roots -
-- potted_warped_roots -
-- lodestone -
-- blackstone -
-- blackstone_stairs -
-- blackstone_wall -
-- blackstone_slab -
-- polished_blackstone -
-- polished_blackstone_bricks -
-- cracked_polished_blackstone_bricks -
-- chiseled_polished_blackstone -
-- polished_blackstone_brick_slab -
-- polished_blackstone_brick_stairs -
-- polished_blackstone_brick_wall -
-- gilded_blackstone -
-- polished_blackstone_stairs -
-- polished_blackstone_slab -
-- polished_blackstone_pressure_plate -
-- polished_blackstone_button -
-- polished_blackstone_wall -
-- chiseled_nether_bricks -
-- cracked_nether_bricks -
-- quartz_bricks -
-- candle -
-- white_candle -
-- orange_candle -
-- magenta_candle -
-- light_blue_candle -
-- yellow_candle -
-- lime_candle -
-- pink_candle -
-- gray_candle -
-- light_gray_candle -
-- cyan_candle -
-- purple_candle -
-- blue_candle -
-- brown_candle -
-- green_candle -
-- red_candle -
-- black_candle -
-- candle_cake -
-- white_candle_cake -
-- orange_candle_cake -
-- magenta_candle_cake -
-- light_blue_candle_cake -
-- yellow_candle_cake -
-- lime_candle_cake -
-- pink_candle_cake -
-- gray_candle_cake -
-- light_gray_candle_cake -
-- cyan_candle_cake -
-- purple_candle_cake -
-- blue_candle_cake -
-- brown_candle_cake -
-- green_candle_cake -
-- red_candle_cake -
-- black_candle_cake -
-- amethyst_block -
-- budding_amethyst -
-- amethyst_cluster -
-- large_amethyst_bud -
-- medium_amethyst_bud -
-- small_amethyst_bud -
-- tuff -
-- tuff_slab -
-- tuff_stairs -
-- tuff_wall -
-- polished_tuff -
-- polished_tuff_slab -
-- polished_tuff_stairs -
-- polished_tuff_wall -
-- chiseled_tuff -
-- tuff_bricks -
-- tuff_brick_slab -
-- tuff_brick_stairs -
-- tuff_brick_wall -
-- chiseled_tuff_bricks -
-- calcite -
-- tinted_glass -
-- powder_snow -
-- sculk_sensor -
-- calibrated_sculk_sensor -
-- sculk -
-- sculk_vein -
-- sculk_catalyst -
-- sculk_shrieker -
-- copper_block -
-- exposed_copper -
-- weathered_copper -
-- oxidized_copper -
-- copper_ore -
-- deepslate_copper_ore -
-- oxidized_cut_copper -
-- weathered_cut_copper -
-- exposed_cut_copper -
-- cut_copper -
-- oxidized_chiseled_copper -
-- weathered_chiseled_copper -
-- exposed_chiseled_copper -
-- chiseled_copper -
-- waxed_oxidized_chiseled_copper -
-- waxed_weathered_chiseled_copper -
-- waxed_exposed_chiseled_copper -
-- waxed_chiseled_copper -
-- oxidized_cut_copper_stairs -
-- weathered_cut_copper_stairs -
-- exposed_cut_copper_stairs -
-- cut_copper_stairs -
-- oxidized_cut_copper_slab -
-- weathered_cut_copper_slab -
-- exposed_cut_copper_slab -
-- cut_copper_slab -
-- waxed_copper_block -
-- waxed_weathered_copper -
-- waxed_exposed_copper -
-- waxed_oxidized_copper -
-- waxed_oxidized_cut_copper -
-- waxed_weathered_cut_copper -
-- waxed_exposed_cut_copper -
-- waxed_cut_copper -
-- waxed_oxidized_cut_copper_stairs -
-- waxed_weathered_cut_copper_stairs -
-- waxed_exposed_cut_copper_stairs -
-- waxed_cut_copper_stairs -
-- waxed_oxidized_cut_copper_slab -
-- waxed_weathered_cut_copper_slab -
-- waxed_exposed_cut_copper_slab -
-- waxed_cut_copper_slab -
-- copper_door -
-- exposed_copper_door -
-- oxidized_copper_door -
-- weathered_copper_door -
-- waxed_copper_door -
-- waxed_exposed_copper_door -
-- waxed_oxidized_copper_door -
-- waxed_weathered_copper_door -
-- copper_trapdoor -
-- exposed_copper_trapdoor -
-- oxidized_copper_trapdoor -
-- weathered_copper_trapdoor -
-- waxed_copper_trapdoor -
-- waxed_exposed_copper_trapdoor -
-- waxed_oxidized_copper_trapdoor -
-- waxed_weathered_copper_trapdoor -
-- copper_grate -
-- exposed_copper_grate -
-- weathered_copper_grate -
-- oxidized_copper_grate -
-- waxed_copper_grate -
-- waxed_exposed_copper_grate -
-- waxed_weathered_copper_grate -
-- waxed_oxidized_copper_grate -
-- copper_bulb -
-- exposed_copper_bulb -
-- weathered_copper_bulb -
-- oxidized_copper_bulb -
-- waxed_copper_bulb -
-- waxed_exposed_copper_bulb -
-- waxed_weathered_copper_bulb -
-- waxed_oxidized_copper_bulb -
-- copper_chest -
-- exposed_copper_chest -
-- weathered_copper_chest -
-- oxidized_copper_chest -
-- waxed_copper_chest -
-- waxed_exposed_copper_chest -
-- waxed_weathered_copper_chest -
-- waxed_oxidized_copper_chest -
-- copper_golem_statue -
-- exposed_copper_golem_statue -
-- weathered_copper_golem_statue -
-- oxidized_copper_golem_statue -
-- waxed_copper_golem_statue -
-- waxed_exposed_copper_golem_statue -
-- waxed_weathered_copper_golem_statue -
-- waxed_oxidized_copper_golem_statue -
-- lightning_rod -
-- exposed_lightning_rod -
-- weathered_lightning_rod -
-- oxidized_lightning_rod -
-- waxed_lightning_rod -
-- waxed_exposed_lightning_rod -
-- waxed_weathered_lightning_rod -
-- waxed_oxidized_lightning_rod -
-- pointed_dripstone -
-- dripstone_block -
-- cave_vines -
-- cave_vines_plant -
-- spore_blossom -
-- azalea -
-- flowering_azalea -
-- moss_carpet -
-- pink_petals -
-- wildflowers -
-- leaf_litter -
-- moss_block -
-- big_dripleaf -
-- big_dripleaf_stem -
-- small_dripleaf -
-- hanging_roots -
-- rooted_dirt -
-- mud -
-- deepslate -
-- cobbled_deepslate -
-- cobbled_deepslate_stairs -
-- cobbled_deepslate_slab -
-- cobbled_deepslate_wall -
-- polished_deepslate -
-- polished_deepslate_stairs -
-- polished_deepslate_slab -
-- polished_deepslate_wall -
-- deepslate_tiles -
-- deepslate_tile_stairs -
-- deepslate_tile_slab -
-- deepslate_tile_wall -
-- deepslate_bricks -
-- deepslate_brick_stairs -
-- deepslate_brick_slab -
-- deepslate_brick_wall -
-- chiseled_deepslate -
-- cracked_deepslate_bricks -
-- cracked_deepslate_tiles -
-- infested_deepslate -
-- smooth_basalt -
-- raw_iron_block -
-- raw_copper_block -
-- raw_gold_block -
-- potted_azalea_bush -
-- potted_flowering_azalea_bush -
-- ochre_froglight -
-- verdant_froglight -
-- pearlescent_froglight -
-- frogspawn -
-- reinforced_deepslate -
-- decorated_pot -
-- crafter -
-- trial_spawner -
-- vault -
-- heavy_core -
-- pale_moss_block -
-- pale_moss_carpet -
-- pale_hanging_moss -
-- open_eyeblossom -
-- closed_eyeblossom -
-- potted_open_eyeblossom -
-- potted_closed_eyeblossom -
-- firefly_bush -
+Columns (owner rule 2026-12-26): `reg` = registered in game (✓/x);
+`logic` = special logic/model: `-` none needed, `✓` implemented,
+`x` not implemented, `god` god-tier system pending (e.g. bed sleep).
+Logic counts: - 258, ✓ 114, x 745, god 51.
+
+- grass_block - | reg: ✓ | logic: ✓
+- dirt - | reg: ✓ | logic: ✓
+- stone - | reg: ✓ | logic: -
+- cobblestone - | reg: ✓ | logic: -
+- sand - | reg: ✓ | logic: ✓
+- gravel - | reg: ✓ | logic: ✓
+- oak_log - | reg: ✓ | logic: ✓
+- oak_leaves - | reg: ✓ | logic: ✓
+- oak_planks - | reg: ✓ | logic: -
+- glass - | reg: ✓ | logic: -
+- air - | reg: ✓ | logic: -
+- granite - | reg: ✓ | logic: -
+- polished_granite - | reg: ✓ | logic: -
+- diorite - | reg: ✓ | logic: -
+- polished_diorite - | reg: ✓ | logic: -
+- andesite - | reg: ✓ | logic: -
+- polished_andesite - | reg: ✓ | logic: -
+- coarse_dirt - | reg: ✓ | logic: -
+- podzol - | reg: ✓ | logic: x
+- spruce_planks - | reg: ✓ | logic: -
+- birch_planks - | reg: ✓ | logic: -
+- jungle_planks - | reg: ✓ | logic: -
+- acacia_planks - | reg: ✓ | logic: -
+- cherry_planks - | reg: ✓ | logic: -
+- dark_oak_planks - | reg: ✓ | logic: -
+- pale_oak_wood - | reg: ✓ | logic: ✓
+- pale_oak_planks - | reg: ✓ | logic: -
+- mangrove_planks - | reg: ✓ | logic: -
+- bamboo_planks - | reg: ✓ | logic: -
+- bamboo_mosaic - | reg: ✓ | logic: -
+- oak_sapling - | reg: ✓ | logic: ✓
+- spruce_sapling - | reg: ✓ | logic: ✓
+- birch_sapling - | reg: ✓ | logic: ✓
+- jungle_sapling - | reg: ✓ | logic: ✓
+- acacia_sapling - | reg: ✓ | logic: ✓
+- cherry_sapling - | reg: ✓ | logic: ✓
+- dark_oak_sapling - | reg: ✓ | logic: ✓
+- pale_oak_sapling - | reg: ✓ | logic: ✓
+- mangrove_propagule - | reg: ✓ | logic: ✓
+- bedrock - | reg: ✓ | logic: -
+- water - | reg: ✓ | logic: ✓
+- lava - | reg: ✓ | logic: ✓
+- suspicious_sand - | reg: x | logic: x
+- red_sand - | reg: ✓ | logic: ✓
+- suspicious_gravel - | reg: x | logic: x
+- gold_ore - | reg: ✓ | logic: -
+- deepslate_gold_ore - | reg: ✓ | logic: -
+- iron_ore - | reg: ✓ | logic: -
+- deepslate_iron_ore - | reg: ✓ | logic: -
+- coal_ore - | reg: ✓ | logic: -
+- deepslate_coal_ore - | reg: ✓ | logic: -
+- nether_gold_ore - | reg: ✓ | logic: -
+- spruce_log - | reg: ✓ | logic: ✓
+- birch_log - | reg: ✓ | logic: ✓
+- jungle_log - | reg: ✓ | logic: ✓
+- acacia_log - | reg: ✓ | logic: ✓
+- cherry_log - | reg: ✓ | logic: ✓
+- dark_oak_log - | reg: ✓ | logic: ✓
+- pale_oak_log - | reg: ✓ | logic: ✓
+- mangrove_log - | reg: ✓ | logic: ✓
+- mangrove_roots - | reg: ✓ | logic: -
+- muddy_mangrove_roots - | reg: ✓ | logic: -
+- bamboo_block - | reg: ✓ | logic: -
+- stripped_spruce_log - | reg: ✓ | logic: ✓
+- stripped_birch_log - | reg: ✓ | logic: ✓
+- stripped_jungle_log - | reg: ✓ | logic: ✓
+- stripped_acacia_log - | reg: ✓ | logic: ✓
+- stripped_cherry_log - | reg: ✓ | logic: ✓
+- stripped_dark_oak_log - | reg: ✓ | logic: ✓
+- stripped_pale_oak_log - | reg: ✓ | logic: ✓
+- stripped_oak_log - | reg: ✓ | logic: ✓
+- stripped_mangrove_log - | reg: ✓ | logic: ✓
+- stripped_bamboo_block - | reg: ✓ | logic: -
+- oak_wood - | reg: ✓ | logic: ✓
+- spruce_wood - | reg: ✓ | logic: ✓
+- birch_wood - | reg: ✓ | logic: ✓
+- jungle_wood - | reg: ✓ | logic: ✓
+- acacia_wood - | reg: ✓ | logic: ✓
+- cherry_wood - | reg: ✓ | logic: ✓
+- dark_oak_wood - | reg: ✓ | logic: ✓
+- mangrove_wood - | reg: ✓ | logic: ✓
+- stripped_oak_wood - | reg: ✓ | logic: ✓
+- stripped_spruce_wood - | reg: ✓ | logic: ✓
+- stripped_birch_wood - | reg: ✓ | logic: ✓
+- stripped_jungle_wood - | reg: ✓ | logic: ✓
+- stripped_acacia_wood - | reg: ✓ | logic: ✓
+- stripped_cherry_wood - | reg: ✓ | logic: ✓
+- stripped_dark_oak_wood - | reg: ✓ | logic: ✓
+- stripped_pale_oak_wood - | reg: ✓ | logic: ✓
+- stripped_mangrove_wood - | reg: ✓ | logic: ✓
+- spruce_leaves - | reg: x | logic: ✓
+- birch_leaves - | reg: x | logic: ✓
+- jungle_leaves - | reg: x | logic: ✓
+- acacia_leaves - | reg: x | logic: ✓
+- cherry_leaves - | reg: ✓ | logic: ✓
+- dark_oak_leaves - | reg: x | logic: ✓
+- pale_oak_leaves - | reg: ✓ | logic: ✓
+- mangrove_leaves - | reg: ✓ | logic: ✓
+- azalea_leaves - | reg: x | logic: ✓
+- flowering_azalea_leaves - | reg: x | logic: ✓
+- sponge - | reg: ✓ | logic: x
+- wet_sponge - | reg: ✓ | logic: x
+- lapis_ore - | reg: ✓ | logic: -
+- deepslate_lapis_ore - | reg: ✓ | logic: -
+- lapis_block - | reg: ✓ | logic: -
+- dispenser - | reg: x | logic: x
+- sandstone - | reg: ✓ | logic: -
+- chiseled_sandstone - | reg: ✓ | logic: -
+- cut_sandstone - | reg: ✓ | logic: -
+- note_block - | reg: ✓ | logic: x
+- white_bed - | reg: x | logic: god
+- orange_bed - | reg: x | logic: god
+- magenta_bed - | reg: x | logic: god
+- light_blue_bed - | reg: x | logic: god
+- yellow_bed - | reg: x | logic: god
+- lime_bed - | reg: x | logic: god
+- pink_bed - | reg: x | logic: god
+- gray_bed - | reg: x | logic: god
+- light_gray_bed - | reg: x | logic: god
+- cyan_bed - | reg: x | logic: god
+- purple_bed - | reg: x | logic: god
+- blue_bed - | reg: x | logic: god
+- brown_bed - | reg: x | logic: god
+- green_bed - | reg: x | logic: god
+- red_bed - | reg: x | logic: god
+- black_bed - | reg: x | logic: god
+- powered_rail - | reg: x | logic: x
+- detector_rail - | reg: x | logic: x
+- sticky_piston - | reg: ✓ | logic: ✓
+- cobweb - | reg: ✓ | logic: x
+- short_grass - | reg: ✓ | logic: x
+- fern - | reg: ✓ | logic: x
+- dead_bush - | reg: ✓ | logic: x
+- bush - | reg: ✓ | logic: x
+- short_dry_grass - | reg: ✓ | logic: -
+- tall_dry_grass - | reg: x | logic: -
+- seagrass - | reg: x | logic: x
+- tall_seagrass - | reg: x | logic: x
+- piston - | reg: ✓ | logic: ✓
+- piston_head - | reg: x | logic: x
+- white_wool - | reg: ✓ | logic: -
+- orange_wool - | reg: ✓ | logic: -
+- magenta_wool - | reg: ✓ | logic: -
+- light_blue_wool - | reg: ✓ | logic: -
+- yellow_wool - | reg: ✓ | logic: -
+- lime_wool - | reg: ✓ | logic: -
+- pink_wool - | reg: ✓ | logic: -
+- gray_wool - | reg: ✓ | logic: -
+- light_gray_wool - | reg: ✓ | logic: -
+- cyan_wool - | reg: ✓ | logic: -
+- purple_wool - | reg: ✓ | logic: -
+- blue_wool - | reg: ✓ | logic: -
+- brown_wool - | reg: ✓ | logic: -
+- green_wool - | reg: ✓ | logic: -
+- red_wool - | reg: ✓ | logic: -
+- black_wool - | reg: ✓ | logic: -
+- moving_piston - | reg: x | logic: x
+- dandelion - | reg: ✓ | logic: x
+- golden_dandelion - | reg: ✓ | logic: x
+- torchflower - | reg: ✓ | logic: x
+- poppy - | reg: ✓ | logic: x
+- blue_orchid - | reg: ✓ | logic: x
+- allium - | reg: ✓ | logic: x
+- azure_bluet - | reg: ✓ | logic: x
+- red_tulip - | reg: ✓ | logic: x
+- orange_tulip - | reg: ✓ | logic: x
+- white_tulip - | reg: ✓ | logic: x
+- pink_tulip - | reg: ✓ | logic: x
+- oxeye_daisy - | reg: ✓ | logic: x
+- cornflower - | reg: ✓ | logic: x
+- wither_rose - | reg: ✓ | logic: x
+- lily_of_the_valley - | reg: ✓ | logic: x
+- brown_mushroom - | reg: ✓ | logic: x
+- red_mushroom - | reg: ✓ | logic: x
+- gold_block - | reg: ✓ | logic: -
+- iron_block - | reg: ✓ | logic: -
+- bricks - | reg: ✓ | logic: -
+- tnt - | reg: ✓ | logic: ✓
+- bookshelf - | reg: ✓ | logic: x
+- chiseled_bookshelf - | reg: x | logic: x
+- acacia_shelf - | reg: x | logic: x
+- bamboo_shelf - | reg: x | logic: x
+- birch_shelf - | reg: x | logic: x
+- cherry_shelf - | reg: x | logic: x
+- crimson_shelf - | reg: x | logic: x
+- dark_oak_shelf - | reg: x | logic: x
+- jungle_shelf - | reg: x | logic: x
+- mangrove_shelf - | reg: x | logic: x
+- oak_shelf - | reg: x | logic: x
+- pale_oak_shelf - | reg: x | logic: x
+- spruce_shelf - | reg: x | logic: x
+- warped_shelf - | reg: x | logic: x
+- mossy_cobblestone - | reg: ✓ | logic: -
+- obsidian - | reg: ✓ | logic: -
+- torch - | reg: ✓ | logic: x
+- wall_torch - | reg: x | logic: x
+- fire - | reg: x | logic: x
+- soul_fire - | reg: x | logic: x
+- spawner - | reg: x | logic: god
+- creaking_heart - | reg: ✓ | logic: god
+- oak_stairs - | reg: x | logic: x
+- chest - | reg: x | logic: x
+- redstone_wire - | reg: ✓ | logic: ✓
+- diamond_ore - | reg: ✓ | logic: -
+- deepslate_diamond_ore - | reg: ✓ | logic: -
+- diamond_block - | reg: ✓ | logic: -
+- crafting_table - | reg: ✓ | logic: -
+- wheat - | reg: ✓ | logic: ✓
+- farmland - | reg: ✓ | logic: ✓
+- furnace - | reg: x | logic: x
+- oak_sign - | reg: x | logic: x
+- spruce_sign - | reg: x | logic: x
+- birch_sign - | reg: x | logic: x
+- acacia_sign - | reg: x | logic: x
+- cherry_sign - | reg: x | logic: x
+- jungle_sign - | reg: x | logic: x
+- dark_oak_sign - | reg: x | logic: x
+- pale_oak_sign - | reg: x | logic: x
+- mangrove_sign - | reg: x | logic: x
+- bamboo_sign - | reg: x | logic: x
+- oak_door - | reg: x | logic: x
+- ladder - | reg: x | logic: x
+- rail - | reg: x | logic: -
+- cobblestone_stairs - | reg: x | logic: x
+- oak_wall_sign - | reg: x | logic: x
+- spruce_wall_sign - | reg: x | logic: x
+- birch_wall_sign - | reg: x | logic: x
+- acacia_wall_sign - | reg: x | logic: x
+- cherry_wall_sign - | reg: x | logic: x
+- jungle_wall_sign - | reg: x | logic: x
+- dark_oak_wall_sign - | reg: x | logic: x
+- pale_oak_wall_sign - | reg: x | logic: x
+- mangrove_wall_sign - | reg: x | logic: x
+- bamboo_wall_sign - | reg: x | logic: x
+- oak_hanging_sign - | reg: x | logic: x
+- spruce_hanging_sign - | reg: x | logic: x
+- birch_hanging_sign - | reg: x | logic: x
+- acacia_hanging_sign - | reg: x | logic: x
+- cherry_hanging_sign - | reg: x | logic: x
+- jungle_hanging_sign - | reg: x | logic: x
+- dark_oak_hanging_sign - | reg: x | logic: x
+- pale_oak_hanging_sign - | reg: x | logic: x
+- crimson_hanging_sign - | reg: x | logic: x
+- warped_hanging_sign - | reg: x | logic: x
+- mangrove_hanging_sign - | reg: x | logic: x
+- bamboo_hanging_sign - | reg: x | logic: x
+- oak_wall_hanging_sign - | reg: x | logic: x
+- spruce_wall_hanging_sign - | reg: x | logic: x
+- birch_wall_hanging_sign - | reg: x | logic: x
+- acacia_wall_hanging_sign - | reg: x | logic: x
+- cherry_wall_hanging_sign - | reg: x | logic: x
+- jungle_wall_hanging_sign - | reg: x | logic: x
+- dark_oak_wall_hanging_sign - | reg: x | logic: x
+- pale_oak_wall_hanging_sign - | reg: x | logic: x
+- mangrove_wall_hanging_sign - | reg: x | logic: x
+- crimson_wall_hanging_sign - | reg: x | logic: x
+- warped_wall_hanging_sign - | reg: x | logic: x
+- bamboo_wall_hanging_sign - | reg: x | logic: x
+- lever - | reg: ✓ | logic: ✓
+- stone_pressure_plate - | reg: x | logic: x
+- iron_door - | reg: x | logic: x
+- oak_pressure_plate - | reg: x | logic: x
+- spruce_pressure_plate - | reg: x | logic: x
+- birch_pressure_plate - | reg: x | logic: x
+- jungle_pressure_plate - | reg: x | logic: x
+- acacia_pressure_plate - | reg: x | logic: x
+- cherry_pressure_plate - | reg: x | logic: x
+- dark_oak_pressure_plate - | reg: x | logic: x
+- pale_oak_pressure_plate - | reg: x | logic: x
+- mangrove_pressure_plate - | reg: x | logic: x
+- bamboo_pressure_plate - | reg: x | logic: x
+- redstone_ore - | reg: ✓ | logic: -
+- deepslate_redstone_ore - | reg: ✓ | logic: -
+- redstone_torch - | reg: ✓ | logic: ✓
+- redstone_wall_torch - | reg: x | logic: ✓
+- stone_button - | reg: x | logic: x
+- snow - | reg: x | logic: x
+- ice - | reg: ✓ | logic: x
+- snow_block - | reg: ✓ | logic: -
+- cactus - | reg: ✓ | logic: x
+- cactus_flower - | reg: x | logic: x
+- clay - | reg: ✓ | logic: -
+- sugar_cane - | reg: x | logic: x
+- jukebox - | reg: x | logic: god
+- oak_fence - | reg: x | logic: x
+- netherrack - | reg: ✓ | logic: -
+- soul_sand - | reg: ✓ | logic: x
+- soul_soil - | reg: ✓ | logic: -
+- basalt - | reg: ✓ | logic: -
+- polished_basalt - | reg: ✓ | logic: -
+- soul_torch - | reg: x | logic: x
+- soul_wall_torch - | reg: x | logic: x
+- copper_torch - | reg: x | logic: x
+- copper_wall_torch - | reg: x | logic: x
+- glowstone - | reg: ✓ | logic: x
+- nether_portal - | reg: x | logic: god
+- carved_pumpkin - | reg: ✓ | logic: x
+- jack_o_lantern - | reg: x | logic: x
+- cake - | reg: x | logic: x
+- repeater - | reg: x | logic: x
+- white_stained_glass - | reg: ✓ | logic: -
+- orange_stained_glass - | reg: ✓ | logic: -
+- magenta_stained_glass - | reg: ✓ | logic: -
+- light_blue_stained_glass - | reg: ✓ | logic: -
+- yellow_stained_glass - | reg: ✓ | logic: -
+- lime_stained_glass - | reg: ✓ | logic: -
+- pink_stained_glass - | reg: ✓ | logic: -
+- gray_stained_glass - | reg: ✓ | logic: -
+- light_gray_stained_glass - | reg: ✓ | logic: -
+- cyan_stained_glass - | reg: ✓ | logic: -
+- purple_stained_glass - | reg: ✓ | logic: -
+- blue_stained_glass - | reg: ✓ | logic: -
+- brown_stained_glass - | reg: ✓ | logic: -
+- green_stained_glass - | reg: ✓ | logic: -
+- red_stained_glass - | reg: ✓ | logic: -
+- black_stained_glass - | reg: ✓ | logic: -
+- oak_trapdoor - | reg: x | logic: x
+- spruce_trapdoor - | reg: x | logic: x
+- birch_trapdoor - | reg: x | logic: x
+- jungle_trapdoor - | reg: x | logic: x
+- acacia_trapdoor - | reg: x | logic: x
+- cherry_trapdoor - | reg: x | logic: x
+- dark_oak_trapdoor - | reg: x | logic: x
+- pale_oak_trapdoor - | reg: x | logic: x
+- mangrove_trapdoor - | reg: x | logic: x
+- bamboo_trapdoor - | reg: x | logic: x
+- stone_bricks - | reg: ✓ | logic: -
+- mossy_stone_bricks - | reg: ✓ | logic: -
+- cracked_stone_bricks - | reg: ✓ | logic: -
+- chiseled_stone_bricks - | reg: ✓ | logic: -
+- packed_mud - | reg: ✓ | logic: -
+- mud_bricks - | reg: ✓ | logic: -
+- infested_stone - | reg: ✓ | logic: x
+- infested_cobblestone - | reg: ✓ | logic: -
+- infested_stone_bricks - | reg: ✓ | logic: -
+- infested_mossy_stone_bricks - | reg: ✓ | logic: -
+- infested_cracked_stone_bricks - | reg: ✓ | logic: -
+- infested_chiseled_stone_bricks - | reg: ✓ | logic: -
+- brown_mushroom_block - | reg: ✓ | logic: x
+- red_mushroom_block - | reg: ✓ | logic: x
+- mushroom_stem - | reg: ✓ | logic: ✓
+- iron_bars - | reg: x | logic: x
+- copper_bars - | reg: x | logic: x
+- exposed_copper_bars - | reg: x | logic: x
+- weathered_copper_bars - | reg: x | logic: x
+- oxidized_copper_bars - | reg: x | logic: x
+- waxed_copper_bars - | reg: x | logic: x
+- waxed_exposed_copper_bars - | reg: x | logic: x
+- waxed_weathered_copper_bars - | reg: x | logic: x
+- waxed_oxidized_copper_bars - | reg: x | logic: x
+- iron_chain - | reg: x | logic: x
+- copper_chain - | reg: x | logic: x
+- exposed_copper_chain - | reg: x | logic: x
+- weathered_copper_chain - | reg: x | logic: x
+- oxidized_copper_chain - | reg: x | logic: x
+- waxed_copper_chain - | reg: x | logic: x
+- waxed_exposed_copper_chain - | reg: x | logic: x
+- waxed_weathered_copper_chain - | reg: x | logic: x
+- waxed_oxidized_copper_chain - | reg: x | logic: x
+- glass_pane - | reg: x | logic: x
+- pumpkin - | reg: ✓ | logic: x
+- melon - | reg: ✓ | logic: x
+- attached_pumpkin_stem - | reg: x | logic: ✓
+- attached_melon_stem - | reg: x | logic: ✓
+- pumpkin_stem - | reg: x | logic: ✓
+- melon_stem - | reg: x | logic: ✓
+- vine - | reg: x | logic: x
+- glow_lichen - | reg: x | logic: x
+- resin_clump - | reg: x | logic: x
+- oak_fence_gate - | reg: x | logic: x
+- brick_stairs - | reg: x | logic: x
+- stone_brick_stairs - | reg: x | logic: x
+- mud_brick_stairs - | reg: x | logic: x
+- mycelium - | reg: ✓ | logic: x
+- lily_pad - | reg: x | logic: x
+- resin_block - | reg: ✓ | logic: -
+- resin_bricks - | reg: ✓ | logic: -
+- resin_brick_stairs - | reg: x | logic: x
+- resin_brick_slab - | reg: x | logic: x
+- resin_brick_wall - | reg: x | logic: x
+- chiseled_resin_bricks - | reg: ✓ | logic: -
+- nether_bricks - | reg: ✓ | logic: -
+- nether_brick_fence - | reg: x | logic: x
+- nether_brick_stairs - | reg: x | logic: x
+- nether_wart - | reg: x | logic: x
+- enchanting_table - | reg: x | logic: god
+- brewing_stand - | reg: x | logic: god
+- cauldron - | reg: x | logic: x
+- water_cauldron - | reg: x | logic: x
+- lava_cauldron - | reg: x | logic: x
+- powder_snow_cauldron - | reg: x | logic: x
+- end_portal - | reg: x | logic: god
+- end_portal_frame - | reg: x | logic: god
+- end_stone - | reg: ✓ | logic: -
+- dragon_egg - | reg: x | logic: god
+- redstone_lamp - | reg: ✓ | logic: ✓
+- cocoa - | reg: x | logic: x
+- sandstone_stairs - | reg: x | logic: x
+- emerald_ore - | reg: ✓ | logic: -
+- deepslate_emerald_ore - | reg: ✓ | logic: -
+- ender_chest - | reg: x | logic: god
+- tripwire_hook - | reg: x | logic: x
+- tripwire - | reg: x | logic: x
+- emerald_block - | reg: ✓ | logic: -
+- spruce_stairs - | reg: x | logic: x
+- birch_stairs - | reg: x | logic: x
+- jungle_stairs - | reg: x | logic: x
+- command_block - | reg: x | logic: god
+- beacon - | reg: x | logic: god
+- cobblestone_wall - | reg: x | logic: x
+- mossy_cobblestone_wall - | reg: x | logic: x
+- flower_pot - | reg: x | logic: x
+- potted_torchflower - | reg: x | logic: x
+- potted_oak_sapling - | reg: x | logic: ✓
+- potted_spruce_sapling - | reg: x | logic: ✓
+- potted_birch_sapling - | reg: x | logic: ✓
+- potted_jungle_sapling - | reg: x | logic: ✓
+- potted_acacia_sapling - | reg: x | logic: ✓
+- potted_cherry_sapling - | reg: x | logic: ✓
+- potted_dark_oak_sapling - | reg: x | logic: ✓
+- potted_pale_oak_sapling - | reg: x | logic: ✓
+- potted_mangrove_propagule - | reg: x | logic: ✓
+- potted_fern - | reg: x | logic: x
+- potted_dandelion - | reg: x | logic: x
+- potted_golden_dandelion - | reg: x | logic: x
+- potted_poppy - | reg: x | logic: x
+- potted_blue_orchid - | reg: x | logic: x
+- potted_allium - | reg: x | logic: x
+- potted_azure_bluet - | reg: x | logic: x
+- potted_red_tulip - | reg: x | logic: x
+- potted_orange_tulip - | reg: x | logic: x
+- potted_white_tulip - | reg: x | logic: x
+- potted_pink_tulip - | reg: x | logic: x
+- potted_oxeye_daisy - | reg: x | logic: x
+- potted_cornflower - | reg: x | logic: x
+- potted_lily_of_the_valley - | reg: x | logic: x
+- potted_wither_rose - | reg: x | logic: x
+- potted_red_mushroom - | reg: x | logic: x
+- potted_brown_mushroom - | reg: x | logic: x
+- potted_dead_bush - | reg: x | logic: x
+- potted_cactus - | reg: x | logic: x
+- carrots - | reg: x | logic: x
+- potatoes - | reg: x | logic: x
+- oak_button - | reg: x | logic: x
+- spruce_button - | reg: x | logic: x
+- birch_button - | reg: x | logic: x
+- jungle_button - | reg: x | logic: x
+- acacia_button - | reg: x | logic: x
+- cherry_button - | reg: x | logic: x
+- dark_oak_button - | reg: x | logic: x
+- pale_oak_button - | reg: x | logic: x
+- mangrove_button - | reg: x | logic: x
+- bamboo_button - | reg: x | logic: x
+- skeleton_skull - | reg: x | logic: x
+- skeleton_wall_skull - | reg: x | logic: x
+- wither_skeleton_skull - | reg: x | logic: x
+- wither_skeleton_wall_skull - | reg: x | logic: x
+- zombie_head - | reg: x | logic: x
+- zombie_wall_head - | reg: x | logic: x
+- player_head - | reg: x | logic: x
+- player_wall_head - | reg: x | logic: x
+- creeper_head - | reg: x | logic: x
+- creeper_wall_head - | reg: x | logic: x
+- dragon_head - | reg: x | logic: x
+- dragon_wall_head - | reg: x | logic: x
+- piglin_head - | reg: x | logic: x
+- piglin_wall_head - | reg: x | logic: x
+- anvil - | reg: x | logic: x
+- chipped_anvil - | reg: x | logic: x
+- damaged_anvil - | reg: x | logic: x
+- trapped_chest - | reg: x | logic: x
+- light_weighted_pressure_plate - | reg: x | logic: x
+- heavy_weighted_pressure_plate - | reg: x | logic: x
+- comparator - | reg: x | logic: x
+- daylight_detector - | reg: x | logic: x
+- redstone_block - | reg: ✓ | logic: ✓
+- nether_quartz_ore - | reg: ✓ | logic: -
+- hopper - | reg: x | logic: x
+- quartz_block - | reg: ✓ | logic: -
+- chiseled_quartz_block - | reg: ✓ | logic: -
+- quartz_pillar - | reg: ✓ | logic: -
+- quartz_stairs - | reg: x | logic: x
+- activator_rail - | reg: x | logic: x
+- dropper - | reg: x | logic: x
+- white_terracotta - | reg: ✓ | logic: -
+- orange_terracotta - | reg: ✓ | logic: -
+- magenta_terracotta - | reg: ✓ | logic: -
+- light_blue_terracotta - | reg: ✓ | logic: -
+- yellow_terracotta - | reg: ✓ | logic: -
+- lime_terracotta - | reg: ✓ | logic: -
+- pink_terracotta - | reg: ✓ | logic: -
+- gray_terracotta - | reg: ✓ | logic: -
+- light_gray_terracotta - | reg: ✓ | logic: -
+- cyan_terracotta - | reg: ✓ | logic: -
+- purple_terracotta - | reg: ✓ | logic: -
+- blue_terracotta - | reg: ✓ | logic: -
+- brown_terracotta - | reg: ✓ | logic: -
+- green_terracotta - | reg: ✓ | logic: -
+- red_terracotta - | reg: ✓ | logic: -
+- black_terracotta - | reg: ✓ | logic: -
+- white_stained_glass_pane - | reg: x | logic: x
+- orange_stained_glass_pane - | reg: x | logic: x
+- magenta_stained_glass_pane - | reg: x | logic: x
+- light_blue_stained_glass_pane - | reg: x | logic: x
+- yellow_stained_glass_pane - | reg: x | logic: x
+- lime_stained_glass_pane - | reg: x | logic: x
+- pink_stained_glass_pane - | reg: x | logic: x
+- gray_stained_glass_pane - | reg: x | logic: x
+- light_gray_stained_glass_pane - | reg: x | logic: x
+- cyan_stained_glass_pane - | reg: x | logic: x
+- purple_stained_glass_pane - | reg: x | logic: x
+- blue_stained_glass_pane - | reg: x | logic: x
+- brown_stained_glass_pane - | reg: x | logic: x
+- green_stained_glass_pane - | reg: x | logic: x
+- red_stained_glass_pane - | reg: x | logic: x
+- black_stained_glass_pane - | reg: x | logic: x
+- acacia_stairs - | reg: x | logic: x
+- cherry_stairs - | reg: x | logic: x
+- dark_oak_stairs - | reg: x | logic: x
+- pale_oak_stairs - | reg: x | logic: x
+- mangrove_stairs - | reg: x | logic: x
+- bamboo_stairs - | reg: x | logic: x
+- bamboo_mosaic_stairs - | reg: x | logic: x
+- slime_block - | reg: ✓ | logic: x
+- barrier - | reg: x | logic: x
+- light - | reg: x | logic: x
+- iron_trapdoor - | reg: x | logic: x
+- prismarine - | reg: ✓ | logic: -
+- prismarine_bricks - | reg: ✓ | logic: -
+- dark_prismarine - | reg: ✓ | logic: -
+- prismarine_stairs - | reg: x | logic: x
+- prismarine_brick_stairs - | reg: x | logic: x
+- dark_prismarine_stairs - | reg: x | logic: x
+- prismarine_slab - | reg: x | logic: x
+- prismarine_brick_slab - | reg: x | logic: x
+- dark_prismarine_slab - | reg: x | logic: x
+- sea_lantern - | reg: ✓ | logic: x
+- hay_block - | reg: ✓ | logic: x
+- white_carpet - | reg: ✓ | logic: x
+- orange_carpet - | reg: ✓ | logic: x
+- magenta_carpet - | reg: ✓ | logic: x
+- light_blue_carpet - | reg: ✓ | logic: x
+- yellow_carpet - | reg: ✓ | logic: x
+- lime_carpet - | reg: ✓ | logic: x
+- pink_carpet - | reg: ✓ | logic: x
+- gray_carpet - | reg: ✓ | logic: x
+- light_gray_carpet - | reg: ✓ | logic: x
+- cyan_carpet - | reg: ✓ | logic: x
+- purple_carpet - | reg: ✓ | logic: x
+- blue_carpet - | reg: ✓ | logic: x
+- brown_carpet - | reg: ✓ | logic: x
+- green_carpet - | reg: ✓ | logic: x
+- red_carpet - | reg: ✓ | logic: x
+- black_carpet - | reg: ✓ | logic: x
+- terracotta - | reg: ✓ | logic: -
+- coal_block - | reg: ✓ | logic: -
+- packed_ice - | reg: ✓ | logic: -
+- sunflower - | reg: x | logic: x
+- lilac - | reg: x | logic: x
+- rose_bush - | reg: x | logic: x
+- peony - | reg: x | logic: x
+- tall_grass - | reg: x | logic: x
+- large_fern - | reg: x | logic: x
+- white_banner - | reg: x | logic: x
+- orange_banner - | reg: x | logic: x
+- magenta_banner - | reg: x | logic: x
+- light_blue_banner - | reg: x | logic: x
+- yellow_banner - | reg: x | logic: x
+- lime_banner - | reg: x | logic: x
+- pink_banner - | reg: x | logic: x
+- gray_banner - | reg: x | logic: x
+- light_gray_banner - | reg: x | logic: x
+- cyan_banner - | reg: x | logic: x
+- purple_banner - | reg: x | logic: x
+- blue_banner - | reg: x | logic: x
+- brown_banner - | reg: x | logic: x
+- green_banner - | reg: x | logic: x
+- red_banner - | reg: x | logic: x
+- black_banner - | reg: x | logic: x
+- white_wall_banner - | reg: x | logic: x
+- orange_wall_banner - | reg: x | logic: x
+- magenta_wall_banner - | reg: x | logic: x
+- light_blue_wall_banner - | reg: x | logic: x
+- yellow_wall_banner - | reg: x | logic: x
+- lime_wall_banner - | reg: x | logic: x
+- pink_wall_banner - | reg: x | logic: x
+- gray_wall_banner - | reg: x | logic: x
+- light_gray_wall_banner - | reg: x | logic: x
+- cyan_wall_banner - | reg: x | logic: x
+- purple_wall_banner - | reg: x | logic: x
+- blue_wall_banner - | reg: x | logic: x
+- brown_wall_banner - | reg: x | logic: x
+- green_wall_banner - | reg: x | logic: x
+- red_wall_banner - | reg: x | logic: x
+- black_wall_banner - | reg: x | logic: x
+- red_sandstone - | reg: ✓ | logic: -
+- chiseled_red_sandstone - | reg: ✓ | logic: -
+- cut_red_sandstone - | reg: ✓ | logic: -
+- red_sandstone_stairs - | reg: x | logic: x
+- oak_slab - | reg: ✓ | logic: x
+- spruce_slab - | reg: x | logic: x
+- birch_slab - | reg: x | logic: x
+- jungle_slab - | reg: x | logic: x
+- acacia_slab - | reg: x | logic: x
+- cherry_slab - | reg: x | logic: x
+- dark_oak_slab - | reg: x | logic: x
+- pale_oak_slab - | reg: x | logic: x
+- mangrove_slab - | reg: x | logic: x
+- bamboo_slab - | reg: x | logic: x
+- bamboo_mosaic_slab - | reg: x | logic: x
+- stone_slab - | reg: x | logic: x
+- smooth_stone_slab - | reg: x | logic: x
+- sandstone_slab - | reg: x | logic: x
+- cut_sandstone_slab - | reg: x | logic: x
+- petrified_oak_slab - | reg: x | logic: x
+- cobblestone_slab - | reg: x | logic: x
+- brick_slab - | reg: x | logic: x
+- stone_brick_slab - | reg: x | logic: x
+- mud_brick_slab - | reg: x | logic: x
+- nether_brick_slab - | reg: x | logic: x
+- quartz_slab - | reg: x | logic: x
+- red_sandstone_slab - | reg: x | logic: x
+- cut_red_sandstone_slab - | reg: x | logic: x
+- purpur_slab - | reg: x | logic: x
+- smooth_stone - | reg: ✓ | logic: -
+- smooth_sandstone - | reg: ✓ | logic: -
+- smooth_quartz - | reg: ✓ | logic: -
+- smooth_red_sandstone - | reg: ✓ | logic: -
+- spruce_fence_gate - | reg: x | logic: x
+- birch_fence_gate - | reg: x | logic: x
+- jungle_fence_gate - | reg: x | logic: x
+- acacia_fence_gate - | reg: x | logic: x
+- cherry_fence_gate - | reg: x | logic: x
+- dark_oak_fence_gate - | reg: x | logic: x
+- pale_oak_fence_gate - | reg: x | logic: x
+- mangrove_fence_gate - | reg: x | logic: x
+- bamboo_fence_gate - | reg: x | logic: x
+- spruce_fence - | reg: x | logic: x
+- birch_fence - | reg: x | logic: x
+- jungle_fence - | reg: x | logic: x
+- acacia_fence - | reg: x | logic: x
+- cherry_fence - | reg: x | logic: x
+- dark_oak_fence - | reg: x | logic: x
+- pale_oak_fence - | reg: x | logic: x
+- mangrove_fence - | reg: x | logic: x
+- bamboo_fence - | reg: x | logic: x
+- spruce_door - | reg: x | logic: x
+- birch_door - | reg: x | logic: x
+- jungle_door - | reg: x | logic: x
+- acacia_door - | reg: x | logic: x
+- cherry_door - | reg: x | logic: x
+- dark_oak_door - | reg: x | logic: x
+- pale_oak_door - | reg: x | logic: x
+- mangrove_door - | reg: x | logic: x
+- bamboo_door - | reg: x | logic: x
+- end_rod - | reg: x | logic: x
+- chorus_plant - | reg: x | logic: x
+- chorus_flower - | reg: x | logic: x
+- purpur_block - | reg: ✓ | logic: -
+- purpur_pillar - | reg: ✓ | logic: -
+- purpur_stairs - | reg: x | logic: x
+- end_stone_bricks - | reg: ✓ | logic: -
+- torchflower_crop - | reg: x | logic: x
+- pitcher_crop - | reg: x | logic: x
+- pitcher_plant - | reg: x | logic: x
+- beetroots - | reg: x | logic: x
+- dirt_path - | reg: x | logic: x
+- end_gateway - | reg: x | logic: god
+- repeating_command_block - | reg: x | logic: god
+- chain_command_block - | reg: x | logic: god
+- frosted_ice - | reg: x | logic: x
+- magma_block - | reg: ✓ | logic: x
+- nether_wart_block - | reg: ✓ | logic: -
+- red_nether_bricks - | reg: ✓ | logic: -
+- bone_block - | reg: ✓ | logic: -
+- structure_void - | reg: x | logic: god
+- observer - | reg: x | logic: x
+- shulker_box - | reg: x | logic: -
+- white_shulker_box - | reg: x | logic: x
+- orange_shulker_box - | reg: x | logic: x
+- magenta_shulker_box - | reg: x | logic: x
+- light_blue_shulker_box - | reg: x | logic: x
+- yellow_shulker_box - | reg: x | logic: x
+- lime_shulker_box - | reg: x | logic: x
+- pink_shulker_box - | reg: x | logic: x
+- gray_shulker_box - | reg: x | logic: x
+- light_gray_shulker_box - | reg: x | logic: x
+- cyan_shulker_box - | reg: x | logic: x
+- purple_shulker_box - | reg: x | logic: x
+- blue_shulker_box - | reg: x | logic: x
+- brown_shulker_box - | reg: x | logic: x
+- green_shulker_box - | reg: x | logic: x
+- red_shulker_box - | reg: x | logic: x
+- black_shulker_box - | reg: x | logic: x
+- white_glazed_terracotta - | reg: ✓ | logic: -
+- orange_glazed_terracotta - | reg: ✓ | logic: -
+- magenta_glazed_terracotta - | reg: ✓ | logic: -
+- light_blue_glazed_terracotta - | reg: ✓ | logic: -
+- yellow_glazed_terracotta - | reg: ✓ | logic: -
+- lime_glazed_terracotta - | reg: ✓ | logic: -
+- pink_glazed_terracotta - | reg: ✓ | logic: -
+- gray_glazed_terracotta - | reg: ✓ | logic: -
+- light_gray_glazed_terracotta - | reg: ✓ | logic: -
+- cyan_glazed_terracotta - | reg: ✓ | logic: -
+- purple_glazed_terracotta - | reg: ✓ | logic: -
+- blue_glazed_terracotta - | reg: ✓ | logic: -
+- brown_glazed_terracotta - | reg: ✓ | logic: -
+- green_glazed_terracotta - | reg: ✓ | logic: -
+- red_glazed_terracotta - | reg: ✓ | logic: -
+- black_glazed_terracotta - | reg: ✓ | logic: -
+- white_concrete - | reg: ✓ | logic: -
+- orange_concrete - | reg: ✓ | logic: -
+- magenta_concrete - | reg: ✓ | logic: -
+- light_blue_concrete - | reg: ✓ | logic: -
+- yellow_concrete - | reg: ✓ | logic: -
+- lime_concrete - | reg: ✓ | logic: -
+- pink_concrete - | reg: ✓ | logic: -
+- gray_concrete - | reg: ✓ | logic: -
+- light_gray_concrete - | reg: ✓ | logic: -
+- cyan_concrete - | reg: ✓ | logic: -
+- purple_concrete - | reg: ✓ | logic: -
+- blue_concrete - | reg: ✓ | logic: -
+- brown_concrete - | reg: ✓ | logic: -
+- green_concrete - | reg: ✓ | logic: -
+- red_concrete - | reg: ✓ | logic: -
+- black_concrete - | reg: ✓ | logic: -
+- white_concrete_powder - | reg: ✓ | logic: ✓
+- orange_concrete_powder - | reg: ✓ | logic: ✓
+- magenta_concrete_powder - | reg: ✓ | logic: ✓
+- light_blue_concrete_powder - | reg: ✓ | logic: ✓
+- yellow_concrete_powder - | reg: ✓ | logic: ✓
+- lime_concrete_powder - | reg: ✓ | logic: ✓
+- pink_concrete_powder - | reg: ✓ | logic: ✓
+- gray_concrete_powder - | reg: ✓ | logic: ✓
+- light_gray_concrete_powder - | reg: ✓ | logic: ✓
+- cyan_concrete_powder - | reg: ✓ | logic: ✓
+- purple_concrete_powder - | reg: ✓ | logic: ✓
+- blue_concrete_powder - | reg: ✓ | logic: ✓
+- brown_concrete_powder - | reg: ✓ | logic: ✓
+- green_concrete_powder - | reg: ✓ | logic: ✓
+- red_concrete_powder - | reg: ✓ | logic: ✓
+- black_concrete_powder - | reg: ✓ | logic: ✓
+- kelp - | reg: x | logic: x
+- kelp_plant - | reg: x | logic: x
+- dried_kelp_block - | reg: ✓ | logic: -
+- turtle_egg - | reg: x | logic: x
+- sniffer_egg - | reg: x | logic: god
+- dried_ghast - | reg: x | logic: god
+- dead_tube_coral_block - | reg: ✓ | logic: -
+- dead_brain_coral_block - | reg: ✓ | logic: -
+- dead_bubble_coral_block - | reg: ✓ | logic: -
+- dead_fire_coral_block - | reg: ✓ | logic: -
+- dead_horn_coral_block - | reg: ✓ | logic: -
+- tube_coral_block - | reg: ✓ | logic: -
+- brain_coral_block - | reg: ✓ | logic: -
+- bubble_coral_block - | reg: ✓ | logic: -
+- fire_coral_block - | reg: ✓ | logic: -
+- horn_coral_block - | reg: ✓ | logic: -
+- dead_tube_coral - | reg: x | logic: x
+- dead_brain_coral - | reg: x | logic: x
+- dead_bubble_coral - | reg: x | logic: x
+- dead_fire_coral - | reg: x | logic: x
+- dead_horn_coral - | reg: x | logic: x
+- tube_coral - | reg: x | logic: x
+- brain_coral - | reg: x | logic: x
+- bubble_coral - | reg: x | logic: x
+- fire_coral - | reg: x | logic: x
+- horn_coral - | reg: x | logic: x
+- dead_tube_coral_fan - | reg: x | logic: x
+- dead_brain_coral_fan - | reg: x | logic: x
+- dead_bubble_coral_fan - | reg: x | logic: x
+- dead_fire_coral_fan - | reg: x | logic: x
+- dead_horn_coral_fan - | reg: x | logic: x
+- tube_coral_fan - | reg: x | logic: x
+- brain_coral_fan - | reg: x | logic: x
+- bubble_coral_fan - | reg: x | logic: x
+- fire_coral_fan - | reg: x | logic: x
+- horn_coral_fan - | reg: x | logic: x
+- dead_tube_coral_wall_fan - | reg: x | logic: x
+- dead_brain_coral_wall_fan - | reg: x | logic: x
+- dead_bubble_coral_wall_fan - | reg: x | logic: x
+- dead_fire_coral_wall_fan - | reg: x | logic: x
+- dead_horn_coral_wall_fan - | reg: x | logic: x
+- tube_coral_wall_fan - | reg: x | logic: x
+- brain_coral_wall_fan - | reg: x | logic: x
+- bubble_coral_wall_fan - | reg: x | logic: x
+- fire_coral_wall_fan - | reg: x | logic: x
+- horn_coral_wall_fan - | reg: x | logic: x
+- sea_pickle - | reg: x | logic: x
+- blue_ice - | reg: ✓ | logic: -
+- conduit - | reg: x | logic: god
+- bamboo_sapling - | reg: x | logic: ✓
+- bamboo - | reg: x | logic: x
+- potted_bamboo - | reg: x | logic: x
+- void_air - | reg: x | logic: -
+- cave_air - | reg: x | logic: -
+- bubble_column - | reg: x | logic: -
+- polished_granite_stairs - | reg: x | logic: x
+- smooth_red_sandstone_stairs - | reg: x | logic: x
+- mossy_stone_brick_stairs - | reg: x | logic: x
+- polished_diorite_stairs - | reg: x | logic: x
+- mossy_cobblestone_stairs - | reg: x | logic: x
+- end_stone_brick_stairs - | reg: x | logic: x
+- stone_stairs - | reg: x | logic: x
+- smooth_sandstone_stairs - | reg: x | logic: x
+- smooth_quartz_stairs - | reg: x | logic: x
+- granite_stairs - | reg: x | logic: x
+- andesite_stairs - | reg: x | logic: x
+- red_nether_brick_stairs - | reg: x | logic: x
+- polished_andesite_stairs - | reg: x | logic: x
+- diorite_stairs - | reg: x | logic: x
+- polished_granite_slab - | reg: x | logic: x
+- smooth_red_sandstone_slab - | reg: x | logic: x
+- mossy_stone_brick_slab - | reg: x | logic: x
+- polished_diorite_slab - | reg: x | logic: x
+- mossy_cobblestone_slab - | reg: x | logic: x
+- end_stone_brick_slab - | reg: x | logic: x
+- smooth_sandstone_slab - | reg: x | logic: x
+- smooth_quartz_slab - | reg: x | logic: x
+- granite_slab - | reg: x | logic: x
+- andesite_slab - | reg: x | logic: x
+- red_nether_brick_slab - | reg: x | logic: x
+- polished_andesite_slab - | reg: x | logic: x
+- diorite_slab - | reg: x | logic: x
+- brick_wall - | reg: x | logic: x
+- prismarine_wall - | reg: x | logic: x
+- red_sandstone_wall - | reg: x | logic: x
+- mossy_stone_brick_wall - | reg: x | logic: x
+- granite_wall - | reg: x | logic: x
+- stone_brick_wall - | reg: x | logic: x
+- mud_brick_wall - | reg: x | logic: x
+- nether_brick_wall - | reg: x | logic: x
+- andesite_wall - | reg: x | logic: x
+- red_nether_brick_wall - | reg: x | logic: x
+- sandstone_wall - | reg: x | logic: x
+- end_stone_brick_wall - | reg: x | logic: x
+- diorite_wall - | reg: x | logic: x
+- scaffolding - | reg: x | logic: x
+- loom - | reg: ✓ | logic: x
+- barrel - | reg: ✓ | logic: x
+- smoker - | reg: x | logic: x
+- blast_furnace - | reg: x | logic: x
+- cartography_table - | reg: ✓ | logic: x
+- fletching_table - | reg: ✓ | logic: x
+- grindstone - | reg: x | logic: x
+- lectern - | reg: x | logic: god
+- smithing_table - | reg: ✓ | logic: x
+- stonecutter - | reg: x | logic: x
+- bell - | reg: x | logic: god
+- lantern - | reg: ✓ | logic: x
+- soul_lantern - | reg: x | logic: x
+- copper_lantern - | reg: x | logic: x
+- exposed_copper_lantern - | reg: x | logic: x
+- weathered_copper_lantern - | reg: x | logic: x
+- oxidized_copper_lantern - | reg: x | logic: x
+- waxed_copper_lantern - | reg: x | logic: x
+- waxed_exposed_copper_lantern - | reg: x | logic: x
+- waxed_weathered_copper_lantern - | reg: x | logic: x
+- waxed_oxidized_copper_lantern - | reg: x | logic: x
+- campfire - | reg: x | logic: x
+- soul_campfire - | reg: x | logic: x
+- sweet_berry_bush - | reg: x | logic: x
+- warped_stem - | reg: x | logic: ✓
+- stripped_warped_stem - | reg: x | logic: ✓
+- warped_hyphae - | reg: x | logic: ✓
+- stripped_warped_hyphae - | reg: x | logic: ✓
+- warped_nylium - | reg: ✓ | logic: x
+- warped_fungus - | reg: x | logic: x
+- warped_wart_block - | reg: ✓ | logic: -
+- warped_roots - | reg: x | logic: x
+- nether_sprouts - | reg: x | logic: x
+- crimson_stem - | reg: x | logic: ✓
+- stripped_crimson_stem - | reg: x | logic: ✓
+- crimson_hyphae - | reg: x | logic: ✓
+- stripped_crimson_hyphae - | reg: x | logic: ✓
+- crimson_nylium - | reg: ✓ | logic: x
+- crimson_fungus - | reg: x | logic: x
+- shroomlight - | reg: ✓ | logic: x
+- weeping_vines - | reg: x | logic: x
+- weeping_vines_plant - | reg: x | logic: x
+- twisting_vines - | reg: x | logic: x
+- twisting_vines_plant - | reg: x | logic: x
+- crimson_roots - | reg: x | logic: x
+- crimson_planks - | reg: ✓ | logic: -
+- warped_planks - | reg: ✓ | logic: -
+- crimson_slab - | reg: x | logic: x
+- warped_slab - | reg: x | logic: x
+- crimson_pressure_plate - | reg: x | logic: x
+- warped_pressure_plate - | reg: x | logic: x
+- crimson_fence - | reg: x | logic: x
+- warped_fence - | reg: x | logic: x
+- crimson_trapdoor - | reg: x | logic: x
+- warped_trapdoor - | reg: x | logic: x
+- crimson_fence_gate - | reg: x | logic: x
+- warped_fence_gate - | reg: x | logic: x
+- crimson_stairs - | reg: x | logic: x
+- warped_stairs - | reg: x | logic: x
+- crimson_button - | reg: x | logic: x
+- warped_button - | reg: x | logic: x
+- crimson_door - | reg: x | logic: x
+- warped_door - | reg: x | logic: x
+- crimson_sign - | reg: x | logic: x
+- warped_sign - | reg: x | logic: x
+- crimson_wall_sign - | reg: x | logic: x
+- warped_wall_sign - | reg: x | logic: x
+- structure_block - | reg: x | logic: god
+- jigsaw - | reg: x | logic: god
+- test_block - | reg: x | logic: god
+- test_instance_block - | reg: x | logic: god
+- composter - | reg: x | logic: x
+- target - | reg: ✓ | logic: x
+- bee_nest - | reg: x | logic: x
+- beehive - | reg: x | logic: x
+- honey_block - | reg: ✓ | logic: x
+- honeycomb_block - | reg: ✓ | logic: -
+- netherite_block - | reg: ✓ | logic: -
+- ancient_debris - | reg: ✓ | logic: -
+- crying_obsidian - | reg: ✓ | logic: -
+- respawn_anchor - | reg: x | logic: god
+- potted_crimson_fungus - | reg: x | logic: x
+- potted_warped_fungus - | reg: x | logic: x
+- potted_crimson_roots - | reg: x | logic: x
+- potted_warped_roots - | reg: x | logic: x
+- lodestone - | reg: ✓ | logic: -
+- blackstone - | reg: ✓ | logic: -
+- blackstone_stairs - | reg: x | logic: x
+- blackstone_wall - | reg: x | logic: x
+- blackstone_slab - | reg: x | logic: x
+- polished_blackstone - | reg: ✓ | logic: -
+- polished_blackstone_bricks - | reg: ✓ | logic: -
+- cracked_polished_blackstone_bricks - | reg: ✓ | logic: -
+- chiseled_polished_blackstone - | reg: x | logic: -
+- polished_blackstone_brick_slab - | reg: x | logic: x
+- polished_blackstone_brick_stairs - | reg: x | logic: x
+- polished_blackstone_brick_wall - | reg: x | logic: x
+- gilded_blackstone - | reg: ✓ | logic: -
+- polished_blackstone_stairs - | reg: x | logic: x
+- polished_blackstone_slab - | reg: x | logic: x
+- polished_blackstone_pressure_plate - | reg: x | logic: x
+- polished_blackstone_button - | reg: x | logic: x
+- polished_blackstone_wall - | reg: x | logic: x
+- chiseled_nether_bricks - | reg: ✓ | logic: -
+- cracked_nether_bricks - | reg: ✓ | logic: -
+- quartz_bricks - | reg: ✓ | logic: -
+- candle - | reg: x | logic: -
+- white_candle - | reg: x | logic: x
+- orange_candle - | reg: x | logic: x
+- magenta_candle - | reg: x | logic: x
+- light_blue_candle - | reg: x | logic: x
+- yellow_candle - | reg: x | logic: x
+- lime_candle - | reg: x | logic: x
+- pink_candle - | reg: x | logic: x
+- gray_candle - | reg: x | logic: x
+- light_gray_candle - | reg: x | logic: x
+- cyan_candle - | reg: x | logic: x
+- purple_candle - | reg: x | logic: x
+- blue_candle - | reg: x | logic: x
+- brown_candle - | reg: x | logic: x
+- green_candle - | reg: x | logic: x
+- red_candle - | reg: x | logic: x
+- black_candle - | reg: x | logic: x
+- candle_cake - | reg: x | logic: -
+- white_candle_cake - | reg: x | logic: x
+- orange_candle_cake - | reg: x | logic: x
+- magenta_candle_cake - | reg: x | logic: x
+- light_blue_candle_cake - | reg: x | logic: x
+- yellow_candle_cake - | reg: x | logic: x
+- lime_candle_cake - | reg: x | logic: x
+- pink_candle_cake - | reg: x | logic: x
+- gray_candle_cake - | reg: x | logic: x
+- light_gray_candle_cake - | reg: x | logic: x
+- cyan_candle_cake - | reg: x | logic: x
+- purple_candle_cake - | reg: x | logic: x
+- blue_candle_cake - | reg: x | logic: x
+- brown_candle_cake - | reg: x | logic: x
+- green_candle_cake - | reg: x | logic: x
+- red_candle_cake - | reg: x | logic: x
+- black_candle_cake - | reg: x | logic: x
+- amethyst_block - | reg: ✓ | logic: -
+- budding_amethyst - | reg: ✓ | logic: x
+- amethyst_cluster - | reg: x | logic: x
+- large_amethyst_bud - | reg: x | logic: x
+- medium_amethyst_bud - | reg: x | logic: x
+- small_amethyst_bud - | reg: x | logic: x
+- tuff - | reg: ✓ | logic: -
+- tuff_slab - | reg: x | logic: x
+- tuff_stairs - | reg: x | logic: x
+- tuff_wall - | reg: x | logic: x
+- polished_tuff - | reg: ✓ | logic: -
+- polished_tuff_slab - | reg: x | logic: x
+- polished_tuff_stairs - | reg: x | logic: x
+- polished_tuff_wall - | reg: x | logic: x
+- chiseled_tuff - | reg: ✓ | logic: -
+- tuff_bricks - | reg: ✓ | logic: -
+- tuff_brick_slab - | reg: x | logic: x
+- tuff_brick_stairs - | reg: x | logic: x
+- tuff_brick_wall - | reg: x | logic: x
+- chiseled_tuff_bricks - | reg: ✓ | logic: -
+- calcite - | reg: ✓ | logic: -
+- tinted_glass - | reg: x | logic: -
+- powder_snow - | reg: ✓ | logic: x
+- sculk_sensor - | reg: x | logic: god
+- calibrated_sculk_sensor - | reg: x | logic: god
+- sculk - | reg: ✓ | logic: x
+- sculk_vein - | reg: x | logic: x
+- sculk_catalyst - | reg: x | logic: god
+- sculk_shrieker - | reg: x | logic: god
+- copper_block - | reg: ✓ | logic: x
+- exposed_copper - | reg: ✓ | logic: x
+- weathered_copper - | reg: ✓ | logic: x
+- oxidized_copper - | reg: ✓ | logic: x
+- copper_ore - | reg: ✓ | logic: -
+- deepslate_copper_ore - | reg: ✓ | logic: -
+- oxidized_cut_copper - | reg: ✓ | logic: x
+- weathered_cut_copper - | reg: ✓ | logic: x
+- exposed_cut_copper - | reg: ✓ | logic: x
+- cut_copper - | reg: ✓ | logic: x
+- oxidized_chiseled_copper - | reg: ✓ | logic: x
+- weathered_chiseled_copper - | reg: ✓ | logic: x
+- exposed_chiseled_copper - | reg: ✓ | logic: x
+- chiseled_copper - | reg: ✓ | logic: x
+- waxed_oxidized_chiseled_copper - | reg: ✓ | logic: x
+- waxed_weathered_chiseled_copper - | reg: ✓ | logic: x
+- waxed_exposed_chiseled_copper - | reg: ✓ | logic: x
+- waxed_chiseled_copper - | reg: ✓ | logic: x
+- oxidized_cut_copper_stairs - | reg: x | logic: x
+- weathered_cut_copper_stairs - | reg: x | logic: x
+- exposed_cut_copper_stairs - | reg: x | logic: x
+- cut_copper_stairs - | reg: x | logic: x
+- oxidized_cut_copper_slab - | reg: x | logic: x
+- weathered_cut_copper_slab - | reg: x | logic: x
+- exposed_cut_copper_slab - | reg: x | logic: x
+- cut_copper_slab - | reg: x | logic: x
+- waxed_copper_block - | reg: ✓ | logic: x
+- waxed_weathered_copper - | reg: ✓ | logic: x
+- waxed_exposed_copper - | reg: ✓ | logic: x
+- waxed_oxidized_copper - | reg: ✓ | logic: x
+- waxed_oxidized_cut_copper - | reg: ✓ | logic: x
+- waxed_weathered_cut_copper - | reg: ✓ | logic: x
+- waxed_exposed_cut_copper - | reg: ✓ | logic: x
+- waxed_cut_copper - | reg: ✓ | logic: x
+- waxed_oxidized_cut_copper_stairs - | reg: x | logic: x
+- waxed_weathered_cut_copper_stairs - | reg: x | logic: x
+- waxed_exposed_cut_copper_stairs - | reg: x | logic: x
+- waxed_cut_copper_stairs - | reg: x | logic: x
+- waxed_oxidized_cut_copper_slab - | reg: x | logic: x
+- waxed_weathered_cut_copper_slab - | reg: x | logic: x
+- waxed_exposed_cut_copper_slab - | reg: x | logic: x
+- waxed_cut_copper_slab - | reg: x | logic: x
+- copper_door - | reg: x | logic: x
+- exposed_copper_door - | reg: x | logic: x
+- oxidized_copper_door - | reg: x | logic: x
+- weathered_copper_door - | reg: x | logic: x
+- waxed_copper_door - | reg: x | logic: x
+- waxed_exposed_copper_door - | reg: x | logic: x
+- waxed_oxidized_copper_door - | reg: x | logic: x
+- waxed_weathered_copper_door - | reg: x | logic: x
+- copper_trapdoor - | reg: x | logic: x
+- exposed_copper_trapdoor - | reg: x | logic: x
+- oxidized_copper_trapdoor - | reg: x | logic: x
+- weathered_copper_trapdoor - | reg: x | logic: x
+- waxed_copper_trapdoor - | reg: x | logic: x
+- waxed_exposed_copper_trapdoor - | reg: x | logic: x
+- waxed_oxidized_copper_trapdoor - | reg: x | logic: x
+- waxed_weathered_copper_trapdoor - | reg: x | logic: x
+- copper_grate - | reg: ✓ | logic: x
+- exposed_copper_grate - | reg: ✓ | logic: x
+- weathered_copper_grate - | reg: ✓ | logic: x
+- oxidized_copper_grate - | reg: ✓ | logic: x
+- waxed_copper_grate - | reg: ✓ | logic: x
+- waxed_exposed_copper_grate - | reg: ✓ | logic: x
+- waxed_weathered_copper_grate - | reg: ✓ | logic: x
+- waxed_oxidized_copper_grate - | reg: ✓ | logic: x
+- copper_bulb - | reg: x | logic: x
+- exposed_copper_bulb - | reg: x | logic: x
+- weathered_copper_bulb - | reg: x | logic: x
+- oxidized_copper_bulb - | reg: x | logic: x
+- waxed_copper_bulb - | reg: x | logic: x
+- waxed_exposed_copper_bulb - | reg: x | logic: x
+- waxed_weathered_copper_bulb - | reg: x | logic: x
+- waxed_oxidized_copper_bulb - | reg: x | logic: x
+- copper_chest - | reg: x | logic: x
+- exposed_copper_chest - | reg: x | logic: x
+- weathered_copper_chest - | reg: x | logic: x
+- oxidized_copper_chest - | reg: x | logic: x
+- waxed_copper_chest - | reg: x | logic: x
+- waxed_exposed_copper_chest - | reg: x | logic: x
+- waxed_weathered_copper_chest - | reg: x | logic: x
+- waxed_oxidized_copper_chest - | reg: x | logic: x
+- copper_golem_statue - | reg: x | logic: -
+- exposed_copper_golem_statue - | reg: x | logic: -
+- weathered_copper_golem_statue - | reg: x | logic: -
+- oxidized_copper_golem_statue - | reg: x | logic: -
+- waxed_copper_golem_statue - | reg: x | logic: -
+- waxed_exposed_copper_golem_statue - | reg: x | logic: -
+- waxed_weathered_copper_golem_statue - | reg: x | logic: -
+- waxed_oxidized_copper_golem_statue - | reg: x | logic: -
+- lightning_rod - | reg: x | logic: x
+- exposed_lightning_rod - | reg: x | logic: -
+- weathered_lightning_rod - | reg: x | logic: -
+- oxidized_lightning_rod - | reg: x | logic: -
+- waxed_lightning_rod - | reg: x | logic: -
+- waxed_exposed_lightning_rod - | reg: x | logic: -
+- waxed_weathered_lightning_rod - | reg: x | logic: -
+- waxed_oxidized_lightning_rod - | reg: x | logic: -
+- pointed_dripstone - | reg: x | logic: x
+- dripstone_block - | reg: ✓ | logic: -
+- cave_vines - | reg: x | logic: x
+- cave_vines_plant - | reg: x | logic: x
+- spore_blossom - | reg: x | logic: x
+- azalea - | reg: ✓ | logic: x
+- flowering_azalea - | reg: ✓ | logic: x
+- moss_carpet - | reg: x | logic: x
+- pink_petals - | reg: x | logic: x
+- wildflowers - | reg: x | logic: x
+- leaf_litter - | reg: x | logic: x
+- moss_block - | reg: ✓ | logic: x
+- big_dripleaf - | reg: x | logic: x
+- big_dripleaf_stem - | reg: x | logic: ✓
+- small_dripleaf - | reg: x | logic: x
+- hanging_roots - | reg: x | logic: x
+- rooted_dirt - | reg: ✓ | logic: x
+- mud - | reg: ✓ | logic: -
+- deepslate - | reg: ✓ | logic: -
+- cobbled_deepslate - | reg: ✓ | logic: -
+- cobbled_deepslate_stairs - | reg: x | logic: x
+- cobbled_deepslate_slab - | reg: x | logic: x
+- cobbled_deepslate_wall - | reg: x | logic: x
+- polished_deepslate - | reg: ✓ | logic: -
+- polished_deepslate_stairs - | reg: x | logic: x
+- polished_deepslate_slab - | reg: x | logic: x
+- polished_deepslate_wall - | reg: x | logic: x
+- deepslate_tiles - | reg: ✓ | logic: -
+- deepslate_tile_stairs - | reg: x | logic: x
+- deepslate_tile_slab - | reg: x | logic: x
+- deepslate_tile_wall - | reg: x | logic: x
+- deepslate_bricks - | reg: ✓ | logic: -
+- deepslate_brick_stairs - | reg: x | logic: x
+- deepslate_brick_slab - | reg: x | logic: x
+- deepslate_brick_wall - | reg: x | logic: x
+- chiseled_deepslate - | reg: ✓ | logic: -
+- cracked_deepslate_bricks - | reg: ✓ | logic: -
+- cracked_deepslate_tiles - | reg: ✓ | logic: -
+- infested_deepslate - | reg: ✓ | logic: -
+- smooth_basalt - | reg: ✓ | logic: -
+- raw_iron_block - | reg: ✓ | logic: -
+- raw_copper_block - | reg: ✓ | logic: x
+- raw_gold_block - | reg: ✓ | logic: -
+- potted_azalea_bush - | reg: x | logic: x
+- potted_flowering_azalea_bush - | reg: x | logic: x
+- ochre_froglight - | reg: ✓ | logic: x
+- verdant_froglight - | reg: ✓ | logic: x
+- pearlescent_froglight - | reg: ✓ | logic: x
+- frogspawn - | reg: x | logic: x
+- reinforced_deepslate - | reg: ✓ | logic: -
+- decorated_pot - | reg: x | logic: god
+- crafter - | reg: x | logic: god
+- trial_spawner - | reg: x | logic: god
+- vault - | reg: x | logic: god
+- heavy_core - | reg: x | logic: god
+- pale_moss_block - | reg: ✓ | logic: x
+- pale_moss_carpet - | reg: x | logic: x
+- pale_hanging_moss - | reg: x | logic: -
+- open_eyeblossom - | reg: x | logic: x
+- closed_eyeblossom - | reg: x | logic: x
+- potted_open_eyeblossom - | reg: x | logic: x
+- potted_closed_eyeblossom - | reg: x | logic: x
+- firefly_bush - | reg: x | logic: x
