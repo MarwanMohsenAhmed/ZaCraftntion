@@ -239,3 +239,52 @@ pig = "entities/pig.png"
         }
     ));
 }
+
+#[test]
+fn load_bedrock_entity_textures_supports_png_and_tga_from_external_dir() {
+    use std::collections::BTreeMap;
+    use zc_render::load_bedrock_entity_textures;
+
+    let dir = TempPackDir::new("bedrock_ext");
+    fs::create_dir_all(dir.path.join("textures/entity")).expect("mkdir");
+
+    // 1. Write a 32x32 PNG for zombie
+    let png_bytes = encode_solid_rgba_png(32, 32, [64, 140, 72, 255]);
+    fs::write(dir.path.join("textures/entity/zombie.png"), &png_bytes).expect("write png");
+
+    // 2. Write a 16x16 uncompressed 32-bit top-origin TGA for spider (BGRA order)
+    let mut tga = vec![0u8; 18 + 16 * 16 * 4];
+    tga[2] = 2; // uncompressed true-color
+    tga[12..14].copy_from_slice(&16u16.to_le_bytes());
+    tga[14..16].copy_from_slice(&16u16.to_le_bytes());
+    tga[16] = 32; // 32-bit BGRA
+    tga[17] = 0x20; // top-left origin
+    for i in 0..(16 * 16) {
+        let o = 18 + i * 4;
+        tga[o] = 30; // B
+        tga[o + 1] = 20; // G
+        tga[o + 2] = 180; // R
+        tga[o + 3] = 255; // A
+    }
+    fs::write(dir.path.join("textures/entity/spider.tga"), &tga).expect("write tga");
+
+    let mut paths = BTreeMap::new();
+    paths.insert("zombie".to_owned(), "textures/entity/zombie".to_owned());
+    paths.insert("spider".to_owned(), "textures/entity/spider".to_owned());
+    paths.insert(
+        "missing_mob".to_owned(),
+        "textures/entity/missing".to_owned(),
+    );
+
+    let loaded = load_bedrock_entity_textures(&dir.path, &paths);
+    assert_eq!(loaded.len(), 2);
+    assert_eq!(
+        loaded.get("zc:zombie").unwrap().pixel(0, 0),
+        Some([64, 140, 72, 255])
+    );
+    assert_eq!(
+        loaded.get("spider").unwrap().pixel(0, 0),
+        Some([180, 20, 30, 255])
+    );
+    assert!(loaded.get("missing_mob").is_none());
+}

@@ -34,6 +34,8 @@
 #![forbid(unsafe_code)]
 
 pub mod ai;
+pub mod bedrock;
+mod jsonc;
 pub mod mob_ai;
 pub mod mobs;
 pub mod models;
@@ -43,6 +45,11 @@ pub mod store;
 pub mod types;
 
 pub use ai::{is_drop_ahead, is_player_in_zombie_range, yaw_forward_xz, yaw_from_delta_xz};
+pub use bedrock::{
+    bedrock_entity_id_for_mob, BedrockAnimation, BedrockBone, BedrockBoneChannel,
+    BedrockClientEntity, BedrockCube, BedrockError, BedrockFaceUv, BedrockGeometry,
+    BedrockImportReport, BedrockMobBinding, BedrockModelBox, BedrockPack,
+};
 pub use mob_ai::{
     can_spawn_mob, check_despawn, compute_mount_ride, step_mob_goal, try_breed_pair,
     DespawnOutcome, MobExtra, MobGoalAction, SpawnCapConfig, BABY_GROWTH_TICKS, CREEPER_FUSE_TICKS,

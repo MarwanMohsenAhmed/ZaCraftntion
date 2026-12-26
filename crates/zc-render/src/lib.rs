@@ -54,9 +54,9 @@ pub use cli::{
     DEFAULT_RADIUS, DEFAULT_SEED, DEFAULT_WIDTH, MAX_RADIUS, MAX_SEED_INPUT_CHARS, MIN_RADIUS,
 };
 pub use entity_textures::{
-    load_entity_textures, load_entity_textures_from_memory, EntityTexture, EntityTexturePack,
-    MAX_ENTITY_PNG_DECODE_BYTES, MAX_ENTITY_TEX_FILE_BYTES, MAX_ENTITY_TEX_SIZE,
-    MIN_ENTITY_TEX_SIZE,
+    load_bedrock_entity_textures, load_entity_textures, load_entity_textures_from_memory,
+    EntityTexture, EntityTexturePack, MAX_ENTITY_PNG_DECODE_BYTES, MAX_ENTITY_TEX_FILE_BYTES,
+    MAX_ENTITY_TEX_SIZE, MIN_ENTITY_TEX_SIZE,
 };
 pub use renderer::{
     build_entity_vertices, build_hud_vertices, sky_color_for_day_factor, vertex_buffer_layout,

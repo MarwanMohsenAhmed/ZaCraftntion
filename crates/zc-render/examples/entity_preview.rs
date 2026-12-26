@@ -38,13 +38,14 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
-use zc_entities::{build_mob_model_boxes, MobKind, MOB_DEFS};
+use zc_entities::{build_mob_model_boxes, BedrockPack, MobKind, MOB_DEFS};
 use zc_lighting::LightEngine;
 use zc_meshing::Mesher;
 use zc_registry::{builtin, Registry};
 use zc_render::{
-    load_entity_textures, load_entity_textures_from_memory, load_resource_pack, Camera, EntityBox,
-    EntityTexture, EntityTexturePack, HudVertex, ProceduralAtlas, Renderer, RendererConfig,
+    load_bedrock_entity_textures, load_entity_textures, load_entity_textures_from_memory,
+    load_resource_pack, Camera, EntityBox, EntityTexture, EntityTexturePack, HudVertex,
+    ProceduralAtlas, Renderer, RendererConfig,
 };
 use zc_ui::{expand_text, DrawCmd};
 use zc_world::{BlockPos, ChunkColumn, ChunkPos, World, SECTION_COUNT};
@@ -177,6 +178,7 @@ struct Args {
     anim: AnimState,
     mode: PreviewMode,
     pack: Option<PathBuf>,
+    bedrock_pack: Option<PathBuf>,
     variant: MobVariantState,
     self_test: bool,
 }
@@ -187,6 +189,7 @@ fn parse_args() -> Result<Args, String> {
         anim: AnimState::Walk,
         mode: PreviewMode::Single,
         pack: None,
+        bedrock_pack: None,
         variant: MobVariantState::default(),
         self_test: false,
     };
@@ -208,6 +211,11 @@ fn parse_args() -> Result<Args, String> {
                 };
             }
             "--pack" => args.pack = Some(PathBuf::from(it.next().ok_or("--pack needs a dir")?)),
+            "--bedrock-pack" => {
+                args.bedrock_pack = Some(PathBuf::from(
+                    it.next().ok_or("--bedrock-pack needs a dir")?,
+                ));
+            }
             "--baby" => args.variant.baby = true,
             "--tamed" => args.variant.tamed = true,
             "--angry" => args.variant.angry = true,
@@ -302,6 +310,7 @@ fn build_preview_mob_boxes(
     time_sec: f32,
     variant: MobVariantState,
     tex_pack: &EntityTexturePack,
+    bedrock: Option<&BedrockPack>,
 ) -> Vec<EntityBox> {
     let (walk_phase, head_yaw, head_pitch, y_offset, hurt_flash) = match anim {
         AnimState::Idle => (
@@ -359,17 +368,6 @@ fn build_preview_mob_boxes(
         (feet[1] + y_offset).max(0.0),
         feet[2],
     ];
-    let parts = build_mob_model_boxes(
-        kind,
-        origin,
-        0.0,
-        head_yaw,
-        head_pitch,
-        walk_phase,
-        variant.baby,
-        hurt_flash,
-    );
-
     let def = kind.def();
     let pack_tex = if variant.use_texture {
         tex_pack.get(def.key)
@@ -377,46 +375,118 @@ fn build_preview_mob_boxes(
         None
     };
 
-    let mut out = Vec::with_capacity(parts.len() + 2);
-    for (idx, part) in parts.into_iter().enumerate() {
-        let mut color = if hurt_flash {
-            part.color
-        } else if let Some(tex) = pack_tex {
-            sample_part_color_from_texture(tex, idx).unwrap_or(part.color)
-        } else {
-            part.color
-        };
+    let mut out = Vec::new();
+    if let Some(bp) = bedrock {
+        if let Some(b_boxes) = bp.build_mob_boxes(
+            kind,
+            origin,
+            0.0,
+            head_yaw,
+            head_pitch,
+            walk_phase,
+            Some(anim.label()),
+            time_sec,
+            variant.baby,
+        ) {
+            for (idx, b) in b_boxes.into_iter().enumerate() {
+                let mut color = if hurt_flash {
+                    [1.0, 0.25, 0.25, 1.0]
+                } else if let Some(tex) = pack_tex {
+                    let face = b.faces[0];
+                    let sx = (tex.width as f32) / (b.texture_size[0].max(1) as f32);
+                    let sy = (tex.height as f32) / (b.texture_size[1].max(1) as f32);
+                    let uv_x = (face.u * sx).max(0.0) as u32;
+                    let uv_y = (face.v * sy).max(0.0) as u32;
+                    let uv_w = (face.w * sx).max(1.0) as u32;
+                    let uv_h = (face.h * sy).max(1.0) as u32;
+                    tex.average_region_rgba(uv_x, uv_y, uv_w, uv_h)
+                        .unwrap_or(def.primary_color)
+                } else {
+                    def.primary_color
+                };
+                if variant.profession > 0 && idx == 0 && !hurt_flash {
+                    let accent = PROFESSION_ACCENTS[variant.profession % PROFESSION_ACCENTS.len()];
+                    color = [
+                        color[0] * 0.45 + accent[0] * 0.55,
+                        color[1] * 0.45 + accent[1] * 0.55,
+                        color[2] * 0.45 + accent[2] * 0.55,
+                        1.0,
+                    ];
+                }
+                if variant.angry && !hurt_flash {
+                    color = [
+                        (color[0] * 1.25 + 0.15).min(1.0),
+                        color[1] * 0.78,
+                        color[2] * 0.78,
+                        1.0,
+                    ];
+                }
+                let (min, max) = if anim == AnimState::Sit {
+                    let sy = |y: f32| feet[1] + (y - feet[1]) * 0.76;
+                    (
+                        [b.min[0], sy(b.min[1]), b.min[2]],
+                        [b.max[0], sy(b.max[1]), b.max[2]],
+                    )
+                } else {
+                    (b.min, b.max)
+                };
+                out.push(EntityBox { min, max, color });
+            }
+        }
+    }
 
-        // Profession accent tint on torso when profession != 0 and no texture overrides it
-        if variant.profession > 0 && idx == 0 && !hurt_flash {
-            let accent = PROFESSION_ACCENTS[variant.profession % PROFESSION_ACCENTS.len()];
-            color = [
-                color[0] * 0.45 + accent[0] * 0.55,
-                color[1] * 0.45 + accent[1] * 0.55,
-                color[2] * 0.45 + accent[2] * 0.55,
-                1.0,
-            ];
+    if out.is_empty() {
+        let parts = build_mob_model_boxes(
+            kind,
+            origin,
+            0.0,
+            head_yaw,
+            head_pitch,
+            walk_phase,
+            variant.baby,
+            hurt_flash,
+        );
+        out.reserve(parts.len() + 2);
+        for (idx, part) in parts.into_iter().enumerate() {
+            let mut color = if hurt_flash {
+                part.color
+            } else if let Some(tex) = pack_tex {
+                sample_part_color_from_texture(tex, idx).unwrap_or(part.color)
+            } else {
+                part.color
+            };
+
+            // Profession accent tint on torso when profession != 0 and no texture overrides it
+            if variant.profession > 0 && idx == 0 && !hurt_flash {
+                let accent = PROFESSION_ACCENTS[variant.profession % PROFESSION_ACCENTS.len()];
+                color = [
+                    color[0] * 0.45 + accent[0] * 0.55,
+                    color[1] * 0.45 + accent[1] * 0.55,
+                    color[2] * 0.45 + accent[2] * 0.55,
+                    1.0,
+                ];
+            }
+            // Angry variant shifts tint slightly crimson
+            if variant.angry && !hurt_flash {
+                color = [
+                    (color[0] * 1.25 + 0.15).min(1.0),
+                    color[1] * 0.78,
+                    color[2] * 0.78,
+                    1.0,
+                ];
+            }
+            // Sit state compresses vertical height slightly around feet
+            let (min, max) = if anim == AnimState::Sit {
+                let sy = |y: f32| feet[1] + (y - feet[1]) * 0.76;
+                (
+                    [part.min[0], sy(part.min[1]), part.min[2]],
+                    [part.max[0], sy(part.max[1]), part.max[2]],
+                )
+            } else {
+                (part.min, part.max)
+            };
+            out.push(EntityBox { min, max, color });
         }
-        // Angry variant shifts tint slightly crimson
-        if variant.angry && !hurt_flash {
-            color = [
-                (color[0] * 1.25 + 0.15).min(1.0),
-                color[1] * 0.78,
-                color[2] * 0.78,
-                1.0,
-            ];
-        }
-        // Sit state compresses vertical height slightly around feet
-        let (min, max) = if anim == AnimState::Sit {
-            let sy = |y: f32| feet[1] + (y - feet[1]) * 0.76;
-            (
-                [part.min[0], sy(part.min[1]), part.min[2]],
-                [part.max[0], sy(part.max[1]), part.max[2]],
-            )
-        } else {
-            (part.min, part.max)
-        };
-        out.push(EntityBox { min, max, color });
     }
 
     // Visual badge boxes for Tamed (red/gold collar band) and Angry (crimson crest)
@@ -450,6 +520,7 @@ fn build_scene_entities(
     time_sec: f32,
     variant: MobVariantState,
     tex_pack: &EntityTexturePack,
+    bedrock: Option<&BedrockPack>,
 ) -> Vec<EntityBox> {
     let mut out = Vec::new();
     match mode {
@@ -462,6 +533,7 @@ fn build_scene_entities(
                 time_sec,
                 variant,
                 tex_pack,
+                bedrock,
             ));
         }
         PreviewMode::Compare => {
@@ -476,6 +548,7 @@ fn build_scene_entities(
                     time_sec,
                     variant,
                     tex_pack,
+                    bedrock,
                 ));
             }
         }
@@ -491,6 +564,7 @@ fn build_scene_entities(
                     time_sec + (idx as f32) * 0.15,
                     variant,
                     tex_pack,
+                    bedrock,
                 ));
             }
         }
@@ -554,6 +628,7 @@ struct EntityPreviewApp {
     registry: Registry,
     atlas: ProceduralAtlas,
     entity_textures: EntityTexturePack,
+    bedrock_pack: Option<BedrockPack>,
     mob_index: usize,
     anim: AnimState,
     playing: bool,
@@ -653,6 +728,17 @@ impl EntityPreviewApp {
                 self.variant.angry,
                 PROFESSION_NAMES[self.variant.profession % PROFESSION_NAMES.len()]
             ),
+            match self
+                .bedrock_pack
+                .as_ref()
+                .and_then(|bp| bp.resolve_mob(def.kind))
+            {
+                Some(b) => format!(
+                    "bedrock: {} ({} bones, {} cubes, {} anims)",
+                    b.geometry_id, b.bone_count, b.cube_count, b.animation_count
+                ),
+                None => "bedrock: procedural fallback".to_owned(),
+            },
         ]
     }
 
@@ -980,6 +1066,7 @@ impl ApplicationHandler for EntityPreviewApp {
                     self.anim_time,
                     self.variant,
                     &self.entity_textures,
+                    self.bedrock_pack.as_ref(),
                 );
                 let overlay = self.overlay_vertices(w, h);
                 let cam = self.camera();
@@ -1002,7 +1089,7 @@ impl ApplicationHandler for EntityPreviewApp {
 }
 
 #[allow(clippy::too_many_lines)]
-fn self_test() {
+fn self_test(bedrock_dir: Option<&Path>) {
     let mut tex_pack = EntityTexturePack::new();
     load_sample_heatmap_textures(&mut tex_pack);
     assert!(
@@ -1021,6 +1108,7 @@ fn self_test() {
                 1.25,
                 MobVariantState::default(),
                 &tex_pack,
+                None,
             );
             assert!(
                 boxes.len() >= 2,
@@ -1047,6 +1135,7 @@ fn self_test() {
             ..MobVariantState::default()
         },
         &tex_pack,
+        None,
     );
     let textured = build_preview_mob_boxes(
         MobKind::Villager,
@@ -1058,6 +1147,7 @@ fn self_test() {
             ..MobVariantState::default()
         },
         &tex_pack,
+        None,
     );
     assert_ne!(
         plain[0].color, textured[0].color,
@@ -1077,6 +1167,7 @@ fn self_test() {
             use_texture: true,
         },
         &tex_pack,
+        None,
     );
     assert_eq!(full_variant.len(), textured.len() + 2);
 
@@ -1088,6 +1179,7 @@ fn self_test() {
         0.0,
         MobVariantState::default(),
         &tex_pack,
+        None,
     );
     let compare = build_scene_entities(
         villager_idx,
@@ -1096,6 +1188,7 @@ fn self_test() {
         0.0,
         MobVariantState::default(),
         &tex_pack,
+        None,
     );
     let gallery = build_scene_entities(
         villager_idx,
@@ -1104,13 +1197,78 @@ fn self_test() {
         1.0,
         MobVariantState::default(),
         &tex_pack,
+        None,
     );
     assert!(compare.len() > single.len());
     assert!(gallery.len() >= 85 * 2);
+    if let Some(bdir) = bedrock_dir {
+        let bp = BedrockPack::load(bdir).expect("load bedrock pack");
+        let report = bp.audit_all_mobs();
+        let btex = load_bedrock_entity_textures(&bp.resource_pack_root, &bp.mob_texture_paths());
+        for binding in &report.mapped {
+            for anim in AnimState::ALL {
+                let boxes = build_preview_mob_boxes(
+                    binding.kind,
+                    [0.5, 1.0, 0.5],
+                    anim,
+                    1.0,
+                    MobVariantState::default(),
+                    &btex,
+                    Some(&bp),
+                );
+                assert!(
+                    !boxes.is_empty(),
+                    "empty bedrock boxes for {}",
+                    binding.entity_id
+                );
+            }
+        }
+        println!(
+            "bedrock self-test OK: geo_files={} unique_geos={} entity_files={} anim_files={} clips={} mapped={}/{} missing={} textures={}",
+            report.geo_files,
+            report.unique_geometries,
+            report.entity_files,
+            report.anim_files,
+            report.unique_animations,
+            report.mapped.len(),
+            MOB_DEFS.len(),
+            report.missing.len(),
+            btex.len()
+        );
+    }
     println!(
         "entity_preview self-test OK: 85 mobs x 7 anims verified | villager heatmap loaded | gallery boxes={}",
         gallery.len()
     );
+}
+
+fn load_bedrock_assets(
+    dir: Option<&Path>,
+    entity_textures: &mut EntityTexturePack,
+) -> Option<BedrockPack> {
+    let dir = dir?;
+    match BedrockPack::load(dir) {
+        Ok(bp) => {
+            let btex =
+                load_bedrock_entity_textures(&bp.resource_pack_root, &bp.mob_texture_paths());
+            println!(
+                "[entity_preview] bedrock pack loaded: {} geo files, {} mapped mobs, {} textures",
+                bp.geo_files_parsed,
+                bp.audit_all_mobs().mapped.len(),
+                btex.len()
+            );
+            for key in btex.keys() {
+                if let Some(t) = btex.get(key) {
+                    entity_textures.insert(t.clone());
+                }
+            }
+            Some(bp)
+        }
+        Err(e) => {
+            eprintln!("[entity_preview] bedrock pack failed, using procedural fallback: {e}");
+            None
+        }
+    }
 }
 
 fn main() {
@@ -1122,7 +1280,7 @@ fn main() {
         }
     };
     if args.self_test {
-        self_test();
+        self_test(args.bedrock_pack.as_deref());
         return;
     }
 
@@ -1151,12 +1309,14 @@ fn main() {
     if let Ok(ep) = load_entity_textures(&pack_owned) {
         entity_textures = ep;
     }
+    let bedrock_pack = load_bedrock_assets(args.bedrock_pack.as_deref(), &mut entity_textures);
     load_sample_heatmap_textures(&mut entity_textures);
 
     let mut app = EntityPreviewApp {
         registry,
         atlas,
         entity_textures,
+        bedrock_pack,
         mob_index,
         anim: args.anim,
         playing: true,

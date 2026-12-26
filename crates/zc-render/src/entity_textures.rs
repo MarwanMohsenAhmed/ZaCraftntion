@@ -252,6 +252,15 @@ fn decode_entity_png(
     path: &Path,
     bytes: &[u8],
 ) -> Result<EntityTexture, ResourcePackError> {
+    decode_entity_png_inner(mob_key, path, bytes, true)
+}
+
+fn decode_entity_png_inner(
+    mob_key: &str,
+    path: &Path,
+    bytes: &[u8],
+    require_power_of_two: bool,
+) -> Result<EntityTexture, ResourcePackError> {
     let limits = png::Limits {
         bytes: MAX_ENTITY_PNG_DECODE_BYTES,
     };
@@ -270,8 +279,10 @@ fn decode_entity_png(
     let info = reader.info();
     let width = info.width;
     let height = info.height;
-    let valid_dim =
-        |d: u32| (MIN_ENTITY_TEX_SIZE..=MAX_ENTITY_TEX_SIZE).contains(&d) && d.is_power_of_two();
+    let valid_dim = |d: u32| {
+        (MIN_ENTITY_TEX_SIZE..=MAX_ENTITY_TEX_SIZE).contains(&d)
+            && (!require_power_of_two || d.is_power_of_two())
+    };
     if !valid_dim(width) || !valid_dim(height) {
         return Err(ResourcePackError::UnsupportedTileSize {
             tile: mob_key.to_owned(),
@@ -329,6 +340,143 @@ fn decode_entity_png(
     let pixels = convert_png_pixels_to_rgba8(mob_key, path, out_info.color_type, raw, pixel_count)?;
 
     Ok(EntityTexture {
+        mob_key: mob_key.to_owned(),
+        width,
+        height,
+        pixels,
+    })
+}
+
+/// Loads Bedrock entity textures (`.png` or `.tga`) from an external user-supplied
+/// Bedrock `resource_pack/` directory given `{mob_key -> relative_path_without_ext}`.
+///
+/// Missing or unreadable individual textures are skipped gracefully so the caller
+/// falls back to procedural colors without failing the whole pack. Path traversal
+/// and symlink escapes outside `pack_root` are strictly rejected.
+#[must_use]
+pub fn load_bedrock_entity_textures(
+    pack_root: &Path,
+    mob_texture_paths: &BTreeMap<String, String>,
+) -> EntityTexturePack {
+    let mut pack = EntityTexturePack::new();
+    let Ok(canonical_root) = fs::canonicalize(pack_root) else {
+        return pack;
+    };
+    for (mob_key, rel_no_ext) in mob_texture_paths {
+        let png_rel = format!("{rel_no_ext}.png");
+        if validate_relative_tile_path(mob_key, &png_rel).is_ok() {
+            if let Ok(bytes) = read_bounded_contained_file(
+                &canonical_root,
+                Path::new(&png_rel),
+                MAX_ENTITY_TEX_FILE_BYTES,
+            ) {
+                if let Ok(tex) =
+                    decode_entity_png_inner(mob_key, Path::new(&png_rel), &bytes, false)
+                {
+                    pack.insert(tex);
+                    continue;
+                }
+            }
+        }
+        let tga_rel = format!("{rel_no_ext}.tga");
+        if validate_relative_tile_path(mob_key, &tga_rel).is_ok() {
+            if let Ok(bytes) = read_bounded_contained_file(
+                &canonical_root,
+                Path::new(&tga_rel),
+                MAX_ENTITY_TEX_FILE_BYTES,
+            ) {
+                if let Some(tex) = decode_entity_tga(mob_key, &bytes) {
+                    pack.insert(tex);
+                }
+            }
+        }
+    }
+    pack
+}
+
+/// Pure-Rust decoder for 24-bit and 32-bit uncompressed (type 2) or RLE (type 10)
+/// Targa (`.tga`) entity textures used by a subset of Bedrock vanilla mobs.
+fn decode_entity_tga(mob_key: &str, bytes: &[u8]) -> Option<EntityTexture> {
+    if bytes.len() < 18 {
+        return None;
+    }
+    let id_len = usize::from(bytes[0]);
+    let color_map_type = bytes[1];
+    let image_type = bytes[2];
+    if color_map_type != 0 || (image_type != 2 && image_type != 10) {
+        return None;
+    }
+    let width = u32::from(u16::from_le_bytes([bytes[12], bytes[13]]));
+    let height = u32::from(u16::from_le_bytes([bytes[14], bytes[15]]));
+    let bpp = bytes[16];
+    let descriptor = bytes[17];
+    if (bpp != 24 && bpp != 32)
+        || !(MIN_ENTITY_TEX_SIZE..=MAX_ENTITY_TEX_SIZE).contains(&width)
+        || !(MIN_ENTITY_TEX_SIZE..=MAX_ENTITY_TEX_SIZE).contains(&height)
+    {
+        return None;
+    }
+    let stride = usize::from(bpp / 8);
+    let total_pixels = (width as usize).checked_mul(height as usize)?;
+    if total_pixels.checked_mul(4)? > MAX_ENTITY_PNG_DECODE_BYTES {
+        return None;
+    }
+    let mut pos = 18_usize.checked_add(id_len)?;
+    if pos > bytes.len() {
+        return None;
+    }
+    let mut raw_pixels = Vec::with_capacity(total_pixels);
+    let read_px = |data: &[u8], offset: usize| -> Option<[u8; 4]> {
+        let slice = data.get(offset..offset + stride)?;
+        let a = if stride == 4 { slice[3] } else { 255 };
+        Some([slice[2], slice[1], slice[0], a])
+    };
+
+    if image_type == 2 {
+        for _ in 0..total_pixels {
+            raw_pixels.push(read_px(bytes, pos)?);
+            pos += stride;
+        }
+    } else {
+        while raw_pixels.len() < total_pixels {
+            let header = *bytes.get(pos)?;
+            pos += 1;
+            let run_len = usize::from(header & 0x7F) + 1;
+            if raw_pixels.len() + run_len > total_pixels {
+                return None;
+            }
+            if header & 0x80 != 0 {
+                let px = read_px(bytes, pos)?;
+                pos += stride;
+                for _ in 0..run_len {
+                    raw_pixels.push(px);
+                }
+            } else {
+                for _ in 0..run_len {
+                    raw_pixels.push(read_px(bytes, pos)?);
+                    pos += stride;
+                }
+            }
+        }
+    }
+
+    // Bit 5 of descriptor: 1 = top-to-bottom origin, 0 = bottom-to-top (flip vertically).
+    let top_origin = (descriptor & 0x20) != 0;
+    let pixels = if top_origin {
+        raw_pixels
+    } else {
+        let w = width as usize;
+        let h = height as usize;
+        let mut flipped = vec![[0u8; 4]; total_pixels];
+        for y in 0..h {
+            let src_row = (h - 1 - y) * w;
+            let dst_row = y * w;
+            flipped[dst_row..dst_row + w].copy_from_slice(&raw_pixels[src_row..src_row + w]);
+        }
+        flipped
+    };
+
+    Some(EntityTexture {
         mob_key: mob_key.to_owned(),
         width,
         height,
