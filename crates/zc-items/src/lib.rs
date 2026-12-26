@@ -629,6 +629,13 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:blue_ice", builtin::BLUE_ICE),
     block_item("zc:powder_snow", builtin::POWDER_SNOW),
     block_item("zc:ice", builtin::ICE),
+    block_item("zc:soul_soil", builtin::SOUL_SOIL),
+    block_item("zc:warped_wart_block", builtin::WARPED_WART_BLOCK),
+    block_item("zc:shroomlight", builtin::SHROOMLIGHT),
+    block_item("zc:crying_obsidian", builtin::CRYING_OBSIDIAN),
+    block_item("zc:ancient_debris", builtin::ANCIENT_DEBRIS),
+    block_item("zc:netherite_block", builtin::NETHERITE_BLOCK),
+    block_item("zc:lodestone", builtin::LODESTONE),
 ];
 
 /// Item definition by id.

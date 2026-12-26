@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 353;
+pub const BUILTIN_TILE_COUNT: usize = 362;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -734,6 +734,25 @@ pub const POWDER_SNOW: u16 = 351;
 /// Tile `ice`.
 pub const ICE: u16 = 352;
 
+/// Tile `soul_soil`.
+pub const SOUL_SOIL: u16 = 353;
+/// Tile `warped_wart_block`.
+pub const WARPED_WART_BLOCK: u16 = 354;
+/// Tile `shroomlight`.
+pub const SHROOMLIGHT: u16 = 355;
+/// Tile `crying_obsidian`.
+pub const CRYING_OBSIDIAN: u16 = 356;
+/// Tile `ancient_debris_top`.
+pub const ANCIENT_DEBRIS_TOP: u16 = 357;
+/// Tile `ancient_debris_side`.
+pub const ANCIENT_DEBRIS_SIDE: u16 = 358;
+/// Tile `netherite_block`.
+pub const NETHERITE_BLOCK: u16 = 359;
+/// Tile `lodestone_top`.
+pub const LODESTONE_TOP: u16 = 360;
+/// Tile `lodestone_side`.
+pub const LODESTONE_SIDE: u16 = 361;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1293,6 +1312,19 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::BLUE_ICE => BLUE_ICE,
         builtin::POWDER_SNOW => POWDER_SNOW,
         builtin::ICE => ICE,
+        builtin::SOUL_SOIL => SOUL_SOIL,
+        builtin::WARPED_WART_BLOCK => WARPED_WART_BLOCK,
+        builtin::SHROOMLIGHT => SHROOMLIGHT,
+        builtin::CRYING_OBSIDIAN => CRYING_OBSIDIAN,
+        builtin::ANCIENT_DEBRIS => match dir {
+            Direction::Up | Direction::Down => ANCIENT_DEBRIS_TOP,
+            _ => ANCIENT_DEBRIS_SIDE,
+        },
+        builtin::NETHERITE_BLOCK => NETHERITE_BLOCK,
+        builtin::LODESTONE => match dir {
+            Direction::Up | Direction::Down => LODESTONE_TOP,
+            _ => LODESTONE_SIDE,
+        },
         _ => MISSING,
     }
 }

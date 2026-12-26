@@ -435,12 +435,21 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "blue_ice",
     "powder_snow",
     "ice",
+    "soul_soil",
+    "warped_wart_block",
+    "shroomlight",
+    "crying_obsidian",
+    "ancient_debris_top",
+    "ancient_debris_side",
+    "netherite_block",
+    "lodestone_top",
+    "lodestone_side",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 353);
+    assert!(BUILTIN_TILE_COUNT == 362);
     assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

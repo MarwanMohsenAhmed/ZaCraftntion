@@ -651,6 +651,24 @@ powder_snow = "tiles/powder_snow.png"
 
 ice = "tiles/ice.png"
 
+soul_soil = "tiles/soul_soil.png"
+
+warped_wart_block = "tiles/warped_wart_block.png"
+
+shroomlight = "tiles/shroomlight.png"
+
+crying_obsidian = "tiles/crying_obsidian.png"
+
+ancient_debris_top = "tiles/ancient_debris_top.png"
+
+ancient_debris_side = "tiles/ancient_debris_side.png"
+
+netherite_block = "tiles/netherite_block.png"
+
+lodestone_top = "tiles/lodestone_top.png"
+
+lodestone_side = "tiles/lodestone_side.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
