@@ -544,12 +544,29 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "verdant_froglight_side",
     "pearlescent_froglight_top",
     "pearlescent_froglight_side",
+    "candle",
+    "white_candle",
+    "orange_candle",
+    "magenta_candle",
+    "light_blue_candle",
+    "yellow_candle",
+    "lime_candle",
+    "pink_candle",
+    "gray_candle",
+    "light_gray_candle",
+    "cyan_candle",
+    "purple_candle",
+    "blue_candle",
+    "brown_candle",
+    "green_candle",
+    "red_candle",
+    "black_candle",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 462);
+    assert!(BUILTIN_TILE_COUNT == 479);
     assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

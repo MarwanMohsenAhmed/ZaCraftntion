@@ -869,6 +869,24 @@ pearlescent_froglight_top = "tiles/pearlescent_froglight_top.png"
 
 pearlescent_froglight_side = "tiles/pearlescent_froglight_side.png"
 
+candle = "tiles/candle.png"
+white_candle = "tiles/white_candle.png"
+orange_candle = "tiles/orange_candle.png"
+magenta_candle = "tiles/magenta_candle.png"
+light_blue_candle = "tiles/light_blue_candle.png"
+yellow_candle = "tiles/yellow_candle.png"
+lime_candle = "tiles/lime_candle.png"
+pink_candle = "tiles/pink_candle.png"
+gray_candle = "tiles/gray_candle.png"
+light_gray_candle = "tiles/light_gray_candle.png"
+cyan_candle = "tiles/cyan_candle.png"
+purple_candle = "tiles/purple_candle.png"
+blue_candle = "tiles/blue_candle.png"
+brown_candle = "tiles/brown_candle.png"
+green_candle = "tiles/green_candle.png"
+red_candle = "tiles/red_candle.png"
+black_candle = "tiles/black_candle.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

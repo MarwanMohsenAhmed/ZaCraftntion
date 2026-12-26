@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 462;
+pub const BUILTIN_TILE_COUNT: usize = 479;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -969,6 +969,41 @@ pub const VERDANT_FROGLIGHT_SIDE: u16 = 459;
 pub const PEARLESCENT_FROGLIGHT_TOP: u16 = 460;
 /// Tile `pearlescent_froglight_side`.
 pub const PEARLESCENT_FROGLIGHT_SIDE: u16 = 461;
+
+/// Tile `candle`.
+pub const CANDLE: u16 = 462;
+/// Tile `white_candle`.
+pub const WHITE_CANDLE: u16 = 463;
+/// Tile `orange_candle`.
+pub const ORANGE_CANDLE: u16 = 464;
+/// Tile `magenta_candle`.
+pub const MAGENTA_CANDLE: u16 = 465;
+/// Tile `light_blue_candle`.
+pub const LIGHT_BLUE_CANDLE: u16 = 466;
+/// Tile `yellow_candle`.
+pub const YELLOW_CANDLE: u16 = 467;
+/// Tile `lime_candle`.
+pub const LIME_CANDLE: u16 = 468;
+/// Tile `pink_candle`.
+pub const PINK_CANDLE: u16 = 469;
+/// Tile `gray_candle`.
+pub const GRAY_CANDLE: u16 = 470;
+/// Tile `light_gray_candle`.
+pub const LIGHT_GRAY_CANDLE: u16 = 471;
+/// Tile `cyan_candle`.
+pub const CYAN_CANDLE: u16 = 472;
+/// Tile `purple_candle`.
+pub const PURPLE_CANDLE: u16 = 473;
+/// Tile `blue_candle`.
+pub const BLUE_CANDLE: u16 = 474;
+/// Tile `brown_candle`.
+pub const BROWN_CANDLE: u16 = 475;
+/// Tile `green_candle`.
+pub const GREEN_CANDLE: u16 = 476;
+/// Tile `red_candle`.
+pub const RED_CANDLE: u16 = 477;
+/// Tile `black_candle`.
+pub const BLACK_CANDLE: u16 = 478;
 
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
@@ -2014,82 +2049,82 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::EXPOSED_COPPER_LANTERN => EXPOSED_COPPER,
         builtin::WEATHERED_COPPER_LANTERN => WEATHERED_COPPER,
         builtin::OXIDIZED_COPPER_LANTERN => OXIDIZED_COPPER,
-        builtin::WHITE_CANDLE => WHITE_WOOL,
+        builtin::WHITE_CANDLE => WHITE_CANDLE,
         builtin::WHITE_BANNER => WHITE_WOOL,
         builtin::WHITE_WALL_BANNER => WHITE_WOOL,
         builtin::WHITE_SHULKER_BOX => WHITE_WOOL,
         builtin::WHITE_BED => WHITE_WOOL,
-        builtin::ORANGE_CANDLE => ORANGE_WOOL,
+        builtin::ORANGE_CANDLE => ORANGE_CANDLE,
         builtin::ORANGE_BANNER => ORANGE_WOOL,
         builtin::ORANGE_WALL_BANNER => ORANGE_WOOL,
         builtin::ORANGE_SHULKER_BOX => ORANGE_WOOL,
         builtin::ORANGE_BED => ORANGE_WOOL,
-        builtin::MAGENTA_CANDLE => MAGENTA_WOOL,
+        builtin::MAGENTA_CANDLE => MAGENTA_CANDLE,
         builtin::MAGENTA_BANNER => MAGENTA_WOOL,
         builtin::MAGENTA_WALL_BANNER => MAGENTA_WOOL,
         builtin::MAGENTA_SHULKER_BOX => MAGENTA_WOOL,
         builtin::MAGENTA_BED => MAGENTA_WOOL,
-        builtin::LIGHT_BLUE_CANDLE => LIGHT_BLUE_WOOL,
+        builtin::LIGHT_BLUE_CANDLE => LIGHT_BLUE_CANDLE,
         builtin::LIGHT_BLUE_BANNER => LIGHT_BLUE_WOOL,
         builtin::LIGHT_BLUE_WALL_BANNER => LIGHT_BLUE_WOOL,
         builtin::LIGHT_BLUE_SHULKER_BOX => LIGHT_BLUE_WOOL,
         builtin::LIGHT_BLUE_BED => LIGHT_BLUE_WOOL,
-        builtin::YELLOW_CANDLE => YELLOW_WOOL,
+        builtin::YELLOW_CANDLE => YELLOW_CANDLE,
         builtin::YELLOW_BANNER => YELLOW_WOOL,
         builtin::YELLOW_WALL_BANNER => YELLOW_WOOL,
         builtin::YELLOW_SHULKER_BOX => YELLOW_WOOL,
         builtin::YELLOW_BED => YELLOW_WOOL,
-        builtin::LIME_CANDLE => LIME_WOOL,
+        builtin::LIME_CANDLE => LIME_CANDLE,
         builtin::LIME_BANNER => LIME_WOOL,
         builtin::LIME_WALL_BANNER => LIME_WOOL,
         builtin::LIME_SHULKER_BOX => LIME_WOOL,
         builtin::LIME_BED => LIME_WOOL,
-        builtin::PINK_CANDLE => PINK_WOOL,
+        builtin::PINK_CANDLE => PINK_CANDLE,
         builtin::PINK_BANNER => PINK_WOOL,
         builtin::PINK_WALL_BANNER => PINK_WOOL,
         builtin::PINK_SHULKER_BOX => PINK_WOOL,
         builtin::PINK_BED => PINK_WOOL,
-        builtin::GRAY_CANDLE => GRAY_WOOL,
+        builtin::GRAY_CANDLE => GRAY_CANDLE,
         builtin::GRAY_BANNER => GRAY_WOOL,
         builtin::GRAY_WALL_BANNER => GRAY_WOOL,
         builtin::GRAY_SHULKER_BOX => GRAY_WOOL,
         builtin::GRAY_BED => GRAY_WOOL,
-        builtin::LIGHT_GRAY_CANDLE => LIGHT_GRAY_WOOL,
+        builtin::LIGHT_GRAY_CANDLE => LIGHT_GRAY_CANDLE,
         builtin::LIGHT_GRAY_BANNER => LIGHT_GRAY_WOOL,
         builtin::LIGHT_GRAY_WALL_BANNER => LIGHT_GRAY_WOOL,
         builtin::LIGHT_GRAY_SHULKER_BOX => LIGHT_GRAY_WOOL,
         builtin::LIGHT_GRAY_BED => LIGHT_GRAY_WOOL,
-        builtin::CYAN_CANDLE => CYAN_WOOL,
+        builtin::CYAN_CANDLE => CYAN_CANDLE,
         builtin::CYAN_BANNER => CYAN_WOOL,
         builtin::CYAN_WALL_BANNER => CYAN_WOOL,
         builtin::CYAN_SHULKER_BOX => CYAN_WOOL,
         builtin::CYAN_BED => CYAN_WOOL,
-        builtin::PURPLE_CANDLE => PURPLE_WOOL,
+        builtin::PURPLE_CANDLE => PURPLE_CANDLE,
         builtin::PURPLE_BANNER => PURPLE_WOOL,
         builtin::PURPLE_WALL_BANNER => PURPLE_WOOL,
         builtin::PURPLE_SHULKER_BOX => PURPLE_WOOL,
         builtin::PURPLE_BED => PURPLE_WOOL,
-        builtin::BLUE_CANDLE => BLUE_WOOL,
+        builtin::BLUE_CANDLE => BLUE_CANDLE,
         builtin::BLUE_BANNER => BLUE_WOOL,
         builtin::BLUE_WALL_BANNER => BLUE_WOOL,
         builtin::BLUE_SHULKER_BOX => BLUE_WOOL,
         builtin::BLUE_BED => BLUE_WOOL,
-        builtin::BROWN_CANDLE => BROWN_WOOL,
+        builtin::BROWN_CANDLE => BROWN_CANDLE,
         builtin::BROWN_BANNER => BROWN_WOOL,
         builtin::BROWN_WALL_BANNER => BROWN_WOOL,
         builtin::BROWN_SHULKER_BOX => BROWN_WOOL,
         builtin::BROWN_BED => BROWN_WOOL,
-        builtin::GREEN_CANDLE => GREEN_WOOL,
+        builtin::GREEN_CANDLE => GREEN_CANDLE,
         builtin::GREEN_BANNER => GREEN_WOOL,
         builtin::GREEN_WALL_BANNER => GREEN_WOOL,
         builtin::GREEN_SHULKER_BOX => GREEN_WOOL,
         builtin::GREEN_BED => GREEN_WOOL,
-        builtin::RED_CANDLE => RED_WOOL,
+        builtin::RED_CANDLE => RED_CANDLE,
         builtin::RED_BANNER => RED_WOOL,
         builtin::RED_WALL_BANNER => RED_WOOL,
         builtin::RED_SHULKER_BOX => RED_WOOL,
         builtin::RED_BED => RED_WOOL,
-        builtin::BLACK_CANDLE => BLACK_WOOL,
+        builtin::BLACK_CANDLE => BLACK_CANDLE,
         builtin::BLACK_BANNER => BLACK_WOOL,
         builtin::BLACK_WALL_BANNER => BLACK_WOOL,
         builtin::BLACK_SHULKER_BOX => BLACK_WOOL,
