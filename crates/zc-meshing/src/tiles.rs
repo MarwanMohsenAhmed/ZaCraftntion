@@ -1270,10 +1270,14 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         },
         builtin::REDSTONE_ORE => REDSTONE_ORE,
         builtin::DEEPSLATE_REDSTONE_ORE => DEEPSLATE_REDSTONE_ORE,
-        builtin::STONE_BRICKS => STONE_BRICKS,
-        builtin::MOSSY_STONE_BRICKS => MOSSY_STONE_BRICKS,
-        builtin::CRACKED_STONE_BRICKS => CRACKED_STONE_BRICKS,
-        builtin::CHISELED_STONE_BRICKS => CHISELED_STONE_BRICKS,
+        builtin::STONE_BRICKS | builtin::INFESTED_STONE_BRICKS => STONE_BRICKS,
+        builtin::MOSSY_STONE_BRICKS | builtin::INFESTED_MOSSY_STONE_BRICKS => MOSSY_STONE_BRICKS,
+        builtin::CRACKED_STONE_BRICKS | builtin::INFESTED_CRACKED_STONE_BRICKS => {
+            CRACKED_STONE_BRICKS
+        }
+        builtin::CHISELED_STONE_BRICKS | builtin::INFESTED_CHISELED_STONE_BRICKS => {
+            CHISELED_STONE_BRICKS
+        }
         builtin::CLAY => CLAY,
         builtin::TERRACOTTA => TERRACOTTA,
         builtin::NETHERRACK => NETHERRACK,
@@ -1594,10 +1598,6 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::QUARTZ_BRICKS => QUARTZ_BRICKS,
         builtin::INFESTED_STONE => STONE,
         builtin::INFESTED_COBBLESTONE => COBBLESTONE,
-        builtin::INFESTED_STONE_BRICKS => STONE_BRICKS,
-        builtin::INFESTED_MOSSY_STONE_BRICKS => MOSSY_STONE_BRICKS,
-        builtin::INFESTED_CRACKED_STONE_BRICKS => CRACKED_STONE_BRICKS,
-        builtin::INFESTED_CHISELED_STONE_BRICKS => CHISELED_STONE_BRICKS,
         builtin::INFESTED_DEEPSLATE => DEEPSLATE,
         _ => MISSING,
     }
