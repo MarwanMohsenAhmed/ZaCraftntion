@@ -35,6 +35,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod block_entities;
 mod command_block;
 mod copper;
 mod doors;
@@ -48,6 +49,7 @@ mod redstone;
 mod sapling;
 mod sponge;
 mod tnt;
+pub mod workstations;
 
 use std::collections::{HashSet, VecDeque};
 
@@ -55,16 +57,21 @@ use zc_registry::builtin::{self, FluidKind};
 use zc_registry::{BlockStateId, Registry};
 use zc_world::{BlockPos, Direction, World};
 
+pub use block_entities::{
+    fuel_burn_ticks, pack_shulker_item, pair_double_chest, smelt_recipe, take_furnace_xp,
+    tick_all_block_entities, tick_furnace, tick_hopper, trigger_crafter, trigger_dispenser,
+    trigger_dropper, unpack_shulker_item, unpair_double_chest, DispenseResult,
+};
 pub use command_block::is_command_block_powered;
 pub use doors::{dir_from_horizontal, door_partner_pos, find_double_door_partner};
 pub use piston::{direction_from_facing, is_piston_powered};
 pub use rails::{is_rail_signal_powered, resolve_rail_shape, RAIL_POWER_PROPAGATION_LIMIT};
 pub use redstone::{
-    comparator_side_signal, compute_comparator_output, compute_plate_power, compute_wire_power,
-    diode_rear_signal, is_lamp_powered, is_position_powered, is_redstone_conductor,
-    is_repeater_locked, is_strongly_powered_solid, is_torch_inhibited, is_weakly_powered_solid,
-    signal_from_neighbor, strong_power_in_dir, strong_power_of_solid, weak_power_in_dir,
-    weak_power_of_solid, TRIPWIRE_MAX_LENGTH,
+    comparator_rear_signal, comparator_side_signal, compute_comparator_output, compute_plate_power,
+    compute_wire_power, diode_rear_signal, is_lamp_powered, is_position_powered,
+    is_redstone_conductor, is_repeater_locked, is_strongly_powered_solid, is_torch_inhibited,
+    is_weakly_powered_solid, signal_from_neighbor, strong_power_in_dir, strong_power_of_solid,
+    weak_power_in_dir, weak_power_of_solid, TRIPWIRE_MAX_LENGTH,
 };
 pub use tnt::{is_tnt_powered, tnt_chain_fuse_ticks};
 

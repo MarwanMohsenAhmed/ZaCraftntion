@@ -8,9 +8,11 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 1784 + crate::wave2_states::WAVE2_STATE_COUNT;
+pub const BUILTIN_COUNT: usize =
+    1784 + crate::wave2_states::WAVE2_STATE_COUNT + crate::wave3_states::WAVE3_STATE_COUNT;
 
 pub use crate::wave2_states::*;
+pub use crate::wave3_states::*;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -6145,8 +6147,13 @@ const fn lava_flow(key: &'static str) -> BlockDef {
     }
 }
 
-const _: () =
-    assert!(BUILTIN_DEFS.len() + 1 + crate::wave2_states::WAVE2_DEFS.len() == BUILTIN_COUNT);
+const _: () = assert!(
+    BUILTIN_DEFS.len()
+        + 1
+        + crate::wave2_states::WAVE2_DEFS.len()
+        + crate::wave3_states::WAVE3_DEFS.len()
+        == BUILTIN_COUNT
+);
 
 pub(crate) fn build_builtin_registry() -> Registry {
     let mut b = RegistryBuilder::with_capacity(BUILTIN_COUNT);
@@ -6155,6 +6162,7 @@ pub(crate) fn build_builtin_registry() -> Registry {
         let id = BlockStateId::new(next_raw);
         apply_minecraft_props(&mut def);
         apply_wave2_static_props(id, &mut def);
+        apply_wave3_static_props(id, &mut def);
         b.register(def)
             .expect("built-in block definitions are statically valid");
         next_raw += 1;
@@ -6163,8 +6171,18 @@ pub(crate) fn build_builtin_registry() -> Registry {
         let id = BlockStateId::new(next_raw);
         apply_minecraft_props(&mut def);
         apply_wave2_static_props(id, &mut def);
+        apply_wave3_static_props(id, &mut def);
         b.register(def)
             .expect("wave2 block definitions are statically valid");
+        next_raw += 1;
+    }
+    for mut def in crate::wave3_states::WAVE3_DEFS {
+        let id = BlockStateId::new(next_raw);
+        apply_minecraft_props(&mut def);
+        apply_wave2_static_props(id, &mut def);
+        apply_wave3_static_props(id, &mut def);
+        b.register(def)
+            .expect("wave3 block definitions are statically valid");
         next_raw += 1;
     }
     b.build()
@@ -6213,6 +6231,29 @@ fn apply_wave2_static_props(id: BlockStateId, def: &mut BlockDef) {
     {
         def.props.push = PushReaction::Destroy;
         def.props.spawn_surface = false;
+    }
+}
+
+fn apply_wave3_static_props(id: BlockStateId, def: &mut BlockDef) {
+    if is_wave3_block_entity_block(id) {
+        def.props.push = PushReaction::Block;
+    }
+    if is_furnace_like(id) || is_dispenser(id) || is_dropper(id) || is_crafter(id) {
+        def.props.blast_resistance = 3.5;
+        def.props.map_color = 11;
+        def.props.sound = SoundGroup::Stone;
+        def.props.tool_tier = ToolTier::Wood;
+        def.props.requires_correct_tool = true;
+    } else if is_respawn_anchor(id) {
+        def.props.blast_resistance = 1200.0;
+        def.props.map_color = 29;
+        def.props.sound = SoundGroup::Stone;
+        def.props.tool_tier = ToolTier::Diamond;
+        def.props.requires_correct_tool = true;
+    } else if is_beehive_or_nest(id) {
+        def.props.blast_resistance = 0.6;
+        def.props.map_color = 13;
+        def.props.sound = SoundGroup::Wood;
     }
 }
 

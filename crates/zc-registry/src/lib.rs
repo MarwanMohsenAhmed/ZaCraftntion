@@ -42,6 +42,7 @@
 
 pub mod builtin;
 mod wave2_states;
+mod wave3_states;
 
 use std::collections::HashMap;
 use std::error::Error;

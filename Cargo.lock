@@ -2696,6 +2696,7 @@ dependencies = [
 name = "zc-sim"
 version = "0.1.0"
 dependencies = [
+ "zc-behavior",
  "zc-physics",
  "zc-registry",
  "zc-world",

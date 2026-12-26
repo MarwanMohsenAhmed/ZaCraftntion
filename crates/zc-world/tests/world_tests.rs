@@ -1195,7 +1195,7 @@ fn display_defaults_error_trait_and_documented_type_sizes() {
         assert_eq!(size_of::<ChunkSection>(), 32);
         assert_eq!(size_of::<ChunkColumn>(), 1536);
         assert_eq!(size_of::<zc_world::SectionSnapshot>(), 40);
-        assert_eq!(size_of::<World>(), 56);
+        assert_eq!(size_of::<World>(), 80);
     }
 }
 

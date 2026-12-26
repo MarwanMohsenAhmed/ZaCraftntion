@@ -8,10 +8,10 @@ use zc_registry::{BlockStateId, Registry};
 
 use crate::section::{alloc_boxed_array, get_nibble};
 use crate::{
-    BlockPos, ChunkColumn, ChunkPos, ChunkSection, SectionPos, SectionSnapshot, WorldError,
-    ABOVE_WORLD_SKY_LIGHT, BELOW_WORLD_SKY_LIGHT, MAX_LIGHT, MAX_Y, MIN_Y, NIBBLE_ARRAY_LEN,
-    SECTION_COUNT, SECTION_COUNT_I32, SECTION_SIZE, SECTION_VOLUME, SNAPSHOT_SIZE, SNAPSHOT_VOLUME,
-    UNLOADED_BLOCK_LIGHT, UNLOADED_SKY_LIGHT,
+    BlockEntity, BlockEntityStore, BlockPos, ChunkColumn, ChunkPos, ChunkSection, SectionPos,
+    SectionSnapshot, WorldError, ABOVE_WORLD_SKY_LIGHT, BELOW_WORLD_SKY_LIGHT, MAX_LIGHT, MAX_Y,
+    MIN_Y, NIBBLE_ARRAY_LEN, SECTION_COUNT, SECTION_COUNT_I32, SECTION_SIZE, SECTION_VOLUME,
+    SNAPSHOT_SIZE, SNAPSHOT_VOLUME, UNLOADED_BLOCK_LIGHT, UNLOADED_SKY_LIGHT,
 };
 
 const FNV1A_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
@@ -98,6 +98,7 @@ type ChunkMap = HashMap<ChunkPos, Box<ChunkColumn>, BuildHasherDefault<ChunkPosH
 pub struct World {
     chunks: ChunkMap,
     dirty_sections: BTreeSet<SectionPos>,
+    block_entities: BlockEntityStore,
 }
 
 impl World {
@@ -107,6 +108,7 @@ impl World {
         Self {
             chunks: HashMap::default(),
             dirty_sections: BTreeSet::new(),
+            block_entities: BlockEntityStore::new(),
         }
     }
 
@@ -126,6 +128,7 @@ impl World {
             for sy in 0..SECTION_COUNT_I32 {
                 self.dirty_sections.remove(&pos.section_pos(sy));
             }
+            self.block_entities.remove_chunk(pos);
         }
         removed
     }
@@ -146,6 +149,45 @@ impl World {
     #[must_use]
     pub fn contains_chunk(&self, pos: ChunkPos) -> bool {
         self.chunks.contains_key(&pos)
+    }
+
+    /// Returns a reference to the block entity at `pos`, if present.
+    #[must_use]
+    pub fn block_entity(&self, pos: BlockPos) -> Option<&BlockEntity> {
+        self.block_entities.get(pos)
+    }
+
+    /// Returns a mutable reference to the block entity at `pos`, if present.
+    #[must_use]
+    pub fn block_entity_mut(&mut self, pos: BlockPos) -> Option<&mut BlockEntity> {
+        self.block_entities.get_mut(pos)
+    }
+
+    /// Inserts or replaces the block entity at `pos`, returning any previous entry.
+    pub fn set_block_entity(&mut self, pos: BlockPos, entity: BlockEntity) -> Option<BlockEntity> {
+        self.block_entities.insert(pos, entity)
+    }
+
+    /// Removes and returns the block entity at `pos`, if present.
+    pub fn remove_block_entity(&mut self, pos: BlockPos) -> Option<BlockEntity> {
+        self.block_entities.remove(pos)
+    }
+
+    /// Iterates over all stored block entities in canonical sorted `BlockPos` order.
+    pub fn block_entities(&self) -> impl Iterator<Item = (BlockPos, &BlockEntity)> {
+        self.block_entities.iter()
+    }
+
+    /// Returns all stored block-entity positions in canonical sorted order.
+    #[must_use]
+    pub fn block_entity_positions(&self) -> Vec<BlockPos> {
+        self.block_entities.positions()
+    }
+
+    /// Returns the number of stored block entities.
+    #[must_use]
+    pub fn block_entity_count(&self) -> usize {
+        self.block_entities.len()
     }
 
     /// Returns the number of currently loaded chunk columns.
@@ -213,6 +255,9 @@ impl World {
 
         let prev = col.set_block_prevalidated(lx, sy, ly, lz, pos.y, id, new_def, registry);
         if prev != id {
+            if id == BlockStateId::AIR {
+                self.block_entities.remove(pos);
+            }
             let center = SectionPos::new(chunk_pos.x, section_idx_to_i32(sy), chunk_pos.z);
             self.mark_dirty_for_edit(center, lx, ly, lz);
         }
@@ -592,6 +637,7 @@ impl World {
             }
         }
 
+        self.block_entities.hash_into(&mut h);
         h
     }
 

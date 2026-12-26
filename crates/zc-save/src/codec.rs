@@ -7,13 +7,15 @@ use zc_world::{
     ChunkColumn, ChunkPos, ChunkSection, World, SECTION_COUNT, SECTION_SIZE, SECTION_VOLUME,
 };
 
+use crate::be_codec::{decode_block_entities, encode_block_entities};
 use crate::crc32::crc32_ieee_parts;
 use crate::io::{Reader, Writer};
 use crate::types::{
     CommandBlockSave, EntitySave, LoadedSave, PlayerSave, SaveError, SaveInfo, SaveMetadata,
-    FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_CHUNKS, MAX_COMMAND_BLOCKS, MAX_COMMAND_LEN,
-    MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN, MAX_NON_EMPTY_SECTIONS, MAX_PALETTE_SIZE,
-    MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
+    FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_BLOCK_ENTITIES, MAX_CHUNKS, MAX_COMMAND_BLOCKS,
+    MAX_COMMAND_LEN, MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN, MAX_NON_EMPTY_SECTIONS,
+    MAX_PALETTE_SIZE, MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES, MIN_FORMAT_VERSION,
+    SECTION_TAG_BLOCK_ENTITIES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
     SECTION_TAG_ENTITIES, SECTION_TAG_METADATA,
 };
 use crate::varint::{decode_varint_u32, encode_varint_u32};
@@ -64,6 +66,11 @@ pub fn save_world(
     let entities_payload = encode_entities(entities)?;
     write_section(&mut out, SECTION_TAG_ENTITIES, &entities_payload)?;
 
+    if world.block_entity_count() > 0 {
+        let be_payload = encode_block_entities(world)?;
+        write_section(&mut out, SECTION_TAG_BLOCK_ENTITIES, &be_payload)?;
+    }
+
     let bytes = out.into_inner();
     if bytes.len() > MAX_FILE_BYTES {
         return Err(SaveError::FileTooLarge {
@@ -87,6 +94,7 @@ pub fn save_world(
 ///
 /// Returns [`SaveError`] on any framing, version, CRC32, cap, UTF-8, key-format, float, health,
 /// palette, RLE, duplicate, missing-section, or trailing-data violation. Never panics on any byte slice.
+#[allow(clippy::too_many_lines)]
 pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveError> {
     if bytes.len() > MAX_FILE_BYTES {
         return Err(SaveError::FileTooLarge {
@@ -102,6 +110,7 @@ pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveE
     let mut world: Option<World> = None;
     let mut commands: Option<Vec<CommandBlockSave>> = None;
     let mut entities: Option<Vec<EntitySave>> = None;
+    let mut block_entities: Option<Vec<(zc_world::BlockPos, zc_world::BlockEntity)>> = None;
     let mut section_count: usize = 0;
 
     while reader.remaining() > 0 {
@@ -167,6 +176,20 @@ pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveE
                 }
                 entities = Some(parsed);
             }
+            SECTION_TAG_BLOCK_ENTITIES => {
+                if block_entities.is_some() {
+                    return Err(SaveError::DuplicateSection { tag });
+                }
+                let mut sub = Reader::new(payload);
+                let parsed = decode_block_entities(&mut sub)?;
+                if sub.remaining() != 0 {
+                    return Err(SaveError::TrailingSectionData {
+                        tag,
+                        extra_bytes: sub.remaining(),
+                    });
+                }
+                block_entities = Some(parsed);
+            }
             _ => {
                 // Unknown section tag: bounds and CRC32 already verified; skip for forward compatibility.
             }
@@ -176,9 +199,14 @@ pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveE
     let meta = meta.ok_or(SaveError::MissingSection {
         tag: SECTION_TAG_METADATA,
     })?;
-    let world = world.ok_or(SaveError::MissingSection {
+    let mut world = world.ok_or(SaveError::MissingSection {
         tag: SECTION_TAG_CHUNKS,
     })?;
+    if let Some(bes) = block_entities {
+        for (pos, be) in bes {
+            world.set_block_entity(pos, be);
+        }
+    }
     let commands = commands.ok_or(SaveError::MissingSection {
         tag: SECTION_TAG_COMMAND_BLOCKS,
     })?;
@@ -220,6 +248,7 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
     let mut chunk_count: Option<u32> = None;
     let mut command_count: Option<u32> = None;
     let mut entity_count: Option<u32> = None;
+    let mut be_seen = false;
     let mut unknown_section_count: usize = 0;
     let mut section_count: usize = 0;
 
@@ -323,6 +352,20 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
                 sub.ensure_min_entries(count_usize, MIN_ENTITY_ENTRY_BYTES)?;
                 entity_count = Some(count);
             }
+            SECTION_TAG_BLOCK_ENTITIES => {
+                if be_seen {
+                    return Err(SaveError::DuplicateSection { tag });
+                }
+                let mut sub = Reader::new(payload);
+                let count = sub.read_u32()? as usize;
+                if count > MAX_BLOCK_ENTITIES {
+                    return Err(SaveError::TooManyEntities {
+                        count,
+                        max: MAX_BLOCK_ENTITIES,
+                    });
+                }
+                be_seen = true;
+            }
             _ => {
                 unknown_section_count += 1;
             }
@@ -397,7 +440,7 @@ fn read_file_header(reader: &mut Reader<'_>) -> Result<u32, SaveError> {
         return Err(SaveError::InvalidMagic { found: magic });
     }
     let version = reader.read_u32()?;
-    if version != FORMAT_VERSION {
+    if !(MIN_FORMAT_VERSION..=FORMAT_VERSION).contains(&version) {
         return Err(SaveError::UnsupportedVersion {
             found: version,
             expected: FORMAT_VERSION,

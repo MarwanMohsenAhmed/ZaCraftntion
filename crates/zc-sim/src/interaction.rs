@@ -14,7 +14,9 @@ use zc_registry::builtin::{
     SlabType, TrapdoorHalf, TrapdoorProps,
 };
 use zc_registry::{BlockStateId, Registry};
-use zc_world::{BlockPos, Direction, World};
+use zc_world::{
+    BeItemStack, BlockEntity, BlockPos, ContainerKind, Direction, FurnaceBeKind, World,
+};
 
 #[derive(Copy, Clone, Debug, Default)]
 pub(crate) struct InteractionTrackers {
@@ -30,12 +32,16 @@ pub(crate) struct InteractionOutcome {
     pub break_result: Option<ActionOutcome>,
     pub place_result: Option<ActionOutcome>,
     pub use_action: Option<(UseAction, UseCost)>,
+    pub interacted_pos: Option<BlockPos>,
+    pub dropped_items: Vec<BeItemStack>,
 }
 
 struct PlaceAttempt {
     result: Option<ActionOutcome>,
     extra_edits: Vec<BlockEdit>,
     use_action: Option<(UseAction, UseCost)>,
+    interacted_pos: Option<BlockPos>,
+    dropped_items: Vec<BeItemStack>,
 }
 
 impl PlaceAttempt {
@@ -44,6 +50,8 @@ impl PlaceAttempt {
             result: Some(result),
             extra_edits: Vec::new(),
             use_action: None,
+            interacted_pos: None,
+            dropped_items: Vec::new(),
         }
     }
 
@@ -57,11 +65,34 @@ impl PlaceAttempt {
             result,
             extra_edits,
             use_action: Some((action, cost)),
+            interacted_pos: None,
+            dropped_items: Vec::new(),
+        }
+    }
+
+    fn from_use_pos(
+        result: Option<ActionOutcome>,
+        extra_edits: Vec<BlockEdit>,
+        action: UseAction,
+        cost: UseCost,
+        pos: BlockPos,
+    ) -> Self {
+        Self {
+            result,
+            extra_edits,
+            use_action: Some((action, cost)),
+            interacted_pos: Some(pos),
+            dropped_items: Vec::new(),
         }
     }
 }
 
-fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
+fn try_break(
+    world: &mut World,
+    registry: &Registry,
+    player: &PlayerState,
+    dropped_items: &mut Vec<BeItemStack>,
+) -> ActionOutcome {
     if !player.feet.is_finite() {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
     }
@@ -77,6 +108,17 @@ fn try_break(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
     // mining gate is break_ticks in the viewer/items path.
     if !is_targetable(def) {
         return ActionOutcome::Refused(ActionRefusal::Unbreakable);
+    }
+    // Pack shulker box contents into a dropped item before clearing the block entity.
+    if builtin::is_shulker_box(hit.block_state) {
+        let key = registry
+            .get(hit.block_state)
+            .map_or("zc:shulker_box", |d| d.key);
+        let packed = zc_behavior::pack_shulker_item(world, hit.block_pos, key);
+        dropped_items.push(packed);
+    }
+    if builtin::is_chest_like(hit.block_state) {
+        zc_behavior::unpair_double_chest(world, hit.block_pos);
     }
     match world.set_block(hit.block_pos, BlockStateId::AIR, registry) {
         Ok(old_state) => {
@@ -268,6 +310,130 @@ fn grow_bonemeal_tree(
         }
     }
     edits
+}
+
+fn default_block_entity_for(state: BlockStateId) -> Option<BlockEntity> {
+    if state == builtin::CHEST {
+        return Some(BlockEntity::new_container(ContainerKind::Chest));
+    }
+    if state == builtin::TRAPPED_CHEST {
+        return Some(BlockEntity::new_container(ContainerKind::TrappedChest));
+    }
+    if state == builtin::BARREL {
+        return Some(BlockEntity::new_container(ContainerKind::Barrel));
+    }
+    if builtin::is_shulker_box(state) {
+        return Some(BlockEntity::new_container(ContainerKind::ShulkerBox));
+    }
+    if builtin::hopper_facing(state).is_some() {
+        return Some(BlockEntity::new_container(ContainerKind::Hopper));
+    }
+    if builtin::dispenser_facing(state).is_some() {
+        return Some(BlockEntity::new_container(ContainerKind::Dispenser));
+    }
+    if builtin::dropper_facing(state).is_some() {
+        return Some(BlockEntity::new_container(ContainerKind::Dropper));
+    }
+    if builtin::crafter_facing(state).is_some() {
+        return Some(BlockEntity::new_container(ContainerKind::Crafter));
+    }
+    if state == builtin::DECORATED_POT {
+        return Some(BlockEntity::new_container(ContainerKind::DecoratedPot));
+    }
+    if let Some((kind, _)) = builtin::furnace_props(state) {
+        let be_kind = match kind {
+            builtin::FurnaceKind::Furnace => FurnaceBeKind::Furnace,
+            builtin::FurnaceKind::BlastFurnace => FurnaceBeKind::BlastFurnace,
+            builtin::FurnaceKind::Smoker => FurnaceBeKind::Smoker,
+        };
+        return Some(BlockEntity::new_furnace(be_kind));
+    }
+    if state == builtin::BREWING_STAND {
+        return Some(BlockEntity::new_brewing_stand());
+    }
+    if builtin::is_sign_any(state) {
+        return Some(BlockEntity::new_sign());
+    }
+    if builtin::is_banner_any(state) {
+        return Some(BlockEntity::Banner {
+            base_color: 0,
+            patterns: Vec::new(),
+        });
+    }
+    if state == builtin::LECTERN {
+        return Some(BlockEntity::Lectern {
+            book_title: None,
+            pages: Vec::new(),
+            current_page: 0,
+        });
+    }
+    if state == builtin::JUKEBOX {
+        return Some(BlockEntity::Jukebox {
+            record_key: None,
+            ticks_playing: 0,
+        });
+    }
+    if state == builtin::BELL {
+        return Some(BlockEntity::Bell {
+            ringing_ticks: 0,
+            ring_direction: 0,
+        });
+    }
+    if builtin::beehive_props(state).is_some() {
+        return Some(BlockEntity::Beehive {
+            bee_count: 0,
+            honey_level: 0,
+            flower_ticks: 0,
+        });
+    }
+    if state == builtin::BEACON {
+        return Some(BlockEntity::Beacon {
+            level: 0,
+            primary_effect: None,
+            secondary_effect: None,
+        });
+    }
+    if state == builtin::CONDUIT {
+        return Some(BlockEntity::Conduit {
+            active: false,
+            frame_blocks: 0,
+            range: 0,
+        });
+    }
+    if builtin::is_bed_any(state) {
+        return Some(BlockEntity::Bed {
+            color: 14,
+            occupied: false,
+        });
+    }
+    None
+}
+
+fn is_container_interactable(state: BlockStateId) -> bool {
+    state == builtin::CHEST
+        || state == builtin::TRAPPED_CHEST
+        || state == builtin::BARREL
+        || state == builtin::ENDER_CHEST
+        || state == builtin::DECORATED_POT
+        || builtin::is_shulker_box(state)
+        || builtin::hopper_facing(state).is_some()
+        || builtin::dispenser_facing(state).is_some()
+        || builtin::dropper_facing(state).is_some()
+        || builtin::crafter_facing(state).is_some()
+}
+
+fn is_workstation_interactable(state: BlockStateId) -> bool {
+    state == builtin::CRAFTING_TABLE
+        || state == builtin::ENCHANTING_TABLE
+        || builtin::is_anvil(state)
+        || state == builtin::GRINDSTONE
+        || state == builtin::STONECUTTER
+        || state == builtin::LOOM
+        || state == builtin::CARTOGRAPHY_TABLE
+        || state == builtin::SMITHING_TABLE
+        || state == builtin::BREWING_STAND
+        || state == builtin::BEACON
+        || state == builtin::CONDUIT
 }
 
 #[allow(clippy::too_many_lines)] // use-on-block dispatch table
@@ -556,6 +722,27 @@ fn try_use_item(
             None
         }
         HeldUseItem::Shears => {
+            if builtin::beehive_props(hit.block_state).is_some_and(|(_, honey)| honey >= 5) {
+                let old_state = hit.block_state;
+                if let Some(drop) =
+                    zc_behavior::workstations::harvest_beehive(world, registry, hit.block_pos, true)
+                {
+                    let new_state = world.get_block(hit.block_pos);
+                    let mut att = PlaceAttempt::from_use_pos(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state,
+                        })),
+                        Vec::new(),
+                        UseAction::HarvestBeehive,
+                        UseCost::Durability,
+                        hit.block_pos,
+                    );
+                    att.dropped_items.push(drop);
+                    return Some(att);
+                }
+            }
             if hit.block_state != builtin::PUMPKIN {
                 return None;
             }
@@ -575,6 +762,21 @@ fn try_use_item(
             ))
         }
         HeldUseItem::Honeycomb => {
+            if builtin::is_sign_any(hit.block_state) {
+                if world.block_entity(hit.block_pos).is_none() {
+                    world.set_block_entity(hit.block_pos, BlockEntity::new_sign());
+                }
+                if zc_behavior::workstations::sign_wax(world, hit.block_pos) {
+                    return Some(PlaceAttempt::from_use_pos(
+                        None,
+                        Vec::new(),
+                        UseAction::WaxSign,
+                        UseCost::ConsumeOne,
+                        hit.block_pos,
+                    ));
+                }
+                return None;
+            }
             let waxed = builtin::copper_wax(hit.block_state)?;
             let res = match world.set_block(hit.block_pos, waxed, registry) {
                 Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
@@ -602,12 +804,15 @@ fn try_use_item(
 }
 
 #[allow(clippy::too_many_lines)] // placement & use-on-block rule table
+#[allow(clippy::too_many_arguments)]
 fn try_place(
     world: &mut World,
     registry: &Registry,
     player: &PlayerState,
     held_use_item: HeldUseItem,
     rng: &mut SimRng,
+    respawn_point: &mut Option<BlockPos>,
+    pending_shulker_item: &mut Option<BeItemStack>,
     sneak: bool,
 ) -> PlaceAttempt {
     if !player.feet.is_finite() {
@@ -865,6 +1070,166 @@ fn try_place(
                 );
             }
         }
+        if builtin::composter_level(hit.block_state) == Some(8) {
+            let old_state = hit.block_state;
+            let dropped =
+                zc_behavior::workstations::use_composter(world, registry, hit.block_pos, None, 0);
+            let new_state = world.get_block(hit.block_pos);
+            let res = if new_state == old_state {
+                None
+            } else {
+                Some(ActionOutcome::Succeeded(BlockEdit {
+                    pos: hit.block_pos,
+                    old_state,
+                    new_state,
+                }))
+            };
+            let mut att = PlaceAttempt::from_use_pos(
+                res,
+                Vec::new(),
+                UseAction::UseComposter,
+                UseCost::None,
+                hit.block_pos,
+            );
+            if let Some(d) = dropped {
+                att.dropped_items.push(d);
+            }
+            return att;
+        }
+        if hit.block_state == builtin::BELL {
+            if world.block_entity(hit.block_pos).is_none() {
+                world.set_block_entity(
+                    hit.block_pos,
+                    BlockEntity::Bell {
+                        ringing_ticks: 0,
+                        ring_direction: 0,
+                    },
+                );
+            }
+            zc_behavior::workstations::ring_bell(world, hit.block_pos, 0);
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::RingBell,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if builtin::is_bed_any(hit.block_state) {
+            *respawn_point = Some(hit.block_pos);
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::SetRespawnBed,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if let Some(charges) = builtin::respawn_anchor_charges(hit.block_state) {
+            if charges > 0 {
+                *respawn_point = Some(hit.block_pos);
+                return PlaceAttempt::from_use_pos(
+                    None,
+                    Vec::new(),
+                    UseAction::SetRespawnBed,
+                    UseCost::None,
+                    hit.block_pos,
+                );
+            }
+        }
+        if builtin::furnace_props(hit.block_state).is_some() {
+            if world.block_entity(hit.block_pos).is_none() {
+                if let Some(be) = default_block_entity_for(hit.block_state) {
+                    world.set_block_entity(hit.block_pos, be);
+                }
+            }
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::OpenFurnace,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if is_container_interactable(hit.block_state) {
+            if hit.block_state != builtin::ENDER_CHEST
+                && world.block_entity(hit.block_pos).is_none()
+            {
+                if let Some(be) = default_block_entity_for(hit.block_state) {
+                    world.set_block_entity(hit.block_pos, be);
+                }
+            }
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::OpenContainer,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if is_workstation_interactable(hit.block_state) {
+            if world.block_entity(hit.block_pos).is_none() {
+                if let Some(be) = default_block_entity_for(hit.block_state) {
+                    world.set_block_entity(hit.block_pos, be);
+                }
+            }
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::OpenWorkstation,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if builtin::is_sign_any(hit.block_state) {
+            if world.block_entity(hit.block_pos).is_none() {
+                world.set_block_entity(hit.block_pos, BlockEntity::new_sign());
+            }
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::EditSign,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if hit.block_state == builtin::JUKEBOX {
+            if world.block_entity(hit.block_pos).is_none() {
+                world.set_block_entity(
+                    hit.block_pos,
+                    BlockEntity::Jukebox {
+                        record_key: None,
+                        ticks_playing: 0,
+                    },
+                );
+            }
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::ToggleJukebox,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
+        if hit.block_state == builtin::LECTERN {
+            if world.block_entity(hit.block_pos).is_none() {
+                world.set_block_entity(
+                    hit.block_pos,
+                    BlockEntity::Lectern {
+                        book_title: None,
+                        pages: Vec::new(),
+                        current_page: 0,
+                    },
+                );
+            }
+            return PlaceAttempt::from_use_pos(
+                None,
+                Vec::new(),
+                UseAction::UseLectern,
+                UseCost::None,
+                hit.block_pos,
+            );
+        }
     }
 
     let mut place_id = player.selected_block();
@@ -957,6 +1322,21 @@ fn try_place(
         }) {
             place_id = oriented;
         }
+    } else if builtin::hopper_facing(place_id).is_some() {
+        let dir_idx = match hit.face.opposite() {
+            Direction::North => 3,
+            Direction::South => 2,
+            Direction::East => 4,
+            Direction::West => 5,
+            _ => 1,
+        };
+        place_id = builtin::hopper_state(dir_idx);
+    } else if builtin::dispenser_facing(place_id).is_some() {
+        place_id = builtin::dispenser_state(facing_from_look(player.look_direction()));
+    } else if builtin::dropper_facing(place_id).is_some() {
+        place_id = builtin::dropper_state(facing_from_look(player.look_direction()));
+    } else if builtin::crafter_facing(place_id).is_some() {
+        place_id = builtin::crafter_state(facing_from_look(player.look_direction()));
     }
     if place_id.is_air() || !registry.contains_id(place_id) {
         return PlaceAttempt::from_outcome(ActionOutcome::Refused(
@@ -1182,20 +1562,36 @@ fn try_place(
             result: Some(res),
             extra_edits: extra,
             use_action: None,
+            interacted_pos: None,
+            dropped_items: Vec::new(),
         };
     }
 
     let res = match world.set_block(place_pos, place_id, registry) {
-        Ok(old_state) => ActionOutcome::Succeeded(BlockEdit {
-            pos: place_pos,
-            old_state,
-            new_state: place_id,
-        }),
+        Ok(old_state) => {
+            if let Some(be) = default_block_entity_for(place_id) {
+                world.set_block_entity(place_pos, be);
+            }
+            if builtin::is_chest_like(place_id) && !sneak {
+                let _ = zc_behavior::pair_double_chest(world, place_pos);
+            }
+            if builtin::is_shulker_box(place_id) {
+                if let Some(shulker_item) = pending_shulker_item.take() {
+                    zc_behavior::unpack_shulker_item(world, place_pos, &shulker_item);
+                }
+            }
+            ActionOutcome::Succeeded(BlockEdit {
+                pos: place_pos,
+                old_state,
+                new_state: place_id,
+            })
+        }
         Err(_) => ActionOutcome::Refused(ActionRefusal::OutOfBoundsOrUnloaded),
     };
     PlaceAttempt::from_outcome(res)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn step_interaction(
     world: &mut World,
     registry: &Registry,
@@ -1203,6 +1599,8 @@ pub(crate) fn step_interaction(
     held_use_item: HeldUseItem,
     rng: &mut SimRng,
     trackers: &mut InteractionTrackers,
+    respawn_point: &mut Option<BlockPos>,
+    pending_shulker_item: &mut Option<BeItemStack>,
     input: &InputFrame,
 ) -> InteractionOutcome {
     if input.break_held {
@@ -1226,7 +1624,7 @@ pub(crate) fn step_interaction(
     let mut outcome = InteractionOutcome::default();
 
     if want_break {
-        let res = try_break(world, registry, player);
+        let res = try_break(world, registry, player, &mut outcome.dropped_items);
         if let ActionOutcome::Succeeded(edit) = res {
             outcome.edits.push(edit);
             trackers.break_cooldown = ACTION_COOLDOWN_TICKS;
@@ -1235,7 +1633,16 @@ pub(crate) fn step_interaction(
     }
 
     if want_place {
-        let attempt = try_place(world, registry, player, held_use_item, rng, input.sneak);
+        let attempt = try_place(
+            world,
+            registry,
+            player,
+            held_use_item,
+            rng,
+            respawn_point,
+            pending_shulker_item,
+            input.sneak,
+        );
         let mut succeeded = attempt.use_action.is_some();
         if let Some(ActionOutcome::Succeeded(edit)) = attempt.result {
             outcome.edits.push(edit);
@@ -1247,6 +1654,8 @@ pub(crate) fn step_interaction(
         }
         outcome.place_result = attempt.result;
         outcome.use_action = attempt.use_action;
+        outcome.interacted_pos = attempt.interacted_pos;
+        outcome.dropped_items.extend(attempt.dropped_items);
     }
 
     trackers.prev_break_held = input.break_held;

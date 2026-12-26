@@ -36,6 +36,7 @@
 
 #![forbid(unsafe_code)]
 
+mod block_entity;
 mod column;
 mod coords;
 mod error;
@@ -43,6 +44,10 @@ mod section;
 mod snapshot;
 mod world;
 
+pub use block_entity::{
+    container_slots_comparator, disc_comparator_id, BeItemStack, BlockEntity, BlockEntityStore,
+    ContainerKind, FurnaceBeKind, MAX_STACK_SIZE,
+};
 pub use column::ChunkColumn;
 pub use coords::{
     column_index, section_index, snapshot_index, BlockPos, ChunkPos, Direction, SectionPos,

@@ -54,7 +54,7 @@ use movement::{step_movement, MovementTrackers};
 use zc_physics::constants::{DEFAULT_TICK_DT, PLAYER_EYE_HEIGHT};
 use zc_physics::{AxisContacts, Medium, Vec3};
 use zc_registry::{BlockStateId, Registry};
-use zc_world::{BlockPos, ChunkPos, World};
+use zc_world::{BeItemStack, BlockPos, ChunkPos, World};
 
 /// Fixed simulation tick duration in seconds (20 TPS), referenced directly from `zc-physics`.
 pub const TICK_DT: f64 = DEFAULT_TICK_DT;
@@ -175,6 +175,30 @@ pub enum UseAction {
     ToggleDaylightDetector,
     /// Pressed a button.
     PressButton,
+    /// Opened a container block (chest, barrel, shulker box, ender chest, hopper, dispenser, dropper, crafter, decorated pot).
+    OpenContainer,
+    /// Opened a furnace-family block (furnace, blast furnace, smoker).
+    OpenFurnace,
+    /// Opened a workstation block (crafting table, enchanting table, anvil, grindstone, stonecutter, loom, cartography, smithing, brewing stand, beacon, conduit).
+    OpenWorkstation,
+    /// Rang a bell.
+    RingBell,
+    /// Interacted with a composter (composted an item or harvested bone meal).
+    UseComposter,
+    /// Harvested honeycomb from a full beehive or bee nest.
+    HarvestBeehive,
+    /// Charged a respawn anchor with glowstone.
+    ChargeRespawnAnchor,
+    /// Set the player's respawn point on a bed or charged respawn anchor.
+    SetRespawnBed,
+    /// Opened a sign for editing.
+    EditSign,
+    /// Waxed a sign with honeycomb.
+    WaxSign,
+    /// Toggled a music disc in a jukebox.
+    ToggleJukebox,
+    /// Interacted with a lectern.
+    UseLectern,
 }
 
 /// Survival inventory cost incurred by a [`UseAction`].
@@ -204,6 +228,10 @@ pub struct TickReport {
     pub place_result: Option<ActionOutcome>,
     /// Use-on-block action and Survival inventory cost if one succeeded this tick.
     pub use_action: Option<(UseAction, UseCost)>,
+    /// Block position targeted by a Wave 3 container/furnace/workstation/block-entity interaction.
+    pub interacted_pos: Option<BlockPos>,
+    /// Item stacks dropped during this tick (e.g., packed shulker box or composter bone meal).
+    pub dropped_items: Vec<BeItemStack>,
     /// Axis contacts reported by `zc_physics::move_and_collide`.
     pub contacts: AxisContacts,
     /// Dominant fluid medium overlapping the player's body AABB (queried at step 3).
@@ -235,6 +263,9 @@ pub struct Sim {
     movement: MovementTrackers,
     interaction: InteractionTrackers,
     held_use_item: HeldUseItem,
+    ender_chest: Vec<Option<BeItemStack>>,
+    respawn_point: Option<BlockPos>,
+    pending_shulker_item: Option<BeItemStack>,
 }
 
 impl Sim {
@@ -251,6 +282,9 @@ impl Sim {
             movement: MovementTrackers::default(),
             interaction: InteractionTrackers::default(),
             held_use_item: HeldUseItem::None,
+            ender_chest: vec![None; 27],
+            respawn_point: None,
+            pending_shulker_item: None,
         }
     }
 
@@ -300,18 +334,30 @@ impl Sim {
         let move_out = step_movement(world, registry, &mut self.player, &mut self.movement, input);
 
         // 7. Break / use-on-block / place.
-        let inter_out = step_interaction(
+        let mut inter_out = step_interaction(
             world,
             registry,
             &self.player,
             self.held_use_item,
             &mut self.rng,
             &mut self.interaction,
+            &mut self.respawn_point,
+            &mut self.pending_shulker_item,
             input,
         );
 
-        // 8. Advance tick counter.
+        // 8. Advance tick counter and run active block-entity ticker (furnaces, hoppers,
+        // brewing stands, beehives, beacons, conduits).
         self.tick = self.tick.saturating_add(1);
+        let be_changed = zc_behavior::tick_all_block_entities(world, registry, self.tick);
+        for pos in be_changed {
+            let new_state = world.get_block(pos);
+            inter_out.edits.push(BlockEdit {
+                pos,
+                old_state: new_state,
+                new_state,
+            });
+        }
 
         TickReport {
             tick: self.tick,
@@ -319,6 +365,8 @@ impl Sim {
             break_result: inter_out.break_result,
             place_result: inter_out.place_result,
             use_action: inter_out.use_action,
+            interacted_pos: inter_out.interacted_pos,
+            dropped_items: inter_out.dropped_items,
             contacts: move_out.contacts,
             medium: move_out.medium,
             eye_medium: move_out.eye_medium,
@@ -446,5 +494,33 @@ impl Sim {
     /// Returns a mutable reference to the deterministic simulation RNG.
     pub fn rng_mut(&mut self) -> &mut SimRng {
         &mut self.rng
+    }
+
+    /// Returns the player's 27-slot per-player ender chest inventory.
+    #[must_use]
+    pub fn ender_chest(&self) -> &[Option<BeItemStack>] {
+        &self.ender_chest
+    }
+
+    /// Returns a mutable reference to the player's 27-slot ender chest inventory.
+    pub fn ender_chest_mut(&mut self) -> &mut [Option<BeItemStack>] {
+        &mut self.ender_chest
+    }
+
+    /// Returns the player's current bed or respawn-anchor respawn position, if set.
+    #[must_use]
+    pub const fn respawn_point(&self) -> Option<BlockPos> {
+        self.respawn_point
+    }
+
+    /// Sets or clears the player's respawn position.
+    pub fn set_respawn_point(&mut self, pos: Option<BlockPos>) {
+        self.respawn_point = pos;
+    }
+
+    /// Sets a shulker-box item stack whose nested contents will be unpacked into
+    /// the next shulker box placed by the player.
+    pub fn set_pending_shulker_item(&mut self, item: Option<BeItemStack>) {
+        self.pending_shulker_item = item;
     }
 }

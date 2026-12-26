@@ -69,6 +69,8 @@ pub enum Screen {
     Death,
     /// Static controls and help reference screen.
     Help,
+    /// Simple container / workstation slot grid overlay (Wave 3).
+    Container,
 }
 
 /// Abstract keyboard inputs fed into [`crate::UiState::handle`].

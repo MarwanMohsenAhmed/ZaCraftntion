@@ -2,7 +2,7 @@
 
 use zc_registry::builtin::{self, ComparatorMode, HorizontalFacing, PlateKind, RailKind};
 use zc_registry::{BlockStateId, Registry, RenderLayer};
-use zc_world::{BlockPos, Direction, World};
+use zc_world::{BlockEntity, BlockPos, ContainerKind, Direction, World};
 
 use crate::doors::dir_from_horizontal;
 use crate::piston::direction_from_facing;
@@ -265,6 +265,22 @@ pub(crate) fn has_wire_support_below(world: &World, registry: &Registry, pos: Bl
     is_wire_support(world.get_block(below), registry)
 }
 
+/// Returns the redstone power (`0..=15`) emitted by a trapped chest at `pos`
+/// based on its `open_count`.
+fn trapped_chest_power(world: &World, pos: BlockPos) -> u8 {
+    if world.get_block(pos) != builtin::TRAPPED_CHEST {
+        return 0;
+    }
+    match world.block_entity(pos) {
+        Some(BlockEntity::Container {
+            kind: ContainerKind::TrappedChest,
+            open_count,
+            ..
+        }) => (*open_count).min(15) as u8,
+        _ => 0,
+    }
+}
+
 /// Returns the analog strong-power level (`0..=15`) of a solid conductor at `pos`.
 #[must_use]
 pub fn strong_power_of_solid(world: &World, registry: &Registry, pos: BlockPos) -> u8 {
@@ -279,7 +295,10 @@ pub fn strong_power_of_solid(world: &World, registry: &Registry, pos: BlockPos) 
         if let Some(n_pos) = pos.checked_offset(dir) {
             if is_loaded_in_bounds(world, n_pos) {
                 let n_state = world.get_block(n_pos);
-                let p = strong_power_in_dir(n_state, dir.opposite());
+                let mut p = strong_power_in_dir(n_state, dir.opposite());
+                if matches!(dir.opposite(), Direction::Down) {
+                    p = p.max(trapped_chest_power(world, n_pos));
+                }
                 if p > best {
                     best = p;
                     if best == 15 {
@@ -345,7 +364,8 @@ pub fn signal_from_neighbor(
     }
     let n_state = world.get_block(n_pos);
     let mut best = strong_power_in_dir(n_state, dir_from_neighbor_to_target)
-        .max(weak_power_in_dir(n_state, dir_from_neighbor_to_target));
+        .max(weak_power_in_dir(n_state, dir_from_neighbor_to_target))
+        .max(trapped_chest_power(world, n_pos));
     if let Some(w) = builtin::redstone_wire_power(n_state) {
         best = best.max(w);
     }
@@ -397,7 +417,8 @@ pub fn compute_wire_power(world: &World, registry: &Registry, pos: BlockPos) -> 
         };
         let n_state = world.get_block(n_pos);
         let direct = strong_power_in_dir(n_state, dir.opposite())
-            .max(weak_power_in_dir(n_state, dir.opposite()));
+            .max(weak_power_in_dir(n_state, dir.opposite()))
+            .max(trapped_chest_power(world, n_pos));
         best = best.max(direct);
         best = best.max(strong_power_of_solid(world, registry, n_pos));
         if let Some(w) = builtin::redstone_wire_power(n_state) {
@@ -555,6 +576,61 @@ pub fn comparator_side_signal(world: &World, pos: BlockPos, facing: HorizontalFa
     best
 }
 
+/// Reads the rear input signal (`0..=15`) for a comparator at `pos` facing `facing`,
+/// including block-entity container/furnace/lectern/jukebox/brewing-stand fill levels,
+/// composter/beehive/respawn-anchor block states, and reading through a single solid block.
+#[must_use]
+pub fn comparator_rear_signal(
+    world: &World,
+    registry: &Registry,
+    pos: BlockPos,
+    facing: HorizontalFacing,
+) -> u8 {
+    let mut best = diode_rear_signal(world, registry, pos, facing);
+    let rear_dir = dir_from_horizontal(facing.opposite());
+    let Some(rear_pos) = pos.checked_offset(rear_dir) else {
+        return best;
+    };
+    if !is_loaded_in_bounds(world, rear_pos) {
+        return best;
+    }
+    let rear_state = world.get_block(rear_pos);
+    best = best.max(block_comparator_override(world, rear_pos, rear_state));
+    // Comparators can read containers/BEs through a single solid opaque block.
+    if is_redstone_conductor(rear_state, registry) && best < 15 {
+        if let Some(behind_pos) = rear_pos.checked_offset(rear_dir) {
+            if is_loaded_in_bounds(world, behind_pos) {
+                let behind_state = world.get_block(behind_pos);
+                best = best.max(block_comparator_override(world, behind_pos, behind_state));
+            }
+        }
+    }
+    best
+}
+
+fn block_comparator_override(world: &World, pos: BlockPos, state: BlockStateId) -> u8 {
+    let mut sig = world
+        .block_entity(pos)
+        .map_or(0, BlockEntity::comparator_signal);
+    if let Some(lvl) = builtin::composter_level(state) {
+        sig = sig.max(lvl);
+    }
+    if let Some(charges) = builtin::respawn_anchor_charges(state) {
+        let anchor_sig = match charges {
+            0 => 0,
+            1 => 3,
+            2 => 7,
+            3 => 11,
+            _ => 15,
+        };
+        sig = sig.max(anchor_sig);
+    }
+    if let Some((_, honey)) = builtin::beehive_props(state) {
+        sig = sig.max(honey);
+    }
+    sig
+}
+
 /// Computes the analog output (`0..=15`) of a comparator at `pos` facing `facing` in `mode`.
 #[must_use]
 pub fn compute_comparator_output(
@@ -564,7 +640,7 @@ pub fn compute_comparator_output(
     facing: HorizontalFacing,
     mode: ComparatorMode,
 ) -> u8 {
-    let rear = diode_rear_signal(world, registry, pos, facing);
+    let rear = comparator_rear_signal(world, registry, pos, facing);
     let side = comparator_side_signal(world, pos, facing);
     match mode {
         ComparatorMode::Compare => {

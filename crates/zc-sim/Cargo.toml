@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+zc-behavior = { path = "../zc-behavior" }
 zc-physics = { path = "../zc-physics" }
 zc-registry = { path = "../zc-registry" }
 zc-world = { path = "../zc-world" }

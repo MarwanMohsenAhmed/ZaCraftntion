@@ -7,8 +7,11 @@ use zc_world::{ChunkPos, World, SECTION_VOLUME};
 /// 8-byte file magic header: ASCII `"ZCSAVE01"`.
 pub const MAGIC: [u8; 8] = *b"ZCSAVE01";
 
-/// Current pinned save format version.
-pub const FORMAT_VERSION: u32 = 1;
+/// Minimum supported save format version (v1 migrates cleanly to v2 on load).
+pub const MIN_FORMAT_VERSION: u32 = 1;
+
+/// Current pinned save format version (v2 adds block entities).
+pub const FORMAT_VERSION: u32 = 2;
 
 /// Number of player hotbar slots.
 pub const HOTBAR_SLOTS: usize = 9;
@@ -24,6 +27,9 @@ pub const SECTION_TAG_COMMAND_BLOCKS: u32 = 3;
 
 /// Section tag for entity plain-data entries.
 pub const SECTION_TAG_ENTITIES: u32 = 4;
+
+/// Section tag for block-entity payloads (save format v2, optional for v1 migration).
+pub const SECTION_TAG_BLOCK_ENTITIES: u32 = 5;
 
 /// Maximum accepted total save file size in bytes (256 MiB).
 pub const MAX_FILE_BYTES: usize = 256 * 1024 * 1024;
@@ -60,6 +66,9 @@ pub const MAX_COMMAND_LEN: usize = 4096;
 
 /// Maximum number of entity entries per save file.
 pub const MAX_ENTITIES: usize = 65_536;
+
+/// Maximum number of block entities per save file.
+pub const MAX_BLOCK_ENTITIES: usize = 65_536;
 
 /// Plain-data player state stored inside [`SaveMetadata`].
 ///

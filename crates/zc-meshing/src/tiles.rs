@@ -1120,7 +1120,10 @@ pub const NETHER_GOLD_ORE: u16 = 80;
 pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
     let id = match builtin::wave2_base_state(id) {
         Some(base) => base,
-        None => id,
+        None => match builtin::wave3_base_state(id) {
+            Some(base) => base,
+            None => id,
+        },
     };
     match id {
         builtin::STONE => STONE,

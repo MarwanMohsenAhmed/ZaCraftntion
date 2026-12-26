@@ -52,6 +52,10 @@ impl<'a> Reader<'a> {
         }
     }
 
+    pub fn read_u16(&mut self) -> Result<u16, SaveError> {
+        Ok(u16::from_le_bytes(self.read_array::<2>()?))
+    }
+
     pub fn read_u32(&mut self) -> Result<u32, SaveError> {
         Ok(u32::from_le_bytes(self.read_array::<4>()?))
     }
@@ -168,6 +172,10 @@ impl Writer {
 
     pub fn write_bool(&mut self, v: bool) {
         self.buf.push(u8::from(v));
+    }
+
+    pub fn write_u16(&mut self, v: u16) {
+        self.buf.extend_from_slice(&v.to_le_bytes());
     }
 
     pub fn write_u32(&mut self, v: u32) {

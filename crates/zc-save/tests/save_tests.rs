@@ -437,7 +437,7 @@ fn corruption_matrix_magic_version_truncation_crc_and_trailing() {
     ));
 
     // 2. Bad version (0, 2, u32::MAX)
-    for bad_ver in [0u32, 2, u32::MAX] {
+    for bad_ver in [0u32, 3, u32::MAX] {
         let mut bad = valid.clone();
         bad[8..12].copy_from_slice(&bad_ver.to_le_bytes());
         assert_eq!(

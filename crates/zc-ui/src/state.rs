@@ -82,6 +82,9 @@ pub struct UiState {
     inventory_search_digits: bool,
     death_hovered: bool,
     help_hovered: bool,
+    container_title: String,
+    container_slots: Vec<Option<(String, u8)>>,
+    container_selected: usize,
 }
 
 impl UiState {
@@ -124,7 +127,25 @@ impl UiState {
             Screen::Help => {
                 self.help_hovered = true;
             }
+            Screen::Container => {
+                self.container_selected = 0;
+            }
         }
+    }
+
+    /// Opens the Wave 3 container grid overlay with the given title and slot snapshots
+    /// `(item_key, count)`.
+    pub fn open_container(&mut self, title: impl Into<String>, slots: Vec<Option<(String, u8)>>) {
+        self.container_title = title.into();
+        self.container_slots = slots;
+        self.container_selected = 0;
+        self.screen = Screen::Container;
+    }
+
+    /// Returns the currently selected slot index in [`Screen::Container`].
+    #[must_use]
+    pub const fn container_selected(&self) -> usize {
+        self.container_selected
     }
 
     /// Returns the currently highlighted pause menu index (`0..9`).
@@ -224,6 +245,7 @@ impl UiState {
             Screen::Settings => self.handle_settings(event, ctx),
             Screen::Death => self.handle_death(event, ctx),
             Screen::Help => self.handle_help(event, ctx),
+            Screen::Container => self.handle_container(event),
         }
     }
 
@@ -243,6 +265,7 @@ impl UiState {
             Screen::Settings => self.draw_settings(ctx, out),
             Screen::Death => self.draw_death(ctx, out),
             Screen::Help => self.draw_help(ctx, out),
+            Screen::Container => self.draw_container(ctx, out),
         }
     }
 
@@ -576,6 +599,158 @@ impl UiState {
             }
             UiEvent::Key(_) => UiAction::None,
         }
+    }
+
+    fn handle_container(&mut self, event: UiEvent) -> UiAction {
+        let len = self.container_slots.len().max(1);
+        match event {
+            UiEvent::Key(UiKey::Escape | UiKey::Char('e' | 'E')) => {
+                self.open_screen(Screen::None);
+                UiAction::OpenScreen(Screen::None)
+            }
+            UiEvent::Key(UiKey::Right) => {
+                self.container_selected = (self.container_selected + 1) % len;
+                UiAction::None
+            }
+            UiEvent::Key(UiKey::Left) => {
+                self.container_selected = (self.container_selected + len - 1) % len;
+                UiAction::None
+            }
+            UiEvent::Key(UiKey::Down) => {
+                self.container_selected = (self.container_selected + 9).min(len - 1);
+                UiAction::None
+            }
+            UiEvent::Key(UiKey::Up) => {
+                self.container_selected = self.container_selected.saturating_sub(9);
+                UiAction::None
+            }
+            _ => UiAction::None,
+        }
+    }
+
+    #[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
+    fn draw_container(&self, ctx: &UiCtx<'_>, out: &mut Vec<DrawCmd>) {
+        let vw = ctx.viewport_width as f32;
+        let vh = ctx.viewport_height as f32;
+        if vw < 64.0 || vh < 64.0 {
+            return;
+        }
+        out.push(DrawCmd::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: vw,
+            h: vh,
+            color: COLOR_DIM_BG,
+        });
+        let cols: usize = 9;
+        let slot_count = self.container_slots.len().max(9);
+        let rows = slot_count.div_ceil(cols);
+        let cell = 44.0_f32.min((vw * 0.72) / cols as f32);
+        let gap = 4.0_f32;
+        let pad = 16.0_f32;
+        let title_h = 24.0_f32;
+        let grid_w = cols as f32 * cell + (cols.saturating_sub(1)) as f32 * gap;
+        let grid_h = rows as f32 * cell + (rows.saturating_sub(1)) as f32 * gap;
+        let panel_w = grid_w + pad * 2.0;
+        let panel_h = title_h + grid_h + pad * 2.5 + 18.0;
+        let px = ((vw - panel_w) * 0.5).max(0.0);
+        let py = ((vh - panel_h) * 0.5).max(0.0);
+        let panel = LayoutRect {
+            x: px,
+            y: py,
+            w: panel_w,
+            h: panel_h,
+        };
+        out.push(panel.to_draw_cmd(COLOR_PANEL_BG));
+        draw_border(panel, 2.0, COLOR_PANEL_BORDER, out);
+
+        let title = if self.container_title.is_empty() {
+            "Container"
+        } else {
+            self.container_title.as_str()
+        };
+        push_bounded_text(
+            px + pad,
+            py + pad * 0.6,
+            grid_w,
+            vh,
+            1.5,
+            title,
+            COLOR_TEXT_ACCENT,
+            false,
+            false,
+            out,
+        );
+
+        let gx0 = px + pad;
+        let gy0 = py + pad + title_h;
+        for idx in 0..slot_count {
+            let r = idx / cols;
+            let c = idx % cols;
+            let rect = LayoutRect {
+                x: gx0 + c as f32 * (cell + gap),
+                y: gy0 + r as f32 * (cell + gap),
+                w: cell,
+                h: cell,
+            };
+            let is_sel = idx == self.container_selected;
+            out.push(rect.to_draw_cmd(if is_sel {
+                COLOR_CELL_SELECTED
+            } else {
+                COLOR_CELL_BG
+            }));
+            if is_sel {
+                draw_border(rect, 1.5, COLOR_BTN_BORDER, out);
+            }
+            if let Some(Some((key, count))) = self.container_slots.get(idx) {
+                let short = key.strip_prefix("zc:").unwrap_or(key);
+                let label: String = short.chars().take(4).collect();
+                push_bounded_text(
+                    rect.x + 2.0,
+                    rect.y + 4.0,
+                    rect.w - 4.0,
+                    vh,
+                    1.0,
+                    &label,
+                    COLOR_TEXT,
+                    false,
+                    false,
+                    out,
+                );
+                let cnt = format!("{count}");
+                push_bounded_text(
+                    rect.x + 2.0,
+                    rect.y + rect.h - 14.0,
+                    rect.w - 4.0,
+                    vh,
+                    1.0,
+                    &cnt,
+                    COLOR_TEXT_ACCENT,
+                    false,
+                    false,
+                    out,
+                );
+            }
+        }
+
+        let footer =
+            if let Some(Some((key, count))) = self.container_slots.get(self.container_selected) {
+                format!("{key} x{count}  (Esc/E to close)")
+            } else {
+                "Empty slot  (Esc/E to close)".to_string()
+            };
+        push_bounded_text(
+            gx0,
+            gy0 + grid_h + 8.0,
+            grid_w,
+            vh,
+            1.0,
+            &footer,
+            COLOR_TEXT_MUTED,
+            false,
+            false,
+            out,
+        );
     }
 
     #[allow(clippy::cast_precision_loss)]

@@ -664,6 +664,55 @@ impl ViewerApp {
             }
             // Survival: placing/merging consumes the held stack; use-on-block
             // applies tool wear or item consumption; mining is timed by tool/hardness.
+            // Wave 3: open container / furnace / ender chest grid overlay on right-click.
+            if let Some((action, _)) = report.use_action {
+                match action {
+                    zc_sim::UseAction::OpenContainer => {
+                        if let Some(pos) = report.interacted_pos {
+                            let state = world.get_block(pos);
+                            if state == zc_registry::builtin::ENDER_CHEST {
+                                let slots = sim
+                                    .ender_chest()
+                                    .iter()
+                                    .map(|s| s.as_ref().map(|st| (st.item_key.clone(), st.count)))
+                                    .collect();
+                                self.ui.open_container("Ender Chest", slots);
+                            } else if let Some(zc_world::BlockEntity::Container {
+                                kind,
+                                slots,
+                                ..
+                            }) = world.block_entity(pos)
+                            {
+                                let snap = slots
+                                    .iter()
+                                    .map(|s| s.as_ref().map(|st| (st.item_key.clone(), st.count)))
+                                    .collect();
+                                self.ui.open_container(format!("{kind:?}"), snap);
+                            }
+                        }
+                    }
+                    zc_sim::UseAction::OpenFurnace => {
+                        if let Some(pos) = report.interacted_pos {
+                            if let Some(zc_world::BlockEntity::Furnace {
+                                kind,
+                                input,
+                                fuel,
+                                output,
+                                ..
+                            }) = world.block_entity(pos)
+                            {
+                                let snap = vec![
+                                    input.as_ref().map(|st| (st.item_key.clone(), st.count)),
+                                    fuel.as_ref().map(|st| (st.item_key.clone(), st.count)),
+                                    output.as_ref().map(|st| (st.item_key.clone(), st.count)),
+                                ];
+                                self.ui.open_container(format!("{kind:?}"), snap);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
             if self.survival {
                 let slot = usize::from(sim.player().selected_slot);
                 if let Some((_action, cost)) = report.use_action {
