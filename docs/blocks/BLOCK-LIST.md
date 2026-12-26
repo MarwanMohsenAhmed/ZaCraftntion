@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 1083. Done: 0.
+Total: 1168 blocks. Studied: 1152. Done: 0.
 
 - grass_block -
 - dirt -
@@ -961,39 +961,39 @@ Total: 1168 blocks. Studied: 1083. Done: 0.
 - cracked_nether_bricks -
 - quartz_bricks -
 - candle -
-- white_candle
-- orange_candle
-- magenta_candle
-- light_blue_candle
-- yellow_candle
-- lime_candle
-- pink_candle
-- gray_candle
-- light_gray_candle
-- cyan_candle
-- purple_candle
-- blue_candle
-- brown_candle
-- green_candle
-- red_candle
-- black_candle
-- candle_cake
-- white_candle_cake
-- orange_candle_cake
-- magenta_candle_cake
-- light_blue_candle_cake
-- yellow_candle_cake
-- lime_candle_cake
-- pink_candle_cake
-- gray_candle_cake
-- light_gray_candle_cake
-- cyan_candle_cake
-- purple_candle_cake
-- blue_candle_cake
-- brown_candle_cake
-- green_candle_cake
-- red_candle_cake
-- black_candle_cake
+- white_candle -
+- orange_candle -
+- magenta_candle -
+- light_blue_candle -
+- yellow_candle -
+- lime_candle -
+- pink_candle -
+- gray_candle -
+- light_gray_candle -
+- cyan_candle -
+- purple_candle -
+- blue_candle -
+- brown_candle -
+- green_candle -
+- red_candle -
+- black_candle -
+- candle_cake -
+- white_candle_cake -
+- orange_candle_cake -
+- magenta_candle_cake -
+- light_blue_candle_cake -
+- yellow_candle_cake -
+- lime_candle_cake -
+- pink_candle_cake -
+- gray_candle_cake -
+- light_gray_candle_cake -
+- cyan_candle_cake -
+- purple_candle_cake -
+- blue_candle_cake -
+- brown_candle_cake -
+- green_candle_cake -
+- red_candle_cake -
+- black_candle_cake -
 - amethyst_block -
 - budding_amethyst -
 - amethyst_cluster -
@@ -1008,12 +1008,12 @@ Total: 1168 blocks. Studied: 1083. Done: 0.
 - polished_tuff_slab -
 - polished_tuff_stairs -
 - polished_tuff_wall -
-- chiseled_tuff
+- chiseled_tuff -
 - tuff_bricks -
 - tuff_brick_slab -
 - tuff_brick_stairs -
 - tuff_brick_wall -
-- chiseled_tuff_bricks
+- chiseled_tuff_bricks -
 - calcite -
 - tinted_glass -
 - powder_snow -
@@ -1049,7 +1049,7 @@ Total: 1168 blocks. Studied: 1083. Done: 0.
 - weathered_cut_copper_slab -
 - exposed_cut_copper_slab -
 - cut_copper_slab -
-- waxed_copper_block
+- waxed_copper_block -
 - waxed_weathered_copper -
 - waxed_exposed_copper -
 - waxed_oxidized_copper -
@@ -1090,41 +1090,41 @@ Total: 1168 blocks. Studied: 1083. Done: 0.
 - waxed_weathered_copper_grate -
 - waxed_oxidized_copper_grate -
 - copper_bulb -
-- exposed_copper_bulb
-- weathered_copper_bulb
-- oxidized_copper_bulb
-- waxed_copper_bulb
-- waxed_exposed_copper_bulb
-- waxed_weathered_copper_bulb
-- waxed_oxidized_copper_bulb
-- copper_chest
-- exposed_copper_chest
-- weathered_copper_chest
-- oxidized_copper_chest
-- waxed_copper_chest
-- waxed_exposed_copper_chest
-- waxed_weathered_copper_chest
-- waxed_oxidized_copper_chest
-- copper_golem_statue
-- exposed_copper_golem_statue
-- weathered_copper_golem_statue
-- oxidized_copper_golem_statue
-- waxed_copper_golem_statue
-- waxed_exposed_copper_golem_statue
-- waxed_weathered_copper_golem_statue
-- waxed_oxidized_copper_golem_statue
-- lightning_rod
-- exposed_lightning_rod
-- weathered_lightning_rod
-- oxidized_lightning_rod
-- waxed_lightning_rod
-- waxed_exposed_lightning_rod
-- waxed_weathered_lightning_rod
-- waxed_oxidized_lightning_rod
+- exposed_copper_bulb -
+- weathered_copper_bulb -
+- oxidized_copper_bulb -
+- waxed_copper_bulb -
+- waxed_exposed_copper_bulb -
+- waxed_weathered_copper_bulb -
+- waxed_oxidized_copper_bulb -
+- copper_chest -
+- exposed_copper_chest -
+- weathered_copper_chest -
+- oxidized_copper_chest -
+- waxed_copper_chest -
+- waxed_exposed_copper_chest -
+- waxed_weathered_copper_chest -
+- waxed_oxidized_copper_chest -
+- copper_golem_statue -
+- exposed_copper_golem_statue -
+- weathered_copper_golem_statue -
+- oxidized_copper_golem_statue -
+- waxed_copper_golem_statue -
+- waxed_exposed_copper_golem_statue -
+- waxed_weathered_copper_golem_statue -
+- waxed_oxidized_copper_golem_statue -
+- lightning_rod -
+- exposed_lightning_rod -
+- weathered_lightning_rod -
+- oxidized_lightning_rod -
+- waxed_lightning_rod -
+- waxed_exposed_lightning_rod -
+- waxed_weathered_lightning_rod -
+- waxed_oxidized_lightning_rod -
 - pointed_dripstone -
 - dripstone_block -
-- cave_vines
-- cave_vines_plant
+- cave_vines -
+- cave_vines_plant -
 - spore_blossom -
 - azalea
 - flowering_azalea
