@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 404. Done: 0.
+Total: 1168 blocks. Studied: 410. Done: 0.
 
 - grass_block -
 - dirt -
@@ -382,8 +382,8 @@ Total: 1168 blocks. Studied: 404. Done: 0.
 - attached_melon_stem
 - pumpkin_stem
 - melon_stem
-- vine
-- glow_lichen
+- vine -
+- glow_lichen -
 - resin_clump
 - oak_fence_gate
 - brick_stairs
@@ -1121,11 +1121,11 @@ Total: 1168 blocks. Studied: 404. Done: 0.
 - waxed_exposed_lightning_rod
 - waxed_weathered_lightning_rod
 - waxed_oxidized_lightning_rod
-- pointed_dripstone
+- pointed_dripstone -
 - dripstone_block -
 - cave_vines
 - cave_vines_plant
-- spore_blossom
+- spore_blossom -
 - azalea
 - flowering_azalea
 - moss_carpet
@@ -1133,11 +1133,11 @@ Total: 1168 blocks. Studied: 404. Done: 0.
 - wildflowers
 - leaf_litter
 - moss_block -
-- big_dripleaf
+- big_dripleaf -
 - big_dripleaf_stem
 - small_dripleaf
 - hanging_roots
-- rooted_dirt
+- rooted_dirt -
 - mud
 - deepslate -
 - cobbled_deepslate -
