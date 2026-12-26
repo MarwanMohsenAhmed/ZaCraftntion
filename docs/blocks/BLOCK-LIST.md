@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 170. Done: 0.
+Total: 1168 blocks. Studied: 175. Done: 0.
 
 - grass_block -
 - dirt -
@@ -239,7 +239,7 @@ Total: 1168 blocks. Studied: 170. Done: 0.
 - oak_door -
 - ladder -
 - rail -
-- cobblestone_stairs
+- cobblestone_stairs -
 - oak_wall_sign
 - spruce_wall_sign
 - birch_wall_sign
@@ -274,9 +274,9 @@ Total: 1168 blocks. Studied: 170. Done: 0.
 - crimson_wall_hanging_sign
 - warped_wall_hanging_sign
 - bamboo_wall_hanging_sign
-- lever
-- stone_pressure_plate
-- iron_door
+- lever -
+- stone_pressure_plate -
+- iron_door -
 - oak_pressure_plate
 - spruce_pressure_plate
 - birch_pressure_plate
@@ -287,7 +287,7 @@ Total: 1168 blocks. Studied: 170. Done: 0.
 - pale_oak_pressure_plate
 - mangrove_pressure_plate
 - bamboo_pressure_plate
-- redstone_ore
+- redstone_ore -
 - deepslate_redstone_ore
 - redstone_torch
 - redstone_wall_torch
