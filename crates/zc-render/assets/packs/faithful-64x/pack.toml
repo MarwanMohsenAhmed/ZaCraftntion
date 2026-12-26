@@ -547,6 +547,38 @@ red_glazed_terracotta = "tiles/red_glazed_terracotta.png"
 
 black_glazed_terracotta = "tiles/black_glazed_terracotta.png"
 
+white_stained_glass = "tiles/white_stained_glass.png"
+
+orange_stained_glass = "tiles/orange_stained_glass.png"
+
+magenta_stained_glass = "tiles/magenta_stained_glass.png"
+
+light_blue_stained_glass = "tiles/light_blue_stained_glass.png"
+
+yellow_stained_glass = "tiles/yellow_stained_glass.png"
+
+lime_stained_glass = "tiles/lime_stained_glass.png"
+
+pink_stained_glass = "tiles/pink_stained_glass.png"
+
+gray_stained_glass = "tiles/gray_stained_glass.png"
+
+light_gray_stained_glass = "tiles/light_gray_stained_glass.png"
+
+cyan_stained_glass = "tiles/cyan_stained_glass.png"
+
+purple_stained_glass = "tiles/purple_stained_glass.png"
+
+blue_stained_glass = "tiles/blue_stained_glass.png"
+
+brown_stained_glass = "tiles/brown_stained_glass.png"
+
+green_stained_glass = "tiles/green_stained_glass.png"
+
+red_stained_glass = "tiles/red_stained_glass.png"
+
+black_stained_glass = "tiles/black_stained_glass.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

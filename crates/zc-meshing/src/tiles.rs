@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 301;
+pub const BUILTIN_TILE_COUNT: usize = 317;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -624,6 +624,39 @@ pub const RED_GLAZED_TERRACOTTA: u16 = 299;
 /// Tile `black_glazed_terracotta`.
 pub const BLACK_GLAZED_TERRACOTTA: u16 = 300;
 
+/// Tile `white_stained_glass`.
+pub const WHITE_STAINED_GLASS: u16 = 301;
+/// Tile `orange_stained_glass`.
+pub const ORANGE_STAINED_GLASS: u16 = 302;
+/// Tile `magenta_stained_glass`.
+pub const MAGENTA_STAINED_GLASS: u16 = 303;
+/// Tile `light_blue_stained_glass`.
+pub const LIGHT_BLUE_STAINED_GLASS: u16 = 304;
+/// Tile `yellow_stained_glass`.
+pub const YELLOW_STAINED_GLASS: u16 = 305;
+/// Tile `lime_stained_glass`.
+pub const LIME_STAINED_GLASS: u16 = 306;
+/// Tile `pink_stained_glass`.
+pub const PINK_STAINED_GLASS: u16 = 307;
+/// Tile `gray_stained_glass`.
+pub const GRAY_STAINED_GLASS: u16 = 308;
+/// Tile `light_gray_stained_glass`.
+pub const LIGHT_GRAY_STAINED_GLASS: u16 = 309;
+/// Tile `cyan_stained_glass`.
+pub const CYAN_STAINED_GLASS: u16 = 310;
+/// Tile `purple_stained_glass`.
+pub const PURPLE_STAINED_GLASS: u16 = 311;
+/// Tile `blue_stained_glass`.
+pub const BLUE_STAINED_GLASS: u16 = 312;
+/// Tile `brown_stained_glass`.
+pub const BROWN_STAINED_GLASS: u16 = 313;
+/// Tile `green_stained_glass`.
+pub const GREEN_STAINED_GLASS: u16 = 314;
+/// Tile `red_stained_glass`.
+pub const RED_STAINED_GLASS: u16 = 315;
+/// Tile `black_stained_glass`.
+pub const BLACK_STAINED_GLASS: u16 = 316;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1110,6 +1143,22 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::GREEN_GLAZED_TERRACOTTA => GREEN_GLAZED_TERRACOTTA,
         builtin::RED_GLAZED_TERRACOTTA => RED_GLAZED_TERRACOTTA,
         builtin::BLACK_GLAZED_TERRACOTTA => BLACK_GLAZED_TERRACOTTA,
+        builtin::WHITE_STAINED_GLASS => WHITE_STAINED_GLASS,
+        builtin::ORANGE_STAINED_GLASS => ORANGE_STAINED_GLASS,
+        builtin::MAGENTA_STAINED_GLASS => MAGENTA_STAINED_GLASS,
+        builtin::LIGHT_BLUE_STAINED_GLASS => LIGHT_BLUE_STAINED_GLASS,
+        builtin::YELLOW_STAINED_GLASS => YELLOW_STAINED_GLASS,
+        builtin::LIME_STAINED_GLASS => LIME_STAINED_GLASS,
+        builtin::PINK_STAINED_GLASS => PINK_STAINED_GLASS,
+        builtin::GRAY_STAINED_GLASS => GRAY_STAINED_GLASS,
+        builtin::LIGHT_GRAY_STAINED_GLASS => LIGHT_GRAY_STAINED_GLASS,
+        builtin::CYAN_STAINED_GLASS => CYAN_STAINED_GLASS,
+        builtin::PURPLE_STAINED_GLASS => PURPLE_STAINED_GLASS,
+        builtin::BLUE_STAINED_GLASS => BLUE_STAINED_GLASS,
+        builtin::BROWN_STAINED_GLASS => BROWN_STAINED_GLASS,
+        builtin::GREEN_STAINED_GLASS => GREEN_STAINED_GLASS,
+        builtin::RED_STAINED_GLASS => RED_STAINED_GLASS,
+        builtin::BLACK_STAINED_GLASS => BLACK_STAINED_GLASS,
         _ => MISSING,
     }
 }

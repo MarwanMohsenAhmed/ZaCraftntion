@@ -551,6 +551,28 @@ pub static ITEMS: &[ItemDef] = &[
         "zc:black_glazed_terracotta",
         builtin::BLACK_GLAZED_TERRACOTTA,
     ),
+    block_item("zc:white_stained_glass", builtin::WHITE_STAINED_GLASS),
+    block_item("zc:orange_stained_glass", builtin::ORANGE_STAINED_GLASS),
+    block_item("zc:magenta_stained_glass", builtin::MAGENTA_STAINED_GLASS),
+    block_item(
+        "zc:light_blue_stained_glass",
+        builtin::LIGHT_BLUE_STAINED_GLASS,
+    ),
+    block_item("zc:yellow_stained_glass", builtin::YELLOW_STAINED_GLASS),
+    block_item("zc:lime_stained_glass", builtin::LIME_STAINED_GLASS),
+    block_item("zc:pink_stained_glass", builtin::PINK_STAINED_GLASS),
+    block_item("zc:gray_stained_glass", builtin::GRAY_STAINED_GLASS),
+    block_item(
+        "zc:light_gray_stained_glass",
+        builtin::LIGHT_GRAY_STAINED_GLASS,
+    ),
+    block_item("zc:cyan_stained_glass", builtin::CYAN_STAINED_GLASS),
+    block_item("zc:purple_stained_glass", builtin::PURPLE_STAINED_GLASS),
+    block_item("zc:blue_stained_glass", builtin::BLUE_STAINED_GLASS),
+    block_item("zc:brown_stained_glass", builtin::BROWN_STAINED_GLASS),
+    block_item("zc:green_stained_glass", builtin::GREEN_STAINED_GLASS),
+    block_item("zc:red_stained_glass", builtin::RED_STAINED_GLASS),
+    block_item("zc:black_stained_glass", builtin::BLACK_STAINED_GLASS),
 ];
 
 /// Item definition by id.

@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 760;
+pub const BUILTIN_COUNT: usize = 776;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -510,6 +510,39 @@ pub const GREEN_GLAZED_TERRACOTTA: BlockStateId = BlockStateId::new(757);
 pub const RED_GLAZED_TERRACOTTA: BlockStateId = BlockStateId::new(758);
 /// `black_glazed_terracotta`.
 pub const BLACK_GLAZED_TERRACOTTA: BlockStateId = BlockStateId::new(759);
+
+/// `white_stained_glass`.
+pub const WHITE_STAINED_GLASS: BlockStateId = BlockStateId::new(760);
+/// `orange_stained_glass`.
+pub const ORANGE_STAINED_GLASS: BlockStateId = BlockStateId::new(761);
+/// `magenta_stained_glass`.
+pub const MAGENTA_STAINED_GLASS: BlockStateId = BlockStateId::new(762);
+/// `light_blue_stained_glass`.
+pub const LIGHT_BLUE_STAINED_GLASS: BlockStateId = BlockStateId::new(763);
+/// `yellow_stained_glass`.
+pub const YELLOW_STAINED_GLASS: BlockStateId = BlockStateId::new(764);
+/// `lime_stained_glass`.
+pub const LIME_STAINED_GLASS: BlockStateId = BlockStateId::new(765);
+/// `pink_stained_glass`.
+pub const PINK_STAINED_GLASS: BlockStateId = BlockStateId::new(766);
+/// `gray_stained_glass`.
+pub const GRAY_STAINED_GLASS: BlockStateId = BlockStateId::new(767);
+/// `light_gray_stained_glass`.
+pub const LIGHT_GRAY_STAINED_GLASS: BlockStateId = BlockStateId::new(768);
+/// `cyan_stained_glass`.
+pub const CYAN_STAINED_GLASS: BlockStateId = BlockStateId::new(769);
+/// `purple_stained_glass`.
+pub const PURPLE_STAINED_GLASS: BlockStateId = BlockStateId::new(770);
+/// `blue_stained_glass`.
+pub const BLUE_STAINED_GLASS: BlockStateId = BlockStateId::new(771);
+/// `brown_stained_glass`.
+pub const BROWN_STAINED_GLASS: BlockStateId = BlockStateId::new(772);
+/// `green_stained_glass`.
+pub const GREEN_STAINED_GLASS: BlockStateId = BlockStateId::new(773);
+/// `red_stained_glass`.
+pub const RED_STAINED_GLASS: BlockStateId = BlockStateId::new(774);
+/// `black_stained_glass`.
+pub const BLACK_STAINED_GLASS: BlockStateId = BlockStateId::new(775);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1560,6 +1593,22 @@ const fn farmland_def(key: &'static str) -> BlockDef {
     }
 }
 
+/// Stained glass: cutout, no occlusion, no drop.
+const fn glass_def(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        hardness: 0.3,
+        opacity: 0,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Cutout,
+        shape: BlockShape::FullCube,
+        tool: ToolTag::None,
+        has_collision: true,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 const fn sapling_def(key: &'static str) -> BlockDef {
     BlockDef {
         key,
@@ -1605,7 +1654,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 759] = [
+static BUILTIN_DEFS: [BlockDef; 775] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2525,6 +2574,22 @@ static BUILTIN_DEFS: [BlockDef; 759] = [
     opaque_cube("zc:green_glazed_terracotta", 1.4, ToolTag::Pickaxe),
     opaque_cube("zc:red_glazed_terracotta", 1.4, ToolTag::Pickaxe),
     opaque_cube("zc:black_glazed_terracotta", 1.4, ToolTag::Pickaxe),
+    glass_def("zc:white_stained_glass"),
+    glass_def("zc:orange_stained_glass"),
+    glass_def("zc:magenta_stained_glass"),
+    glass_def("zc:light_blue_stained_glass"),
+    glass_def("zc:yellow_stained_glass"),
+    glass_def("zc:lime_stained_glass"),
+    glass_def("zc:pink_stained_glass"),
+    glass_def("zc:gray_stained_glass"),
+    glass_def("zc:light_gray_stained_glass"),
+    glass_def("zc:cyan_stained_glass"),
+    glass_def("zc:purple_stained_glass"),
+    glass_def("zc:blue_stained_glass"),
+    glass_def("zc:brown_stained_glass"),
+    glass_def("zc:green_stained_glass"),
+    glass_def("zc:red_stained_glass"),
+    glass_def("zc:black_stained_glass"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3207,6 +3272,31 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
+        }
+        _ if key.ends_with("_stained_glass") => {
+            p.blast_resistance = 0.3;
+            p.map_color =
+                concrete_map_color(key.strip_suffix("_stained_glass").map_or(key, |c| match c {
+                    "zc:white" => "zc:white_concrete",
+                    "zc:orange" => "zc:orange_concrete",
+                    "zc:magenta" => "zc:magenta_concrete",
+                    "zc:light_blue" => "zc:light_blue_concrete",
+                    "zc:yellow" => "zc:yellow_concrete",
+                    "zc:lime" => "zc:lime_concrete",
+                    "zc:pink" => "zc:pink_concrete",
+                    "zc:gray" => "zc:gray_concrete",
+                    "zc:light_gray" => "zc:light_gray_concrete",
+                    "zc:cyan" => "zc:cyan_concrete",
+                    "zc:purple" => "zc:purple_concrete",
+                    "zc:blue" => "zc:blue_concrete",
+                    "zc:brown" => "zc:brown_concrete",
+                    "zc:green" => "zc:green_concrete",
+                    "zc:red" => "zc:red_concrete",
+                    _ => "zc:black_concrete",
+                }));
+            p.sound = SoundGroup::Glass;
+            p.drop = None; // no drop without silk
+            p.spawn_surface = false;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
