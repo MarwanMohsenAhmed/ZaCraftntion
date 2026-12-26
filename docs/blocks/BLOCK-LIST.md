@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 518. Done: 0.
+Total: 1168 blocks. Studied: 526. Done: 0.
 
 - grass_block -
 - dirt -
@@ -189,13 +189,13 @@ Total: 1168 blocks. Studied: 518. Done: 0.
 - wither_rose -
 - lily_of_the_valley -
 - brown_mushroom -
-- red_mushroom
+- red_mushroom -
 - gold_block -
 - iron_block -
 - bricks -
 - tnt -
 - bookshelf -
-- chiseled_bookshelf
+- chiseled_bookshelf -
 - acacia_shelf
 - bamboo_shelf
 - birch_shelf
@@ -204,7 +204,7 @@ Total: 1168 blocks. Studied: 518. Done: 0.
 - dark_oak_shelf
 - jungle_shelf
 - mangrove_shelf
-- oak_shelf
+- oak_shelf -
 - pale_oak_shelf
 - spruce_shelf
 - warped_shelf
@@ -213,8 +213,8 @@ Total: 1168 blocks. Studied: 518. Done: 0.
 - torch -
 - wall_torch -
 - fire -
-- soul_fire
-- spawner
+- soul_fire -
+- spawner -
 - creaking_heart -
 - oak_stairs -
 - chest -
@@ -354,9 +354,9 @@ Total: 1168 blocks. Studied: 518. Done: 0.
 - infested_mossy_stone_bricks -
 - infested_cracked_stone_bricks -
 - infested_chiseled_stone_bricks -
-- brown_mushroom_block
-- red_mushroom_block
-- mushroom_stem
+- brown_mushroom_block -
+- red_mushroom_block -
+- mushroom_stem -
 - iron_bars -
 - copper_bars
 - exposed_copper_bars
