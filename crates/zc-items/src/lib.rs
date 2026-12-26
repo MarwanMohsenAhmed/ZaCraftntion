@@ -505,6 +505,52 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:green_terracotta", builtin::GREEN_TERRACOTTA),
     block_item("zc:red_terracotta", builtin::RED_TERRACOTTA),
     block_item("zc:black_terracotta", builtin::BLACK_TERRACOTTA),
+    block_item(
+        "zc:white_glazed_terracotta",
+        builtin::WHITE_GLAZED_TERRACOTTA,
+    ),
+    block_item(
+        "zc:orange_glazed_terracotta",
+        builtin::ORANGE_GLAZED_TERRACOTTA,
+    ),
+    block_item(
+        "zc:magenta_glazed_terracotta",
+        builtin::MAGENTA_GLAZED_TERRACOTTA,
+    ),
+    block_item(
+        "zc:light_blue_glazed_terracotta",
+        builtin::LIGHT_BLUE_GLAZED_TERRACOTTA,
+    ),
+    block_item(
+        "zc:yellow_glazed_terracotta",
+        builtin::YELLOW_GLAZED_TERRACOTTA,
+    ),
+    block_item("zc:lime_glazed_terracotta", builtin::LIME_GLAZED_TERRACOTTA),
+    block_item("zc:pink_glazed_terracotta", builtin::PINK_GLAZED_TERRACOTTA),
+    block_item("zc:gray_glazed_terracotta", builtin::GRAY_GLAZED_TERRACOTTA),
+    block_item(
+        "zc:light_gray_glazed_terracotta",
+        builtin::LIGHT_GRAY_GLAZED_TERRACOTTA,
+    ),
+    block_item("zc:cyan_glazed_terracotta", builtin::CYAN_GLAZED_TERRACOTTA),
+    block_item(
+        "zc:purple_glazed_terracotta",
+        builtin::PURPLE_GLAZED_TERRACOTTA,
+    ),
+    block_item("zc:blue_glazed_terracotta", builtin::BLUE_GLAZED_TERRACOTTA),
+    block_item(
+        "zc:brown_glazed_terracotta",
+        builtin::BROWN_GLAZED_TERRACOTTA,
+    ),
+    block_item(
+        "zc:green_glazed_terracotta",
+        builtin::GREEN_GLAZED_TERRACOTTA,
+    ),
+    block_item("zc:red_glazed_terracotta", builtin::RED_GLAZED_TERRACOTTA),
+    block_item(
+        "zc:black_glazed_terracotta",
+        builtin::BLACK_GLAZED_TERRACOTTA,
+    ),
 ];
 
 /// Item definition by id.

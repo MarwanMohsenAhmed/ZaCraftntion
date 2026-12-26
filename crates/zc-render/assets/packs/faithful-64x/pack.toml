@@ -515,6 +515,38 @@ red_terracotta = "tiles/red_terracotta.png"
 
 black_terracotta = "tiles/black_terracotta.png"
 
+white_glazed_terracotta = "tiles/white_glazed_terracotta.png"
+
+orange_glazed_terracotta = "tiles/orange_glazed_terracotta.png"
+
+magenta_glazed_terracotta = "tiles/magenta_glazed_terracotta.png"
+
+light_blue_glazed_terracotta = "tiles/light_blue_glazed_terracotta.png"
+
+yellow_glazed_terracotta = "tiles/yellow_glazed_terracotta.png"
+
+lime_glazed_terracotta = "tiles/lime_glazed_terracotta.png"
+
+pink_glazed_terracotta = "tiles/pink_glazed_terracotta.png"
+
+gray_glazed_terracotta = "tiles/gray_glazed_terracotta.png"
+
+light_gray_glazed_terracotta = "tiles/light_gray_glazed_terracotta.png"
+
+cyan_glazed_terracotta = "tiles/cyan_glazed_terracotta.png"
+
+purple_glazed_terracotta = "tiles/purple_glazed_terracotta.png"
+
+blue_glazed_terracotta = "tiles/blue_glazed_terracotta.png"
+
+brown_glazed_terracotta = "tiles/brown_glazed_terracotta.png"
+
+green_glazed_terracotta = "tiles/green_glazed_terracotta.png"
+
+red_glazed_terracotta = "tiles/red_glazed_terracotta.png"
+
+black_glazed_terracotta = "tiles/black_glazed_terracotta.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
