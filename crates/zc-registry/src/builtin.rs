@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 920;
+pub const BUILTIN_COUNT: usize = 924;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -857,6 +857,15 @@ pub const WAXED_EXPOSED_CHISELED_COPPER: BlockStateId = BlockStateId::new(917);
 pub const WAXED_WEATHERED_CHISELED_COPPER: BlockStateId = BlockStateId::new(918);
 /// `waxed_oxidized_chiseled_copper`.
 pub const WAXED_OXIDIZED_CHISELED_COPPER: BlockStateId = BlockStateId::new(919);
+
+/// `waxed_copper_grate`.
+pub const WAXED_COPPER_GRATE: BlockStateId = BlockStateId::new(920);
+/// `waxed_exposed_copper_grate`.
+pub const WAXED_EXPOSED_COPPER_GRATE: BlockStateId = BlockStateId::new(921);
+/// `waxed_weathered_copper_grate`.
+pub const WAXED_WEATHERED_COPPER_GRATE: BlockStateId = BlockStateId::new(922);
+/// `waxed_oxidized_copper_grate`.
+pub const WAXED_OXIDIZED_COPPER_GRATE: BlockStateId = BlockStateId::new(923);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -2000,7 +2009,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 919] = [
+static BUILTIN_DEFS: [BlockDef; 923] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3084,6 +3093,10 @@ static BUILTIN_DEFS: [BlockDef; 919] = [
     opaque_cube("zc:waxed_exposed_chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:waxed_weathered_chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:waxed_oxidized_chiseled_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_exposed_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_weathered_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_oxidized_copper_grate", 3.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4261,28 +4274,31 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.requires_correct_tool = true;
             p.drop = Some("zc:quartz");
         }
-        "zc:waxed_cut_copper" | "zc:waxed_chiseled_copper" => {
+        "zc:waxed_cut_copper" | "zc:waxed_chiseled_copper" | "zc:waxed_copper_grate" => {
             p.blast_resistance = 6.0;
             p.map_color = 15;
             p.sound = SoundGroup::Metal;
         }
         "zc:waxed_exposed_copper"
         | "zc:waxed_exposed_cut_copper"
-        | "zc:waxed_exposed_chiseled_copper" => {
+        | "zc:waxed_exposed_chiseled_copper"
+        | "zc:waxed_exposed_copper_grate" => {
             p.blast_resistance = 6.0;
             p.map_color = 44;
             p.sound = SoundGroup::Metal;
         }
         "zc:waxed_weathered_copper"
         | "zc:waxed_weathered_cut_copper"
-        | "zc:waxed_weathered_chiseled_copper" => {
+        | "zc:waxed_weathered_chiseled_copper"
+        | "zc:waxed_weathered_copper_grate" => {
             p.blast_resistance = 6.0;
             p.map_color = 56;
             p.sound = SoundGroup::Metal;
         }
         "zc:waxed_oxidized_copper"
         | "zc:waxed_oxidized_cut_copper"
-        | "zc:waxed_oxidized_chiseled_copper" => {
+        | "zc:waxed_oxidized_chiseled_copper"
+        | "zc:waxed_oxidized_copper_grate" => {
             p.blast_resistance = 6.0;
             p.map_color = 55;
             p.sound = SoundGroup::Metal;

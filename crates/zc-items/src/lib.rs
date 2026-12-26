@@ -771,6 +771,19 @@ pub static ITEMS: &[ItemDef] = &[
         "zc:waxed_oxidized_chiseled_copper",
         builtin::WAXED_OXIDIZED_CHISELED_COPPER,
     ),
+    block_item("zc:waxed_copper_grate", builtin::WAXED_COPPER_GRATE),
+    block_item(
+        "zc:waxed_exposed_copper_grate",
+        builtin::WAXED_EXPOSED_COPPER_GRATE,
+    ),
+    block_item(
+        "zc:waxed_weathered_copper_grate",
+        builtin::WAXED_WEATHERED_COPPER_GRATE,
+    ),
+    block_item(
+        "zc:waxed_oxidized_copper_grate",
+        builtin::WAXED_OXIDIZED_COPPER_GRATE,
+    ),
 ];
 
 /// Item definition by id.
