@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 875;
+pub const BUILTIN_COUNT: usize = 880;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -756,6 +756,17 @@ pub const CACTUS: BlockStateId = BlockStateId::new(873);
 
 /// `rooted_dirt`.
 pub const ROOTED_DIRT: BlockStateId = BlockStateId::new(874);
+
+/// `smooth_stone`.
+pub const SMOOTH_STONE: BlockStateId = BlockStateId::new(875);
+/// `red_sandstone`.
+pub const RED_SANDSTONE: BlockStateId = BlockStateId::new(876);
+/// `chiseled_red_sandstone`.
+pub const CHISELED_RED_SANDSTONE: BlockStateId = BlockStateId::new(877);
+/// `cut_red_sandstone`.
+pub const CUT_RED_SANDSTONE: BlockStateId = BlockStateId::new(878);
+/// `smooth_red_sandstone`.
+pub const SMOOTH_RED_SANDSTONE: BlockStateId = BlockStateId::new(879);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1899,7 +1910,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 874] = [
+static BUILTIN_DEFS: [BlockDef; 879] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2934,6 +2945,11 @@ static BUILTIN_DEFS: [BlockDef; 874] = [
     opaque_cube("zc:barrel", 2.5, ToolTag::Axe),
     opaque_cube("zc:cactus", 0.4, ToolTag::None),
     opaque_cube("zc:rooted_dirt", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:smooth_stone", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:red_sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_red_sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:cut_red_sandstone", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_red_sandstone", 0.8, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3990,12 +4006,11 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 8;
             p.sound = SoundGroup::Grass;
         }
-        "zc:cartography_table" | "zc:fletching_table" | "zc:smithing_table" | "zc:loom" => {
-            p.blast_resistance = 2.5;
-            p.map_color = 13;
-            p.sound = SoundGroup::Wood;
-        }
-        "zc:barrel" => {
+        "zc:cartography_table"
+        | "zc:fletching_table"
+        | "zc:smithing_table"
+        | "zc:loom"
+        | "zc:barrel" => {
             p.blast_resistance = 2.5;
             p.map_color = 13;
             p.sound = SoundGroup::Wood;
@@ -4009,6 +4024,19 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.5;
             p.map_color = 10;
             p.sound = SoundGroup::Gravel;
+        }
+        "zc:smooth_stone" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:red_sandstone"
+        | "zc:chiseled_red_sandstone"
+        | "zc:cut_red_sandstone"
+        | "zc:smooth_red_sandstone" => {
+            p.blast_resistance = 0.8;
+            p.map_color = 15;
+            p.sound = SoundGroup::Stone;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

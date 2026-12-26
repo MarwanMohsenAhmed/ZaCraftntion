@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 416;
+pub const BUILTIN_TILE_COUNT: usize = 422;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -869,6 +869,19 @@ pub const CACTUS_BOTTOM: u16 = 414;
 /// Tile `rooted_dirt`.
 pub const ROOTED_DIRT: u16 = 415;
 
+/// Tile `smooth_stone`.
+pub const SMOOTH_STONE: u16 = 416;
+/// Tile `red_sandstone_top`.
+pub const RED_SANDSTONE_TOP: u16 = 417;
+/// Tile `red_sandstone`.
+pub const RED_SANDSTONE: u16 = 418;
+/// Tile `red_sandstone_bottom`.
+pub const RED_SANDSTONE_BOTTOM: u16 = 419;
+/// Tile `chiseled_red_sandstone`.
+pub const CHISELED_RED_SANDSTONE: u16 = 420;
+/// Tile `cut_red_sandstone`.
+pub const CUT_RED_SANDSTONE: u16 = 421;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1516,6 +1529,23 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => CACTUS_SIDE,
         },
         builtin::ROOTED_DIRT => ROOTED_DIRT,
+        builtin::SMOOTH_STONE => SMOOTH_STONE,
+        builtin::RED_SANDSTONE => match dir {
+            Direction::Up => RED_SANDSTONE_TOP,
+            Direction::Down => RED_SANDSTONE_BOTTOM,
+            _ => RED_SANDSTONE,
+        },
+        builtin::CHISELED_RED_SANDSTONE => match dir {
+            Direction::Up => RED_SANDSTONE_TOP,
+            Direction::Down => RED_SANDSTONE_BOTTOM,
+            _ => CHISELED_RED_SANDSTONE,
+        },
+        builtin::CUT_RED_SANDSTONE => match dir {
+            Direction::Up => RED_SANDSTONE_TOP,
+            Direction::Down => RED_SANDSTONE_BOTTOM,
+            _ => CUT_RED_SANDSTONE,
+        },
+        builtin::SMOOTH_RED_SANDSTONE => RED_SANDSTONE_TOP,
         _ => MISSING,
     }
 }

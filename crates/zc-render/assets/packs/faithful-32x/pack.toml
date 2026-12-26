@@ -777,6 +777,18 @@ cactus_bottom = "tiles/cactus_bottom.png"
 
 rooted_dirt = "tiles/rooted_dirt.png"
 
+smooth_stone = "tiles/smooth_stone.png"
+
+red_sandstone_top = "tiles/red_sandstone_top.png"
+
+red_sandstone = "tiles/red_sandstone.png"
+
+red_sandstone_bottom = "tiles/red_sandstone_bottom.png"
+
+chiseled_red_sandstone = "tiles/chiseled_red_sandstone.png"
+
+cut_red_sandstone = "tiles/cut_red_sandstone.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
