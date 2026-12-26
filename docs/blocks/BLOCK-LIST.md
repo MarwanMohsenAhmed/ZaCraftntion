@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 200. Done: 0.
+Total: 1168 blocks. Studied: 220. Done: 0.
 
 - grass_block -
 - dirt -
@@ -297,12 +297,12 @@ Total: 1168 blocks. Studied: 200. Done: 0.
 - snow_block
 - cactus
 - cactus_flower
-- clay
+- clay -
 - sugar_cane
 - jukebox
 - oak_fence -
-- netherrack
-- soul_sand
+- netherrack -
+- soul_sand -
 - soul_soil
 - basalt
 - polished_basalt
@@ -342,7 +342,7 @@ Total: 1168 blocks. Studied: 200. Done: 0.
 - pale_oak_trapdoor
 - mangrove_trapdoor
 - bamboo_trapdoor
-- stone_bricks
+- stone_bricks -
 - mossy_stone_bricks
 - cracked_stone_bricks
 - chiseled_stone_bricks
@@ -570,7 +570,7 @@ Total: 1168 blocks. Studied: 200. Done: 0.
 - green_carpet
 - red_carpet
 - black_carpet
-- terracotta
+- terracotta -
 - coal_block
 - packed_ice
 - sunflower
@@ -743,21 +743,21 @@ Total: 1168 blocks. Studied: 200. Done: 0.
 - red_concrete -
 - black_concrete -
 - white_concrete_powder -
-- orange_concrete_powder
-- magenta_concrete_powder
-- light_blue_concrete_powder
-- yellow_concrete_powder
-- lime_concrete_powder
-- pink_concrete_powder
-- gray_concrete_powder
-- light_gray_concrete_powder
-- cyan_concrete_powder
-- purple_concrete_powder
-- blue_concrete_powder
-- brown_concrete_powder
-- green_concrete_powder
-- red_concrete_powder
-- black_concrete_powder
+- orange_concrete_powder -
+- magenta_concrete_powder -
+- light_blue_concrete_powder -
+- yellow_concrete_powder -
+- lime_concrete_powder -
+- pink_concrete_powder -
+- gray_concrete_powder -
+- light_gray_concrete_powder -
+- cyan_concrete_powder -
+- purple_concrete_powder -
+- blue_concrete_powder -
+- brown_concrete_powder -
+- green_concrete_powder -
+- red_concrete_powder -
+- black_concrete_powder -
 - kelp
 - kelp_plant
 - dried_kelp_block
