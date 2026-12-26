@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 447. Done: 0.
+Total: 1168 blocks. Studied: 456. Done: 0.
 
 - grass_block -
 - dirt -
@@ -477,11 +477,11 @@ Total: 1168 blocks. Studied: 447. Done: 0.
 - zombie_wall_head
 - player_head -
 - player_wall_head
-- creeper_head
+- creeper_head -
 - creeper_wall_head
 - dragon_head -
 - dragon_wall_head
-- piglin_head
+- piglin_head -
 - piglin_wall_head
 - anvil
 - chipped_anvil
@@ -883,7 +883,7 @@ Total: 1168 blocks. Studied: 447. Done: 0.
 - warped_hyphae
 - stripped_warped_hyphae
 - warped_nylium -
-- warped_fungus
+- warped_fungus -
 - warped_wart_block -
 - warped_roots
 - nether_sprouts
@@ -1017,12 +1017,12 @@ Total: 1168 blocks. Studied: 447. Done: 0.
 - calcite -
 - tinted_glass
 - powder_snow -
-- sculk_sensor
+- sculk_sensor -
 - calibrated_sculk_sensor
 - sculk -
 - sculk_vein
 - sculk_catalyst
-- sculk_shrieker
+- sculk_shrieker -
 - copper_block -
 - exposed_copper -
 - weathered_copper -
@@ -1156,9 +1156,9 @@ Total: 1168 blocks. Studied: 447. Done: 0.
 - deepslate_brick_stairs
 - deepslate_brick_slab
 - deepslate_brick_wall
-- chiseled_deepslate
-- cracked_deepslate_bricks
-- cracked_deepslate_tiles
+- chiseled_deepslate -
+- cracked_deepslate_bricks -
+- cracked_deepslate_tiles -
 - infested_deepslate -
 - smooth_basalt -
 - raw_iron_block
@@ -1170,7 +1170,7 @@ Total: 1168 blocks. Studied: 447. Done: 0.
 - verdant_froglight
 - pearlescent_froglight
 - frogspawn
-- reinforced_deepslate
+- reinforced_deepslate -
 - decorated_pot
 - crafter
 - trial_spawner -
