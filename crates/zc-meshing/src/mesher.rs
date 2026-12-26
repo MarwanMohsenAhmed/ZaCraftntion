@@ -657,6 +657,84 @@ impl Mesher {
     }
 }
 
+fn wire_connects(id: BlockStateId) -> bool {
+    builtin::is_redstone_wire(id)
+        || id == builtin::LEVER_ON
+        || id == builtin::LEVER_OFF
+        || id == builtin::REDSTONE_TORCH
+        || id == builtin::REDSTONE_TORCH_OFF
+        || id == builtin::REDSTONE_LAMP
+        || id == builtin::REDSTONE_LAMP_LIT
+        || id == builtin::TNT
+        || id == builtin::REDSTONE_BLOCK
+        || builtin::is_piston_base(id)
+        || builtin::is_command_block(id)
+}
+
+/// Center dot plus one arm per connected side (Minecraft dust shape).
+fn wire_boxes(snapshot: &SectionSnapshot, lx: i32, ly: i32, lz: i32) -> Vec<BoxExtents> {
+    let c = 6.0 / 16.0;
+    let d = 10.0 / 16.0;
+    let h = 1.0 / 16.0;
+    let mut boxes = vec![BoxExtents {
+        min: [c, 0.0, c],
+        max: [d, h, d],
+    }];
+    let sides = [
+        (
+            1,
+            0,
+            BoxExtents {
+                min: [d, 0.0, c],
+                max: [1.0, h, d],
+            },
+        ),
+        (
+            -1,
+            0,
+            BoxExtents {
+                min: [0.0, 0.0, c],
+                max: [c, h, d],
+            },
+        ),
+        (
+            0,
+            1,
+            BoxExtents {
+                min: [c, 0.0, d],
+                max: [d, h, 1.0],
+            },
+        ),
+        (
+            0,
+            -1,
+            BoxExtents {
+                min: [c, 0.0, 0.0],
+                max: [d, h, c],
+            },
+        ),
+    ];
+    for (dx, dz, arm) in sides {
+        let connected = wire_connects(snapshot.get_block(lx + dx, ly, lz + dz))
+            || builtin::is_redstone_wire(snapshot.get_block(lx + dx, ly + 1, lz + dz))
+            || builtin::is_redstone_wire(snapshot.get_block(lx + dx, ly - 1, lz + dz));
+        if connected {
+            boxes.push(arm);
+        }
+    }
+    // Straight-through rule: a lone wire with exactly one connection
+    // also draws the opposite arm in Minecraft; isolated dot stays dot.
+    if boxes.len() == 2 {
+        let arm = boxes[1];
+        let opposite = BoxExtents {
+            min: [1.0 - arm.max[0], 0.0, 1.0 - arm.max[2]],
+            max: [1.0 - arm.min[0], h, 1.0 - arm.min[2]],
+        };
+        boxes.push(opposite);
+    }
+    boxes
+}
+
 #[allow(clippy::too_many_lines)] // one cohesive section-meshing pass
 fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut SectionMesh) {
     out.clear();
@@ -828,160 +906,171 @@ fn mesh_section_impl(snapshot: &SectionSnapshot, registry: &Registry, out: &mut 
                     }
                 }
 
-                for (face_idx, dir) in Direction::ALL
-                    .into_iter()
-                    .enumerate()
-                    .filter(|_| def.shape != BlockShape::Cross)
-                {
-                    let neighbor_id = neighbors[face_idx];
+                let boxes: Vec<BoxExtents> = if builtin::is_redstone_wire(block_id) {
+                    wire_boxes(snapshot, lx, ly, lz)
+                } else {
+                    vec![extents]
+                };
+                for extents in boxes {
+                    for (face_idx, dir) in Direction::ALL
+                        .into_iter()
+                        .enumerate()
+                        .filter(|_| def.shape != BlockShape::Cross)
+                    {
+                        let neighbor_id = neighbors[face_idx];
 
-                    if neighbor_id == block_id && self_culls_same {
-                        faces_culled += 1;
-                        continue;
-                    }
+                        if neighbor_id == block_id && self_culls_same {
+                            faces_culled += 1;
+                            continue;
+                        }
 
-                    let (neighbor_def, n_occ) = if neighbor_id.is_air() {
-                        (None, false)
-                    } else {
-                        let nd = registry.get(neighbor_id);
-                        let entry_mask = dir.opposite().face_mask();
-                        let occ = nd.is_some_and(|d| d.occludes_face(entry_mask));
-                        (nd, occ)
-                    };
-
-                    if !should_emit_face(
-                        block_id,
-                        def,
-                        extents,
-                        neighbor_id,
-                        neighbor_def,
-                        n_occ,
-                        dir,
-                    ) {
-                        faces_culled += 1;
-                        continue;
-                    }
-
-                    let (dx, dy, dz) = dir.offset();
-                    let nx = lx + dx;
-                    let ny = ly + dy;
-                    let nz = lz + dz;
-
-                    let tile_id = tile_for_face(block_id, dir);
-                    let flags = pack_flags(tint_for_face(block_id, dir), emissive);
-                    let face_dir_u8 = u8::try_from(face_idx).unwrap_or(0);
-                    let basis = &FACE_PLANES[face_idx];
-
-                    let is_recessed_slab = (def.shape == BlockShape::SlabBottom
-                        && dir == Direction::Up)
-                        || (def.shape == BlockShape::SlabTop && dir == Direction::Down);
-                    let is_recessed_fluid_top = is_fluid && dir == Direction::Up && n_occ;
-                    let is_inset_prop_face = is_non_full_prop && !is_face_flush(extents, dir);
-
-                    let plane = if is_inset_prop_face {
-                        None
-                    } else if is_recessed_slab || is_recessed_fluid_top {
-                        Some(PlaneSample::sample(
-                            snapshot,
-                            registry,
-                            [lx, ly, lz],
-                            basis,
-                            dir.face_mask(),
-                            false,
-                        ))
-                    } else {
-                        Some(PlaneSample::sample(
-                            snapshot,
-                            registry,
-                            [nx, ny, nz],
-                            basis,
-                            dir.opposite().face_mask(),
-                            n_occ,
-                        ))
-                    };
-
-                    let inset_sky = if is_inset_prop_face {
-                        light_to_u8(snapshot.get_sky_light(lx, ly, lz))
-                    } else {
-                        0
-                    };
-                    let inset_blk = if is_inset_prop_face {
-                        light_to_u8(snapshot.get_block_light(lx, ly, lz))
-                    } else {
-                        0
-                    };
-
-                    let layer_mesh = out.layer_mut(layer);
-                    let base_vertex = u32::try_from(layer_mesh.vertices.len()).unwrap_or(u32::MAX);
-                    layer_mesh.vertices.reserve(4);
-                    let mut aos = [3u8; 4];
-
-                    for (ci, spec) in basis.corners.iter().enumerate() {
-                        let px = origin_x
-                            + if spec.selector[0] == 0 {
-                                extents.min[0]
-                            } else {
-                                extents.max[0]
-                            };
-                        let py = origin_y
-                            + if spec.selector[1] == 0 {
-                                extents.min[1]
-                            } else {
-                                extents.max[1]
-                            };
-                        let pz = origin_z
-                            + if spec.selector[2] == 0 {
-                                extents.min[2]
-                            } else {
-                                extents.max[2]
-                            };
-
-                        let (ao, sky_light, block_light) = match &plane {
-                            Some(p) => p.corner_ao_and_light(spec),
-                            None => (3u8, inset_sky, inset_blk),
-                        };
-                        aos[ci] = ao;
-
-                        let uv = if is_non_full_prop {
-                            spec.uv
+                        let (neighbor_def, n_occ) = if neighbor_id.is_air() {
+                            (None, false)
                         } else {
-                            adjust_uv(spec.uv, extents, dir)
+                            let nd = registry.get(neighbor_id);
+                            let entry_mask = dir.opposite().face_mask();
+                            let occ = nd.is_some_and(|d| d.occludes_face(entry_mask));
+                            (nd, occ)
                         };
 
-                        layer_mesh.vertices.push(Vertex {
-                            position: [px, py, pz],
-                            uv,
-                            tile_id,
-                            face_dir: face_dir_u8,
-                            flags,
-                            ao,
-                            sky_light,
-                            block_light,
-                            _pad: 0,
-                        });
-                    }
+                        if !should_emit_face(
+                            block_id,
+                            def,
+                            extents,
+                            neighbor_id,
+                            neighbor_def,
+                            n_occ,
+                            dir,
+                        ) {
+                            faces_culled += 1;
+                            continue;
+                        }
 
-                    if aos[0] + aos[2] < aos[1] + aos[3] {
-                        layer_mesh.indices.extend_from_slice(&[
-                            base_vertex + 1,
-                            base_vertex + 2,
-                            base_vertex + 3,
-                            base_vertex + 1,
-                            base_vertex + 3,
-                            base_vertex,
-                        ]);
-                    } else {
-                        layer_mesh.indices.extend_from_slice(&[
-                            base_vertex,
-                            base_vertex + 1,
-                            base_vertex + 2,
-                            base_vertex,
-                            base_vertex + 2,
-                            base_vertex + 3,
-                        ]);
+                        let (dx, dy, dz) = dir.offset();
+                        let nx = lx + dx;
+                        let ny = ly + dy;
+                        let nz = lz + dz;
+
+                        let tile_id = tile_for_face(block_id, dir);
+                        let flags = pack_flags(tint_for_face(block_id, dir), emissive);
+                        let face_dir_u8 = u8::try_from(face_idx).unwrap_or(0);
+                        let basis = &FACE_PLANES[face_idx];
+
+                        let is_recessed_slab = (def.shape == BlockShape::SlabBottom
+                            && dir == Direction::Up)
+                            || (def.shape == BlockShape::SlabTop && dir == Direction::Down);
+                        let is_recessed_fluid_top = is_fluid && dir == Direction::Up && n_occ;
+                        let is_inset_prop_face = is_non_full_prop && !is_face_flush(extents, dir);
+
+                        let plane = if is_inset_prop_face {
+                            None
+                        } else if is_recessed_slab || is_recessed_fluid_top {
+                            Some(PlaneSample::sample(
+                                snapshot,
+                                registry,
+                                [lx, ly, lz],
+                                basis,
+                                dir.face_mask(),
+                                false,
+                            ))
+                        } else {
+                            Some(PlaneSample::sample(
+                                snapshot,
+                                registry,
+                                [nx, ny, nz],
+                                basis,
+                                dir.opposite().face_mask(),
+                                n_occ,
+                            ))
+                        };
+
+                        let inset_sky = if is_inset_prop_face {
+                            light_to_u8(snapshot.get_sky_light(lx, ly, lz))
+                        } else {
+                            0
+                        };
+                        let inset_blk = if is_inset_prop_face {
+                            light_to_u8(snapshot.get_block_light(lx, ly, lz))
+                        } else {
+                            0
+                        };
+
+                        let layer_mesh = out.layer_mut(layer);
+                        let base_vertex =
+                            u32::try_from(layer_mesh.vertices.len()).unwrap_or(u32::MAX);
+                        layer_mesh.vertices.reserve(4);
+                        let mut aos = [3u8; 4];
+
+                        for (ci, spec) in basis.corners.iter().enumerate() {
+                            let px = origin_x
+                                + if spec.selector[0] == 0 {
+                                    extents.min[0]
+                                } else {
+                                    extents.max[0]
+                                };
+                            let py = origin_y
+                                + if spec.selector[1] == 0 {
+                                    extents.min[1]
+                                } else {
+                                    extents.max[1]
+                                };
+                            let pz = origin_z
+                                + if spec.selector[2] == 0 {
+                                    extents.min[2]
+                                } else {
+                                    extents.max[2]
+                                };
+
+                            let (ao, sky_light, block_light) = match &plane {
+                                Some(p) => p.corner_ao_and_light(spec),
+                                None => (3u8, inset_sky, inset_blk),
+                            };
+                            aos[ci] = ao;
+
+                            let uv = if builtin::is_redstone_wire(block_id)
+                                && matches!(dir, Direction::Up | Direction::Down)
+                            {
+                                [px - origin_x, pz - origin_z]
+                            } else if is_non_full_prop {
+                                spec.uv
+                            } else {
+                                adjust_uv(spec.uv, extents, dir)
+                            };
+
+                            layer_mesh.vertices.push(Vertex {
+                                position: [px, py, pz],
+                                uv,
+                                tile_id,
+                                face_dir: face_dir_u8,
+                                flags,
+                                ao,
+                                sky_light,
+                                block_light,
+                                _pad: 0,
+                            });
+                        }
+
+                        if aos[0] + aos[2] < aos[1] + aos[3] {
+                            layer_mesh.indices.extend_from_slice(&[
+                                base_vertex + 1,
+                                base_vertex + 2,
+                                base_vertex + 3,
+                                base_vertex + 1,
+                                base_vertex + 3,
+                                base_vertex,
+                            ]);
+                        } else {
+                            layer_mesh.indices.extend_from_slice(&[
+                                base_vertex,
+                                base_vertex + 1,
+                                base_vertex + 2,
+                                base_vertex,
+                                base_vertex + 2,
+                                base_vertex + 3,
+                            ]);
+                        }
                     }
                 }
-
                 west_id = block_id;
                 block_id = east_id;
             }
