@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 909;
+pub const BUILTIN_COUNT: usize = 912;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -832,6 +832,13 @@ pub const CHISELED_RESIN_BRICKS: BlockStateId = BlockStateId::new(906);
 pub const NETHER_QUARTZ_ORE: BlockStateId = BlockStateId::new(907);
 /// `waxed_copper_block`.
 pub const WAXED_COPPER_BLOCK: BlockStateId = BlockStateId::new(908);
+
+/// `waxed_exposed_copper`.
+pub const WAXED_EXPOSED_COPPER: BlockStateId = BlockStateId::new(909);
+/// `waxed_weathered_copper`.
+pub const WAXED_WEATHERED_COPPER: BlockStateId = BlockStateId::new(910);
+/// `waxed_oxidized_copper`.
+pub const WAXED_OXIDIZED_COPPER: BlockStateId = BlockStateId::new(911);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1975,7 +1982,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 908] = [
+static BUILTIN_DEFS: [BlockDef; 911] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3048,6 +3055,9 @@ static BUILTIN_DEFS: [BlockDef; 908] = [
     opaque_cube("zc:chiseled_resin_bricks", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:nether_quartz_ore", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:waxed_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_exposed_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_weathered_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_oxidized_copper", 3.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4224,6 +4234,21 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
             p.drop = Some("zc:quartz");
+        }
+        "zc:waxed_exposed_copper" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 44;
+            p.sound = SoundGroup::Metal;
+        }
+        "zc:waxed_weathered_copper" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 56;
+            p.sound = SoundGroup::Metal;
+        }
+        "zc:waxed_oxidized_copper" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 55;
+            p.sound = SoundGroup::Metal;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

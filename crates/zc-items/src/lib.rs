@@ -742,6 +742,9 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:chiseled_resin_bricks", builtin::CHISELED_RESIN_BRICKS),
     block_item("zc:nether_quartz_ore", builtin::NETHER_QUARTZ_ORE),
     block_item("zc:waxed_copper_block", builtin::WAXED_COPPER_BLOCK),
+    block_item("zc:waxed_exposed_copper", builtin::WAXED_EXPOSED_COPPER),
+    block_item("zc:waxed_weathered_copper", builtin::WAXED_WEATHERED_COPPER),
+    block_item("zc:waxed_oxidized_copper", builtin::WAXED_OXIDIZED_COPPER),
 ];
 
 /// Item definition by id.
