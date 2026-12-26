@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 344;
+pub const BUILTIN_TILE_COUNT: usize = 349;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -713,6 +713,17 @@ pub const AMETHYST_BLOCK: u16 = 342;
 /// Tile `budding_amethyst`.
 pub const BUDDING_AMETHYST: u16 = 343;
 
+/// Tile `moss_block`.
+pub const MOSS_BLOCK: u16 = 344;
+/// Tile `dripstone_block`.
+pub const DRIPSTONE_BLOCK: u16 = 345;
+/// Tile `packed_mud`.
+pub const PACKED_MUD: u16 = 346;
+/// Tile `mud_bricks`.
+pub const MUD_BRICKS: u16 = 347;
+/// Tile `sculk`.
+pub const SCULK: u16 = 348;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1262,6 +1273,11 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::CALCITE => CALCITE,
         builtin::AMETHYST_BLOCK => AMETHYST_BLOCK,
         builtin::BUDDING_AMETHYST => BUDDING_AMETHYST,
+        builtin::MOSS_BLOCK => MOSS_BLOCK,
+        builtin::DRIPSTONE_BLOCK => DRIPSTONE_BLOCK,
+        builtin::PACKED_MUD => PACKED_MUD,
+        builtin::MUD_BRICKS => MUD_BRICKS,
+        builtin::SCULK => SCULK,
         _ => MISSING,
     }
 }

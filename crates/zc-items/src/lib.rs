@@ -619,6 +619,11 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:amethyst_block", builtin::AMETHYST_BLOCK),
     block_item("zc:budding_amethyst", builtin::BUDDING_AMETHYST),
     material("zc:raw_copper"),
+    block_item("zc:moss_block", builtin::MOSS_BLOCK),
+    block_item("zc:dripstone_block", builtin::DRIPSTONE_BLOCK),
+    block_item("zc:packed_mud", builtin::PACKED_MUD),
+    block_item("zc:mud_bricks", builtin::MUD_BRICKS),
+    block_item("zc:sculk", builtin::SCULK),
 ];
 
 /// Item definition by id.

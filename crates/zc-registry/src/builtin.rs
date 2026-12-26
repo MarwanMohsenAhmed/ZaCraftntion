@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 817;
+pub const BUILTIN_COUNT: usize = 822;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -628,6 +628,17 @@ pub const CALCITE: BlockStateId = BlockStateId::new(814);
 pub const AMETHYST_BLOCK: BlockStateId = BlockStateId::new(815);
 /// `budding_amethyst`.
 pub const BUDDING_AMETHYST: BlockStateId = BlockStateId::new(816);
+
+/// `moss_block`.
+pub const MOSS_BLOCK: BlockStateId = BlockStateId::new(817);
+/// `dripstone_block`.
+pub const DRIPSTONE_BLOCK: BlockStateId = BlockStateId::new(818);
+/// `packed_mud`.
+pub const PACKED_MUD: BlockStateId = BlockStateId::new(819);
+/// `mud_bricks`.
+pub const MUD_BRICKS: BlockStateId = BlockStateId::new(820);
+/// `sculk`.
+pub const SCULK: BlockStateId = BlockStateId::new(821);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1771,7 +1782,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 816] = [
+static BUILTIN_DEFS: [BlockDef; 821] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2748,6 +2759,11 @@ static BUILTIN_DEFS: [BlockDef; 816] = [
     opaque_cube("zc:calcite", 0.75, ToolTag::Pickaxe),
     opaque_cube("zc:amethyst_block", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:budding_amethyst", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:moss_block", 0.1, ToolTag::Hoe),
+    opaque_cube("zc:dripstone_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:packed_mud", 1.0, ToolTag::Pickaxe),
+    opaque_cube("zc:mud_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:sculk", 0.2, ToolTag::Hoe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3602,6 +3618,31 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:tuff" | "zc:polished_tuff" | "zc:tuff_bricks" => {
             p.blast_resistance = 6.0;
             p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:moss_block" => {
+            p.blast_resistance = 0.1;
+            p.map_color = 27;
+            p.sound = SoundGroup::Grass;
+        }
+        "zc:dripstone_block" => {
+            p.blast_resistance = 1.0;
+            p.map_color = 26;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:sculk" => {
+            p.blast_resistance = 0.2;
+            p.map_color = 29;
+            p.sound = SoundGroup::Stone;
+            p.drop = None; // XP only without silk
+        }
+        "zc:packed_mud" | "zc:mud_bricks" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 26;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;

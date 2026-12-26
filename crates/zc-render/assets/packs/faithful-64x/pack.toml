@@ -633,6 +633,16 @@ amethyst_block = "tiles/amethyst_block.png"
 
 budding_amethyst = "tiles/budding_amethyst.png"
 
+moss_block = "tiles/moss_block.png"
+
+dripstone_block = "tiles/dripstone_block.png"
+
+packed_mud = "tiles/packed_mud.png"
+
+mud_bricks = "tiles/mud_bricks.png"
+
+sculk = "tiles/sculk.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
