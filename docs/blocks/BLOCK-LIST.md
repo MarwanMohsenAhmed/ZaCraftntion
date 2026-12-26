@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 678. Done: 0.
+Total: 1168 blocks. Studied: 700. Done: 0.
 
 - grass_block -
 - dirt -
@@ -378,19 +378,19 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - glass_pane -
 - pumpkin -
 - melon -
-- attached_pumpkin_stem
-- attached_melon_stem
-- pumpkin_stem
-- melon_stem
+- attached_pumpkin_stem -
+- attached_melon_stem -
+- pumpkin_stem -
+- melon_stem -
 - vine -
 - glow_lichen -
-- resin_clump
-- oak_fence_gate
+- resin_clump -
+- oak_fence_gate -
 - brick_stairs
 - stone_brick_stairs
 - mud_brick_stairs
 - mycelium -
-- lily_pad
+- lily_pad -
 - resin_block -
 - resin_bricks -
 - resin_brick_stairs
@@ -407,7 +407,7 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - water_cauldron -
 - lava_cauldron -
 - powder_snow_cauldron -
-- end_portal
+- end_portal -
 - end_portal_frame -
 - end_stone -
 - dragon_egg -
@@ -644,15 +644,15 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - smooth_sandstone
 - smooth_quartz
 - smooth_red_sandstone -
-- spruce_fence_gate
-- birch_fence_gate
-- jungle_fence_gate
-- acacia_fence_gate
-- cherry_fence_gate
-- dark_oak_fence_gate
-- pale_oak_fence_gate
-- mangrove_fence_gate
-- bamboo_fence_gate
+- spruce_fence_gate -
+- birch_fence_gate -
+- jungle_fence_gate -
+- acacia_fence_gate -
+- cherry_fence_gate -
+- dark_oak_fence_gate -
+- pale_oak_fence_gate -
+- mangrove_fence_gate -
+- bamboo_fence_gate -
 - spruce_fence
 - birch_fence
 - jungle_fence
@@ -879,7 +879,7 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - soul_campfire -
 - sweet_berry_bush
 - warped_stem -
-- stripped_warped_stem
+- stripped_warped_stem -
 - warped_hyphae
 - stripped_warped_hyphae
 - warped_nylium -
@@ -888,7 +888,7 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - warped_roots
 - nether_sprouts
 - crimson_stem -
-- stripped_crimson_stem
+- stripped_crimson_stem -
 - crimson_hyphae
 - stripped_crimson_hyphae
 - crimson_nylium -
@@ -909,8 +909,8 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - warped_fence
 - crimson_trapdoor -
 - warped_trapdoor -
-- crimson_fence_gate
-- warped_fence_gate
+- crimson_fence_gate -
+- warped_fence_gate -
 - crimson_stairs
 - warped_stairs
 - crimson_button -
@@ -1134,7 +1134,7 @@ Total: 1168 blocks. Studied: 678. Done: 0.
 - leaf_litter -
 - moss_block -
 - big_dripleaf -
-- big_dripleaf_stem
+- big_dripleaf_stem -
 - small_dripleaf
 - hanging_roots
 - rooted_dirt -
