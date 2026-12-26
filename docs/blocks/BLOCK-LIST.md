@@ -310,7 +310,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - soul_wall_torch
 - copper_torch
 - copper_wall_torch
-- glowstone
+- glowstone -
 - nether_portal
 - carved_pumpkin
 - jack_o_lantern
@@ -376,8 +376,8 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - waxed_weathered_copper_chain
 - waxed_oxidized_copper_chain
 - glass_pane -
-- pumpkin
-- melon
+- pumpkin -
+- melon -
 - attached_pumpkin_stem
 - attached_melon_stem
 - pumpkin_stem
@@ -389,7 +389,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - brick_stairs
 - stone_brick_stairs
 - mud_brick_stairs
-- mycelium
+- mycelium -
 - lily_pad
 - resin_block
 - resin_bricks
@@ -397,7 +397,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - resin_brick_slab
 - resin_brick_wall
 - chiseled_resin_bricks
-- nether_bricks
+- nether_bricks -
 - nether_brick_fence
 - nether_brick_stairs
 - nether_wart
@@ -501,21 +501,21 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - activator_rail
 - dropper
 - white_terracotta -
-- orange_terracotta
-- magenta_terracotta
-- light_blue_terracotta
-- yellow_terracotta
-- lime_terracotta
-- pink_terracotta
-- gray_terracotta
-- light_gray_terracotta
-- cyan_terracotta
-- purple_terracotta
-- blue_terracotta
-- brown_terracotta
-- green_terracotta
-- red_terracotta
-- black_terracotta
+- orange_terracotta -
+- magenta_terracotta -
+- light_blue_terracotta -
+- yellow_terracotta -
+- lime_terracotta -
+- pink_terracotta -
+- gray_terracotta -
+- light_gray_terracotta -
+- cyan_terracotta -
+- purple_terracotta -
+- blue_terracotta -
+- brown_terracotta -
+- green_terracotta -
+- red_terracotta -
+- black_terracotta -
 - white_stained_glass_pane
 - orange_stained_glass_pane
 - magenta_stained_glass_pane
