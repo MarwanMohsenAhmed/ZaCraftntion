@@ -409,7 +409,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - powder_snow_cauldron
 - end_portal
 - end_portal_frame
-- end_stone
+- end_stone -
 - dragon_egg
 - redstone_lamp
 - cocoa
@@ -543,7 +543,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - barrier
 - light
 - iron_trapdoor
-- prismarine
+- prismarine -
 - prismarine_bricks
 - dark_prismarine
 - prismarine_stairs
@@ -553,7 +553,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - prismarine_brick_slab
 - dark_prismarine_slab
 - sea_lantern
-- hay_block
+- hay_block -
 - white_carpet
 - orange_carpet
 - magenta_carpet
@@ -687,10 +687,10 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - repeating_command_block
 - chain_command_block
 - frosted_ice
-- magma_block
+- magma_block -
 - nether_wart_block
 - red_nether_bricks
-- bone_block
+- bone_block -
 - structure_void
 - observer
 - shulker_box
@@ -711,21 +711,21 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - red_shulker_box
 - black_shulker_box
 - white_glazed_terracotta -
-- orange_glazed_terracotta
-- magenta_glazed_terracotta
-- light_blue_glazed_terracotta
-- yellow_glazed_terracotta
-- lime_glazed_terracotta
-- pink_glazed_terracotta
-- gray_glazed_terracotta
-- light_gray_glazed_terracotta
-- cyan_glazed_terracotta
-- purple_glazed_terracotta
-- blue_glazed_terracotta
-- brown_glazed_terracotta
-- green_glazed_terracotta
-- red_glazed_terracotta
-- black_glazed_terracotta
+- orange_glazed_terracotta -
+- magenta_glazed_terracotta -
+- light_blue_glazed_terracotta -
+- yellow_glazed_terracotta -
+- lime_glazed_terracotta -
+- pink_glazed_terracotta -
+- gray_glazed_terracotta -
+- light_gray_glazed_terracotta -
+- cyan_glazed_terracotta -
+- purple_glazed_terracotta -
+- blue_glazed_terracotta -
+- brown_glazed_terracotta -
+- green_glazed_terracotta -
+- red_glazed_terracotta -
+- black_glazed_terracotta -
 - white_concrete -
 - orange_concrete -
 - magenta_concrete -
