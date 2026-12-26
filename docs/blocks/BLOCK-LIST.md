@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 502. Done: 0.
+Total: 1168 blocks. Studied: 511. Done: 0.
 
 - grass_block -
 - dirt -
@@ -576,9 +576,9 @@ Total: 1168 blocks. Studied: 502. Done: 0.
 - sunflower -
 - lilac -
 - rose_bush -
-- peony
-- tall_grass
-- large_fern
+- peony -
+- tall_grass -
+- large_fern -
 - white_banner -
 - orange_banner
 - magenta_banner
@@ -1037,10 +1037,10 @@ Total: 1168 blocks. Studied: 502. Done: 0.
 - weathered_chiseled_copper -
 - exposed_chiseled_copper -
 - chiseled_copper -
-- waxed_oxidized_chiseled_copper
-- waxed_weathered_chiseled_copper
-- waxed_exposed_chiseled_copper
-- waxed_chiseled_copper
+- waxed_oxidized_chiseled_copper -
+- waxed_weathered_chiseled_copper -
+- waxed_exposed_chiseled_copper -
+- waxed_chiseled_copper -
 - oxidized_cut_copper_stairs
 - weathered_cut_copper_stairs
 - exposed_cut_copper_stairs
@@ -1129,8 +1129,8 @@ Total: 1168 blocks. Studied: 502. Done: 0.
 - azalea
 - flowering_azalea
 - moss_carpet
-- pink_petals
-- wildflowers
+- pink_petals -
+- wildflowers -
 - leaf_litter
 - moss_block -
 - big_dripleaf -
