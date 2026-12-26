@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 419. Done: 0.
+Total: 1168 blocks. Studied: 420. Done: 0.
 
 - grass_block -
 - dirt -
@@ -366,7 +366,7 @@ Total: 1168 blocks. Studied: 419. Done: 0.
 - waxed_exposed_copper_bars
 - waxed_weathered_copper_bars
 - waxed_oxidized_copper_bars
-- iron_chain
+- iron_chain -
 - copper_chain
 - exposed_copper_chain
 - weathered_copper_chain
