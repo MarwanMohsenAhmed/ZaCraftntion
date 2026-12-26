@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 317;
+pub const BUILTIN_TILE_COUNT: usize = 329;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -657,6 +657,31 @@ pub const RED_STAINED_GLASS: u16 = 315;
 /// Tile `black_stained_glass`.
 pub const BLACK_STAINED_GLASS: u16 = 316;
 
+/// Tile `coal_block`.
+pub const COAL_BLOCK: u16 = 317;
+/// Tile `redstone_block`.
+pub const REDSTONE_BLOCK: u16 = 318;
+/// Tile `emerald_ore`.
+pub const EMERALD_ORE: u16 = 319;
+/// Tile `deepslate_emerald_ore`.
+pub const DEEPSLATE_EMERALD_ORE: u16 = 320;
+/// Tile `emerald_block`.
+pub const EMERALD_BLOCK: u16 = 321;
+/// Tile `blackstone`.
+pub const BLACKSTONE: u16 = 322;
+/// Tile `polished_blackstone`.
+pub const POLISHED_BLACKSTONE: u16 = 323;
+/// Tile `polished_blackstone_bricks`.
+pub const POLISHED_BLACKSTONE_BRICKS: u16 = 324;
+/// Tile `gilded_blackstone`.
+pub const GILDED_BLACKSTONE: u16 = 325;
+/// Tile `basalt_top`.
+pub const BASALT_TOP: u16 = 326;
+/// Tile `basalt_side`.
+pub const BASALT_SIDE: u16 = 327;
+/// Tile `smooth_basalt`.
+pub const SMOOTH_BASALT: u16 = 328;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1175,6 +1200,20 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::GREEN_CARPET => GREEN_WOOL,
         builtin::RED_CARPET => RED_WOOL,
         builtin::BLACK_CARPET => BLACK_WOOL,
+        builtin::COAL_BLOCK => COAL_BLOCK,
+        builtin::REDSTONE_BLOCK => REDSTONE_BLOCK,
+        builtin::EMERALD_ORE => EMERALD_ORE,
+        builtin::DEEPSLATE_EMERALD_ORE => DEEPSLATE_EMERALD_ORE,
+        builtin::EMERALD_BLOCK => EMERALD_BLOCK,
+        builtin::BLACKSTONE => BLACKSTONE,
+        builtin::POLISHED_BLACKSTONE => POLISHED_BLACKSTONE,
+        builtin::POLISHED_BLACKSTONE_BRICKS => POLISHED_BLACKSTONE_BRICKS,
+        builtin::GILDED_BLACKSTONE => GILDED_BLACKSTONE,
+        builtin::BASALT => match dir {
+            Direction::Up | Direction::Down => BASALT_TOP,
+            _ => BASALT_SIDE,
+        },
+        builtin::SMOOTH_BASALT => SMOOTH_BASALT,
         _ => MISSING,
     }
 }

@@ -579,6 +579,30 @@ red_stained_glass = "tiles/red_stained_glass.png"
 
 black_stained_glass = "tiles/black_stained_glass.png"
 
+coal_block = "tiles/coal_block.png"
+
+redstone_block = "tiles/redstone_block.png"
+
+emerald_ore = "tiles/emerald_ore.png"
+
+deepslate_emerald_ore = "tiles/deepslate_emerald_ore.png"
+
+emerald_block = "tiles/emerald_block.png"
+
+blackstone = "tiles/blackstone.png"
+
+polished_blackstone = "tiles/polished_blackstone.png"
+
+polished_blackstone_bricks = "tiles/polished_blackstone_bricks.png"
+
+gilded_blackstone = "tiles/gilded_blackstone.png"
+
+basalt_top = "tiles/basalt_top.png"
+
+basalt_side = "tiles/basalt_side.png"
+
+smooth_basalt = "tiles/smooth_basalt.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

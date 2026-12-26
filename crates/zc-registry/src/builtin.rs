@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 792;
+pub const BUILTIN_COUNT: usize = 803;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -576,6 +576,29 @@ pub const GREEN_CARPET: BlockStateId = BlockStateId::new(789);
 pub const RED_CARPET: BlockStateId = BlockStateId::new(790);
 /// `black_carpet`.
 pub const BLACK_CARPET: BlockStateId = BlockStateId::new(791);
+
+/// `coal_block`.
+pub const COAL_BLOCK: BlockStateId = BlockStateId::new(792);
+/// `redstone_block`.
+pub const REDSTONE_BLOCK: BlockStateId = BlockStateId::new(793);
+/// `emerald_ore`.
+pub const EMERALD_ORE: BlockStateId = BlockStateId::new(794);
+/// `deepslate_emerald_ore`.
+pub const DEEPSLATE_EMERALD_ORE: BlockStateId = BlockStateId::new(795);
+/// `emerald_block`.
+pub const EMERALD_BLOCK: BlockStateId = BlockStateId::new(796);
+/// `blackstone`.
+pub const BLACKSTONE: BlockStateId = BlockStateId::new(797);
+/// `polished_blackstone`.
+pub const POLISHED_BLACKSTONE: BlockStateId = BlockStateId::new(798);
+/// `polished_blackstone_bricks`.
+pub const POLISHED_BLACKSTONE_BRICKS: BlockStateId = BlockStateId::new(799);
+/// `gilded_blackstone`.
+pub const GILDED_BLACKSTONE: BlockStateId = BlockStateId::new(800);
+/// `basalt`.
+pub const BASALT: BlockStateId = BlockStateId::new(801);
+/// `smooth_basalt`.
+pub const SMOOTH_BASALT: BlockStateId = BlockStateId::new(802);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1719,7 +1742,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 791] = [
+static BUILTIN_DEFS: [BlockDef; 802] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2671,6 +2694,17 @@ static BUILTIN_DEFS: [BlockDef; 791] = [
     carpet_def("zc:green_carpet"),
     carpet_def("zc:red_carpet"),
     carpet_def("zc:black_carpet"),
+    opaque_cube("zc:coal_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:redstone_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:emerald_ore", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_emerald_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:emerald_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:blackstone", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_blackstone", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_blackstone_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:gilded_blackstone", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:basalt", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_basalt", 1.25, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3410,6 +3444,54 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.ignite_odds = 60;
             p.burn_odds = 20;
             p.spawn_surface = false;
+        }
+        "zc:redstone_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 28;
+            p.sound = SoundGroup::Metal;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:emerald_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:emerald");
+        }
+        "zc:deepslate_emerald_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 59;
+            p.sound = SoundGroup::Deepslate;
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:emerald");
+        }
+        "zc:emerald_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 19;
+            p.sound = SoundGroup::Metal;
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+        }
+        "zc:coal_block"
+        | "zc:blackstone"
+        | "zc:polished_blackstone"
+        | "zc:polished_blackstone_bricks"
+        | "zc:gilded_blackstone" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 29;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:basalt" | "zc:smooth_basalt" => {
+            p.blast_resistance = 4.2;
+            p.map_color = 29;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

@@ -28,7 +28,9 @@ pub(crate) const fn source_powers_direction(
     source_state: BlockStateId,
     dir_from_source_to_target: Direction,
 ) -> bool {
-    if source_state.get() == builtin::LEVER_ON.get() {
+    if source_state.get() == builtin::LEVER_ON.get()
+        || source_state.get() == builtin::REDSTONE_BLOCK.get()
+    {
         return true;
     }
     if source_state.get() == builtin::REDSTONE_TORCH.get() {
