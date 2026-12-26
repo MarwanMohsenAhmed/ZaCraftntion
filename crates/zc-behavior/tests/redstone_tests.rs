@@ -1015,3 +1015,36 @@ fn wire_grid_5x5_converges_on_power_and_depower() {
         }
     }
 }
+
+#[test]
+fn wire_conducts_diagonally_up_and_down_steps() {
+    let registry = Registry::builtin();
+    let mut world = make_flat_world(&registry, 1, 0);
+    // Lower wire at (0,1,0) power 10; upper wire at (1,2,0) on stone step.
+    world
+        .set_block(BlockPos::new(1, 1, 0), builtin::STONE, &registry)
+        .unwrap();
+    world
+        .set_block(
+            BlockPos::new(0, 1, 0),
+            builtin::redstone_wire_state(10).unwrap(),
+            &registry,
+        )
+        .unwrap();
+    world
+        .set_block(BlockPos::new(1, 2, 0), builtin::REDSTONE_WIRE_0, &registry)
+        .unwrap();
+    // Upper reads lower diagonally: 10-1=9. Lower reads upper too.
+    assert_eq!(
+        compute_wire_power(&world, &registry, BlockPos::new(1, 2, 0)),
+        9
+    );
+    // Conductor above lower wire cuts the diagonal.
+    world
+        .set_block(BlockPos::new(0, 2, 0), builtin::STONE, &registry)
+        .unwrap();
+    assert_eq!(
+        compute_wire_power(&world, &registry, BlockPos::new(1, 2, 0)),
+        0
+    );
+}

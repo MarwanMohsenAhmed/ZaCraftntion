@@ -194,6 +194,43 @@ pub fn compute_wire_power(world: &World, registry: &Registry, pos: BlockPos) -> 
             }
         }
     }
+    // Diagonal conduction: dust climbs/descends one-block steps.
+    // Up-diagonal is cut by a conductor directly above this wire;
+    // down-diagonal is cut by a conductor above the lower wire.
+    let above_pos = pos.checked_offset(Direction::Up);
+    let above_is_conductor = above_pos.is_some_and(|p| {
+        is_loaded_in_bounds(world, p) && is_redstone_conductor(world.get_block(p), registry)
+    });
+    for dir in [
+        Direction::South,
+        Direction::North,
+        Direction::East,
+        Direction::West,
+    ] {
+        let Some(side) = pos.checked_offset(dir) else {
+            continue;
+        };
+        if !above_is_conductor {
+            if let Some(up_diag) = side.checked_offset(Direction::Up) {
+                if is_loaded_in_bounds(world, up_diag) {
+                    if let Some(w) = builtin::redstone_wire_power(world.get_block(up_diag)) {
+                        best = best.max(w.saturating_sub(1));
+                    }
+                }
+            }
+        }
+        let side_is_conductor = is_loaded_in_bounds(world, side)
+            && is_redstone_conductor(world.get_block(side), registry);
+        if !side_is_conductor {
+            if let Some(down_diag) = side.checked_offset(Direction::Down) {
+                if is_loaded_in_bounds(world, down_diag) {
+                    if let Some(w) = builtin::redstone_wire_power(world.get_block(down_diag)) {
+                        best = best.max(w.saturating_sub(1));
+                    }
+                }
+            }
+        }
+    }
     best
 }
 
@@ -295,6 +332,7 @@ fn step_wire(
     if let Some(new_state) = builtin::redstone_wire_state(desired) {
         if commit_edit(world, registry, pos, new_state, &mut outcome) {
             schedule_direct_reactive_neighbors(engine, registry, world, pos, true, &mut outcome);
+            schedule_diagonal_wires(engine, registry, world, pos, &mut outcome);
             schedule_torches_on_adjacent_conductors(engine, world, registry, pos, &mut outcome);
         }
     }
@@ -521,5 +559,37 @@ pub(crate) fn schedule_removed_redstone_wakeups(
         );
     } else if builtin::redstone_wire_power(removed_state).unwrap_or(0) > 0 {
         schedule_torches_on_adjacent_conductors(engine, world, registry, removed_pos, outcome);
+    }
+}
+
+/// Wakes wires one step up/down diagonally (dust step conduction).
+pub(crate) fn schedule_diagonal_wires(
+    engine: &BehaviorEngine,
+    registry: &Registry,
+    world: &World,
+    center: BlockPos,
+    outcome: &mut BehaviorOutcome,
+) {
+    for dir in [
+        Direction::South,
+        Direction::North,
+        Direction::East,
+        Direction::West,
+    ] {
+        let Some(side) = center.checked_offset(dir) else {
+            continue;
+        };
+        for vert in [Direction::Up, Direction::Down] {
+            if let Some(diag) = side.checked_offset(vert) {
+                if is_loaded_in_bounds(world, diag) {
+                    let st = world.get_block(diag);
+                    if builtin::is_redstone_wire(st) {
+                        if let Some(req) = engine.schedule_request_for(registry, diag, st) {
+                            outcome.push_schedule(req);
+                        }
+                    }
+                }
+            }
+        }
     }
 }
