@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 963. Done: 0.
+Total: 1168 blocks. Studied: 1009. Done: 0.
 
 - grass_block -
 - dirt -
@@ -641,8 +641,8 @@ Total: 1168 blocks. Studied: 963. Done: 0.
 - cut_red_sandstone_slab -
 - purpur_slab -
 - smooth_stone -
-- smooth_sandstone
-- smooth_quartz
+- smooth_sandstone -
+- smooth_quartz -
 - smooth_red_sandstone -
 - spruce_fence_gate -
 - birch_fence_gate -
@@ -662,54 +662,54 @@ Total: 1168 blocks. Studied: 963. Done: 0.
 - pale_oak_fence -
 - mangrove_fence -
 - bamboo_fence -
-- spruce_door
-- birch_door
-- jungle_door
-- acacia_door
-- cherry_door
-- dark_oak_door
-- pale_oak_door
-- mangrove_door
-- bamboo_door
+- spruce_door -
+- birch_door -
+- jungle_door -
+- acacia_door -
+- cherry_door -
+- dark_oak_door -
+- pale_oak_door -
+- mangrove_door -
+- bamboo_door -
 - end_rod -
 - chorus_plant -
 - chorus_flower -
 - purpur_block -
-- purpur_pillar
+- purpur_pillar -
 - purpur_stairs -
-- end_stone_bricks
-- torchflower_crop
-- pitcher_crop
-- pitcher_plant
+- end_stone_bricks -
+- torchflower_crop -
+- pitcher_crop -
+- pitcher_plant -
 - beetroots -
-- dirt_path
-- end_gateway
+- dirt_path -
+- end_gateway -
 - repeating_command_block -
 - chain_command_block -
-- frosted_ice
+- frosted_ice -
 - magma_block -
 - nether_wart_block -
 - red_nether_bricks -
 - bone_block -
-- structure_void
+- structure_void -
 - observer -
-- shulker_box
+- shulker_box -
 - white_shulker_box -
-- orange_shulker_box
-- magenta_shulker_box
-- light_blue_shulker_box
-- yellow_shulker_box
-- lime_shulker_box
-- pink_shulker_box
-- gray_shulker_box
-- light_gray_shulker_box
-- cyan_shulker_box
-- purple_shulker_box
-- blue_shulker_box
-- brown_shulker_box
-- green_shulker_box
-- red_shulker_box
-- black_shulker_box
+- orange_shulker_box -
+- magenta_shulker_box -
+- light_blue_shulker_box -
+- yellow_shulker_box -
+- lime_shulker_box -
+- pink_shulker_box -
+- gray_shulker_box -
+- light_gray_shulker_box -
+- cyan_shulker_box -
+- purple_shulker_box -
+- blue_shulker_box -
+- brown_shulker_box -
+- green_shulker_box -
+- red_shulker_box -
+- black_shulker_box -
 - white_glazed_terracotta -
 - orange_glazed_terracotta -
 - magenta_glazed_terracotta -
@@ -915,8 +915,8 @@ Total: 1168 blocks. Studied: 963. Done: 0.
 - warped_stairs -
 - crimson_button -
 - warped_button -
-- crimson_door
-- warped_door
+- crimson_door -
+- warped_door -
 - crimson_sign -
 - warped_sign -
 - crimson_wall_sign -
@@ -1065,14 +1065,14 @@ Total: 1168 blocks. Studied: 963. Done: 0.
 - waxed_weathered_cut_copper_slab -
 - waxed_exposed_cut_copper_slab -
 - waxed_cut_copper_slab -
-- copper_door
-- exposed_copper_door
-- oxidized_copper_door
-- weathered_copper_door
-- waxed_copper_door
-- waxed_exposed_copper_door
-- waxed_oxidized_copper_door
-- waxed_weathered_copper_door
+- copper_door -
+- exposed_copper_door -
+- oxidized_copper_door -
+- weathered_copper_door -
+- waxed_copper_door -
+- waxed_exposed_copper_door -
+- waxed_oxidized_copper_door -
+- waxed_weathered_copper_door -
 - copper_trapdoor -
 - exposed_copper_trapdoor -
 - oxidized_copper_trapdoor -
