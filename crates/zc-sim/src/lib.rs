@@ -120,6 +120,56 @@ pub enum ActionOutcome {
     Refused(ActionRefusal),
 }
 
+/// Non-block held item capability synced from the composition root (`zc-items`)
+/// so `zc-sim` can resolve deterministic use-on-block actions without depending
+/// on `zc-items`.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub enum HeldUseItem {
+    /// No special use-on-block item held (hand, block item, pickaxe, etc.).
+    #[default]
+    None,
+    /// Any axe tool (strips logs, wood, and stems).
+    Axe,
+    /// Any hoe tool (tills soil to farmland or coarse/rooted dirt to dirt).
+    Hoe,
+    /// Any shovel tool (flattens soil blocks to dirt path).
+    Shovel,
+    /// Bone meal consumable (fertilizes wheat, saplings, and grass blocks).
+    BoneMeal,
+    /// Shears tool (carves pumpkins).
+    Shears,
+}
+
+/// Kind of use-on-block action that succeeded during a simulation tick.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum UseAction {
+    /// Toggled a lever.
+    ToggleLever,
+    /// Stripped bark from a log, wood, or stem with an axe.
+    AxeStrip,
+    /// Tilled soil into farmland or dirt with a hoe.
+    HoeTill,
+    /// Flattened soil into a dirt path with a shovel.
+    ShovelFlatten,
+    /// Applied bone meal to a crop, sapling, or grass block.
+    BoneMeal,
+    /// Carved a pumpkin with shears.
+    ShearsCarve,
+}
+
+/// Survival inventory cost incurred by a [`UseAction`].
+///
+/// Creative mode ignores this cost; Survival mode applies it to the active slot.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum UseCost {
+    /// Free (no item consumption or tool wear).
+    None,
+    /// Damage the held tool by 1 durability point.
+    Durability,
+    /// Consume 1 item from the active stack.
+    ConsumeOne,
+}
+
 /// Per-tick simulation report returned by [`Sim::step`].
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::struct_excessive_bools)]
@@ -132,6 +182,8 @@ pub struct TickReport {
     pub break_result: Option<ActionOutcome>,
     /// Outcome of a place attempt if place fired this tick.
     pub place_result: Option<ActionOutcome>,
+    /// Use-on-block action and Survival inventory cost if one succeeded this tick.
+    pub use_action: Option<(UseAction, UseCost)>,
     /// Axis contacts reported by `zc_physics::move_and_collide`.
     pub contacts: AxisContacts,
     /// Dominant fluid medium overlapping the player's body AABB (queried at step 3).
@@ -162,6 +214,7 @@ pub struct Sim {
     scheduled: ScheduledQueue,
     movement: MovementTrackers,
     interaction: InteractionTrackers,
+    held_use_item: HeldUseItem,
 }
 
 impl Sim {
@@ -177,6 +230,7 @@ impl Sim {
             scheduled: ScheduledQueue::new(),
             movement: MovementTrackers::default(),
             interaction: InteractionTrackers::default(),
+            held_use_item: HeldUseItem::None,
         }
     }
 
@@ -225,9 +279,16 @@ impl Sim {
         // 3–6. Medium query, jump timers, velocity integration, and swept collision.
         let move_out = step_movement(world, registry, &mut self.player, &mut self.movement, input);
 
-        // 7. Creative break / place.
-        let inter_out =
-            step_interaction(world, registry, &self.player, &mut self.interaction, input);
+        // 7. Break / use-on-block / place.
+        let inter_out = step_interaction(
+            world,
+            registry,
+            &self.player,
+            self.held_use_item,
+            &mut self.rng,
+            &mut self.interaction,
+            input,
+        );
 
         // 8. Advance tick counter.
         self.tick = self.tick.saturating_add(1);
@@ -237,6 +298,7 @@ impl Sim {
             edits: inter_out.edits,
             break_result: inter_out.break_result,
             place_result: inter_out.place_result,
+            use_action: inter_out.use_action,
             contacts: move_out.contacts,
             medium: move_out.medium,
             eye_medium: move_out.eye_medium,
@@ -251,6 +313,17 @@ impl Sim {
     #[must_use]
     pub const fn tick(&self) -> u64 {
         self.tick
+    }
+
+    /// Returns the active non-block held use-item capability.
+    #[must_use]
+    pub const fn held_use_item(&self) -> HeldUseItem {
+        self.held_use_item
+    }
+
+    /// Sets the active non-block held use-item capability (synced from hotbar).
+    pub fn set_held_use_item(&mut self, item: HeldUseItem) {
+        self.held_use_item = item;
     }
 
     /// Returns an immutable reference to the player state.

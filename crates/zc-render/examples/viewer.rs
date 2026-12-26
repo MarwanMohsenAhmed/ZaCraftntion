@@ -46,7 +46,10 @@ use zc_render::{
 };
 use zc_replay::{BlockEditFrame, EntityFrame, PlayerFrame, Recorder, Replay, ReplayFrame};
 use zc_save::{CommandBlockSave, EntitySave, PlayerSave, SaveMetadata};
-use zc_sim::{InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator};
+use zc_sim::{
+    ActionOutcome, HeldUseItem, InputFrame, MoveMode, ScheduledUpdate, Sim, TickAccumulator,
+    UseCost,
+};
 use zc_terrain::{TerrainConfig, TerrainGenerator};
 use zc_ui::{DrawCmd, Screen, UiAction, UiCtx, UiEvent, UiKey, UiSettings, UiState};
 use zc_world::{ChunkPos, Direction, World, SECTION_COUNT};
@@ -79,8 +82,43 @@ fn starter_inventory() -> Inventory {
     inv
 }
 
+/// Resolves the non-block use-on-block capability for an inventory slot.
+fn held_use_item_for(inventory: &Inventory, slot: u8) -> HeldUseItem {
+    let Some(def) = inventory
+        .slots
+        .get(usize::from(slot))
+        .and_then(|st| *st)
+        .and_then(|st| item_def(st.item))
+    else {
+        return HeldUseItem::None;
+    };
+    if def.key == "zc:bone_meal" {
+        return HeldUseItem::BoneMeal;
+    }
+    match def.kind {
+        ItemKind::Tool {
+            tag: zc_registry::ToolTag::Axe,
+            ..
+        } => HeldUseItem::Axe,
+        ItemKind::Tool {
+            tag: zc_registry::ToolTag::Hoe,
+            ..
+        } => HeldUseItem::Hoe,
+        ItemKind::Tool {
+            tag: zc_registry::ToolTag::Shovel,
+            ..
+        } => HeldUseItem::Shovel,
+        ItemKind::Tool {
+            tag: zc_registry::ToolTag::Shears,
+            ..
+        } => HeldUseItem::Shears,
+        _ => HeldUseItem::None,
+    }
+}
+
 /// Mirrors inventory hotbar slots into the sim hotbar (block items
-/// place their state; tools/materials/empty place nothing).
+/// place their state; tools/materials/empty place nothing) and syncs
+/// the active slot's non-block use-on-block capability.
 fn sync_hotbar(inventory: &Inventory, sim: &mut Sim) {
     for (slot, stack) in inventory.slots.iter().take(9).enumerate() {
         sim.player_mut().hotbar[slot] = match stack.and_then(|st| item_def(st.item)).map(|d| d.kind)
@@ -89,6 +127,8 @@ fn sync_hotbar(inventory: &Inventory, sim: &mut Sim) {
             _ => BlockStateId::AIR,
         };
     }
+    let active = sim.player().selected_slot;
+    sim.set_held_use_item(held_use_item_for(inventory, active));
 }
 
 #[allow(clippy::struct_excessive_bools)] // app state flags, one per feature toggle
@@ -594,65 +634,52 @@ impl ViewerApp {
             let (Some(sim), Some(world)) = (self.sim.as_mut(), self.world.as_mut()) else {
                 return;
             };
+            let active_slot = input.hotbar_select.unwrap_or(sim.player().selected_slot);
+            sim.set_held_use_item(held_use_item_for(&self.inventory, active_slot));
             let report = sim.step(world, &self.registry, &input);
             for edit in &report.edits {
                 edits.push((edit.pos, edit.old_state, edit.new_state));
-                for req in self
+                let imm = self
                     .behavior
-                    .neighbor_changed(&self.registry, world, edit.pos)
-                {
+                    .immediate_neighbor_update(world, &self.registry, edit.pos);
+                for ie in &imm.edits {
+                    edits.push((ie.pos, ie.old_state, ie.new_state));
+                }
+                for req in imm.schedule {
                     let _ = sim.schedule_update(req.pos, req.delay_ticks, req.priority);
                 }
-            }
-            // Survival: placing consumes the held stack; mining is
-            // timed by tool/hardness and drops item entities.
-            if self.survival {
-                let placed = report.edits.iter().any(|e| {
-                    !e.new_state.is_air()
-                        && (e.old_state.is_air()
-                            || self
-                                .registry
-                                .get(e.old_state)
-                                .is_some_and(|d| d.props.replaceable))
-                });
-                if placed && self.place_held {
-                    let slot = usize::from(sim.player().selected_slot);
-                    self.inventory.consume_one(slot);
-                    sync_hotbar(&self.inventory, sim);
+                for (dpos, key) in imm.drops {
+                    if let Some(item_id) = item_by_key(key) {
+                        let center = PhysicsVec3::new(
+                            f64::from(dpos.x) + 0.5,
+                            f64::from(dpos.y) + 0.25,
+                            f64::from(dpos.z) + 0.5,
+                        );
+                        let _ = self.entities.spawn_item_drop(center, item_id.0, 1);
+                    }
                 }
-                // Axe right-click strips log/wood (use beats place;
-                // hotbar mirror is air for tools so sim placed nothing).
-                if self.place_held {
-                    let slot = usize::from(sim.player().selected_slot);
-                    let held_axe = self.inventory.slots[slot]
-                        .and_then(|st| item_def(st.item))
-                        .is_some_and(|d| {
-                            matches!(
-                                d.kind,
-                                ItemKind::Tool {
-                                    tag: zc_registry::ToolTag::Axe,
-                                    ..
-                                }
-                            )
-                        });
-                    if held_axe {
-                        let eye = sim.player().eye_position();
-                        let dir = sim.player().look_direction();
-                        if let Some(hit) = raycast(world, &self.registry, eye, dir, 5.0) {
-                            if let Some(stripped) = builtin::stripped_form(hit.block_state) {
-                                if world
-                                    .set_block(hit.block_pos, stripped, &self.registry)
-                                    .is_ok()
-                                {
-                                    edits.push((hit.block_pos, hit.block_state, stripped));
-                                    if self.inventory.damage_tool(slot) {
-                                        println!("[items] Axe broke!");
-                                        sync_hotbar(&self.inventory, sim);
-                                    }
-                                }
+            }
+            // Survival: placing/merging consumes the held stack; use-on-block
+            // applies tool wear or item consumption; mining is timed by tool/hardness.
+            if self.survival {
+                let slot = usize::from(sim.player().selected_slot);
+                if let Some((_action, cost)) = report.use_action {
+                    match cost {
+                        UseCost::None => {}
+                        UseCost::Durability => {
+                            if self.inventory.damage_tool(slot) {
+                                println!("[items] Tool broke!");
+                                sync_hotbar(&self.inventory, sim);
                             }
                         }
+                        UseCost::ConsumeOne => {
+                            self.inventory.consume_one(slot);
+                            sync_hotbar(&self.inventory, sim);
+                        }
                     }
+                } else if matches!(report.place_result, Some(ActionOutcome::Succeeded(_))) {
+                    self.inventory.consume_one(slot);
+                    sync_hotbar(&self.inventory, sim);
                 }
                 if self.break_held && !suppress_break {
                     let eye = sim.player().eye_position();
@@ -688,16 +715,32 @@ impl ViewerApp {
                                                 hit.block_state,
                                                 BlockStateId::AIR,
                                             ));
-                                            for req in self.behavior.neighbor_changed(
-                                                &self.registry,
+                                            let imm = self.behavior.immediate_neighbor_update(
                                                 world,
+                                                &self.registry,
                                                 hit.block_pos,
-                                            ) {
+                                            );
+                                            for ie in &imm.edits {
+                                                edits.push((ie.pos, ie.old_state, ie.new_state));
+                                            }
+                                            for req in imm.schedule {
                                                 let _ = sim.schedule_update(
                                                     req.pos,
                                                     req.delay_ticks,
                                                     req.priority,
                                                 );
+                                            }
+                                            for (dpos, key) in imm.drops {
+                                                if let Some(item_id) = item_by_key(key) {
+                                                    let c = PhysicsVec3::new(
+                                                        f64::from(dpos.x) + 0.5,
+                                                        f64::from(dpos.y) + 0.25,
+                                                        f64::from(dpos.z) + 0.5,
+                                                    );
+                                                    let _ = self
+                                                        .entities
+                                                        .spawn_item_drop(c, item_id.0, 1);
+                                                }
                                             }
                                             let center = PhysicsVec3::new(
                                                 f64::from(hit.block_pos.x) + 0.5,

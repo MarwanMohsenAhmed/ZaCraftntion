@@ -43,7 +43,10 @@ mod leaves;
 mod piston;
 mod redstone;
 mod sapling;
+mod sponge;
 mod tnt;
+
+use std::collections::{HashSet, VecDeque};
 
 use zc_registry::builtin::{self, FluidKind};
 use zc_registry::{BlockStateId, Registry};
@@ -68,6 +71,22 @@ pub const FALLING_TICK_DELAY: u64 = 2;
 
 /// Scheduled update delay for redstone blocks and unprimed TNT (in 20 TPS ticks).
 pub const REDSTONE_TICK_DELAY: u64 = 1;
+
+/// Scheduled turn-off delay for lit redstone lamps (Minecraft: 4 game ticks).
+pub const LAMP_OFF_TICK_DELAY: u64 = 4;
+
+/// Maximum BFS expansion depth for sponge water absorption (`depth <= 6`,
+/// reaching taxicab distance 7 from the sponge).
+pub const SPONGE_MAX_EXPAND_DEPTH: u8 = 6;
+
+/// Maximum number of water or waterlogged cells drained by one sponge absorption.
+pub const SPONGE_MAX_REMOVED: usize = 65;
+
+/// Maximum world edits committed by one sponge absorption (65 drained cells + 1 wet sponge).
+pub const MAX_SPONGE_EDITS: usize = SPONGE_MAX_REMOVED + 1;
+
+/// Upper bound on immediate-update candidate evaluations per call.
+pub const MAX_IMMEDIATE_STEPS: usize = 256;
 
 /// Scheduled update delay for piston extend/retract reactions (in 20 TPS ticks).
 pub const PISTON_TICK_DELAY: u64 = 2;
@@ -232,18 +251,23 @@ pub struct BehaviorOutcome {
     /// Falling-block entities to spawn (gravity blocks that lost support).
     pub falling_spawns: Vec<FallingSpawn>,
     /// Item drops to spawn `(pos, item key)` - sapling pop today,
-    /// fluid wash-away / plant pops share this channel.
+    /// fluid wash-away / plant pops / carpet pops share this channel.
     pub drops: Vec<(BlockPos, &'static str)>,
+    /// Note-block positions that triggered on a rising redstone edge with air above.
+    pub note_triggers: Vec<BlockPos>,
 }
 
 impl BehaviorOutcome {
-    /// Returns `true` when no edits, schedule requests, or triggers were produced.
+    /// Returns `true` when no edits, schedule requests, triggers, spawns,
+    /// drops, or note triggers were produced.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.edits.is_empty()
             && self.schedule.is_empty()
             && self.triggers.is_empty()
             && self.falling_spawns.is_empty()
+            && self.drops.is_empty()
+            && self.note_triggers.is_empty()
     }
 
     pub(crate) fn push_schedule(&mut self, req: ScheduleRequest) {
@@ -388,6 +412,14 @@ pub const fn update_delay(state: BlockStateId) -> Option<u64> {
         // Minecraft redstone torch delay is 2 game ticks.
         return Some(2);
     }
+    if state.get() == builtin::REDSTONE_LAMP.get() || builtin::is_note_block(state) {
+        // Unlit lamp and note block react in the same tick.
+        return Some(0);
+    }
+    if state.get() == builtin::REDSTONE_LAMP_LIT.get() {
+        // Lit lamp waits 4 ticks before turning off.
+        return Some(LAMP_OFF_TICK_DELAY);
+    }
     if is_redstone_block(state) || is_tnt(state) {
         return Some(REDSTONE_TICK_DELAY);
     }
@@ -421,7 +453,7 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_tnt(state) {
         return Some(PRIORITY_TNT_PRIME);
     }
-    if is_redstone_block(state) {
+    if is_redstone_block(state) || builtin::is_note_block(state) {
         return Some(PRIORITY_REDSTONE);
     }
     if builtin::is_piston_base(state) {
@@ -504,14 +536,21 @@ impl BehaviorEngine {
         if builtin::is_leaves(state)
             || builtin::is_sapling(state)
             || builtin::is_ground_plant(state)
+            || builtin::wheat_age(state).is_some()
         {
             return Some(1);
         }
-        if builtin::is_redstone_wire(state) {
+        if builtin::is_redstone_wire(state)
+            || state == builtin::REDSTONE_LAMP
+            || builtin::is_note_block(state)
+        {
             return Some(0);
         }
         if is_redstone_torch(state) {
             return Some(2);
+        }
+        if state == builtin::REDSTONE_LAMP_LIT {
+            return Some(LAMP_OFF_TICK_DELAY);
         }
         if is_redstone_block(state) || is_tnt(state) {
             return Some(REDSTONE_TICK_DELAY);
@@ -655,6 +694,11 @@ impl BehaviorEngine {
         if is_redstone_block(state) {
             return redstone::step_redstone(self, world, registry, pos, state);
         }
+        if builtin::is_note_block(state) {
+            let mut outcome = BehaviorOutcome::default();
+            step_note_block(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
         if is_tnt(state) {
             return tnt::step_tnt_unprimed(self, world, registry, pos);
         }
@@ -745,6 +789,255 @@ impl BehaviorEngine {
             }
         }
         requests
+    }
+
+    /// Unified same-tick neighbor-update seam called after any block edit at `origin`.
+    ///
+    /// Evaluates immediate reactions at `origin`, its 6 cardinal neighbors, and
+    /// second-hop redstone devices across adjacent solid conductors, propagating
+    /// local cascades (up to [`MAX_IMMEDIATE_STEPS`]):
+    ///
+    /// - **Redstone lamp**: lights immediately when powered; schedules a
+    ///   [`LAMP_OFF_TICK_DELAY`] (4-tick) turn-off when unpowered while lit.
+    /// - **Note block**: rising redstone edge sets `NOTE_BLOCK_POWERED` and emits
+    ///   [`BehaviorOutcome::note_triggers`] iff the block directly above is air;
+    ///   falling edge clears `NOTE_BLOCK_POWERED` silently.
+    /// - **Concrete powder**: hardens to matching concrete when any cardinal
+    ///   neighbor is water-bearing (`WATER`, flowing water, or waterlogged).
+    /// - **Sponge**: runs immediate BFS absorption (depth `<= 6`, cap `65`).
+    /// - **Support pops**: ground plants, wheat, saplings, carpets (with upward
+    ///   cascade), and redstone wire pop to air immediately with item drops when
+    ///   their support is lost.
+    /// - **Farmland & dirt path**: revert to dirt immediately when covered by a
+    ///   solid full-cube block above.
+    ///
+    /// Finally merges delayed [`ScheduleRequest`]s (via [`Self::neighbor_changed`])
+    /// for `origin` and every mutated cell so fluids, falling blocks, torches,
+    /// pistons, TNT, and command blocks still run on their normal schedules.
+    #[allow(clippy::too_many_lines)] // unified immediate-update dispatch table
+    pub fn immediate_neighbor_update(
+        &mut self,
+        world: &mut World,
+        registry: &Registry,
+        origin: BlockPos,
+    ) -> BehaviorOutcome {
+        fn enqueue_if_loaded(
+            world: &World,
+            pos: BlockPos,
+            q: &mut VecDeque<BlockPos>,
+            seen: &mut HashSet<BlockPos>,
+        ) {
+            if is_loaded_in_bounds(world, pos) && seen.insert(pos) {
+                q.push_back(pos);
+            }
+        }
+
+        let mut outcome = BehaviorOutcome::default();
+        let mut queue: VecDeque<BlockPos> = VecDeque::new();
+        let mut queued: HashSet<BlockPos> = HashSet::new();
+
+        enqueue_if_loaded(world, origin, &mut queue, &mut queued);
+        for dir in NEIGHBOR_ORDER {
+            if let Some(n_pos) = origin.checked_offset(dir) {
+                enqueue_if_loaded(world, n_pos, &mut queue, &mut queued);
+            }
+        }
+        // Second-hop wakeup across adjacent solid conductors for immediate
+        // redstone devices (lamps, note blocks, wires).
+        for dir in NEIGHBOR_ORDER {
+            let Some(n_pos) = origin.checked_offset(dir) else {
+                continue;
+            };
+            if !is_loaded_in_bounds(world, n_pos) {
+                continue;
+            }
+            let n_state = world.get_block(n_pos);
+            if n_state.is_air()
+                || builtin::fluid_kind(n_state).is_some()
+                || is_redstone_block(n_state)
+                || is_tnt_primed(n_state)
+                || builtin::is_piston_base(n_state)
+                || builtin::is_piston_head(n_state)
+                || builtin::is_command_block(n_state)
+            {
+                continue;
+            }
+            for dir2 in NEIGHBOR_ORDER {
+                if let Some(outer_pos) = n_pos.checked_offset(dir2) {
+                    if outer_pos != origin {
+                        enqueue_if_loaded(world, outer_pos, &mut queue, &mut queued);
+                    }
+                }
+            }
+        }
+
+        let mut steps = 0usize;
+        while let Some(pos) = queue.pop_front() {
+            if steps >= MAX_IMMEDIATE_STEPS {
+                break;
+            }
+            steps += 1;
+            queued.remove(&pos);
+            if !is_loaded_in_bounds(world, pos) {
+                continue;
+            }
+
+            let before_edits = outcome.edits.len();
+            let state = world.get_block(pos);
+
+            if state == builtin::REDSTONE_LAMP {
+                if redstone::is_lamp_powered(world, registry, pos) {
+                    let _ = commit_edit(
+                        world,
+                        registry,
+                        pos,
+                        builtin::REDSTONE_LAMP_LIT,
+                        &mut outcome,
+                    );
+                }
+            } else if state == builtin::REDSTONE_LAMP_LIT {
+                if !redstone::is_lamp_powered(world, registry, pos) {
+                    outcome.push_schedule(ScheduleRequest {
+                        pos,
+                        delay_ticks: LAMP_OFF_TICK_DELAY,
+                        priority: PRIORITY_REDSTONE,
+                    });
+                }
+            } else if builtin::is_note_block(state) {
+                step_note_block(world, registry, pos, state, &mut outcome);
+            } else if let Some(concrete) = builtin::concrete_from_powder(state) {
+                let touches_water = NEIGHBOR_ORDER.iter().any(|&dir| {
+                    pos.checked_offset(dir)
+                        .filter(|&n| is_loaded_in_bounds(world, n))
+                        .is_some_and(|n| builtin::is_water_bearing(world.get_block(n)))
+                });
+                if touches_water {
+                    let _ = commit_edit(world, registry, pos, concrete, &mut outcome);
+                }
+            } else if state == builtin::SPONGE {
+                let _ = sponge::absorb_sponge(self, world, registry, pos, &mut outcome);
+            } else if builtin::is_carpet(state) {
+                let supported = pos
+                    .checked_offset(Direction::Down)
+                    .filter(|&b| is_loaded_in_bounds(world, b))
+                    .is_some_and(|b| !world.get_block(b).is_air());
+                if !supported && commit_edit(world, registry, pos, builtin::AIR, &mut outcome) {
+                    if let Some(drop_key) = registry.get(state).and_then(|d| d.props.drop) {
+                        outcome.drops.push((pos, drop_key));
+                    }
+                }
+            } else if builtin::is_ground_plant(state) || builtin::wheat_age(state).is_some() {
+                let sub = step_ground_plant(world, registry, pos, state);
+                merge_outcome(&mut outcome, sub);
+            } else if builtin::is_sapling(state) {
+                let sub = sapling::step_sapling(world, registry, pos, state);
+                merge_outcome(&mut outcome, sub);
+            } else if builtin::is_redstone_wire(state) {
+                if !redstone::has_wire_support_below(world, registry, pos) {
+                    if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) {
+                        outcome.drops.push((pos, "zc:redstone"));
+                        redstone::schedule_torches_on_adjacent_conductors(
+                            self,
+                            world,
+                            registry,
+                            pos,
+                            &mut outcome,
+                        );
+                    }
+                } else if let Some(current_power) = builtin::redstone_wire_power(state) {
+                    let desired = redstone::compute_wire_power(world, registry, pos);
+                    if desired != current_power {
+                        if let Some(new_wire) = builtin::redstone_wire_state(desired) {
+                            if commit_edit(world, registry, pos, new_wire, &mut outcome) {
+                                redstone::schedule_diagonal_wires(
+                                    self,
+                                    registry,
+                                    world,
+                                    pos,
+                                    &mut outcome,
+                                );
+                                redstone::schedule_torches_on_adjacent_conductors(
+                                    self,
+                                    world,
+                                    registry,
+                                    pos,
+                                    &mut outcome,
+                                );
+                                // Also enqueue diagonal wires for immediate recompute.
+                                for dir in HORIZONTAL_DIRECTIONS {
+                                    if let Some(side) = pos.checked_offset(dir) {
+                                        if let Some(up_diag) = side.checked_offset(Direction::Up) {
+                                            enqueue_if_loaded(
+                                                world,
+                                                up_diag,
+                                                &mut queue,
+                                                &mut queued,
+                                            );
+                                        }
+                                        if let Some(down_diag) =
+                                            side.checked_offset(Direction::Down)
+                                        {
+                                            enqueue_if_loaded(
+                                                world,
+                                                down_diag,
+                                                &mut queue,
+                                                &mut queued,
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if builtin::farmland_moisture(state).is_some() || state == builtin::DIRT_PATH {
+                let covered = pos
+                    .checked_offset(Direction::Up)
+                    .filter(|&a| is_loaded_in_bounds(world, a))
+                    .and_then(|a| registry.get(world.get_block(a)))
+                    .is_some_and(|d| d.is_full_cube() && d.has_collision);
+                if covered {
+                    let _ = commit_edit(world, registry, pos, builtin::DIRT, &mut outcome);
+                }
+            }
+
+            if outcome.edits.len() > before_edits {
+                let new_edits: Vec<BlockPos> = outcome.edits[before_edits..]
+                    .iter()
+                    .map(|e| e.pos)
+                    .collect();
+                for ep in new_edits {
+                    for dir in NEIGHBOR_ORDER {
+                        if let Some(n_pos) = ep.checked_offset(dir) {
+                            enqueue_if_loaded(world, n_pos, &mut queue, &mut queued);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Merge delayed neighbor schedules for origin and every cell mutated above.
+        let mut schedule_sites: Vec<BlockPos> = Vec::with_capacity(1 + outcome.edits.len());
+        schedule_sites.push(origin);
+        for edit in &outcome.edits {
+            if !schedule_sites.contains(&edit.pos) {
+                schedule_sites.push(edit.pos);
+            }
+        }
+        for site in schedule_sites {
+            for req in self.neighbor_changed(registry, world, site) {
+                // Do not schedule a redundant 4-tick turn-off on a lamp that is
+                // currently powered.
+                if world.get_block(req.pos) == builtin::REDSTONE_LAMP_LIT
+                    && redstone::is_lamp_powered(world, registry, req.pos)
+                {
+                    continue;
+                }
+                outcome.push_schedule(req);
+            }
+        }
+
+        outcome
     }
 
     pub(crate) fn schedule_eligible_neighbors(
@@ -852,8 +1145,15 @@ fn step_ground_plant(
     {
         return outcome;
     }
-    if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) && state.get() == 623 {
-        outcome.drops.push((pos, "zc:stick"));
+    if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) {
+        if state.get() == 623 {
+            outcome.drops.push((pos, "zc:stick"));
+        } else if wheat {
+            outcome.drops.push((pos, "zc:wheat_seeds"));
+        } else if let Some(drop_key) = registry.get(state).and_then(|d| d.props.drop) {
+            // Flowers/mushrooms/crops drop themselves; short_grass/fern have drop = None.
+            outcome.drops.push((pos, drop_key));
+        }
     }
     outcome
 }
@@ -938,5 +1238,40 @@ fn random_tick_wheat(
             BlockStateId::new(659 + u16::from(age)),
             outcome,
         );
+    }
+}
+
+fn merge_outcome(dst: &mut BehaviorOutcome, src: BehaviorOutcome) {
+    dst.edits.extend(src.edits);
+    for req in src.schedule {
+        dst.push_schedule(req);
+    }
+    dst.triggers.extend(src.triggers);
+    dst.falling_spawns.extend(src.falling_spawns);
+    dst.drops.extend(src.drops);
+    dst.note_triggers.extend(src.note_triggers);
+}
+
+fn step_note_block(
+    world: &mut World,
+    registry: &Registry,
+    pos: BlockPos,
+    state: BlockStateId,
+    outcome: &mut BehaviorOutcome,
+) {
+    let powered = redstone::is_lamp_powered(world, registry, pos);
+    let was_powered = builtin::note_block_powered(state);
+    if powered && !was_powered {
+        if commit_edit(world, registry, pos, builtin::NOTE_BLOCK_POWERED, outcome) {
+            let air_above = pos
+                .checked_offset(Direction::Up)
+                .filter(|&a| is_loaded_in_bounds(world, a))
+                .is_some_and(|a| world.get_block(a).is_air());
+            if air_above {
+                outcome.note_triggers.push(pos);
+            }
+        }
+    } else if !powered && was_powered {
+        let _ = commit_edit(world, registry, pos, builtin::NOTE_BLOCK, outcome);
     }
 }

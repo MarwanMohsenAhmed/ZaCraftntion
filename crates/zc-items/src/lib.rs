@@ -927,6 +927,8 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:ochre_froglight", builtin::OCHRE_FROGLIGHT),
     block_item("zc:verdant_froglight", builtin::VERDANT_FROGLIGHT),
     block_item("zc:pearlescent_froglight", builtin::PEARLESCENT_FROGLIGHT),
+    material("zc:bone_meal"),
+    tool("zc:shears", ToolTag::Shears, ToolTier::Iron, 5.0, 238),
     block_item("zc:oak_stairs", builtin::OAK_STAIRS),
     block_item("zc:cobblestone_stairs", builtin::COBBLESTONE_STAIRS),
     block_item("zc:brick_stairs", builtin::BRICK_STAIRS),
@@ -2076,6 +2078,10 @@ pub fn break_ticks(def: &BlockDef, held: Option<&ItemDef>) -> Option<u32> {
         return Some(1);
     }
     let speed = match held.map(|d| d.kind) {
+        Some(ItemKind::Tool {
+            tag: ToolTag::Shears,
+            ..
+        }) if def.key.contains("_leaves") => 15.0,
         Some(ItemKind::Tool { tag, speed, .. }) if tag == def.tool => speed,
         _ => 1.0,
     };
@@ -2097,7 +2103,19 @@ pub fn resolve_loot(
     if !can_harvest(def, held) {
         return Vec::new();
     }
+    let is_shears = matches!(
+        held.map(|d| d.kind),
+        Some(ItemKind::Tool {
+            tag: ToolTag::Shears,
+            ..
+        })
+    );
     match def.key {
+        key if key.ends_with("_slab_double") => def
+            .props
+            .drop
+            .and_then(item_by_key)
+            .map_or_else(Vec::new, |id| vec![(id, 2)]),
         "zc:gravel" => {
             let key = if next_bounded(10) == 0 {
                 "zc:flint"
@@ -2156,6 +2174,9 @@ pub fn resolve_loot(
         }
         "zc:bookshelf" => item_by_key("zc:book").map_or_else(Vec::new, |id| vec![(id, 3)]),
         "zc:short_grass" | "zc:fern" => {
+            if is_shears {
+                return item_by_key(def.key).map_or_else(Vec::new, |id| vec![(id, 1)]);
+            }
             // Wheat seeds 12.5% (1/8).
             if next_bounded(8) == 0 {
                 item_by_key("zc:wheat_seeds").map_or_else(Vec::new, |id| vec![(id, 1)])
@@ -2164,6 +2185,9 @@ pub fn resolve_loot(
             }
         }
         "zc:dead_bush" => {
+            if is_shears {
+                return item_by_key("zc:dead_bush").map_or_else(Vec::new, |id| vec![(id, 1)]);
+            }
             // Sticks 0-2 uniform.
             let count = next_bounded(3) as u8;
             if count == 0 {
@@ -2173,6 +2197,10 @@ pub fn resolve_loot(
             }
         }
         key if key.contains("_leaves") => {
+            if is_shears {
+                let base = key.split('/').next().unwrap_or(key);
+                return item_by_key(base).map_or_else(Vec::new, |id| vec![(id, 1)]);
+            }
             // Species loot: sapling 5% (jungle 2.5%, mangrove
             // propagule), sticks 2%, apple oak-only 0.5%.
             let species = builtin::LEAVES_SPECIES
@@ -2832,6 +2860,13 @@ pub static RECIPES: &[Recipe] = &[
         result: "zc:bamboo_mosaic",
         result_count: 1,
         ingredients: &[("zc:bamboo_planks", 2)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:shears",
+        result_count: 1,
+        ingredients: &[("zc:iron_ingot", 2)],
         any_of: &[],
         needs_table: false,
     },

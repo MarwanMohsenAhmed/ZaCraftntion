@@ -13,6 +13,7 @@ pub(crate) const fn is_redstone_reactive(state: BlockStateId) -> bool {
     builtin::is_redstone_wire(state)
         || is_redstone_torch(state)
         || is_redstone_lamp(state)
+        || builtin::is_note_block(state)
         || is_tnt(state)
         || builtin::is_piston_base(state)
         || builtin::is_command_block(state)
@@ -82,7 +83,7 @@ fn is_wire_support(state: BlockStateId, registry: &Registry) -> bool {
     }
 }
 
-fn has_wire_support_below(world: &World, registry: &Registry, pos: BlockPos) -> bool {
+pub(crate) fn has_wire_support_below(world: &World, registry: &Registry, pos: BlockPos) -> bool {
     let below = match pos.checked_offset(Direction::Down) {
         Some(p) if is_loaded_in_bounds(world, p) => p,
         _ => return false,

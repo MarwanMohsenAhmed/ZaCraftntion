@@ -1167,7 +1167,10 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::South => CRAFTING_TABLE_FRONT,
             Direction::North | Direction::East | Direction::West => CRAFTING_TABLE_SIDE,
         },
-        builtin::OAK_PLANKS | builtin::OAK_SLAB_BOTTOM | builtin::OAK_SLAB_TOP => OAK_PLANKS,
+        builtin::OAK_PLANKS
+        | builtin::OAK_SLAB_BOTTOM
+        | builtin::OAK_SLAB_DOUBLE
+        | builtin::OAK_SLAB_TOP => OAK_PLANKS,
         builtin::GLASS => GLASS,
         builtin::WATER
         | builtin::WATER_LEVEL_7
@@ -1299,7 +1302,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => CUT_SANDSTONE,
         },
         builtin::SMOOTH_SANDSTONE => SANDSTONE_TOP,
-        builtin::NOTE_BLOCK => NOTE_BLOCK,
+        builtin::NOTE_BLOCK | builtin::NOTE_BLOCK_POWERED => NOTE_BLOCK,
         builtin::WHITE_WOOL => WHITE_WOOL,
         builtin::ORANGE_WOOL => ORANGE_WOOL,
         builtin::MAGENTA_WOOL => MAGENTA_WOOL,
@@ -1749,107 +1752,183 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Up | Direction::Down => PEARLESCENT_FROGLIGHT_TOP,
             _ => PEARLESCENT_FROGLIGHT_SIDE,
         },
-        builtin::PRISMARINE_BRICK_SLAB_BOTTOM | builtin::PRISMARINE_BRICK_SLAB_TOP => {
-            PRISMARINE_BRICKS
-        }
-        builtin::CUT_RED_SANDSTONE_SLAB_BOTTOM | builtin::CUT_RED_SANDSTONE_SLAB_TOP => {
-            CUT_RED_SANDSTONE
-        }
-        builtin::POLISHED_GRANITE_SLAB_BOTTOM | builtin::POLISHED_GRANITE_SLAB_TOP => {
-            POLISHED_GRANITE
-        }
-        builtin::SMOOTH_RED_SANDSTONE_SLAB_BOTTOM | builtin::SMOOTH_RED_SANDSTONE_SLAB_TOP => {
-            RED_SANDSTONE_TOP
-        }
-        builtin::MOSSY_STONE_BRICK_SLAB_BOTTOM | builtin::MOSSY_STONE_BRICK_SLAB_TOP => {
-            MOSSY_STONE_BRICKS
-        }
-        builtin::POLISHED_DIORITE_SLAB_BOTTOM | builtin::POLISHED_DIORITE_SLAB_TOP => {
-            POLISHED_DIORITE
-        }
-        builtin::MOSSY_COBBLESTONE_SLAB_BOTTOM | builtin::MOSSY_COBBLESTONE_SLAB_TOP => {
-            MOSSY_COBBLESTONE
-        }
-        builtin::END_STONE_BRICK_SLAB_BOTTOM | builtin::END_STONE_BRICK_SLAB_TOP => {
-            END_STONE_BRICKS
-        }
-        builtin::RED_NETHER_BRICK_SLAB_BOTTOM | builtin::RED_NETHER_BRICK_SLAB_TOP => {
-            RED_NETHER_BRICKS
-        }
-        builtin::POLISHED_ANDESITE_SLAB_BOTTOM | builtin::POLISHED_ANDESITE_SLAB_TOP => {
-            POLISHED_ANDESITE
-        }
+        builtin::PRISMARINE_BRICK_SLAB_BOTTOM
+        | builtin::PRISMARINE_BRICK_SLAB_DOUBLE
+        | builtin::PRISMARINE_BRICK_SLAB_TOP => PRISMARINE_BRICKS,
+        builtin::CUT_RED_SANDSTONE_SLAB_BOTTOM
+        | builtin::CUT_RED_SANDSTONE_SLAB_DOUBLE
+        | builtin::CUT_RED_SANDSTONE_SLAB_TOP => CUT_RED_SANDSTONE,
+        builtin::POLISHED_GRANITE_SLAB_BOTTOM
+        | builtin::POLISHED_GRANITE_SLAB_DOUBLE
+        | builtin::POLISHED_GRANITE_SLAB_TOP => POLISHED_GRANITE,
+        builtin::SMOOTH_RED_SANDSTONE_SLAB_BOTTOM
+        | builtin::SMOOTH_RED_SANDSTONE_SLAB_DOUBLE
+        | builtin::SMOOTH_RED_SANDSTONE_SLAB_TOP => RED_SANDSTONE_TOP,
+        builtin::MOSSY_STONE_BRICK_SLAB_BOTTOM
+        | builtin::MOSSY_STONE_BRICK_SLAB_DOUBLE
+        | builtin::MOSSY_STONE_BRICK_SLAB_TOP => MOSSY_STONE_BRICKS,
+        builtin::POLISHED_DIORITE_SLAB_BOTTOM
+        | builtin::POLISHED_DIORITE_SLAB_DOUBLE
+        | builtin::POLISHED_DIORITE_SLAB_TOP => POLISHED_DIORITE,
+        builtin::MOSSY_COBBLESTONE_SLAB_BOTTOM
+        | builtin::MOSSY_COBBLESTONE_SLAB_DOUBLE
+        | builtin::MOSSY_COBBLESTONE_SLAB_TOP => MOSSY_COBBLESTONE,
+        builtin::END_STONE_BRICK_SLAB_BOTTOM
+        | builtin::END_STONE_BRICK_SLAB_DOUBLE
+        | builtin::END_STONE_BRICK_SLAB_TOP => END_STONE_BRICKS,
+        builtin::RED_NETHER_BRICK_SLAB_BOTTOM
+        | builtin::RED_NETHER_BRICK_SLAB_DOUBLE
+        | builtin::RED_NETHER_BRICK_SLAB_TOP => RED_NETHER_BRICKS,
+        builtin::POLISHED_ANDESITE_SLAB_BOTTOM
+        | builtin::POLISHED_ANDESITE_SLAB_DOUBLE
+        | builtin::POLISHED_ANDESITE_SLAB_TOP => POLISHED_ANDESITE,
         builtin::POLISHED_BLACKSTONE_BRICK_SLAB_BOTTOM
+        | builtin::POLISHED_BLACKSTONE_BRICK_SLAB_DOUBLE
         | builtin::POLISHED_BLACKSTONE_BRICK_SLAB_TOP => POLISHED_BLACKSTONE_BRICKS,
-        builtin::POLISHED_BLACKSTONE_SLAB_BOTTOM | builtin::POLISHED_BLACKSTONE_SLAB_TOP => {
-            POLISHED_BLACKSTONE
-        }
-        builtin::OXIDIZED_CUT_COPPER_SLAB_BOTTOM | builtin::OXIDIZED_CUT_COPPER_SLAB_TOP => {
-            OXIDIZED_CUT_COPPER
-        }
-        builtin::WEATHERED_CUT_COPPER_SLAB_BOTTOM | builtin::WEATHERED_CUT_COPPER_SLAB_TOP => {
-            WEATHERED_CUT_COPPER
-        }
-        builtin::EXPOSED_CUT_COPPER_SLAB_BOTTOM | builtin::EXPOSED_CUT_COPPER_SLAB_TOP => {
-            EXPOSED_CUT_COPPER
-        }
+        builtin::POLISHED_BLACKSTONE_SLAB_BOTTOM
+        | builtin::POLISHED_BLACKSTONE_SLAB_DOUBLE
+        | builtin::POLISHED_BLACKSTONE_SLAB_TOP => POLISHED_BLACKSTONE,
+        builtin::OXIDIZED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::OXIDIZED_CUT_COPPER_SLAB_DOUBLE
+        | builtin::OXIDIZED_CUT_COPPER_SLAB_TOP => OXIDIZED_CUT_COPPER,
+        builtin::WEATHERED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::WEATHERED_CUT_COPPER_SLAB_DOUBLE
+        | builtin::WEATHERED_CUT_COPPER_SLAB_TOP => WEATHERED_CUT_COPPER,
+        builtin::EXPOSED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::EXPOSED_CUT_COPPER_SLAB_DOUBLE
+        | builtin::EXPOSED_CUT_COPPER_SLAB_TOP => EXPOSED_CUT_COPPER,
         builtin::WAXED_OXIDIZED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::WAXED_OXIDIZED_CUT_COPPER_SLAB_DOUBLE
         | builtin::WAXED_OXIDIZED_CUT_COPPER_SLAB_TOP => OXIDIZED_CUT_COPPER,
         builtin::WAXED_WEATHERED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::WAXED_WEATHERED_CUT_COPPER_SLAB_DOUBLE
         | builtin::WAXED_WEATHERED_CUT_COPPER_SLAB_TOP => WEATHERED_CUT_COPPER,
         builtin::WAXED_EXPOSED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::WAXED_EXPOSED_CUT_COPPER_SLAB_DOUBLE
         | builtin::WAXED_EXPOSED_CUT_COPPER_SLAB_TOP => EXPOSED_CUT_COPPER,
-        builtin::COBBLED_DEEPSLATE_SLAB_BOTTOM | builtin::COBBLED_DEEPSLATE_SLAB_TOP => {
-            COBBLED_DEEPSLATE
+        builtin::COBBLED_DEEPSLATE_SLAB_BOTTOM
+        | builtin::COBBLED_DEEPSLATE_SLAB_DOUBLE
+        | builtin::COBBLED_DEEPSLATE_SLAB_TOP => COBBLED_DEEPSLATE,
+        builtin::POLISHED_DEEPSLATE_SLAB_BOTTOM
+        | builtin::POLISHED_DEEPSLATE_SLAB_DOUBLE
+        | builtin::POLISHED_DEEPSLATE_SLAB_TOP => POLISHED_DEEPSLATE,
+        builtin::DEEPSLATE_BRICK_SLAB_BOTTOM
+        | builtin::DEEPSLATE_BRICK_SLAB_DOUBLE
+        | builtin::DEEPSLATE_BRICK_SLAB_TOP => DEEPSLATE_BRICKS,
+        builtin::RESIN_BRICK_SLAB_BOTTOM
+        | builtin::RESIN_BRICK_SLAB_DOUBLE
+        | builtin::RESIN_BRICK_SLAB_TOP => RESIN_BRICKS,
+        builtin::PRISMARINE_SLAB_BOTTOM
+        | builtin::PRISMARINE_SLAB_DOUBLE
+        | builtin::PRISMARINE_SLAB_TOP => PRISMARINE,
+        builtin::DARK_PRISMARINE_SLAB_BOTTOM
+        | builtin::DARK_PRISMARINE_SLAB_DOUBLE
+        | builtin::DARK_PRISMARINE_SLAB_TOP => DARK_PRISMARINE,
+        builtin::SPRUCE_SLAB_BOTTOM | builtin::SPRUCE_SLAB_DOUBLE | builtin::SPRUCE_SLAB_TOP => {
+            SPRUCE_PLANKS
         }
-        builtin::POLISHED_DEEPSLATE_SLAB_BOTTOM | builtin::POLISHED_DEEPSLATE_SLAB_TOP => {
-            POLISHED_DEEPSLATE
+        builtin::BIRCH_SLAB_BOTTOM | builtin::BIRCH_SLAB_DOUBLE | builtin::BIRCH_SLAB_TOP => {
+            BIRCH_PLANKS
         }
-        builtin::DEEPSLATE_BRICK_SLAB_BOTTOM | builtin::DEEPSLATE_BRICK_SLAB_TOP => {
-            DEEPSLATE_BRICKS
+        builtin::JUNGLE_SLAB_BOTTOM | builtin::JUNGLE_SLAB_DOUBLE | builtin::JUNGLE_SLAB_TOP => {
+            JUNGLE_PLANKS
         }
-        builtin::RESIN_BRICK_SLAB_BOTTOM | builtin::RESIN_BRICK_SLAB_TOP => RESIN_BRICKS,
-        builtin::PRISMARINE_SLAB_BOTTOM | builtin::PRISMARINE_SLAB_TOP => PRISMARINE,
-        builtin::DARK_PRISMARINE_SLAB_BOTTOM | builtin::DARK_PRISMARINE_SLAB_TOP => DARK_PRISMARINE,
-        builtin::SPRUCE_SLAB_BOTTOM | builtin::SPRUCE_SLAB_TOP => SPRUCE_PLANKS,
-        builtin::BIRCH_SLAB_BOTTOM | builtin::BIRCH_SLAB_TOP => BIRCH_PLANKS,
-        builtin::JUNGLE_SLAB_BOTTOM | builtin::JUNGLE_SLAB_TOP => JUNGLE_PLANKS,
-        builtin::ACACIA_SLAB_BOTTOM | builtin::ACACIA_SLAB_TOP => ACACIA_PLANKS,
-        builtin::CHERRY_SLAB_BOTTOM | builtin::CHERRY_SLAB_TOP => CHERRY_PLANKS,
-        builtin::DARK_OAK_SLAB_BOTTOM | builtin::DARK_OAK_SLAB_TOP => DARK_OAK_PLANKS,
-        builtin::PALE_OAK_SLAB_BOTTOM | builtin::PALE_OAK_SLAB_TOP => PALE_OAK_PLANKS,
-        builtin::MANGROVE_SLAB_BOTTOM | builtin::MANGROVE_SLAB_TOP => MANGROVE_PLANKS,
-        builtin::BAMBOO_SLAB_BOTTOM | builtin::BAMBOO_SLAB_TOP => BAMBOO_PLANKS,
-        builtin::BAMBOO_MOSAIC_SLAB_BOTTOM | builtin::BAMBOO_MOSAIC_SLAB_TOP => BAMBOO_MOSAIC,
-        builtin::STONE_SLAB_BOTTOM | builtin::STONE_SLAB_TOP => STONE,
-        builtin::SMOOTH_STONE_SLAB_BOTTOM | builtin::SMOOTH_STONE_SLAB_TOP => SMOOTH_STONE,
-        builtin::SANDSTONE_SLAB_BOTTOM | builtin::SANDSTONE_SLAB_TOP => SANDSTONE,
-        builtin::CUT_SANDSTONE_SLAB_BOTTOM | builtin::CUT_SANDSTONE_SLAB_TOP => CUT_SANDSTONE,
-        builtin::PETRIFIED_OAK_SLAB_BOTTOM | builtin::PETRIFIED_OAK_SLAB_TOP => OAK_PLANKS,
-        builtin::COBBLESTONE_SLAB_BOTTOM | builtin::COBBLESTONE_SLAB_TOP => COBBLESTONE,
-        builtin::BRICK_SLAB_BOTTOM | builtin::BRICK_SLAB_TOP => BRICKS,
-        builtin::STONE_BRICK_SLAB_BOTTOM | builtin::STONE_BRICK_SLAB_TOP => STONE_BRICKS,
-        builtin::MUD_BRICK_SLAB_BOTTOM | builtin::MUD_BRICK_SLAB_TOP => MUD_BRICKS,
-        builtin::NETHER_BRICK_SLAB_BOTTOM | builtin::NETHER_BRICK_SLAB_TOP => NETHER_BRICKS,
-        builtin::QUARTZ_SLAB_BOTTOM | builtin::QUARTZ_SLAB_TOP => QUARTZ_BLOCK_SIDE,
-        builtin::RED_SANDSTONE_SLAB_BOTTOM | builtin::RED_SANDSTONE_SLAB_TOP => RED_SANDSTONE,
-        builtin::PURPUR_SLAB_BOTTOM | builtin::PURPUR_SLAB_TOP => PURPUR_BLOCK,
-        builtin::SMOOTH_SANDSTONE_SLAB_BOTTOM | builtin::SMOOTH_SANDSTONE_SLAB_TOP => SANDSTONE_TOP,
-        builtin::SMOOTH_QUARTZ_SLAB_BOTTOM | builtin::SMOOTH_QUARTZ_SLAB_TOP => QUARTZ_BLOCK_BOTTOM,
-        builtin::GRANITE_SLAB_BOTTOM | builtin::GRANITE_SLAB_TOP => GRANITE,
-        builtin::ANDESITE_SLAB_BOTTOM | builtin::ANDESITE_SLAB_TOP => ANDESITE,
-        builtin::DIORITE_SLAB_BOTTOM | builtin::DIORITE_SLAB_TOP => DIORITE,
-        builtin::CRIMSON_SLAB_BOTTOM | builtin::CRIMSON_SLAB_TOP => CRIMSON_PLANKS,
-        builtin::WARPED_SLAB_BOTTOM | builtin::WARPED_SLAB_TOP => WARPED_PLANKS,
-        builtin::BLACKSTONE_SLAB_BOTTOM | builtin::BLACKSTONE_SLAB_TOP => BLACKSTONE,
-        builtin::TUFF_SLAB_BOTTOM | builtin::TUFF_SLAB_TOP => TUFF,
-        builtin::POLISHED_TUFF_SLAB_BOTTOM | builtin::POLISHED_TUFF_SLAB_TOP => POLISHED_TUFF,
-        builtin::TUFF_BRICK_SLAB_BOTTOM | builtin::TUFF_BRICK_SLAB_TOP => TUFF_BRICKS,
+        builtin::ACACIA_SLAB_BOTTOM | builtin::ACACIA_SLAB_DOUBLE | builtin::ACACIA_SLAB_TOP => {
+            ACACIA_PLANKS
+        }
+        builtin::CHERRY_SLAB_BOTTOM | builtin::CHERRY_SLAB_DOUBLE | builtin::CHERRY_SLAB_TOP => {
+            CHERRY_PLANKS
+        }
+        builtin::DARK_OAK_SLAB_BOTTOM
+        | builtin::DARK_OAK_SLAB_DOUBLE
+        | builtin::DARK_OAK_SLAB_TOP => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_SLAB_BOTTOM
+        | builtin::PALE_OAK_SLAB_DOUBLE
+        | builtin::PALE_OAK_SLAB_TOP => PALE_OAK_PLANKS,
+        builtin::MANGROVE_SLAB_BOTTOM
+        | builtin::MANGROVE_SLAB_DOUBLE
+        | builtin::MANGROVE_SLAB_TOP => MANGROVE_PLANKS,
+        builtin::BAMBOO_SLAB_BOTTOM | builtin::BAMBOO_SLAB_DOUBLE | builtin::BAMBOO_SLAB_TOP => {
+            BAMBOO_PLANKS
+        }
+        builtin::BAMBOO_MOSAIC_SLAB_BOTTOM
+        | builtin::BAMBOO_MOSAIC_SLAB_DOUBLE
+        | builtin::BAMBOO_MOSAIC_SLAB_TOP => BAMBOO_MOSAIC,
+        builtin::STONE_SLAB_BOTTOM | builtin::STONE_SLAB_DOUBLE | builtin::STONE_SLAB_TOP => STONE,
+        builtin::SMOOTH_STONE_SLAB_BOTTOM
+        | builtin::SMOOTH_STONE_SLAB_DOUBLE
+        | builtin::SMOOTH_STONE_SLAB_TOP => SMOOTH_STONE,
+        builtin::SANDSTONE_SLAB_BOTTOM
+        | builtin::SANDSTONE_SLAB_DOUBLE
+        | builtin::SANDSTONE_SLAB_TOP => SANDSTONE,
+        builtin::CUT_SANDSTONE_SLAB_BOTTOM
+        | builtin::CUT_SANDSTONE_SLAB_DOUBLE
+        | builtin::CUT_SANDSTONE_SLAB_TOP => CUT_SANDSTONE,
+        builtin::PETRIFIED_OAK_SLAB_BOTTOM
+        | builtin::PETRIFIED_OAK_SLAB_DOUBLE
+        | builtin::PETRIFIED_OAK_SLAB_TOP => OAK_PLANKS,
+        builtin::COBBLESTONE_SLAB_BOTTOM
+        | builtin::COBBLESTONE_SLAB_DOUBLE
+        | builtin::COBBLESTONE_SLAB_TOP => COBBLESTONE,
+        builtin::BRICK_SLAB_BOTTOM | builtin::BRICK_SLAB_DOUBLE | builtin::BRICK_SLAB_TOP => BRICKS,
+        builtin::STONE_BRICK_SLAB_BOTTOM
+        | builtin::STONE_BRICK_SLAB_DOUBLE
+        | builtin::STONE_BRICK_SLAB_TOP => STONE_BRICKS,
+        builtin::MUD_BRICK_SLAB_BOTTOM
+        | builtin::MUD_BRICK_SLAB_DOUBLE
+        | builtin::MUD_BRICK_SLAB_TOP => MUD_BRICKS,
+        builtin::NETHER_BRICK_SLAB_BOTTOM
+        | builtin::NETHER_BRICK_SLAB_DOUBLE
+        | builtin::NETHER_BRICK_SLAB_TOP => NETHER_BRICKS,
+        builtin::QUARTZ_SLAB_BOTTOM | builtin::QUARTZ_SLAB_DOUBLE | builtin::QUARTZ_SLAB_TOP => {
+            QUARTZ_BLOCK_SIDE
+        }
+        builtin::RED_SANDSTONE_SLAB_BOTTOM
+        | builtin::RED_SANDSTONE_SLAB_DOUBLE
+        | builtin::RED_SANDSTONE_SLAB_TOP => RED_SANDSTONE,
+        builtin::PURPUR_SLAB_BOTTOM | builtin::PURPUR_SLAB_DOUBLE | builtin::PURPUR_SLAB_TOP => {
+            PURPUR_BLOCK
+        }
+        builtin::SMOOTH_SANDSTONE_SLAB_BOTTOM
+        | builtin::SMOOTH_SANDSTONE_SLAB_DOUBLE
+        | builtin::SMOOTH_SANDSTONE_SLAB_TOP => SANDSTONE_TOP,
+        builtin::SMOOTH_QUARTZ_SLAB_BOTTOM
+        | builtin::SMOOTH_QUARTZ_SLAB_DOUBLE
+        | builtin::SMOOTH_QUARTZ_SLAB_TOP => QUARTZ_BLOCK_BOTTOM,
+        builtin::GRANITE_SLAB_BOTTOM | builtin::GRANITE_SLAB_DOUBLE | builtin::GRANITE_SLAB_TOP => {
+            GRANITE
+        }
+        builtin::ANDESITE_SLAB_BOTTOM
+        | builtin::ANDESITE_SLAB_DOUBLE
+        | builtin::ANDESITE_SLAB_TOP => ANDESITE,
+        builtin::DIORITE_SLAB_BOTTOM | builtin::DIORITE_SLAB_DOUBLE | builtin::DIORITE_SLAB_TOP => {
+            DIORITE
+        }
+        builtin::CRIMSON_SLAB_BOTTOM | builtin::CRIMSON_SLAB_DOUBLE | builtin::CRIMSON_SLAB_TOP => {
+            CRIMSON_PLANKS
+        }
+        builtin::WARPED_SLAB_BOTTOM | builtin::WARPED_SLAB_DOUBLE | builtin::WARPED_SLAB_TOP => {
+            WARPED_PLANKS
+        }
+        builtin::BLACKSTONE_SLAB_BOTTOM
+        | builtin::BLACKSTONE_SLAB_DOUBLE
+        | builtin::BLACKSTONE_SLAB_TOP => BLACKSTONE,
+        builtin::TUFF_SLAB_BOTTOM | builtin::TUFF_SLAB_DOUBLE | builtin::TUFF_SLAB_TOP => TUFF,
+        builtin::POLISHED_TUFF_SLAB_BOTTOM
+        | builtin::POLISHED_TUFF_SLAB_DOUBLE
+        | builtin::POLISHED_TUFF_SLAB_TOP => POLISHED_TUFF,
+        builtin::TUFF_BRICK_SLAB_BOTTOM
+        | builtin::TUFF_BRICK_SLAB_DOUBLE
+        | builtin::TUFF_BRICK_SLAB_TOP => TUFF_BRICKS,
         builtin::CUT_COPPER_SLAB_BOTTOM
+        | builtin::CUT_COPPER_SLAB_DOUBLE
         | builtin::CUT_COPPER_SLAB_TOP
         | builtin::WAXED_CUT_COPPER_SLAB_BOTTOM
+        | builtin::WAXED_CUT_COPPER_SLAB_DOUBLE
         | builtin::WAXED_CUT_COPPER_SLAB_TOP => CUT_COPPER,
-        builtin::DEEPSLATE_TILE_SLAB_BOTTOM | builtin::DEEPSLATE_TILE_SLAB_TOP => DEEPSLATE_TILES,
+        builtin::DEEPSLATE_TILE_SLAB_BOTTOM
+        | builtin::DEEPSLATE_TILE_SLAB_DOUBLE
+        | builtin::DEEPSLATE_TILE_SLAB_TOP => DEEPSLATE_TILES,
         builtin::OAK_STAIRS => OAK_PLANKS,
         builtin::COBBLESTONE_STAIRS => COBBLESTONE,
         builtin::BRICK_STAIRS => BRICKS,

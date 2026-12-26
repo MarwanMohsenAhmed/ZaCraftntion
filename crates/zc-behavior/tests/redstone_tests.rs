@@ -750,16 +750,26 @@ fn timing_priority_and_worst_case_schedule_bounds() {
     // Torch delay is 2 game ticks in Minecraft.
     assert_eq!(update_delay(builtin::REDSTONE_TORCH), Some(2));
     assert_eq!(update_delay(builtin::REDSTONE_TORCH_OFF), Some(2));
-    for state in [
-        builtin::LEVER_OFF,
-        builtin::LEVER_ON,
-        builtin::REDSTONE_LAMP,
-        builtin::REDSTONE_LAMP_LIT,
-    ] {
+    for state in [builtin::LEVER_OFF, builtin::LEVER_ON] {
         assert!(is_redstone_block(state));
         assert_eq!(update_delay(state), Some(REDSTONE_TICK_DELAY));
         assert_eq!(update_priority(state), Some(PRIORITY_REDSTONE));
     }
+    assert!(is_redstone_block(builtin::REDSTONE_LAMP));
+    assert_eq!(update_delay(builtin::REDSTONE_LAMP), Some(0));
+    assert_eq!(
+        update_priority(builtin::REDSTONE_LAMP),
+        Some(PRIORITY_REDSTONE)
+    );
+    assert!(is_redstone_block(builtin::REDSTONE_LAMP_LIT));
+    assert_eq!(
+        update_delay(builtin::REDSTONE_LAMP_LIT),
+        Some(zc_behavior::LAMP_OFF_TICK_DELAY)
+    );
+    assert_eq!(
+        update_priority(builtin::REDSTONE_LAMP_LIT),
+        Some(PRIORITY_REDSTONE)
+    );
     assert!(is_redstone_source(builtin::LEVER_ON));
     assert!(is_redstone_source(builtin::REDSTONE_TORCH));
     assert!(!is_redstone_source(builtin::LEVER_OFF));

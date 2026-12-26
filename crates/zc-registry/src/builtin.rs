@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 1721;
+pub const BUILTIN_COUNT: usize = 1784;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -2480,6 +2480,297 @@ pub const POTTED_CLOSED_EYEBLOSSOM: BlockStateId = BlockStateId::new(1719);
 /// `firefly_bush`.
 pub const FIREFLY_BUSH: BlockStateId = BlockStateId::new(1720);
 
+/// First double-slab state (`OAK_SLAB_DOUBLE`, followed by the other 61 families).
+pub const SLAB_DOUBLE_FIRST: BlockStateId = BlockStateId::new(1721);
+/// Total number of registered slab families.
+pub const SLAB_FAMILY_COUNT: usize = 62;
+
+/// Slab geometry variant within a registered slab family.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SlabType {
+    /// Lower half (`y in [0.0, 0.5]`).
+    Bottom,
+    /// Upper half (`y in [0.5, 1.0]`).
+    Top,
+    /// Merged full-cube double slab (`y in [0.0, 1.0]`).
+    Double,
+}
+
+/// Double slab for `zc:oak_slab` (full cube, drops 2).
+pub const OAK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1721);
+/// Double slab for `zc:resin_brick_slab` (full cube, drops 2).
+pub const RESIN_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1722);
+/// Double slab for `zc:prismarine_slab` (full cube, drops 2).
+pub const PRISMARINE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1723);
+/// Double slab for `zc:prismarine_brick_slab` (full cube, drops 2).
+pub const PRISMARINE_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1724);
+/// Double slab for `zc:dark_prismarine_slab` (full cube, drops 2).
+pub const DARK_PRISMARINE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1725);
+/// Double slab for `zc:spruce_slab` (full cube, drops 2).
+pub const SPRUCE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1726);
+/// Double slab for `zc:birch_slab` (full cube, drops 2).
+pub const BIRCH_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1727);
+/// Double slab for `zc:jungle_slab` (full cube, drops 2).
+pub const JUNGLE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1728);
+/// Double slab for `zc:acacia_slab` (full cube, drops 2).
+pub const ACACIA_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1729);
+/// Double slab for `zc:cherry_slab` (full cube, drops 2).
+pub const CHERRY_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1730);
+/// Double slab for `zc:dark_oak_slab` (full cube, drops 2).
+pub const DARK_OAK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1731);
+/// Double slab for `zc:pale_oak_slab` (full cube, drops 2).
+pub const PALE_OAK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1732);
+/// Double slab for `zc:mangrove_slab` (full cube, drops 2).
+pub const MANGROVE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1733);
+/// Double slab for `zc:bamboo_slab` (full cube, drops 2).
+pub const BAMBOO_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1734);
+/// Double slab for `zc:bamboo_mosaic_slab` (full cube, drops 2).
+pub const BAMBOO_MOSAIC_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1735);
+/// Double slab for `zc:stone_slab` (full cube, drops 2).
+pub const STONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1736);
+/// Double slab for `zc:smooth_stone_slab` (full cube, drops 2).
+pub const SMOOTH_STONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1737);
+/// Double slab for `zc:sandstone_slab` (full cube, drops 2).
+pub const SANDSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1738);
+/// Double slab for `zc:cut_sandstone_slab` (full cube, drops 2).
+pub const CUT_SANDSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1739);
+/// Double slab for `zc:petrified_oak_slab` (full cube, drops 2).
+pub const PETRIFIED_OAK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1740);
+/// Double slab for `zc:cobblestone_slab` (full cube, drops 2).
+pub const COBBLESTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1741);
+/// Double slab for `zc:brick_slab` (full cube, drops 2).
+pub const BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1742);
+/// Double slab for `zc:stone_brick_slab` (full cube, drops 2).
+pub const STONE_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1743);
+/// Double slab for `zc:mud_brick_slab` (full cube, drops 2).
+pub const MUD_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1744);
+/// Double slab for `zc:nether_brick_slab` (full cube, drops 2).
+pub const NETHER_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1745);
+/// Double slab for `zc:quartz_slab` (full cube, drops 2).
+pub const QUARTZ_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1746);
+/// Double slab for `zc:red_sandstone_slab` (full cube, drops 2).
+pub const RED_SANDSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1747);
+/// Double slab for `zc:cut_red_sandstone_slab` (full cube, drops 2).
+pub const CUT_RED_SANDSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1748);
+/// Double slab for `zc:purpur_slab` (full cube, drops 2).
+pub const PURPUR_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1749);
+/// Double slab for `zc:polished_granite_slab` (full cube, drops 2).
+pub const POLISHED_GRANITE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1750);
+/// Double slab for `zc:smooth_red_sandstone_slab` (full cube, drops 2).
+pub const SMOOTH_RED_SANDSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1751);
+/// Double slab for `zc:mossy_stone_brick_slab` (full cube, drops 2).
+pub const MOSSY_STONE_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1752);
+/// Double slab for `zc:polished_diorite_slab` (full cube, drops 2).
+pub const POLISHED_DIORITE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1753);
+/// Double slab for `zc:mossy_cobblestone_slab` (full cube, drops 2).
+pub const MOSSY_COBBLESTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1754);
+/// Double slab for `zc:end_stone_brick_slab` (full cube, drops 2).
+pub const END_STONE_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1755);
+/// Double slab for `zc:smooth_sandstone_slab` (full cube, drops 2).
+pub const SMOOTH_SANDSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1756);
+/// Double slab for `zc:smooth_quartz_slab` (full cube, drops 2).
+pub const SMOOTH_QUARTZ_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1757);
+/// Double slab for `zc:granite_slab` (full cube, drops 2).
+pub const GRANITE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1758);
+/// Double slab for `zc:andesite_slab` (full cube, drops 2).
+pub const ANDESITE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1759);
+/// Double slab for `zc:red_nether_brick_slab` (full cube, drops 2).
+pub const RED_NETHER_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1760);
+/// Double slab for `zc:polished_andesite_slab` (full cube, drops 2).
+pub const POLISHED_ANDESITE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1761);
+/// Double slab for `zc:diorite_slab` (full cube, drops 2).
+pub const DIORITE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1762);
+/// Double slab for `zc:crimson_slab` (full cube, drops 2).
+pub const CRIMSON_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1763);
+/// Double slab for `zc:warped_slab` (full cube, drops 2).
+pub const WARPED_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1764);
+/// Double slab for `zc:blackstone_slab` (full cube, drops 2).
+pub const BLACKSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1765);
+/// Double slab for `zc:polished_blackstone_brick_slab` (full cube, drops 2).
+pub const POLISHED_BLACKSTONE_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1766);
+/// Double slab for `zc:polished_blackstone_slab` (full cube, drops 2).
+pub const POLISHED_BLACKSTONE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1767);
+/// Double slab for `zc:tuff_slab` (full cube, drops 2).
+pub const TUFF_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1768);
+/// Double slab for `zc:polished_tuff_slab` (full cube, drops 2).
+pub const POLISHED_TUFF_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1769);
+/// Double slab for `zc:tuff_brick_slab` (full cube, drops 2).
+pub const TUFF_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1770);
+/// Double slab for `zc:oxidized_cut_copper_slab` (full cube, drops 2).
+pub const OXIDIZED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1771);
+/// Double slab for `zc:weathered_cut_copper_slab` (full cube, drops 2).
+pub const WEATHERED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1772);
+/// Double slab for `zc:exposed_cut_copper_slab` (full cube, drops 2).
+pub const EXPOSED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1773);
+/// Double slab for `zc:cut_copper_slab` (full cube, drops 2).
+pub const CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1774);
+/// Double slab for `zc:waxed_oxidized_cut_copper_slab` (full cube, drops 2).
+pub const WAXED_OXIDIZED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1775);
+/// Double slab for `zc:waxed_weathered_cut_copper_slab` (full cube, drops 2).
+pub const WAXED_WEATHERED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1776);
+/// Double slab for `zc:waxed_exposed_cut_copper_slab` (full cube, drops 2).
+pub const WAXED_EXPOSED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1777);
+/// Double slab for `zc:waxed_cut_copper_slab` (full cube, drops 2).
+pub const WAXED_CUT_COPPER_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1778);
+/// Double slab for `zc:cobbled_deepslate_slab` (full cube, drops 2).
+pub const COBBLED_DEEPSLATE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1779);
+/// Double slab for `zc:polished_deepslate_slab` (full cube, drops 2).
+pub const POLISHED_DEEPSLATE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1780);
+/// Double slab for `zc:deepslate_tile_slab` (full cube, drops 2).
+pub const DEEPSLATE_TILE_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1781);
+/// Double slab for `zc:deepslate_brick_slab` (full cube, drops 2).
+pub const DEEPSLATE_BRICK_SLAB_DOUBLE: BlockStateId = BlockStateId::new(1782);
+/// Powered note block state (`zc:note_block/powered`, for rising-edge detection).
+pub const NOTE_BLOCK_POWERED: BlockStateId = BlockStateId::new(1783);
+
+/// Returns `(family_index, SlabType)` for any of the 62 registered slab families
+/// (`0` = oak, `1..=61` = `resin_brick..deepslate_brick`).
+#[must_use]
+pub const fn slab_family(id: BlockStateId) -> Option<(usize, SlabType)> {
+    let raw = id.get();
+    if raw == OAK_SLAB_BOTTOM.get() {
+        return Some((0, SlabType::Bottom));
+    }
+    if raw == OAK_SLAB_TOP.get() {
+        return Some((0, SlabType::Top));
+    }
+    if raw >= RESIN_BRICK_SLAB_BOTTOM.get() && raw <= DEEPSLATE_BRICK_SLAB_TOP.get() {
+        let off = (raw - RESIN_BRICK_SLAB_BOTTOM.get()) as usize;
+        let fam = 1 + (off / 2);
+        let kind = if off.is_multiple_of(2) {
+            SlabType::Bottom
+        } else {
+            SlabType::Top
+        };
+        return Some((fam, kind));
+    }
+    if raw >= SLAB_DOUBLE_FIRST.get() && raw < SLAB_DOUBLE_FIRST.get() + SLAB_FAMILY_COUNT as u16 {
+        let fam = (raw - SLAB_DOUBLE_FIRST.get()) as usize;
+        return Some((fam, SlabType::Double));
+    }
+    None
+}
+
+/// Returns the `BlockStateId` for `(family, kind)` in `0..SLAB_FAMILY_COUNT`.
+#[must_use]
+pub const fn slab_state(family: usize, kind: SlabType) -> Option<BlockStateId> {
+    if family >= SLAB_FAMILY_COUNT {
+        return None;
+    }
+    match kind {
+        SlabType::Double => Some(BlockStateId::new(SLAB_DOUBLE_FIRST.get() + family as u16)),
+        SlabType::Bottom => {
+            if family == 0 {
+                Some(OAK_SLAB_BOTTOM)
+            } else {
+                Some(BlockStateId::new(
+                    RESIN_BRICK_SLAB_BOTTOM.get() + ((family - 1) * 2) as u16,
+                ))
+            }
+        }
+        SlabType::Top => {
+            if family == 0 {
+                Some(OAK_SLAB_TOP)
+            } else {
+                Some(BlockStateId::new(
+                    RESIN_BRICK_SLAB_TOP.get() + ((family - 1) * 2) as u16,
+                ))
+            }
+        }
+    }
+}
+
+/// Returns `true` if `id` is any bottom, top, or double slab.
+#[must_use]
+pub const fn is_slab(id: BlockStateId) -> bool {
+    slab_family(id).is_some()
+}
+
+/// Returns `true` if `id` is any double slab.
+#[must_use]
+pub const fn is_double_slab(id: BlockStateId) -> bool {
+    matches!(slab_family(id), Some((_, SlabType::Double)))
+}
+
+/// Returns the double-slab state for a half slab (or `None` if already double or not a slab).
+#[must_use]
+pub const fn slab_double_of(id: BlockStateId) -> Option<BlockStateId> {
+    match slab_family(id) {
+        Some((fam, SlabType::Bottom | SlabType::Top)) => slab_state(fam, SlabType::Double),
+        _ => None,
+    }
+}
+
+/// Returns the bottom-slab state for any slab state (bottom, top, or double).
+#[must_use]
+pub const fn slab_bottom_of(id: BlockStateId) -> Option<BlockStateId> {
+    match slab_family(id) {
+        Some((fam, _)) => slab_state(fam, SlabType::Bottom),
+        None => None,
+    }
+}
+
+/// Returns the drained (non-waterlogged) state for a waterlogged block, or `None`.
+#[must_use]
+pub const fn drained_state(id: BlockStateId) -> Option<BlockStateId> {
+    if id.get() == MANGROVE_ROOTS_WATERLOGGED.get() {
+        return Some(MANGROVE_ROOTS);
+    }
+    if let Some((species, dist, persistent, true)) = leaves_props(id) {
+        return leaves_state(species, dist, persistent, false);
+    }
+    None
+}
+
+/// Returns `true` if `id` contains water (water fluid source/flowing or waterlogged block).
+#[must_use]
+pub const fn is_water_bearing(id: BlockStateId) -> bool {
+    matches!(fluid_kind(id), Some(FluidKind::Water)) || drained_state(id).is_some()
+}
+
+/// Maps any concrete powder state (`712..=727`) to its matching hardened concrete state (`696..=711`).
+#[must_use]
+pub const fn concrete_from_powder(id: BlockStateId) -> Option<BlockStateId> {
+    let raw = id.get();
+    if raw >= WHITE_CONCRETE_POWDER.get() && raw <= BLACK_CONCRETE_POWDER.get() {
+        Some(BlockStateId::new(
+            WHITE_CONCRETE.get() + (raw - WHITE_CONCRETE_POWDER.get()),
+        ))
+    } else {
+        None
+    }
+}
+
+/// Returns `true` if `id` is any wool carpet (`776..=791`).
+#[must_use]
+pub const fn is_carpet(id: BlockStateId) -> bool {
+    let raw = id.get();
+    raw >= WHITE_CARPET.get() && raw <= BLACK_CARPET.get()
+}
+
+/// Returns `true` if `id` is a note block (unpowered or powered).
+#[must_use]
+pub const fn is_note_block(id: BlockStateId) -> bool {
+    let raw = id.get();
+    raw == NOTE_BLOCK.get() || raw == NOTE_BLOCK_POWERED.get()
+}
+
+/// Returns `true` if `id` is the powered note block state.
+#[must_use]
+pub const fn note_block_powered(id: BlockStateId) -> bool {
+    id.get() == NOTE_BLOCK_POWERED.get()
+}
+
+/// Returns the note block state for `powered`.
+#[must_use]
+pub const fn note_block_state(powered: bool) -> BlockStateId {
+    if powered {
+        NOTE_BLOCK_POWERED
+    } else {
+        NOTE_BLOCK
+    }
+}
+
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
 /// 3 stripped wood; axis 0=x, 1=y, 2=z. Zero = form not allocated
@@ -3662,7 +3953,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 1720] = [
+static BUILTIN_DEFS: [BlockDef; 1783] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -5738,6 +6029,85 @@ static BUILTIN_DEFS: [BlockDef; 1720] = [
     nonfull_def("zc:potted_open_eyeblossom", 1.0, ToolTag::Pickaxe),
     nonfull_def("zc:potted_closed_eyeblossom", 1.0, ToolTag::Pickaxe),
     nonfull_def("zc:firefly_bush", 1.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oak_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:resin_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:prismarine_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:prismarine_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:dark_prismarine_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:spruce_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:birch_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:jungle_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:acacia_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:cherry_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:dark_oak_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:pale_oak_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:mangrove_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:bamboo_mosaic_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:stone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_stone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:sandstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cut_sandstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:petrified_oak_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cobblestone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:stone_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:mud_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:nether_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:quartz_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:red_sandstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cut_red_sandstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:purpur_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_granite_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_red_sandstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:mossy_stone_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_diorite_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:mossy_cobblestone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:end_stone_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_sandstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_quartz_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:granite_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:andesite_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:red_nether_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_andesite_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:diorite_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:crimson_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:warped_slab_double", 2.0, ToolTag::Axe),
+    opaque_cube("zc:blackstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube(
+        "zc:polished_blackstone_brick_slab_double",
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    opaque_cube("zc:polished_blackstone_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:tuff_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_tuff_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:tuff_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oxidized_cut_copper_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:weathered_cut_copper_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:exposed_cut_copper_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cut_copper_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube(
+        "zc:waxed_oxidized_cut_copper_slab_double",
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    opaque_cube(
+        "zc:waxed_weathered_cut_copper_slab_double",
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    opaque_cube(
+        "zc:waxed_exposed_cut_copper_slab_double",
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    opaque_cube("zc:waxed_cut_copper_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cobbled_deepslate_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_deepslate_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_tile_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_brick_slab_double", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:note_block/powered", 0.8, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -7264,6 +7634,30 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.drop = None;
         }
         _ => {}
+    }
+    if key == "zc:dirt_path" {
+        p.blast_resistance = 0.65;
+        p.map_color = 10;
+        p.sound = SoundGroup::Grass;
+        p.drop = Some("zc:dirt");
+        p.spawn_surface = false;
+    } else if key == "zc:note_block/powered" {
+        p.blast_resistance = 0.8;
+        p.map_color = 13;
+        p.sound = SoundGroup::Wood;
+        p.drop = Some("zc:note_block");
+    } else if let Some(base) = key
+        .strip_suffix("_bottom")
+        .or_else(|| key.strip_suffix("_top"))
+        .or_else(|| key.strip_suffix("_double"))
+    {
+        if base.ends_with("_slab") {
+            p.drop = Some(base);
+            p.spawn_surface = !key.ends_with("_bottom");
+            if p.blast_resistance == 0.0 {
+                p.blast_resistance = if def.tool == ToolTag::Axe { 3.0 } else { 6.0 };
+            }
+        }
     }
     // Descriptor is map-colour authority for log families (wood
     // form constant cannot be derived in per-species arms).

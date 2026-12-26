@@ -73,6 +73,7 @@ pub const fn non_full_extents(id: BlockStateId) -> BoxExtents {
         builtin::LANTERN => LANTERN_EXTENTS,
         builtin::LEVER_OFF | builtin::LEVER_ON => LEVER_EXTENTS,
         id if builtin::is_redstone_wire(id) => WIRE_EXTENTS,
+        builtin::DIRT_PATH => FARMLAND_EXTENTS,
         id if builtin::farmland_moisture(id).is_some() => FARMLAND_EXTENTS,
         id if id.get() >= 776 && id.get() <= 791 => CARPET_EXTENTS,
         _ => FALLBACK_NON_FULL_EXTENTS,
