@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 903. Done: 0.
+Total: 1168 blocks. Studied: 963. Done: 0.
 
 - grass_block -
 - dirt -
@@ -470,19 +470,19 @@ Total: 1168 blocks. Studied: 903. Done: 0.
 - mangrove_button -
 - bamboo_button -
 - skeleton_skull -
-- skeleton_wall_skull
+- skeleton_wall_skull -
 - wither_skeleton_skull -
-- wither_skeleton_wall_skull
+- wither_skeleton_wall_skull -
 - zombie_head -
-- zombie_wall_head
+- zombie_wall_head -
 - player_head -
-- player_wall_head
+- player_wall_head -
 - creeper_head -
-- creeper_wall_head
+- creeper_wall_head -
 - dragon_head -
-- dragon_wall_head
+- dragon_wall_head -
 - piglin_head -
-- piglin_wall_head
+- piglin_wall_head -
 - anvil -
 - chipped_anvil -
 - damaged_anvil -
@@ -493,12 +493,12 @@ Total: 1168 blocks. Studied: 903. Done: 0.
 - daylight_detector -
 - redstone_block -
 - nether_quartz_ore -
-- hopper
+- hopper -
 - quartz_block -
 - chiseled_quartz_block -
 - quartz_pillar -
 - quartz_stairs -
-- activator_rail
+- activator_rail -
 - dropper -
 - white_terracotta -
 - orange_terracotta -
@@ -516,22 +516,22 @@ Total: 1168 blocks. Studied: 903. Done: 0.
 - green_terracotta -
 - red_terracotta -
 - black_terracotta -
-- white_stained_glass_pane
-- orange_stained_glass_pane
-- magenta_stained_glass_pane
-- light_blue_stained_glass_pane
-- yellow_stained_glass_pane
-- lime_stained_glass_pane
-- pink_stained_glass_pane
-- gray_stained_glass_pane
-- light_gray_stained_glass_pane
-- cyan_stained_glass_pane
-- purple_stained_glass_pane
-- blue_stained_glass_pane
-- brown_stained_glass_pane
-- green_stained_glass_pane
-- red_stained_glass_pane
-- black_stained_glass_pane
+- white_stained_glass_pane -
+- orange_stained_glass_pane -
+- magenta_stained_glass_pane -
+- light_blue_stained_glass_pane -
+- yellow_stained_glass_pane -
+- lime_stained_glass_pane -
+- pink_stained_glass_pane -
+- gray_stained_glass_pane -
+- light_gray_stained_glass_pane -
+- cyan_stained_glass_pane -
+- purple_stained_glass_pane -
+- blue_stained_glass_pane -
+- brown_stained_glass_pane -
+- green_stained_glass_pane -
+- red_stained_glass_pane -
+- black_stained_glass_pane -
 - acacia_stairs -
 - cherry_stairs -
 - dark_oak_stairs -
@@ -540,12 +540,12 @@ Total: 1168 blocks. Studied: 903. Done: 0.
 - bamboo_stairs -
 - bamboo_mosaic_stairs -
 - slime_block -
-- barrier
-- light
+- barrier -
+- light -
 - iron_trapdoor -
 - prismarine -
-- prismarine_bricks
-- dark_prismarine
+- prismarine_bricks -
+- dark_prismarine -
 - prismarine_stairs -
 - prismarine_brick_stairs -
 - dark_prismarine_stairs -
@@ -580,37 +580,37 @@ Total: 1168 blocks. Studied: 903. Done: 0.
 - tall_grass -
 - large_fern -
 - white_banner -
-- orange_banner
-- magenta_banner
-- light_blue_banner
-- yellow_banner
-- lime_banner
-- pink_banner
-- gray_banner
-- light_gray_banner
-- cyan_banner
-- purple_banner
-- blue_banner
-- brown_banner
-- green_banner
-- red_banner
-- black_banner
-- white_wall_banner
-- orange_wall_banner
-- magenta_wall_banner
-- light_blue_wall_banner
-- yellow_wall_banner
-- lime_wall_banner
-- pink_wall_banner
-- gray_wall_banner
-- light_gray_wall_banner
-- cyan_wall_banner
-- purple_wall_banner
-- blue_wall_banner
-- brown_wall_banner
-- green_wall_banner
-- red_wall_banner
-- black_wall_banner
+- orange_banner -
+- magenta_banner -
+- light_blue_banner -
+- yellow_banner -
+- lime_banner -
+- pink_banner -
+- gray_banner -
+- light_gray_banner -
+- cyan_banner -
+- purple_banner -
+- blue_banner -
+- brown_banner -
+- green_banner -
+- red_banner -
+- black_banner -
+- white_wall_banner -
+- orange_wall_banner -
+- magenta_wall_banner -
+- light_blue_wall_banner -
+- yellow_wall_banner -
+- lime_wall_banner -
+- pink_wall_banner -
+- gray_wall_banner -
+- light_gray_wall_banner -
+- cyan_wall_banner -
+- purple_wall_banner -
+- blue_wall_banner -
+- brown_wall_banner -
+- green_wall_banner -
+- red_wall_banner -
+- black_wall_banner -
 - red_sandstone -
 - chiseled_red_sandstone -
 - cut_red_sandstone -
