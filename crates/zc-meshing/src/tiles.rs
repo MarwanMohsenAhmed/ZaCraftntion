@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 200;
+pub const BUILTIN_TILE_COUNT: usize = 206;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -414,6 +414,19 @@ pub const REDSTONE_ORE: u16 = 198;
 /// Tile `deepslate_redstone_ore`.
 pub const DEEPSLATE_REDSTONE_ORE: u16 = 199;
 
+/// Tile `stone_bricks`.
+pub const STONE_BRICKS: u16 = 200;
+/// Tile `mossy_stone_bricks`.
+pub const MOSSY_STONE_BRICKS: u16 = 201;
+/// Tile `cracked_stone_bricks`.
+pub const CRACKED_STONE_BRICKS: u16 = 202;
+/// Tile `chiseled_stone_bricks`.
+pub const CHISELED_STONE_BRICKS: u16 = 203;
+/// Tile `clay`.
+pub const CLAY: u16 = 204;
+/// Tile `terracotta`.
+pub const TERRACOTTA: u16 = 205;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -776,6 +789,12 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         },
         builtin::REDSTONE_ORE => REDSTONE_ORE,
         builtin::DEEPSLATE_REDSTONE_ORE => DEEPSLATE_REDSTONE_ORE,
+        builtin::STONE_BRICKS => STONE_BRICKS,
+        builtin::MOSSY_STONE_BRICKS => MOSSY_STONE_BRICKS,
+        builtin::CRACKED_STONE_BRICKS => CRACKED_STONE_BRICKS,
+        builtin::CHISELED_STONE_BRICKS => CHISELED_STONE_BRICKS,
+        builtin::CLAY => CLAY,
+        builtin::TERRACOTTA => TERRACOTTA,
         _ => MISSING,
     }
 }

@@ -359,22 +359,22 @@ pub static ITEMS: &[ItemDef] = &[
     fuel_block("zc:note_block", builtin::NOTE_BLOCK, 300),
     block_item("zc:lapis_ore", builtin::LAPIS_ORE),
     block_item("zc:deepslate_lapis_ore", builtin::DEEPSLATE_LAPIS_ORE),
-    block_item("zc:white_wool", builtin::WHITE_WOOL),
-    block_item("zc:orange_wool", builtin::ORANGE_WOOL),
-    block_item("zc:magenta_wool", builtin::MAGENTA_WOOL),
-    block_item("zc:light_blue_wool", builtin::LIGHT_BLUE_WOOL),
-    block_item("zc:yellow_wool", builtin::YELLOW_WOOL),
-    block_item("zc:lime_wool", builtin::LIME_WOOL),
-    block_item("zc:pink_wool", builtin::PINK_WOOL),
-    block_item("zc:gray_wool", builtin::GRAY_WOOL),
-    block_item("zc:light_gray_wool", builtin::LIGHT_GRAY_WOOL),
-    block_item("zc:cyan_wool", builtin::CYAN_WOOL),
-    block_item("zc:purple_wool", builtin::PURPLE_WOOL),
-    block_item("zc:blue_wool", builtin::BLUE_WOOL),
-    block_item("zc:brown_wool", builtin::BROWN_WOOL),
-    block_item("zc:green_wool", builtin::GREEN_WOOL),
-    block_item("zc:red_wool", builtin::RED_WOOL),
-    block_item("zc:black_wool", builtin::BLACK_WOOL),
+    fuel_block("zc:white_wool", builtin::WHITE_WOOL, 100),
+    fuel_block("zc:orange_wool", builtin::ORANGE_WOOL, 100),
+    fuel_block("zc:magenta_wool", builtin::MAGENTA_WOOL, 100),
+    fuel_block("zc:light_blue_wool", builtin::LIGHT_BLUE_WOOL, 100),
+    fuel_block("zc:yellow_wool", builtin::YELLOW_WOOL, 100),
+    fuel_block("zc:lime_wool", builtin::LIME_WOOL, 100),
+    fuel_block("zc:pink_wool", builtin::PINK_WOOL, 100),
+    fuel_block("zc:gray_wool", builtin::GRAY_WOOL, 100),
+    fuel_block("zc:light_gray_wool", builtin::LIGHT_GRAY_WOOL, 100),
+    fuel_block("zc:cyan_wool", builtin::CYAN_WOOL, 100),
+    fuel_block("zc:purple_wool", builtin::PURPLE_WOOL, 100),
+    fuel_block("zc:blue_wool", builtin::BLUE_WOOL, 100),
+    fuel_block("zc:brown_wool", builtin::BROWN_WOOL, 100),
+    fuel_block("zc:green_wool", builtin::GREEN_WOOL, 100),
+    fuel_block("zc:red_wool", builtin::RED_WOOL, 100),
+    fuel_block("zc:black_wool", builtin::BLACK_WOOL, 100),
     block_item("zc:cobweb", builtin::COBWEB),
     block_item("zc:short_grass", builtin::SHORT_GRASS),
     block_item("zc:fern", builtin::FERN),
@@ -382,7 +382,7 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:bush", builtin::BUSH),
     block_item("zc:short_dry_grass", builtin::SHORT_DRY_GRASS),
     material("zc:string"),
-    material("zc:wheat_seeds"),
+    block_item("zc:wheat_seeds", builtin::WHEAT),
     block_item("zc:dandelion", builtin::DANDELION),
     block_item("zc:golden_dandelion", builtin::GOLDEN_DANDELION),
     block_item("zc:torchflower", builtin::TORCHFLOWER),
@@ -417,6 +417,13 @@ pub static ITEMS: &[ItemDef] = &[
     material("zc:red_dye"),
     material("zc:wheat"),
     material("zc:bread"),
+    block_item("zc:stone_bricks", builtin::STONE_BRICKS),
+    block_item("zc:mossy_stone_bricks", builtin::MOSSY_STONE_BRICKS),
+    block_item("zc:cracked_stone_bricks", builtin::CRACKED_STONE_BRICKS),
+    block_item("zc:chiseled_stone_bricks", builtin::CHISELED_STONE_BRICKS),
+    block_item("zc:clay", builtin::CLAY),
+    block_item("zc:terracotta", builtin::TERRACOTTA),
+    material("zc:clay_ball"),
 ];
 
 /// Item definition by id.
@@ -606,6 +613,32 @@ pub fn resolve_loot(
             // 4-9 lapis lazuli uniform (Fortune later).
             let count = 4 + (next_bounded(6) as u8);
             item_by_key("zc:lapis_lazuli").map_or_else(Vec::new, |id| vec![(id, count)])
+        }
+        "zc:clay" => item_by_key("zc:clay_ball").map_or_else(Vec::new, |id| vec![(id, 4)]),
+        "zc:redstone_ore" | "zc:deepslate_redstone_ore" => {
+            let count = 4 + (next_bounded(2) as u8);
+            item_by_key("zc:redstone").map_or_else(Vec::new, |id| vec![(id, count)])
+        }
+        key if key.starts_with("zc:wheat/") => {
+            if key == "zc:wheat/a7" {
+                let mut out = Vec::new();
+                if let Some(id) = item_by_key("zc:wheat") {
+                    out.push((id, 1));
+                }
+                // 1 + Binomial(3, 4/7) seeds, mean 2 5/7.
+                let mut seeds = 1_u8;
+                for _ in 0..3 {
+                    if next_bounded(7) < 4 {
+                        seeds += 1;
+                    }
+                }
+                if let Some(id) = item_by_key("zc:wheat_seeds") {
+                    out.push((id, seeds));
+                }
+                out
+            } else {
+                item_by_key("zc:wheat_seeds").map_or_else(Vec::new, |id| vec![(id, 1)])
+            }
         }
         "zc:bookshelf" => item_by_key("zc:book").map_or_else(Vec::new, |id| vec![(id, 3)]),
         "zc:short_grass" | "zc:fern" => {
@@ -1110,6 +1143,20 @@ pub static RECIPES: &[Recipe] = &[
         result: "zc:bread",
         result_count: 1,
         ingredients: &[("zc:wheat", 3)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:stone_bricks",
+        result_count: 4,
+        ingredients: &[("zc:stone", 4)],
+        any_of: &[],
+        needs_table: true,
+    },
+    Recipe {
+        result: "zc:clay",
+        result_count: 1,
+        ingredients: &[("zc:clay_ball", 4)],
         any_of: &[],
         needs_table: false,
     },

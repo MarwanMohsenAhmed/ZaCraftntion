@@ -25,6 +25,9 @@ fn non_full_shape(id: BlockStateId) -> Aabb {
         id if builtin::is_redstone_wire(id) => {
             Aabb::new(Vec3::ZERO, Vec3::new(1.0, 1.0 / 16.0, 1.0))
         }
+        id if builtin::farmland_moisture(id).is_some() => {
+            Aabb::new(Vec3::ZERO, Vec3::new(1.0, 15.0 / 16.0, 1.0))
+        }
         _ => Aabb::new(Vec3::splat(4.0 / 16.0), Vec3::splat(12.0 / 16.0)),
     }
 }

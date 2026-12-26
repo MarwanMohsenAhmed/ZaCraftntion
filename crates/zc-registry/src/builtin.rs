@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 668;
+pub const BUILTIN_COUNT: usize = 674;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -318,6 +318,19 @@ pub const fn wheat_age(id: BlockStateId) -> Option<u8> {
         None
     }
 }
+
+/// `stone_bricks`.
+pub const STONE_BRICKS: BlockStateId = BlockStateId::new(668);
+/// `mossy_stone_bricks`.
+pub const MOSSY_STONE_BRICKS: BlockStateId = BlockStateId::new(669);
+/// `cracked_stone_bricks`.
+pub const CRACKED_STONE_BRICKS: BlockStateId = BlockStateId::new(670);
+/// `chiseled_stone_bricks`.
+pub const CHISELED_STONE_BRICKS: BlockStateId = BlockStateId::new(671);
+/// `clay`.
+pub const CLAY: BlockStateId = BlockStateId::new(672);
+/// `terracotta`.
+pub const TERRACOTTA: BlockStateId = BlockStateId::new(673);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1413,7 +1426,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 667] = [
+static BUILTIN_DEFS: [BlockDef; 673] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2241,6 +2254,12 @@ static BUILTIN_DEFS: [BlockDef; 667] = [
     sapling_def("zc:wheat/a7"),
     opaque_cube("zc:redstone_ore", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:deepslate_redstone_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:stone_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:mossy_stone_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:cracked_stone_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_stone_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:clay", 0.6, ToolTag::Shovel),
+    opaque_cube("zc:terracotta", 1.25, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2298,18 +2317,19 @@ fn wool_map_color(key: &str) -> u8 {
     match key {
         "zc:white_wool" => 8,
         "zc:orange_wool" => 15,
-        "zc:magenta_wool" => 24,
-        "zc:light_blue_wool" => 23,
+        "zc:magenta_wool" => 16,
+        "zc:light_blue_wool" => 17,
         "zc:yellow_wool" => 18,
-        "zc:lime_wool" | "zc:green_wool" => 19,
+        "zc:lime_wool" => 19,
         "zc:pink_wool" => 20,
         "zc:gray_wool" => 21,
         "zc:light_gray_wool" => 22,
-        "zc:cyan_wool" => 17,
-        "zc:purple_wool" => 26,
-        "zc:blue_wool" => 27,
-        "zc:brown_wool" => 34,
+        "zc:cyan_wool" => 23,
+        "zc:purple_wool" => 24,
+        "zc:blue_wool" => 25,
+        "zc:brown_wool" => 26,
         "zc:red_wool" => 28,
+        "zc:green_wool" => 27,
         _ => 29, // black
     }
 }
@@ -2683,7 +2703,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         _ if key.starts_with("zc:farmland") => {
             p.blast_resistance = 0.6;
-            p.map_color = 34;
+            p.map_color = 10; // DIRT
             p.sound = SoundGroup::Gravel;
             p.random_tick = true;
             p.drop = Some("zc:dirt");
@@ -2713,6 +2733,29 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.tool_tier = crate::ToolTier::Iron;
             p.requires_correct_tool = true;
             p.drop = Some("zc:redstone"); // 4-5 via loot arm
+        }
+        "zc:clay" => {
+            p.blast_resistance = 0.6;
+            p.map_color = 19;
+            p.sound = SoundGroup::Gravel;
+            p.drop = Some("zc:clay_ball"); // x4 via loot arm
+        }
+        "zc:terracotta" => {
+            p.blast_resistance = 4.2;
+            p.map_color = 34;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:stone_bricks"
+        | "zc:mossy_stone_bricks"
+        | "zc:cracked_stone_bricks"
+        | "zc:chiseled_stone_bricks" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
