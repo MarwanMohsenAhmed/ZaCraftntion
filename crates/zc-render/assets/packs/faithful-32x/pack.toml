@@ -763,6 +763,12 @@ loom_top = "tiles/loom_top.png"
 
 loom_side = "tiles/loom_side.png"
 
+barrel_top = "tiles/barrel_top.png"
+
+barrel_side = "tiles/barrel_side.png"
+
+barrel_bottom = "tiles/barrel_bottom.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

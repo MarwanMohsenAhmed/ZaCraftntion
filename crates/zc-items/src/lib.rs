@@ -686,6 +686,7 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:fletching_table", builtin::FLETCHING_TABLE),
     block_item("zc:smithing_table", builtin::SMITHING_TABLE),
     block_item("zc:loom", builtin::LOOM),
+    block_item("zc:barrel", builtin::BARREL),
 ];
 
 /// Item definition by id.
