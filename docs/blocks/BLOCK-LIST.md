@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 1050. Done: 0.
+Total: 1168 blocks. Studied: 1083. Done: 0.
 
 - grass_block -
 - dirt -
@@ -812,7 +812,7 @@ Total: 1168 blocks. Studied: 1050. Done: 0.
 - potted_bamboo -
 - void_air -
 - cave_air -
-- bubble_column
+- bubble_column -
 - polished_granite_stairs -
 - smooth_red_sandstone_stairs -
 - mossy_stone_brick_stairs -
@@ -853,52 +853,52 @@ Total: 1168 blocks. Studied: 1050. Done: 0.
 - sandstone_wall -
 - end_stone_brick_wall -
 - diorite_wall -
-- scaffolding
+- scaffolding -
 - loom -
 - barrel -
-- smoker
-- blast_furnace
+- smoker -
+- blast_furnace -
 - cartography_table -
 - fletching_table -
 - grindstone -
-- lectern
+- lectern -
 - smithing_table -
 - stonecutter -
-- bell
+- bell -
 - lantern -
-- soul_lantern
-- copper_lantern
-- exposed_copper_lantern
-- weathered_copper_lantern
-- oxidized_copper_lantern
-- waxed_copper_lantern
-- waxed_exposed_copper_lantern
-- waxed_weathered_copper_lantern
-- waxed_oxidized_copper_lantern
+- soul_lantern -
+- copper_lantern -
+- exposed_copper_lantern -
+- weathered_copper_lantern -
+- oxidized_copper_lantern -
+- waxed_copper_lantern -
+- waxed_exposed_copper_lantern -
+- waxed_weathered_copper_lantern -
+- waxed_oxidized_copper_lantern -
 - campfire -
 - soul_campfire -
-- sweet_berry_bush
+- sweet_berry_bush -
 - warped_stem -
 - stripped_warped_stem -
-- warped_hyphae
-- stripped_warped_hyphae
+- warped_hyphae -
+- stripped_warped_hyphae -
 - warped_nylium -
 - warped_fungus -
 - warped_wart_block -
-- warped_roots
-- nether_sprouts
+- warped_roots -
+- nether_sprouts -
 - crimson_stem -
 - stripped_crimson_stem -
-- crimson_hyphae
-- stripped_crimson_hyphae
+- crimson_hyphae -
+- stripped_crimson_hyphae -
 - crimson_nylium -
 - crimson_fungus -
 - shroomlight -
 - weeping_vines -
-- weeping_vines_plant
+- weeping_vines_plant -
 - twisting_vines -
-- twisting_vines_plant
-- crimson_roots
+- twisting_vines_plant -
+- crimson_roots -
 - crimson_planks -
 - warped_planks -
 - crimson_slab -
@@ -921,14 +921,14 @@ Total: 1168 blocks. Studied: 1050. Done: 0.
 - warped_sign -
 - crimson_wall_sign -
 - warped_wall_sign -
-- structure_block
-- jigsaw
-- test_block
-- test_instance_block
+- structure_block -
+- jigsaw -
+- test_block -
+- test_instance_block -
 - composter -
 - target -
-- bee_nest
-- beehive
+- bee_nest -
+- beehive -
 - honey_block -
 - honeycomb_block -
 - netherite_block -
@@ -946,8 +946,8 @@ Total: 1168 blocks. Studied: 1050. Done: 0.
 - blackstone_slab -
 - polished_blackstone -
 - polished_blackstone_bricks -
-- cracked_polished_blackstone_bricks
-- chiseled_polished_blackstone
+- cracked_polished_blackstone_bricks -
+- chiseled_polished_blackstone -
 - polished_blackstone_brick_slab -
 - polished_blackstone_brick_stairs -
 - polished_blackstone_brick_wall -
