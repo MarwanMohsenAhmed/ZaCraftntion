@@ -688,6 +688,7 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:loom", builtin::LOOM),
     block_item("zc:barrel", builtin::BARREL),
     block_item("zc:cactus", builtin::CACTUS),
+    block_item("zc:rooted_dirt", builtin::ROOTED_DIRT),
 ];
 
 /// Item definition by id.

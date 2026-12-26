@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 874;
+pub const BUILTIN_COUNT: usize = 875;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -753,6 +753,9 @@ pub const BARREL: BlockStateId = BlockStateId::new(872);
 
 /// `cactus`.
 pub const CACTUS: BlockStateId = BlockStateId::new(873);
+
+/// `rooted_dirt`.
+pub const ROOTED_DIRT: BlockStateId = BlockStateId::new(874);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1896,7 +1899,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 873] = [
+static BUILTIN_DEFS: [BlockDef; 874] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2930,6 +2933,7 @@ static BUILTIN_DEFS: [BlockDef; 873] = [
     opaque_cube("zc:loom", 2.5, ToolTag::Axe),
     opaque_cube("zc:barrel", 2.5, ToolTag::Axe),
     opaque_cube("zc:cactus", 0.4, ToolTag::None),
+    opaque_cube("zc:rooted_dirt", 0.5, ToolTag::Shovel),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4000,6 +4004,11 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.4;
             p.map_color = 19;
             p.sound = SoundGroup::Grass;
+        }
+        "zc:rooted_dirt" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 10;
+            p.sound = SoundGroup::Gravel;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

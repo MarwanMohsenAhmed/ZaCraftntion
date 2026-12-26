@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 415;
+pub const BUILTIN_TILE_COUNT: usize = 416;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -866,6 +866,9 @@ pub const CACTUS_SIDE: u16 = 413;
 /// Tile `cactus_bottom`.
 pub const CACTUS_BOTTOM: u16 = 414;
 
+/// Tile `rooted_dirt`.
+pub const ROOTED_DIRT: u16 = 415;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1512,6 +1515,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Down => CACTUS_BOTTOM,
             _ => CACTUS_SIDE,
         },
+        builtin::ROOTED_DIRT => ROOTED_DIRT,
         _ => MISSING,
     }
 }

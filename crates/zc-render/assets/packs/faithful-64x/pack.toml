@@ -775,6 +775,8 @@ cactus_side = "tiles/cactus_side.png"
 
 cactus_bottom = "tiles/cactus_bottom.png"
 
+rooted_dirt = "tiles/rooted_dirt.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
