@@ -1321,6 +1321,9 @@ impl ViewerApp {
                 EntityKind::Villager => (0.3, 1.95, [0.55, 0.40, 0.25, 1.0]),
                 EntityKind::ItemDrop => (0.125, 0.25, [0.9, 0.8, 0.3, 1.0]),
                 EntityKind::FallingBlock => (0.49, 0.98, [0.85, 0.75, 0.55, 1.0]),
+                EntityKind::Arrow => (0.15, 0.15, [0.95, 0.92, 0.75, 1.0]),
+                EntityKind::EnderPearl => (0.125, 0.25, [0.10, 0.55, 0.50, 1.0]),
+                EntityKind::XpOrb => (0.15, 0.15, [0.45, 0.95, 0.25, 1.0]),
             };
             let color = if hurt_flash > 0 {
                 [1.0, 0.25, 0.25, 1.0]

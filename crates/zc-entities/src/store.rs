@@ -294,6 +294,155 @@ impl EntityStore {
         out
     }
 
+    /// Spawns a ballistic arrow entity with initial velocity (blocks/tick) and damage.
+    ///
+    /// # Errors
+    /// `InvalidPosition`, `StoreFull`, or `IdExhausted` as in [`Self::spawn`].
+    pub fn spawn_arrow(
+        &mut self,
+        pos: Vec3,
+        velocity: Vec3,
+        damage: f32,
+    ) -> Result<EntityId, SpawnError> {
+        if !pos.is_finite() || !velocity.is_finite() {
+            return Err(SpawnError::InvalidPosition);
+        }
+        if self.entities.len() >= self.capacity_limit {
+            return Err(SpawnError::StoreFull {
+                capacity: self.capacity_limit,
+            });
+        }
+        if self.next_id == u64::MAX {
+            return Err(SpawnError::IdExhausted);
+        }
+        let id = EntityId::new(self.next_id);
+        self.next_id += 1;
+        let dmg = damage.max(0.5);
+        self.entities.push(Entity {
+            id,
+            kind: EntityKind::Arrow,
+            feet: pos,
+            velocity,
+            yaw: 0.0,
+            health: dmg,
+            max_health: dmg,
+            on_ground: false,
+            age_ticks: 0,
+            hurt_flash_ticks: 0,
+            attack_cooldown_ticks: 0,
+            fall_distance: 0.0,
+            ai_state: initial_ai_state(&mut self.rng),
+            blocked_horizontally: false,
+            item_id: 0,
+            item_count: 0,
+            pickup_delay_ticks: 0,
+            block_state: 0,
+        });
+        Ok(id)
+    }
+
+    /// Spawns a thrown ender pearl entity with initial velocity (blocks/tick).
+    ///
+    /// # Errors
+    /// `InvalidPosition`, `StoreFull`, or `IdExhausted` as in [`Self::spawn`].
+    pub fn spawn_ender_pearl(&mut self, pos: Vec3, velocity: Vec3) -> Result<EntityId, SpawnError> {
+        if !pos.is_finite() || !velocity.is_finite() {
+            return Err(SpawnError::InvalidPosition);
+        }
+        if self.entities.len() >= self.capacity_limit {
+            return Err(SpawnError::StoreFull {
+                capacity: self.capacity_limit,
+            });
+        }
+        if self.next_id == u64::MAX {
+            return Err(SpawnError::IdExhausted);
+        }
+        let id = EntityId::new(self.next_id);
+        self.next_id += 1;
+        self.entities.push(Entity {
+            id,
+            kind: EntityKind::EnderPearl,
+            feet: pos,
+            velocity,
+            yaw: 0.0,
+            health: 5.0,
+            max_health: 5.0,
+            on_ground: false,
+            age_ticks: 0,
+            hurt_flash_ticks: 0,
+            attack_cooldown_ticks: 0,
+            fall_distance: 0.0,
+            ai_state: initial_ai_state(&mut self.rng),
+            blocked_horizontally: false,
+            item_id: 0,
+            item_count: 0,
+            pickup_delay_ticks: 0,
+            block_state: 0,
+        });
+        Ok(id)
+    }
+
+    /// Spawns an experience orb carrying `xp_value` points.
+    ///
+    /// # Errors
+    /// `InvalidPosition`, `StoreFull`, or `IdExhausted` as in [`Self::spawn`].
+    pub fn spawn_xp_orb(&mut self, pos: Vec3, xp_value: u16) -> Result<EntityId, SpawnError> {
+        if !pos.is_finite() {
+            return Err(SpawnError::InvalidPosition);
+        }
+        if self.entities.len() >= self.capacity_limit {
+            return Err(SpawnError::StoreFull {
+                capacity: self.capacity_limit,
+            });
+        }
+        if self.next_id == u64::MAX {
+            return Err(SpawnError::IdExhausted);
+        }
+        let id = EntityId::new(self.next_id);
+        self.next_id += 1;
+        self.entities.push(Entity {
+            id,
+            kind: EntityKind::XpOrb,
+            feet: pos,
+            velocity: Vec3::new(0.0, 0.15, 0.0),
+            yaw: 0.0,
+            health: 5.0,
+            max_health: 5.0,
+            on_ground: false,
+            age_ticks: 0,
+            hurt_flash_ticks: 0,
+            attack_cooldown_ticks: 0,
+            fall_distance: 0.0,
+            ai_state: initial_ai_state(&mut self.rng),
+            blocked_horizontally: false,
+            item_id: xp_value,
+            item_count: 1,
+            pickup_delay_ticks: 2,
+            block_state: 0,
+        });
+        Ok(id)
+    }
+
+    /// Collects all experience orbs within pickup range of `player_feet` and returns total XP gained.
+    pub fn collect_xp_orbs(&mut self, player_feet: Vec3) -> u32 {
+        let mut total = 0u32;
+        self.entities.retain(|e| {
+            if e.kind != EntityKind::XpOrb || e.pickup_delay_ticks > 0 {
+                return true;
+            }
+            let dx = e.feet.x - player_feet.x;
+            let dz = e.feet.z - player_feet.z;
+            let dy = (e.feet.y - player_feet.y).abs();
+            if dx * dx + dz * dz < 2.25 && dy < 1.8 {
+                total = total.saturating_add(u32::from(e.item_id));
+                false
+            } else {
+                true
+            }
+        });
+        total
+    }
+
     /// Removes an entity by `EntityId` without emitting a `Died` event.
     /// Returns the removed `Entity` if it existed.
     pub fn remove(&mut self, id: EntityId) -> Option<Entity> {
@@ -700,6 +849,12 @@ fn tick_single_entity(
     if entity.kind == EntityKind::FallingBlock {
         return tick_falling_block(entity, world, registry, events, event_limit, dropped);
     }
+    if matches!(entity.kind, EntityKind::Arrow | EntityKind::EnderPearl) {
+        return tick_projectile(entity, world, registry, events, event_limit, dropped);
+    }
+    if entity.kind == EntityKind::XpOrb {
+        return tick_xp_orb(entity, player_pos);
+    }
 
     let steering = step_ai(entity, world, registry, player_pos, medium.in_lava, rng);
     let phys = step_entity_physics(entity, world, registry, medium, steering);
@@ -737,6 +892,104 @@ fn tick_single_entity(
 /// One tick of Minecraft falling-block motion. `velocity.y` is in
 /// blocks/tick for this kind only. Returns true when the entity is
 /// finished (landed/broke/void) and must be removed.
+fn tick_projectile(
+    entity: &mut Entity,
+    world: &World,
+    registry: &Registry,
+    events: &mut Vec<EntityEvent>,
+    event_limit: usize,
+    dropped: &mut usize,
+) -> bool {
+    if entity.age_ticks > 1200 {
+        entity.health = 0.0;
+        return true;
+    }
+    let gravity = if entity.kind == EntityKind::Arrow {
+        0.05
+    } else {
+        0.03
+    };
+    let prev = entity.feet;
+    let next = Vec3::new(
+        prev.x + entity.velocity.x,
+        prev.y + entity.velocity.y,
+        prev.z + entity.velocity.z,
+    );
+    #[allow(clippy::cast_possible_truncation)]
+    let cell = BlockPos::new(
+        next.x.floor() as i32,
+        next.y.floor() as i32,
+        next.z.floor() as i32,
+    );
+    let hit_solid = cell.is_in_bounds()
+        && world.contains_chunk(cell.chunk_pos())
+        && registry
+            .get(world.get_block(cell))
+            .is_some_and(|d| d.has_collision);
+    if hit_solid {
+        match entity.kind {
+            EntityKind::Arrow => {
+                push_bounded_event(
+                    events,
+                    event_limit,
+                    EntityEvent::ArrowHit {
+                        id: entity.id,
+                        pos: prev,
+                        damage: entity.health,
+                    },
+                    dropped,
+                );
+            }
+            EntityKind::EnderPearl => {
+                push_bounded_event(
+                    events,
+                    event_limit,
+                    EntityEvent::PearlLanded {
+                        id: entity.id,
+                        pos: prev,
+                    },
+                    dropped,
+                );
+            }
+            _ => {}
+        }
+        entity.health = 0.0;
+        return true;
+    }
+    entity.feet = next;
+    entity.velocity.x *= 0.99;
+    entity.velocity.z *= 0.99;
+    entity.velocity.y = (entity.velocity.y - gravity) * 0.99;
+    false
+}
+
+fn tick_xp_orb(entity: &mut Entity, player_pos: Option<Vec3>) -> bool {
+    if entity.age_ticks > 6000 {
+        entity.health = 0.0;
+        return true;
+    }
+    if let Some(pp) = player_pos {
+        let dx = pp.x - entity.feet.x;
+        let dy = (pp.y + 0.5) - entity.feet.y;
+        let dz = pp.z - entity.feet.z;
+        let dist_sq = dx * dx + dy * dy + dz * dz;
+        if dist_sq > 1e-4 && dist_sq < 64.0 {
+            let dist = dist_sq.sqrt();
+            let pull = 0.12 * (1.0 - dist / 8.0).max(0.1);
+            entity.velocity.x += (dx / dist) * pull;
+            entity.velocity.y += (dy / dist) * pull;
+            entity.velocity.z += (dz / dist) * pull;
+        }
+    }
+    entity.feet.x += entity.velocity.x;
+    entity.feet.y += entity.velocity.y;
+    entity.feet.z += entity.velocity.z;
+    entity.velocity.x *= 0.9;
+    entity.velocity.y *= 0.9;
+    entity.velocity.z *= 0.9;
+    false
+}
+
 fn tick_falling_block(
     entity: &mut Entity,
     world: &World,

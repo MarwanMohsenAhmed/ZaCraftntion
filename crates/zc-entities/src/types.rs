@@ -45,6 +45,12 @@ pub enum EntityKind {
     /// Falling gravity block (sand/gravel/...), spawned via
     /// `spawn_falling_block`; lands as a block or breaks into an item.
     FallingBlock,
+    /// Ballistic arrow projectile fired from a bow or crossbow.
+    Arrow,
+    /// Thrown ender pearl projectile that teleports on impact.
+    EnderPearl,
+    /// Experience orb carrying XP points (`item_id` stores XP value).
+    XpOrb,
 }
 
 impl EntityKind {
@@ -60,6 +66,9 @@ impl EntityKind {
             Self::Villager => "zc:villager",
             Self::ItemDrop => "zc:item_drop",
             Self::FallingBlock => "zc:falling_block",
+            Self::Arrow => "zc:arrow",
+            Self::EnderPearl => "zc:ender_pearl",
+            Self::XpOrb => "zc:xp_orb",
         }
     }
 
@@ -73,6 +82,9 @@ impl EntityKind {
             "villager" => Some(Self::Villager),
             "item_drop" => Some(Self::ItemDrop),
             "falling_block" => Some(Self::FallingBlock),
+            "arrow" => Some(Self::Arrow),
+            "ender_pearl" => Some(Self::EnderPearl),
+            "xp_orb" => Some(Self::XpOrb),
             _ => None,
         }
     }
@@ -83,8 +95,9 @@ impl EntityKind {
         match self {
             Self::Pig => 0.9,
             Self::Zombie | Self::Villager => 0.6,
-            Self::ItemDrop => 0.25,
+            Self::ItemDrop | Self::EnderPearl => 0.25,
             Self::FallingBlock => 0.98,
+            Self::Arrow | Self::XpOrb => 0.5,
         }
     }
 
@@ -94,8 +107,9 @@ impl EntityKind {
         match self {
             Self::Pig => 0.9,
             Self::Zombie | Self::Villager => 1.95,
-            Self::ItemDrop => 0.25,
+            Self::ItemDrop | Self::EnderPearl => 0.25,
             Self::FallingBlock => 0.98,
+            Self::Arrow | Self::XpOrb => 0.5,
         }
     }
 
@@ -105,7 +119,9 @@ impl EntityKind {
         match self {
             Self::Pig => 10.0,
             Self::Zombie | Self::Villager => 20.0,
-            Self::ItemDrop | Self::FallingBlock => 5.0,
+            Self::ItemDrop | Self::FallingBlock | Self::Arrow | Self::EnderPearl | Self::XpOrb => {
+                5.0
+            }
         }
     }
 
@@ -115,7 +131,9 @@ impl EntityKind {
         match self {
             Self::Pig => 2.2,
             Self::Zombie | Self::Villager => 2.0,
-            Self::ItemDrop | Self::FallingBlock => 0.0,
+            Self::ItemDrop | Self::FallingBlock | Self::Arrow | Self::EnderPearl | Self::XpOrb => {
+                0.0
+            }
         }
     }
 
@@ -134,6 +152,9 @@ impl EntityKind {
             Self::Villager => 3,
             Self::ItemDrop => 4,
             Self::FallingBlock => 5,
+            Self::Arrow => 6,
+            Self::EnderPearl => 7,
+            Self::XpOrb => 8,
         }
     }
 }
@@ -392,6 +413,22 @@ pub enum EntityEvent {
         pos: Vec3,
         /// Raw block state that broke.
         state: u16,
+    },
+    /// A ballistic arrow impacted a solid block or reached ground.
+    ArrowHit {
+        /// Arrow entity id.
+        id: EntityId,
+        /// Impact coordinates.
+        pos: Vec3,
+        /// Arrow damage carried on impact.
+        damage: f32,
+    },
+    /// A thrown ender pearl impacted a solid block; caller teleports thrower to `pos`.
+    PearlLanded {
+        /// Pearl entity id.
+        id: EntityId,
+        /// Safe landing coordinates.
+        pos: Vec3,
     },
 }
 
