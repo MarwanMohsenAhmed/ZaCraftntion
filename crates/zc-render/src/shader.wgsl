@@ -11,8 +11,7 @@ struct FrameUniforms {
     camera_pos: vec4<f32>,   // xyz = camera world position, w = day_factor (0..=1)
     sky_color: vec4<f32>,    // rgb = current sky/fog colour, w = fog_start
     fog_params: vec4<f32>,   // x = fog_end, y = atlas_cols, z = atlas_rows, w = tile_pad
-    atlas_params: vec4<u32>, // untinted mask words 0-3 (tiles 0-127)
-    atlas_params2: vec4<u32>, // untinted mask words 4-7 (tiles 128-255)
+    atlas_params: array<vec4<u32>, 8>, // untinted mask, 1024 tiles
 };
 
 struct SectionUniform {
@@ -105,15 +104,18 @@ fn shade_fragment(in: VertexOutput, cutout: bool) -> vec4<f32> {
         discard;
     }
 
-    var mask_word = frame.atlas_params.x;
-    if (in.tile_id >= 32u) { mask_word = frame.atlas_params.y; }
-    if (in.tile_id >= 64u) { mask_word = frame.atlas_params.z; }
-    if (in.tile_id >= 96u) { mask_word = frame.atlas_params.w; }
-    if (in.tile_id >= 128u) { mask_word = frame.atlas_params2.x; }
-    if (in.tile_id >= 160u) { mask_word = frame.atlas_params2.y; }
-    if (in.tile_id >= 192u) { mask_word = frame.atlas_params2.z; }
-    if (in.tile_id >= 224u) { mask_word = frame.atlas_params2.w; }
-    let untinted = in.tile_id < 256u && ((mask_word & (1u << (in.tile_id % 32u))) != 0u);
+    let word_idx = in.tile_id / 32u;
+    let vec_idx = word_idx / 4u;
+    let comp_idx = word_idx % 4u;
+    var mask_word = 0u;
+    if (vec_idx < 8u) {
+        let v = frame.atlas_params[vec_idx];
+        if (comp_idx == 0u) { mask_word = v.x; }
+        if (comp_idx == 1u) { mask_word = v.y; }
+        if (comp_idx == 2u) { mask_word = v.z; }
+        if (comp_idx == 3u) { mask_word = v.w; }
+    }
+    let untinted = in.tile_id < 1024u && ((mask_word & (1u << (in.tile_id % 32u))) != 0u);
     let tint = select(tint_color(in.flags & 0x0Fu), vec3<f32>(1.0, 1.0, 1.0), untinted);
     let emissive = (in.flags & 0x10u) != 0u;
     let albedo = tex.rgb * tint;

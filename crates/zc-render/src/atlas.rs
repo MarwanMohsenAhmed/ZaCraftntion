@@ -27,10 +27,10 @@ pub const TILE_PAD: u32 = 8;
 pub const CELL_SIZE: u32 = TILE_SIZE + 2 * TILE_PAD;
 
 /// Number of tile columns in the atlas grid.
-pub const ATLAS_COLS: u32 = 16;
+pub const ATLAS_COLS: u32 = 32;
 
 /// Number of tile rows in the atlas grid (`8 * 8 = 64 >= 40`).
-pub const ATLAS_ROWS: u32 = 16;
+pub const ATLAS_ROWS: u32 = 32;
 
 /// Total atlas texture width in pixels at mip level 0.
 pub const ATLAS_WIDTH: u32 = ATLAS_COLS * CELL_SIZE;
@@ -73,7 +73,7 @@ pub struct ProceduralAtlas {
     /// Complete mip chain (`0..ATLAS_MIP_LEVELS`), where index `0` mirrors `pixels`.
     mip_levels: Vec<AtlasMipLevel>,
     /// Bitmask of tile IDs (`0..32`) that opt out of vertex biome-tint multiplication.
-    untinted_tile_mask: [u64; 4],
+    untinted_tile_mask: [u64; 16],
     /// Tile resolution at mip 0 (16 procedural/original, 32/64 for HD packs).
     tile_size: u32,
 }
@@ -107,7 +107,7 @@ impl ProceduralAtlas {
     /// with default shader tinting enabled on all tiles.
     #[must_use]
     pub(crate) fn from_tiles(tiles: &[[[u8; 4]; 256]]) -> Self {
-        Self::from_tiles_with_tint_mask(tiles, [0; 4])
+        Self::from_tiles_with_tint_mask(tiles, [0; 16])
     }
 
     /// Builds a complete 40-tile mipmapped atlas from 40 `16×16` RGBA8 tile buffers
@@ -115,7 +115,7 @@ impl ProceduralAtlas {
     #[must_use]
     pub(crate) fn from_tiles_with_tint_mask(
         tiles: &[[[u8; 4]; 256]],
-        untinted_tile_mask: [u64; 4],
+        untinted_tile_mask: [u64; 16],
     ) -> Self {
         let owned: Vec<Vec<[u8; 4]>> = tiles.iter().map(|t| t.to_vec()).collect();
         Self::from_tiles_sized(&owned, TILE_SIZE, untinted_tile_mask)
@@ -127,7 +127,7 @@ impl ProceduralAtlas {
     pub(crate) fn from_tiles_sized(
         tiles: &[Vec<[u8; 4]>],
         tile_size: u32,
-        untinted_tile_mask: [u64; 4],
+        untinted_tile_mask: [u64; 16],
     ) -> Self {
         let tile_size = tile_size.clamp(16, 64);
         let pad0 = tile_size / 2;
@@ -241,7 +241,7 @@ impl ProceduralAtlas {
     ///
     /// Returns `0` for [`ProceduralAtlas::generate()`].
     #[must_use]
-    pub const fn untinted_tile_mask(&self) -> [u64; 4] {
+    pub const fn untinted_tile_mask(&self) -> [u64; 16] {
         self.untinted_tile_mask
     }
 

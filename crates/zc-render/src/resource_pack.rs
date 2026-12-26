@@ -831,8 +831,8 @@ impl ResourcePackManifest {
     /// Computes the bitmask of tiles with shader tinting disabled (`bit i == 1`
     /// means tile `i` skips vertex biome-tint multiplication).
     #[must_use]
-    pub fn untinted_tile_mask(&self) -> [u64; 4] {
-        let mut mask = [0u64; 4];
+    pub fn untinted_tile_mask(&self) -> [u64; 16] {
+        let mut mask = [0u64; 16];
         for (&tile_id, &enabled) in &self.tint_overrides {
             if !enabled && usize::from(tile_id) < BUILTIN_TILE_COUNT {
                 mask[usize::from(tile_id) / 64] |= 1u64 << (tile_id % 64);

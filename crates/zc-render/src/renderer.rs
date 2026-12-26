@@ -464,8 +464,7 @@ struct FrameUniforms {
     camera_pos: [f32; 4],
     sky_color: [f32; 4],
     fog_params: [f32; 4],
-    atlas_params: [u32; 4],
-    atlas_params2: [u32; 4],
+    atlas_params: [[u32; 4]; 8],
 }
 
 #[repr(C)]
@@ -502,7 +501,7 @@ pub struct Renderer {
     frame_uniform_buf: wgpu::Buffer,
     frame_bind_group: wgpu::BindGroup,
     atlas_bind_group: wgpu::BindGroup,
-    untinted_tile_mask: [u64; 4],
+    untinted_tile_mask: [u64; 16],
     atlas_tile_pad: f32,
 
     section_bgl: wgpu::BindGroupLayout,
@@ -1362,18 +1361,20 @@ impl Renderer {
                 ATLAS_ROWS as f32,
                 self.atlas_tile_pad,
             ],
-            atlas_params: [
-                self.untinted_tile_mask[0] as u32,
-                (self.untinted_tile_mask[0] >> 32) as u32,
-                self.untinted_tile_mask[1] as u32,
-                (self.untinted_tile_mask[1] >> 32) as u32,
-            ],
-            atlas_params2: [
-                self.untinted_tile_mask[2] as u32,
-                (self.untinted_tile_mask[2] >> 32) as u32,
-                self.untinted_tile_mask[3] as u32,
-                (self.untinted_tile_mask[3] >> 32) as u32,
-            ],
+            atlas_params: {
+                let mut words = [[0u32; 4]; 8];
+                for (i, chunk) in words.iter_mut().enumerate() {
+                    for (j, word) in chunk.iter_mut().enumerate() {
+                        let mask = self.untinted_tile_mask[i * 2 + j / 2];
+                        *word = if j % 2 == 0 {
+                            mask as u32
+                        } else {
+                            (mask >> 32) as u32
+                        };
+                    }
+                }
+                words
+            },
         };
         self.queue
             .write_buffer(&self.frame_uniform_buf, 0, bytemuck::bytes_of(&frame_u));
