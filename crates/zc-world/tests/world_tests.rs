@@ -1108,8 +1108,8 @@ fn column_direct_errors_out_of_bounds_and_heightmap_edges() {
         Err(WorldError::OutOfHeightBounds { y: MIN_Y - 1 })
     );
     assert_eq!(
-        col.set_block(0, 0, 0, BlockStateId::new(1234), &reg),
-        Err(WorldError::UnknownBlockState(BlockStateId::new(1234)))
+        col.set_block(0, 0, 0, BlockStateId::new(60000), &reg),
+        Err(WorldError::UnknownBlockState(BlockStateId::new(60000)))
     );
     assert_eq!(
         col.set_sky_light(0, 0, 16, 5),

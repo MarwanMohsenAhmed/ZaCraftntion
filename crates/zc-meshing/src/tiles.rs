@@ -1815,6 +1815,647 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         | builtin::WAXED_CUT_COPPER_SLAB_BOTTOM
         | builtin::WAXED_CUT_COPPER_SLAB_TOP => CUT_COPPER,
         builtin::DEEPSLATE_TILE_SLAB_BOTTOM | builtin::DEEPSLATE_TILE_SLAB_TOP => DEEPSLATE_TILES,
+        builtin::OAK_STAIRS => OAK_PLANKS,
+        builtin::COBBLESTONE_STAIRS => COBBLESTONE,
+        builtin::BRICK_STAIRS => BRICKS,
+        builtin::STONE_BRICK_STAIRS => STONE_BRICKS,
+        builtin::MUD_BRICK_STAIRS => MUD_BRICKS,
+        builtin::RESIN_BRICK_STAIRS => RESIN_BRICKS,
+        builtin::NETHER_BRICK_STAIRS => NETHER_BRICKS,
+        builtin::SANDSTONE_STAIRS => SANDSTONE,
+        builtin::SPRUCE_STAIRS => SPRUCE_PLANKS,
+        builtin::BIRCH_STAIRS => BIRCH_PLANKS,
+        builtin::JUNGLE_STAIRS => JUNGLE_PLANKS,
+        builtin::QUARTZ_STAIRS => QUARTZ_BRICKS,
+        builtin::ACACIA_STAIRS => ACACIA_PLANKS,
+        builtin::CHERRY_STAIRS => CHERRY_PLANKS,
+        builtin::DARK_OAK_STAIRS => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_STAIRS => PALE_OAK_PLANKS,
+        builtin::MANGROVE_STAIRS => MANGROVE_PLANKS,
+        builtin::BAMBOO_STAIRS => BAMBOO_PLANKS,
+        builtin::BAMBOO_MOSAIC_STAIRS => BAMBOO_MOSAIC,
+        builtin::PRISMARINE_STAIRS => PRISMARINE,
+        builtin::PRISMARINE_BRICK_STAIRS => PRISMARINE_BRICKS,
+        builtin::DARK_PRISMARINE_STAIRS => DARK_PRISMARINE,
+        builtin::RED_SANDSTONE_STAIRS => RED_SANDSTONE,
+        builtin::PURPUR_STAIRS => PURPUR_BLOCK,
+        builtin::POLISHED_GRANITE_STAIRS => POLISHED_GRANITE,
+        builtin::MOSSY_STONE_BRICK_STAIRS => MOSSY_STONE_BRICKS,
+        builtin::POLISHED_DIORITE_STAIRS => POLISHED_DIORITE,
+        builtin::MOSSY_COBBLESTONE_STAIRS => MOSSY_COBBLESTONE,
+        builtin::END_STONE_BRICK_STAIRS => END_STONE_BRICKS,
+        builtin::STONE_STAIRS => STONE,
+        builtin::GRANITE_STAIRS => GRANITE,
+        builtin::ANDESITE_STAIRS => ANDESITE,
+        builtin::RED_NETHER_BRICK_STAIRS => RED_NETHER_BRICKS,
+        builtin::POLISHED_ANDESITE_STAIRS => POLISHED_ANDESITE,
+        builtin::DIORITE_STAIRS => DIORITE,
+        builtin::CRIMSON_STAIRS => CRIMSON_PLANKS,
+        builtin::WARPED_STAIRS => WARPED_PLANKS,
+        builtin::BLACKSTONE_STAIRS => BLACKSTONE,
+        builtin::POLISHED_BLACKSTONE_BRICK_STAIRS => POLISHED_BLACKSTONE_BRICKS,
+        builtin::POLISHED_BLACKSTONE_STAIRS => POLISHED_BLACKSTONE,
+        builtin::TUFF_STAIRS => TUFF,
+        builtin::POLISHED_TUFF_STAIRS => POLISHED_TUFF,
+        builtin::TUFF_BRICK_STAIRS => TUFF_BRICKS,
+        builtin::OXIDIZED_CUT_COPPER_STAIRS => OXIDIZED_CUT_COPPER,
+        builtin::WEATHERED_CUT_COPPER_STAIRS => WEATHERED_CUT_COPPER,
+        builtin::EXPOSED_CUT_COPPER_STAIRS => EXPOSED_CUT_COPPER,
+        builtin::CUT_COPPER_STAIRS => CUT_COPPER,
+        builtin::COBBLED_DEEPSLATE_STAIRS => COBBLED_DEEPSLATE,
+        builtin::POLISHED_DEEPSLATE_STAIRS => POLISHED_DEEPSLATE,
+        builtin::DEEPSLATE_TILE_STAIRS => DEEPSLATE_TILES,
+        builtin::DEEPSLATE_BRICK_STAIRS => DEEPSLATE_BRICKS,
+        builtin::SMOOTH_RED_SANDSTONE_STAIRS => RED_SANDSTONE_TOP,
+        builtin::SMOOTH_SANDSTONE_STAIRS => SANDSTONE_TOP,
+        builtin::SMOOTH_QUARTZ_STAIRS => QUARTZ_BLOCK_BOTTOM,
+        builtin::WAXED_OXIDIZED_CUT_COPPER_STAIRS => OXIDIZED_CUT_COPPER,
+        builtin::WAXED_WEATHERED_CUT_COPPER_STAIRS => WEATHERED_CUT_COPPER,
+        builtin::WAXED_EXPOSED_CUT_COPPER_STAIRS => EXPOSED_CUT_COPPER,
+        builtin::WAXED_CUT_COPPER_STAIRS => CUT_COPPER,
+        builtin::RESIN_BRICK_WALL => RESIN_BRICKS,
+        builtin::COBBLESTONE_WALL => COBBLESTONE,
+        builtin::MOSSY_COBBLESTONE_WALL => MOSSY_COBBLESTONE,
+        builtin::BRICK_WALL => BRICKS,
+        builtin::PRISMARINE_WALL => PRISMARINE,
+        builtin::RED_SANDSTONE_WALL => RED_SANDSTONE,
+        builtin::MOSSY_STONE_BRICK_WALL => MOSSY_STONE_BRICKS,
+        builtin::GRANITE_WALL => GRANITE,
+        builtin::STONE_BRICK_WALL => STONE_BRICKS,
+        builtin::MUD_BRICK_WALL => MUD_BRICKS,
+        builtin::NETHER_BRICK_WALL => NETHER_BRICKS,
+        builtin::ANDESITE_WALL => ANDESITE,
+        builtin::RED_NETHER_BRICK_WALL => RED_NETHER_BRICKS,
+        builtin::SANDSTONE_WALL => SANDSTONE,
+        builtin::END_STONE_BRICK_WALL => END_STONE_BRICKS,
+        builtin::DIORITE_WALL => DIORITE,
+        builtin::BLACKSTONE_WALL => BLACKSTONE,
+        builtin::POLISHED_BLACKSTONE_BRICK_WALL => POLISHED_BLACKSTONE_BRICKS,
+        builtin::POLISHED_BLACKSTONE_WALL => POLISHED_BLACKSTONE,
+        builtin::TUFF_WALL => TUFF,
+        builtin::POLISHED_TUFF_WALL => POLISHED_TUFF,
+        builtin::TUFF_BRICK_WALL => TUFF_BRICKS,
+        builtin::COBBLED_DEEPSLATE_WALL => COBBLED_DEEPSLATE,
+        builtin::POLISHED_DEEPSLATE_WALL => POLISHED_DEEPSLATE,
+        builtin::DEEPSLATE_TILE_WALL => DEEPSLATE_TILES,
+        builtin::DEEPSLATE_BRICK_WALL => DEEPSLATE_BRICKS,
+        builtin::OAK_FENCE => OAK_PLANKS,
+        builtin::NETHER_BRICK_FENCE => NETHER_BRICKS,
+        builtin::SPRUCE_FENCE => SPRUCE_PLANKS,
+        builtin::BIRCH_FENCE => BIRCH_PLANKS,
+        builtin::JUNGLE_FENCE => JUNGLE_PLANKS,
+        builtin::ACACIA_FENCE => ACACIA_PLANKS,
+        builtin::CHERRY_FENCE => CHERRY_PLANKS,
+        builtin::DARK_OAK_FENCE => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_FENCE => PALE_OAK_PLANKS,
+        builtin::MANGROVE_FENCE => MANGROVE_PLANKS,
+        builtin::BAMBOO_FENCE => BAMBOO_PLANKS,
+        builtin::CRIMSON_FENCE => CRIMSON_PLANKS,
+        builtin::WARPED_FENCE => WARPED_PLANKS,
+        builtin::OAK_DOOR => OAK_PLANKS,
+        builtin::IRON_DOOR => IRON_BLOCK,
+        builtin::SPRUCE_DOOR => SPRUCE_PLANKS,
+        builtin::BIRCH_DOOR => BIRCH_PLANKS,
+        builtin::JUNGLE_DOOR => JUNGLE_PLANKS,
+        builtin::ACACIA_DOOR => ACACIA_PLANKS,
+        builtin::CHERRY_DOOR => CHERRY_PLANKS,
+        builtin::DARK_OAK_DOOR => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_DOOR => PALE_OAK_PLANKS,
+        builtin::MANGROVE_DOOR => MANGROVE_PLANKS,
+        builtin::BAMBOO_DOOR => BAMBOO_PLANKS,
+        builtin::CRIMSON_DOOR => CRIMSON_PLANKS,
+        builtin::WARPED_DOOR => WARPED_PLANKS,
+        builtin::COPPER_DOOR => COPPER_BLOCK,
+        builtin::EXPOSED_COPPER_DOOR => EXPOSED_COPPER,
+        builtin::OXIDIZED_COPPER_DOOR => OXIDIZED_COPPER,
+        builtin::WEATHERED_COPPER_DOOR => WEATHERED_COPPER,
+        builtin::OAK_TRAPDOOR => OAK_PLANKS,
+        builtin::SPRUCE_TRAPDOOR => SPRUCE_PLANKS,
+        builtin::BIRCH_TRAPDOOR => BIRCH_PLANKS,
+        builtin::JUNGLE_TRAPDOOR => JUNGLE_PLANKS,
+        builtin::ACACIA_TRAPDOOR => ACACIA_PLANKS,
+        builtin::CHERRY_TRAPDOOR => CHERRY_PLANKS,
+        builtin::DARK_OAK_TRAPDOOR => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_TRAPDOOR => PALE_OAK_PLANKS,
+        builtin::MANGROVE_TRAPDOOR => MANGROVE_PLANKS,
+        builtin::BAMBOO_TRAPDOOR => BAMBOO_PLANKS,
+        builtin::IRON_TRAPDOOR => IRON_BLOCK,
+        builtin::CRIMSON_TRAPDOOR => CRIMSON_PLANKS,
+        builtin::WARPED_TRAPDOOR => WARPED_PLANKS,
+        builtin::COPPER_TRAPDOOR => COPPER_BLOCK,
+        builtin::EXPOSED_COPPER_TRAPDOOR => EXPOSED_COPPER,
+        builtin::OXIDIZED_COPPER_TRAPDOOR => OXIDIZED_COPPER,
+        builtin::WEATHERED_COPPER_TRAPDOOR => WEATHERED_COPPER,
+        builtin::STONE_BUTTON => STONE,
+        builtin::OAK_BUTTON => OAK_PLANKS,
+        builtin::SPRUCE_BUTTON => SPRUCE_PLANKS,
+        builtin::BIRCH_BUTTON => BIRCH_PLANKS,
+        builtin::JUNGLE_BUTTON => JUNGLE_PLANKS,
+        builtin::ACACIA_BUTTON => ACACIA_PLANKS,
+        builtin::CHERRY_BUTTON => CHERRY_PLANKS,
+        builtin::DARK_OAK_BUTTON => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_BUTTON => PALE_OAK_PLANKS,
+        builtin::MANGROVE_BUTTON => MANGROVE_PLANKS,
+        builtin::BAMBOO_BUTTON => BAMBOO_PLANKS,
+        builtin::CRIMSON_BUTTON => CRIMSON_PLANKS,
+        builtin::WARPED_BUTTON => WARPED_PLANKS,
+        builtin::POLISHED_BLACKSTONE_BUTTON => POLISHED_BLACKSTONE,
+        builtin::STONE_PRESSURE_PLATE => STONE,
+        builtin::OAK_PRESSURE_PLATE => OAK_PLANKS,
+        builtin::SPRUCE_PRESSURE_PLATE => SPRUCE_PLANKS,
+        builtin::BIRCH_PRESSURE_PLATE => BIRCH_PLANKS,
+        builtin::JUNGLE_PRESSURE_PLATE => JUNGLE_PLANKS,
+        builtin::ACACIA_PRESSURE_PLATE => ACACIA_PLANKS,
+        builtin::CHERRY_PRESSURE_PLATE => CHERRY_PLANKS,
+        builtin::DARK_OAK_PRESSURE_PLATE => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_PRESSURE_PLATE => PALE_OAK_PLANKS,
+        builtin::MANGROVE_PRESSURE_PLATE => MANGROVE_PLANKS,
+        builtin::BAMBOO_PRESSURE_PLATE => BAMBOO_PLANKS,
+        builtin::CRIMSON_PRESSURE_PLATE => CRIMSON_PLANKS,
+        builtin::WARPED_PRESSURE_PLATE => WARPED_PLANKS,
+        builtin::POLISHED_BLACKSTONE_PRESSURE_PLATE => POLISHED_BLACKSTONE,
+        builtin::OAK_HANGING_SIGN => OAK_PLANKS,
+        builtin::SPRUCE_HANGING_SIGN => SPRUCE_PLANKS,
+        builtin::BIRCH_HANGING_SIGN => BIRCH_PLANKS,
+        builtin::ACACIA_HANGING_SIGN => ACACIA_PLANKS,
+        builtin::CHERRY_HANGING_SIGN => CHERRY_PLANKS,
+        builtin::JUNGLE_HANGING_SIGN => JUNGLE_PLANKS,
+        builtin::DARK_OAK_HANGING_SIGN => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_HANGING_SIGN => PALE_OAK_PLANKS,
+        builtin::CRIMSON_HANGING_SIGN => CRIMSON_PLANKS,
+        builtin::WARPED_HANGING_SIGN => WARPED_PLANKS,
+        builtin::MANGROVE_HANGING_SIGN => MANGROVE_PLANKS,
+        builtin::BAMBOO_HANGING_SIGN => BAMBOO_PLANKS,
+        builtin::OAK_SIGN => OAK_PLANKS,
+        builtin::SPRUCE_SIGN => SPRUCE_PLANKS,
+        builtin::BIRCH_SIGN => BIRCH_PLANKS,
+        builtin::ACACIA_SIGN => ACACIA_PLANKS,
+        builtin::CHERRY_SIGN => CHERRY_PLANKS,
+        builtin::JUNGLE_SIGN => JUNGLE_PLANKS,
+        builtin::DARK_OAK_SIGN => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_SIGN => PALE_OAK_PLANKS,
+        builtin::MANGROVE_SIGN => MANGROVE_PLANKS,
+        builtin::BAMBOO_SIGN => BAMBOO_PLANKS,
+        builtin::CRIMSON_SIGN => CRIMSON_PLANKS,
+        builtin::WARPED_SIGN => WARPED_PLANKS,
+        builtin::ACACIA_SHELF => ACACIA_PLANKS,
+        builtin::BAMBOO_SHELF => BAMBOO_PLANKS,
+        builtin::BIRCH_SHELF => BIRCH_PLANKS,
+        builtin::CHERRY_SHELF => CHERRY_PLANKS,
+        builtin::CRIMSON_SHELF => CRIMSON_PLANKS,
+        builtin::DARK_OAK_SHELF => DARK_OAK_PLANKS,
+        builtin::JUNGLE_SHELF => JUNGLE_PLANKS,
+        builtin::MANGROVE_SHELF => MANGROVE_PLANKS,
+        builtin::OAK_SHELF => OAK_PLANKS,
+        builtin::PALE_OAK_SHELF => PALE_OAK_PLANKS,
+        builtin::SPRUCE_SHELF => SPRUCE_PLANKS,
+        builtin::WARPED_SHELF => WARPED_PLANKS,
+        builtin::COPPER_LANTERN => COPPER_BLOCK,
+        builtin::EXPOSED_COPPER_LANTERN => EXPOSED_COPPER,
+        builtin::WEATHERED_COPPER_LANTERN => WEATHERED_COPPER,
+        builtin::OXIDIZED_COPPER_LANTERN => OXIDIZED_COPPER,
+        builtin::WHITE_CANDLE => WHITE_WOOL,
+        builtin::WHITE_BANNER => WHITE_WOOL,
+        builtin::WHITE_WALL_BANNER => WHITE_WOOL,
+        builtin::WHITE_SHULKER_BOX => WHITE_WOOL,
+        builtin::WHITE_BED => WHITE_WOOL,
+        builtin::ORANGE_CANDLE => ORANGE_WOOL,
+        builtin::ORANGE_BANNER => ORANGE_WOOL,
+        builtin::ORANGE_WALL_BANNER => ORANGE_WOOL,
+        builtin::ORANGE_SHULKER_BOX => ORANGE_WOOL,
+        builtin::ORANGE_BED => ORANGE_WOOL,
+        builtin::MAGENTA_CANDLE => MAGENTA_WOOL,
+        builtin::MAGENTA_BANNER => MAGENTA_WOOL,
+        builtin::MAGENTA_WALL_BANNER => MAGENTA_WOOL,
+        builtin::MAGENTA_SHULKER_BOX => MAGENTA_WOOL,
+        builtin::MAGENTA_BED => MAGENTA_WOOL,
+        builtin::LIGHT_BLUE_CANDLE => LIGHT_BLUE_WOOL,
+        builtin::LIGHT_BLUE_BANNER => LIGHT_BLUE_WOOL,
+        builtin::LIGHT_BLUE_WALL_BANNER => LIGHT_BLUE_WOOL,
+        builtin::LIGHT_BLUE_SHULKER_BOX => LIGHT_BLUE_WOOL,
+        builtin::LIGHT_BLUE_BED => LIGHT_BLUE_WOOL,
+        builtin::YELLOW_CANDLE => YELLOW_WOOL,
+        builtin::YELLOW_BANNER => YELLOW_WOOL,
+        builtin::YELLOW_WALL_BANNER => YELLOW_WOOL,
+        builtin::YELLOW_SHULKER_BOX => YELLOW_WOOL,
+        builtin::YELLOW_BED => YELLOW_WOOL,
+        builtin::LIME_CANDLE => LIME_WOOL,
+        builtin::LIME_BANNER => LIME_WOOL,
+        builtin::LIME_WALL_BANNER => LIME_WOOL,
+        builtin::LIME_SHULKER_BOX => LIME_WOOL,
+        builtin::LIME_BED => LIME_WOOL,
+        builtin::PINK_CANDLE => PINK_WOOL,
+        builtin::PINK_BANNER => PINK_WOOL,
+        builtin::PINK_WALL_BANNER => PINK_WOOL,
+        builtin::PINK_SHULKER_BOX => PINK_WOOL,
+        builtin::PINK_BED => PINK_WOOL,
+        builtin::GRAY_CANDLE => GRAY_WOOL,
+        builtin::GRAY_BANNER => GRAY_WOOL,
+        builtin::GRAY_WALL_BANNER => GRAY_WOOL,
+        builtin::GRAY_SHULKER_BOX => GRAY_WOOL,
+        builtin::GRAY_BED => GRAY_WOOL,
+        builtin::LIGHT_GRAY_CANDLE => LIGHT_GRAY_WOOL,
+        builtin::LIGHT_GRAY_BANNER => LIGHT_GRAY_WOOL,
+        builtin::LIGHT_GRAY_WALL_BANNER => LIGHT_GRAY_WOOL,
+        builtin::LIGHT_GRAY_SHULKER_BOX => LIGHT_GRAY_WOOL,
+        builtin::LIGHT_GRAY_BED => LIGHT_GRAY_WOOL,
+        builtin::CYAN_CANDLE => CYAN_WOOL,
+        builtin::CYAN_BANNER => CYAN_WOOL,
+        builtin::CYAN_WALL_BANNER => CYAN_WOOL,
+        builtin::CYAN_SHULKER_BOX => CYAN_WOOL,
+        builtin::CYAN_BED => CYAN_WOOL,
+        builtin::PURPLE_CANDLE => PURPLE_WOOL,
+        builtin::PURPLE_BANNER => PURPLE_WOOL,
+        builtin::PURPLE_WALL_BANNER => PURPLE_WOOL,
+        builtin::PURPLE_SHULKER_BOX => PURPLE_WOOL,
+        builtin::PURPLE_BED => PURPLE_WOOL,
+        builtin::BLUE_CANDLE => BLUE_WOOL,
+        builtin::BLUE_BANNER => BLUE_WOOL,
+        builtin::BLUE_WALL_BANNER => BLUE_WOOL,
+        builtin::BLUE_SHULKER_BOX => BLUE_WOOL,
+        builtin::BLUE_BED => BLUE_WOOL,
+        builtin::BROWN_CANDLE => BROWN_WOOL,
+        builtin::BROWN_BANNER => BROWN_WOOL,
+        builtin::BROWN_WALL_BANNER => BROWN_WOOL,
+        builtin::BROWN_SHULKER_BOX => BROWN_WOOL,
+        builtin::BROWN_BED => BROWN_WOOL,
+        builtin::GREEN_CANDLE => GREEN_WOOL,
+        builtin::GREEN_BANNER => GREEN_WOOL,
+        builtin::GREEN_WALL_BANNER => GREEN_WOOL,
+        builtin::GREEN_SHULKER_BOX => GREEN_WOOL,
+        builtin::GREEN_BED => GREEN_WOOL,
+        builtin::RED_CANDLE => RED_WOOL,
+        builtin::RED_BANNER => RED_WOOL,
+        builtin::RED_WALL_BANNER => RED_WOOL,
+        builtin::RED_SHULKER_BOX => RED_WOOL,
+        builtin::RED_BED => RED_WOOL,
+        builtin::BLACK_CANDLE => BLACK_WOOL,
+        builtin::BLACK_BANNER => BLACK_WOOL,
+        builtin::BLACK_WALL_BANNER => BLACK_WOOL,
+        builtin::BLACK_SHULKER_BOX => BLACK_WOOL,
+        builtin::BLACK_BED => BLACK_WOOL,
+        builtin::WAXED_COPPER_DOOR => COPPER_BLOCK,
+        builtin::WAXED_COPPER_TRAPDOOR => COPPER_BLOCK,
+        builtin::WAXED_COPPER_LANTERN => COPPER_BLOCK,
+        builtin::WAXED_EXPOSED_COPPER_DOOR => EXPOSED_COPPER,
+        builtin::WAXED_EXPOSED_COPPER_TRAPDOOR => EXPOSED_COPPER,
+        builtin::WAXED_EXPOSED_COPPER_LANTERN => EXPOSED_COPPER,
+        builtin::WAXED_WEATHERED_COPPER_DOOR => WEATHERED_COPPER,
+        builtin::WAXED_WEATHERED_COPPER_TRAPDOOR => WEATHERED_COPPER,
+        builtin::WAXED_WEATHERED_COPPER_LANTERN => WEATHERED_COPPER,
+        builtin::WAXED_OXIDIZED_COPPER_DOOR => OXIDIZED_COPPER,
+        builtin::WAXED_OXIDIZED_COPPER_TRAPDOOR => OXIDIZED_COPPER,
+        builtin::WAXED_OXIDIZED_COPPER_LANTERN => OXIDIZED_COPPER,
+        builtin::LIGHT_WEIGHTED_PRESSURE_PLATE => GOLD_BLOCK,
+        builtin::HEAVY_WEIGHTED_PRESSURE_PLATE => IRON_BLOCK,
+        builtin::JACK_O_LANTERN => CARVED_PUMPKIN,
+        builtin::SOUL_LANTERN => LANTERN_SIDE,
+        builtin::OAK_WALL_HANGING_SIGN => OAK_PLANKS,
+        builtin::OAK_WALL_SIGN => OAK_PLANKS,
+        builtin::SPRUCE_WALL_HANGING_SIGN => SPRUCE_PLANKS,
+        builtin::SPRUCE_WALL_SIGN => SPRUCE_PLANKS,
+        builtin::BIRCH_WALL_HANGING_SIGN => BIRCH_PLANKS,
+        builtin::BIRCH_WALL_SIGN => BIRCH_PLANKS,
+        builtin::ACACIA_WALL_HANGING_SIGN => ACACIA_PLANKS,
+        builtin::ACACIA_WALL_SIGN => ACACIA_PLANKS,
+        builtin::CHERRY_WALL_HANGING_SIGN => CHERRY_PLANKS,
+        builtin::CHERRY_WALL_SIGN => CHERRY_PLANKS,
+        builtin::DARK_OAK_WALL_HANGING_SIGN => DARK_OAK_PLANKS,
+        builtin::DARK_OAK_WALL_SIGN => DARK_OAK_PLANKS,
+        builtin::PALE_OAK_WALL_HANGING_SIGN => PALE_OAK_PLANKS,
+        builtin::PALE_OAK_WALL_SIGN => PALE_OAK_PLANKS,
+        builtin::MANGROVE_WALL_HANGING_SIGN => MANGROVE_PLANKS,
+        builtin::MANGROVE_WALL_SIGN => MANGROVE_PLANKS,
+        builtin::JUNGLE_WALL_HANGING_SIGN => JUNGLE_PLANKS,
+        builtin::JUNGLE_WALL_SIGN => JUNGLE_PLANKS,
+        builtin::BAMBOO_WALL_HANGING_SIGN => BAMBOO_PLANKS,
+        builtin::BAMBOO_WALL_SIGN => BAMBOO_PLANKS,
+        builtin::CRIMSON_WALL_HANGING_SIGN => CRIMSON_PLANKS,
+        builtin::CRIMSON_WALL_SIGN => CRIMSON_PLANKS,
+        builtin::WARPED_WALL_HANGING_SIGN => WARPED_PLANKS,
+        builtin::WARPED_WALL_SIGN => WARPED_PLANKS,
+        builtin::SUSPICIOUS_SAND
+        | builtin::DRAGON_EGG
+        | builtin::TURTLE_EGG
+        | builtin::SNIFFER_EGG
+        | builtin::FROGSPAWN => SAND,
+        builtin::SUSPICIOUS_GRAVEL => GRAVEL,
+        builtin::DISPENSER
+        | builtin::SPAWNER
+        | builtin::FURNACE
+        | builtin::DROPPER
+        | builtin::BLAST_FURNACE
+        | builtin::TRIAL_SPAWNER => COBBLESTONE,
+        builtin::POWERED_RAIL
+        | builtin::DETECTOR_RAIL
+        | builtin::RAIL
+        | builtin::IRON_BARS
+        | builtin::IRON_CHAIN
+        | builtin::CAULDRON
+        | builtin::WATER_CAULDRON
+        | builtin::LAVA_CAULDRON
+        | builtin::TRIPWIRE_HOOK
+        | builtin::ANVIL
+        | builtin::CHIPPED_ANVIL
+        | builtin::DAMAGED_ANVIL
+        | builtin::HOPPER
+        | builtin::ACTIVATOR_RAIL
+        | builtin::LIGHTNING_ROD
+        | builtin::WAXED_LIGHTNING_ROD
+        | builtin::HEAVY_CORE => IRON_BLOCK,
+        builtin::TALL_DRY_GRASS
+        | builtin::SEAGRASS
+        | builtin::TALL_SEAGRASS
+        | builtin::SUGAR_CANE
+        | builtin::POTTED_DEAD_BUSH
+        | builtin::ROSE_BUSH
+        | builtin::TALL_GRASS
+        | builtin::PITCHER_PLANT
+        | builtin::KELP_PLANT
+        | builtin::SWEET_BERRY_BUSH => SHORT_GRASS,
+        builtin::MOVING_PISTON
+        | builtin::REPEATER
+        | builtin::LILY_PAD
+        | builtin::BREWING_STAND
+        | builtin::TRIPWIRE
+        | builtin::POTTED_MANGROVE_PROPAGULE
+        | builtin::POTTED_DANDELION
+        | builtin::POTTED_POPPY
+        | builtin::POTTED_BLUE_ORCHID
+        | builtin::POTTED_ALLIUM
+        | builtin::POTTED_AZURE_BLUET
+        | builtin::POTTED_RED_TULIP
+        | builtin::POTTED_ORANGE_TULIP
+        | builtin::POTTED_WHITE_TULIP
+        | builtin::POTTED_PINK_TULIP
+        | builtin::POTTED_OXEYE_DAISY
+        | builtin::POTTED_LILY_OF_THE_VALLEY
+        | builtin::POTTED_WITHER_ROSE
+        | builtin::POTTED_CACTUS
+        | builtin::SKELETON_SKULL
+        | builtin::SKELETON_WALL_SKULL
+        | builtin::WITHER_SKELETON_SKULL
+        | builtin::WITHER_SKELETON_WALL_SKULL
+        | builtin::ZOMBIE_HEAD
+        | builtin::ZOMBIE_WALL_HEAD
+        | builtin::PLAYER_HEAD
+        | builtin::PLAYER_WALL_HEAD
+        | builtin::CREEPER_HEAD
+        | builtin::CREEPER_WALL_HEAD
+        | builtin::DRAGON_HEAD
+        | builtin::DRAGON_WALL_HEAD
+        | builtin::PIGLIN_HEAD
+        | builtin::PIGLIN_WALL_HEAD
+        | builtin::COMPARATOR
+        | builtin::LILAC
+        | builtin::PEONY
+        | builtin::STRUCTURE_VOID
+        | builtin::OBSERVER
+        | builtin::SHULKER_BOX
+        | builtin::KELP
+        | builtin::DEAD_TUBE_CORAL
+        | builtin::DEAD_BRAIN_CORAL
+        | builtin::DEAD_BUBBLE_CORAL
+        | builtin::DEAD_HORN_CORAL
+        | builtin::TUBE_CORAL
+        | builtin::BRAIN_CORAL
+        | builtin::BUBBLE_CORAL
+        | builtin::HORN_CORAL
+        | builtin::DEAD_TUBE_CORAL_FAN
+        | builtin::DEAD_BRAIN_CORAL_FAN
+        | builtin::DEAD_BUBBLE_CORAL_FAN
+        | builtin::DEAD_HORN_CORAL_FAN
+        | builtin::TUBE_CORAL_FAN
+        | builtin::BRAIN_CORAL_FAN
+        | builtin::BUBBLE_CORAL_FAN
+        | builtin::HORN_CORAL_FAN
+        | builtin::DEAD_TUBE_CORAL_WALL_FAN
+        | builtin::DEAD_BRAIN_CORAL_WALL_FAN
+        | builtin::DEAD_BUBBLE_CORAL_WALL_FAN
+        | builtin::DEAD_HORN_CORAL_WALL_FAN
+        | builtin::TUBE_CORAL_WALL_FAN
+        | builtin::BRAIN_CORAL_WALL_FAN
+        | builtin::BUBBLE_CORAL_WALL_FAN
+        | builtin::HORN_CORAL_WALL_FAN
+        | builtin::SEA_PICKLE
+        | builtin::BUBBLE_COLUMN
+        | builtin::SMOKER
+        | builtin::GRINDSTONE
+        | builtin::STONECUTTER
+        | builtin::BELL
+        | builtin::WARPED_HYPHAE
+        | builtin::STRIPPED_WARPED_HYPHAE
+        | builtin::WARPED_ROOTS
+        | builtin::CRIMSON_HYPHAE
+        | builtin::STRIPPED_CRIMSON_HYPHAE
+        | builtin::CRIMSON_ROOTS
+        | builtin::STRUCTURE_BLOCK
+        | builtin::JIGSAW
+        | builtin::TEST_BLOCK
+        | builtin::TEST_INSTANCE_BLOCK
+        | builtin::POTTED_CRIMSON_ROOTS
+        | builtin::POTTED_WARPED_ROOTS
+        | builtin::CHISELED_POLISHED_BLACKSTONE
+        | builtin::POINTED_DRIPSTONE
+        | builtin::HANGING_ROOTS
+        | builtin::DECORATED_POT
+        | builtin::VAULT => STONE,
+        builtin::CHISELED_BOOKSHELF => BOOKSHELF,
+        builtin::WALL_TORCH
+        | builtin::REDSTONE_WALL_TORCH
+        | builtin::POTTED_TORCHFLOWER
+        | builtin::TORCHFLOWER_CROP => TORCH_SIDE,
+        builtin::FIRE
+        | builtin::DEAD_FIRE_CORAL
+        | builtin::FIRE_CORAL
+        | builtin::DEAD_FIRE_CORAL_FAN
+        | builtin::FIRE_CORAL_FAN
+        | builtin::DEAD_FIRE_CORAL_WALL_FAN
+        | builtin::FIRE_CORAL_WALL_FAN
+        | builtin::CAMPFIRE
+        | builtin::FIREFLY_BUSH => LAVA,
+        builtin::SOUL_FIRE
+        | builtin::SOUL_TORCH
+        | builtin::SOUL_WALL_TORCH
+        | builtin::SOUL_CAMPFIRE => SOUL_SAND,
+        builtin::CHEST
+        | builtin::LADDER
+        | builtin::JUKEBOX
+        | builtin::OAK_FENCE_GATE
+        | builtin::ENDER_CHEST
+        | builtin::TRAPPED_CHEST
+        | builtin::SPRUCE_FENCE_GATE
+        | builtin::BIRCH_FENCE_GATE
+        | builtin::JUNGLE_FENCE_GATE
+        | builtin::ACACIA_FENCE_GATE
+        | builtin::CHERRY_FENCE_GATE
+        | builtin::DARK_OAK_FENCE_GATE
+        | builtin::MANGROVE_FENCE_GATE
+        | builtin::BAMBOO_FENCE_GATE
+        | builtin::BEETROOTS
+        | builtin::LECTERN
+        | builtin::CRIMSON_FENCE_GATE
+        | builtin::WARPED_FENCE_GATE
+        | builtin::COMPOSTER
+        | builtin::BEE_NEST
+        | builtin::BEEHIVE
+        | builtin::CRAFTER => OAK_PLANKS,
+        builtin::SNOW | builtin::POWDER_SNOW_CAULDRON => SNOW,
+        builtin::CACTUS_FLOWER
+        | builtin::FLOWER_POT
+        | builtin::POTTED_CORNFLOWER
+        | builtin::SUNFLOWER
+        | builtin::CHORUS_FLOWER
+        | builtin::WILDFLOWERS
+        | builtin::POTTED_FLOWERING_AZALEA_BUSH => POPPY,
+        builtin::COPPER_TORCH
+        | builtin::COPPER_WALL_TORCH
+        | builtin::COPPER_BARS
+        | builtin::EXPOSED_COPPER_BARS
+        | builtin::WEATHERED_COPPER_BARS
+        | builtin::OXIDIZED_COPPER_BARS
+        | builtin::WAXED_COPPER_BARS
+        | builtin::WAXED_EXPOSED_COPPER_BARS
+        | builtin::WAXED_WEATHERED_COPPER_BARS
+        | builtin::WAXED_OXIDIZED_COPPER_BARS
+        | builtin::COPPER_CHAIN
+        | builtin::EXPOSED_COPPER_CHAIN
+        | builtin::WEATHERED_COPPER_CHAIN
+        | builtin::OXIDIZED_COPPER_CHAIN
+        | builtin::WAXED_COPPER_CHAIN
+        | builtin::WAXED_EXPOSED_COPPER_CHAIN
+        | builtin::WAXED_WEATHERED_COPPER_CHAIN
+        | builtin::WAXED_OXIDIZED_COPPER_CHAIN
+        | builtin::COPPER_BULB
+        | builtin::EXPOSED_COPPER_BULB
+        | builtin::WEATHERED_COPPER_BULB
+        | builtin::OXIDIZED_COPPER_BULB
+        | builtin::WAXED_COPPER_BULB
+        | builtin::WAXED_EXPOSED_COPPER_BULB
+        | builtin::WAXED_WEATHERED_COPPER_BULB
+        | builtin::WAXED_OXIDIZED_COPPER_BULB
+        | builtin::COPPER_CHEST
+        | builtin::EXPOSED_COPPER_CHEST
+        | builtin::WEATHERED_COPPER_CHEST
+        | builtin::OXIDIZED_COPPER_CHEST
+        | builtin::WAXED_COPPER_CHEST
+        | builtin::WAXED_EXPOSED_COPPER_CHEST
+        | builtin::WAXED_WEATHERED_COPPER_CHEST
+        | builtin::WAXED_OXIDIZED_COPPER_CHEST
+        | builtin::COPPER_GOLEM_STATUE
+        | builtin::EXPOSED_COPPER_GOLEM_STATUE
+        | builtin::WEATHERED_COPPER_GOLEM_STATUE
+        | builtin::OXIDIZED_COPPER_GOLEM_STATUE
+        | builtin::WAXED_COPPER_GOLEM_STATUE
+        | builtin::WAXED_EXPOSED_COPPER_GOLEM_STATUE
+        | builtin::WAXED_WEATHERED_COPPER_GOLEM_STATUE
+        | builtin::WAXED_OXIDIZED_COPPER_GOLEM_STATUE => COPPER_BLOCK,
+        builtin::NETHER_PORTAL | builtin::NETHER_WART | builtin::NETHER_SPROUTS => NETHERRACK,
+        builtin::CAKE
+        | builtin::WHITE_STAINED_GLASS_PANE
+        | builtin::DRIED_GHAST
+        | builtin::CANDLE
+        | builtin::CANDLE_CAKE
+        | builtin::WHITE_CANDLE_CAKE => WHITE_WOOL,
+        builtin::GLASS_PANE | builtin::BARRIER | builtin::CAVE_AIR | builtin::TINTED_GLASS => GLASS,
+        builtin::ATTACHED_PUMPKIN_STEM
+        | builtin::ATTACHED_MELON_STEM
+        | builtin::PUMPKIN_STEM
+        | builtin::MELON_STEM
+        | builtin::WARPED_STEM
+        | builtin::STRIPPED_WARPED_STEM
+        | builtin::CRIMSON_STEM
+        | builtin::STRIPPED_CRIMSON_STEM
+        | builtin::BIG_DRIPLEAF_STEM => OAK_LOG_SIDE,
+        builtin::VINE
+        | builtin::WEEPING_VINES
+        | builtin::WEEPING_VINES_PLANT
+        | builtin::TWISTING_VINES
+        | builtin::TWISTING_VINES_PLANT
+        | builtin::CAVE_VINES
+        | builtin::CAVE_VINES_PLANT => OAK_LEAVES,
+        builtin::GLOW_LICHEN
+        | builtin::SPORE_BLOSSOM
+        | builtin::MOSS_CARPET
+        | builtin::BIG_DRIPLEAF
+        | builtin::SMALL_DRIPLEAF
+        | builtin::PALE_MOSS_CARPET
+        | builtin::PALE_HANGING_MOSS => MOSS_BLOCK,
+        builtin::RESIN_CLUMP => RESIN_BLOCK,
+        builtin::ENCHANTING_TABLE | builtin::RESPAWN_ANCHOR => OBSIDIAN,
+        builtin::END_PORTAL
+        | builtin::END_PORTAL_FRAME
+        | builtin::END_ROD
+        | builtin::END_GATEWAY => END_STONE,
+        builtin::COCOA => JUNGLE_LOG_SIDE,
+        builtin::COMMAND_BLOCK
+        | builtin::REPEATING_COMMAND_BLOCK
+        | builtin::CHAIN_COMMAND_BLOCK => COMMAND_BLOCK,
+        builtin::BEACON => DIAMOND_BLOCK,
+        builtin::POTTED_OAK_SAPLING
+        | builtin::POTTED_SPRUCE_SAPLING
+        | builtin::POTTED_BIRCH_SAPLING
+        | builtin::POTTED_JUNGLE_SAPLING
+        | builtin::POTTED_ACACIA_SAPLING
+        | builtin::POTTED_CHERRY_SAPLING
+        | builtin::POTTED_DARK_OAK_SAPLING
+        | builtin::POTTED_PALE_OAK_SAPLING
+        | builtin::BAMBOO_SAPLING => OAK_SAPLING,
+        builtin::POTTED_FERN | builtin::LARGE_FERN => FERN,
+        builtin::POTTED_GOLDEN_DANDELION => GOLD_BLOCK,
+        builtin::POTTED_RED_MUSHROOM | builtin::POTTED_BROWN_MUSHROOM => BROWN_MUSHROOM,
+        builtin::CARROTS | builtin::POTATOES | builtin::PITCHER_CROP => WHEAT_STAGE7,
+        builtin::DAYLIGHT_DETECTOR | builtin::LIGHT => GLOWSTONE,
+        builtin::ORANGE_STAINED_GLASS_PANE
+        | builtin::ORANGE_CANDLE_CAKE
+        | builtin::OPEN_EYEBLOSSOM
+        | builtin::CLOSED_EYEBLOSSOM
+        | builtin::POTTED_OPEN_EYEBLOSSOM
+        | builtin::POTTED_CLOSED_EYEBLOSSOM => ORANGE_WOOL,
+        builtin::MAGENTA_STAINED_GLASS_PANE | builtin::MAGENTA_CANDLE_CAKE => MAGENTA_WOOL,
+        builtin::LIGHT_BLUE_STAINED_GLASS_PANE | builtin::LIGHT_BLUE_CANDLE_CAKE => LIGHT_BLUE_WOOL,
+        builtin::YELLOW_STAINED_GLASS_PANE | builtin::YELLOW_CANDLE_CAKE => YELLOW_WOOL,
+        builtin::LIME_STAINED_GLASS_PANE | builtin::LIME_CANDLE_CAKE => LIME_WOOL,
+        builtin::PINK_STAINED_GLASS_PANE | builtin::PINK_CANDLE_CAKE | builtin::PINK_PETALS => {
+            PINK_WOOL
+        }
+        builtin::GRAY_STAINED_GLASS_PANE | builtin::GRAY_CANDLE_CAKE => GRAY_WOOL,
+        builtin::LIGHT_GRAY_STAINED_GLASS_PANE | builtin::LIGHT_GRAY_CANDLE_CAKE => LIGHT_GRAY_WOOL,
+        builtin::CYAN_STAINED_GLASS_PANE | builtin::CYAN_CANDLE_CAKE => CYAN_WOOL,
+        builtin::PURPLE_STAINED_GLASS_PANE | builtin::PURPLE_CANDLE_CAKE => PURPLE_WOOL,
+        builtin::BLUE_STAINED_GLASS_PANE | builtin::BLUE_CANDLE_CAKE => BLUE_WOOL,
+        builtin::BROWN_STAINED_GLASS_PANE | builtin::BROWN_CANDLE_CAKE | builtin::LEAF_LITTER => {
+            BROWN_WOOL
+        }
+        builtin::GREEN_STAINED_GLASS_PANE | builtin::GREEN_CANDLE_CAKE => GREEN_WOOL,
+        builtin::RED_STAINED_GLASS_PANE | builtin::RED_CANDLE_CAKE => RED_WOOL,
+        builtin::BLACK_STAINED_GLASS_PANE | builtin::BLACK_CANDLE_CAKE => BLACK_WOOL,
+        builtin::PALE_OAK_FENCE_GATE => PALE_MOSS_BLOCK,
+        builtin::CHORUS_PLANT => PURPUR_BLOCK,
+        builtin::DIRT_PATH => DIRT,
+        builtin::FROSTED_ICE => ICE,
+        builtin::CONDUIT => PRISMARINE,
+        builtin::BAMBOO | builtin::POTTED_BAMBOO | builtin::SCAFFOLDING => BAMBOO_PLANKS,
+        builtin::VOID_AIR => BEDROCK,
+        builtin::WARPED_FUNGUS
+        | builtin::CRIMSON_FUNGUS
+        | builtin::POTTED_CRIMSON_FUNGUS
+        | builtin::POTTED_WARPED_FUNGUS => CRIMSON_NYLIUM,
+        builtin::AMETHYST_CLUSTER
+        | builtin::LARGE_AMETHYST_BUD
+        | builtin::MEDIUM_AMETHYST_BUD
+        | builtin::SMALL_AMETHYST_BUD => AMETHYST_BLOCK,
+        builtin::SCULK_SENSOR
+        | builtin::CALIBRATED_SCULK_SENSOR
+        | builtin::SCULK_VEIN
+        | builtin::SCULK_CATALYST
+        | builtin::SCULK_SHRIEKER => SCULK,
+        builtin::EXPOSED_LIGHTNING_ROD | builtin::WAXED_EXPOSED_LIGHTNING_ROD => EXPOSED_COPPER,
+        builtin::WEATHERED_LIGHTNING_ROD | builtin::WAXED_WEATHERED_LIGHTNING_ROD => {
+            WEATHERED_COPPER
+        }
+        builtin::OXIDIZED_LIGHTNING_ROD | builtin::WAXED_OXIDIZED_LIGHTNING_ROD => OXIDIZED_COPPER,
+        builtin::POTTED_AZALEA_BUSH => AZALEA_LEAVES,
         _ => MISSING,
     }
 }

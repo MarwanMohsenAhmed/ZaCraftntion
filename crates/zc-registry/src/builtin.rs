@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 1053;
+pub const BUILTIN_COUNT: usize = 1721;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -1128,6 +1128,1358 @@ pub const DEEPSLATE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1051);
 /// `deepslate_brick_slab` top.
 pub const DEEPSLATE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(1052);
 
+/// `oak_stairs`.
+pub const OAK_STAIRS: BlockStateId = BlockStateId::new(1053);
+/// `cobblestone_stairs`.
+pub const COBBLESTONE_STAIRS: BlockStateId = BlockStateId::new(1054);
+/// `brick_stairs`.
+pub const BRICK_STAIRS: BlockStateId = BlockStateId::new(1055);
+/// `stone_brick_stairs`.
+pub const STONE_BRICK_STAIRS: BlockStateId = BlockStateId::new(1056);
+/// `mud_brick_stairs`.
+pub const MUD_BRICK_STAIRS: BlockStateId = BlockStateId::new(1057);
+/// `resin_brick_stairs`.
+pub const RESIN_BRICK_STAIRS: BlockStateId = BlockStateId::new(1058);
+/// `nether_brick_stairs`.
+pub const NETHER_BRICK_STAIRS: BlockStateId = BlockStateId::new(1059);
+/// `sandstone_stairs`.
+pub const SANDSTONE_STAIRS: BlockStateId = BlockStateId::new(1060);
+/// `spruce_stairs`.
+pub const SPRUCE_STAIRS: BlockStateId = BlockStateId::new(1061);
+/// `birch_stairs`.
+pub const BIRCH_STAIRS: BlockStateId = BlockStateId::new(1062);
+/// `jungle_stairs`.
+pub const JUNGLE_STAIRS: BlockStateId = BlockStateId::new(1063);
+/// `quartz_stairs`.
+pub const QUARTZ_STAIRS: BlockStateId = BlockStateId::new(1064);
+/// `acacia_stairs`.
+pub const ACACIA_STAIRS: BlockStateId = BlockStateId::new(1065);
+/// `cherry_stairs`.
+pub const CHERRY_STAIRS: BlockStateId = BlockStateId::new(1066);
+/// `dark_oak_stairs`.
+pub const DARK_OAK_STAIRS: BlockStateId = BlockStateId::new(1067);
+/// `pale_oak_stairs`.
+pub const PALE_OAK_STAIRS: BlockStateId = BlockStateId::new(1068);
+/// `mangrove_stairs`.
+pub const MANGROVE_STAIRS: BlockStateId = BlockStateId::new(1069);
+/// `bamboo_stairs`.
+pub const BAMBOO_STAIRS: BlockStateId = BlockStateId::new(1070);
+/// `bamboo_mosaic_stairs`.
+pub const BAMBOO_MOSAIC_STAIRS: BlockStateId = BlockStateId::new(1071);
+/// `prismarine_stairs`.
+pub const PRISMARINE_STAIRS: BlockStateId = BlockStateId::new(1072);
+/// `prismarine_brick_stairs`.
+pub const PRISMARINE_BRICK_STAIRS: BlockStateId = BlockStateId::new(1073);
+/// `dark_prismarine_stairs`.
+pub const DARK_PRISMARINE_STAIRS: BlockStateId = BlockStateId::new(1074);
+/// `red_sandstone_stairs`.
+pub const RED_SANDSTONE_STAIRS: BlockStateId = BlockStateId::new(1075);
+/// `purpur_stairs`.
+pub const PURPUR_STAIRS: BlockStateId = BlockStateId::new(1076);
+/// `polished_granite_stairs`.
+pub const POLISHED_GRANITE_STAIRS: BlockStateId = BlockStateId::new(1077);
+/// `smooth_red_sandstone_stairs`.
+pub const SMOOTH_RED_SANDSTONE_STAIRS: BlockStateId = BlockStateId::new(1078);
+/// `mossy_stone_brick_stairs`.
+pub const MOSSY_STONE_BRICK_STAIRS: BlockStateId = BlockStateId::new(1079);
+/// `polished_diorite_stairs`.
+pub const POLISHED_DIORITE_STAIRS: BlockStateId = BlockStateId::new(1080);
+/// `mossy_cobblestone_stairs`.
+pub const MOSSY_COBBLESTONE_STAIRS: BlockStateId = BlockStateId::new(1081);
+/// `end_stone_brick_stairs`.
+pub const END_STONE_BRICK_STAIRS: BlockStateId = BlockStateId::new(1082);
+/// `stone_stairs`.
+pub const STONE_STAIRS: BlockStateId = BlockStateId::new(1083);
+/// `smooth_sandstone_stairs`.
+pub const SMOOTH_SANDSTONE_STAIRS: BlockStateId = BlockStateId::new(1084);
+/// `smooth_quartz_stairs`.
+pub const SMOOTH_QUARTZ_STAIRS: BlockStateId = BlockStateId::new(1085);
+/// `granite_stairs`.
+pub const GRANITE_STAIRS: BlockStateId = BlockStateId::new(1086);
+/// `andesite_stairs`.
+pub const ANDESITE_STAIRS: BlockStateId = BlockStateId::new(1087);
+/// `red_nether_brick_stairs`.
+pub const RED_NETHER_BRICK_STAIRS: BlockStateId = BlockStateId::new(1088);
+/// `polished_andesite_stairs`.
+pub const POLISHED_ANDESITE_STAIRS: BlockStateId = BlockStateId::new(1089);
+/// `diorite_stairs`.
+pub const DIORITE_STAIRS: BlockStateId = BlockStateId::new(1090);
+/// `crimson_stairs`.
+pub const CRIMSON_STAIRS: BlockStateId = BlockStateId::new(1091);
+/// `warped_stairs`.
+pub const WARPED_STAIRS: BlockStateId = BlockStateId::new(1092);
+/// `blackstone_stairs`.
+pub const BLACKSTONE_STAIRS: BlockStateId = BlockStateId::new(1093);
+/// `polished_blackstone_brick_stairs`.
+pub const POLISHED_BLACKSTONE_BRICK_STAIRS: BlockStateId = BlockStateId::new(1094);
+/// `polished_blackstone_stairs`.
+pub const POLISHED_BLACKSTONE_STAIRS: BlockStateId = BlockStateId::new(1095);
+/// `tuff_stairs`.
+pub const TUFF_STAIRS: BlockStateId = BlockStateId::new(1096);
+/// `polished_tuff_stairs`.
+pub const POLISHED_TUFF_STAIRS: BlockStateId = BlockStateId::new(1097);
+/// `tuff_brick_stairs`.
+pub const TUFF_BRICK_STAIRS: BlockStateId = BlockStateId::new(1098);
+/// `oxidized_cut_copper_stairs`.
+pub const OXIDIZED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1099);
+/// `weathered_cut_copper_stairs`.
+pub const WEATHERED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1100);
+/// `exposed_cut_copper_stairs`.
+pub const EXPOSED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1101);
+/// `cut_copper_stairs`.
+pub const CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1102);
+/// `waxed_oxidized_cut_copper_stairs`.
+pub const WAXED_OXIDIZED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1103);
+/// `waxed_weathered_cut_copper_stairs`.
+pub const WAXED_WEATHERED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1104);
+/// `waxed_exposed_cut_copper_stairs`.
+pub const WAXED_EXPOSED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1105);
+/// `waxed_cut_copper_stairs`.
+pub const WAXED_CUT_COPPER_STAIRS: BlockStateId = BlockStateId::new(1106);
+/// `cobbled_deepslate_stairs`.
+pub const COBBLED_DEEPSLATE_STAIRS: BlockStateId = BlockStateId::new(1107);
+/// `polished_deepslate_stairs`.
+pub const POLISHED_DEEPSLATE_STAIRS: BlockStateId = BlockStateId::new(1108);
+/// `deepslate_tile_stairs`.
+pub const DEEPSLATE_TILE_STAIRS: BlockStateId = BlockStateId::new(1109);
+/// `deepslate_brick_stairs`.
+pub const DEEPSLATE_BRICK_STAIRS: BlockStateId = BlockStateId::new(1110);
+
+/// `resin_brick_wall`.
+pub const RESIN_BRICK_WALL: BlockStateId = BlockStateId::new(1111);
+/// `cobblestone_wall`.
+pub const COBBLESTONE_WALL: BlockStateId = BlockStateId::new(1112);
+/// `mossy_cobblestone_wall`.
+pub const MOSSY_COBBLESTONE_WALL: BlockStateId = BlockStateId::new(1113);
+/// `brick_wall`.
+pub const BRICK_WALL: BlockStateId = BlockStateId::new(1114);
+/// `prismarine_wall`.
+pub const PRISMARINE_WALL: BlockStateId = BlockStateId::new(1115);
+/// `red_sandstone_wall`.
+pub const RED_SANDSTONE_WALL: BlockStateId = BlockStateId::new(1116);
+/// `mossy_stone_brick_wall`.
+pub const MOSSY_STONE_BRICK_WALL: BlockStateId = BlockStateId::new(1117);
+/// `granite_wall`.
+pub const GRANITE_WALL: BlockStateId = BlockStateId::new(1118);
+/// `stone_brick_wall`.
+pub const STONE_BRICK_WALL: BlockStateId = BlockStateId::new(1119);
+/// `mud_brick_wall`.
+pub const MUD_BRICK_WALL: BlockStateId = BlockStateId::new(1120);
+/// `nether_brick_wall`.
+pub const NETHER_BRICK_WALL: BlockStateId = BlockStateId::new(1121);
+/// `andesite_wall`.
+pub const ANDESITE_WALL: BlockStateId = BlockStateId::new(1122);
+/// `red_nether_brick_wall`.
+pub const RED_NETHER_BRICK_WALL: BlockStateId = BlockStateId::new(1123);
+/// `sandstone_wall`.
+pub const SANDSTONE_WALL: BlockStateId = BlockStateId::new(1124);
+/// `end_stone_brick_wall`.
+pub const END_STONE_BRICK_WALL: BlockStateId = BlockStateId::new(1125);
+/// `diorite_wall`.
+pub const DIORITE_WALL: BlockStateId = BlockStateId::new(1126);
+/// `blackstone_wall`.
+pub const BLACKSTONE_WALL: BlockStateId = BlockStateId::new(1127);
+/// `polished_blackstone_brick_wall`.
+pub const POLISHED_BLACKSTONE_BRICK_WALL: BlockStateId = BlockStateId::new(1128);
+/// `polished_blackstone_wall`.
+pub const POLISHED_BLACKSTONE_WALL: BlockStateId = BlockStateId::new(1129);
+/// `tuff_wall`.
+pub const TUFF_WALL: BlockStateId = BlockStateId::new(1130);
+/// `polished_tuff_wall`.
+pub const POLISHED_TUFF_WALL: BlockStateId = BlockStateId::new(1131);
+/// `tuff_brick_wall`.
+pub const TUFF_BRICK_WALL: BlockStateId = BlockStateId::new(1132);
+/// `cobbled_deepslate_wall`.
+pub const COBBLED_DEEPSLATE_WALL: BlockStateId = BlockStateId::new(1133);
+/// `polished_deepslate_wall`.
+pub const POLISHED_DEEPSLATE_WALL: BlockStateId = BlockStateId::new(1134);
+/// `deepslate_tile_wall`.
+pub const DEEPSLATE_TILE_WALL: BlockStateId = BlockStateId::new(1135);
+/// `deepslate_brick_wall`.
+pub const DEEPSLATE_BRICK_WALL: BlockStateId = BlockStateId::new(1136);
+
+/// `oak_fence`.
+pub const OAK_FENCE: BlockStateId = BlockStateId::new(1137);
+/// `nether_brick_fence`.
+pub const NETHER_BRICK_FENCE: BlockStateId = BlockStateId::new(1138);
+/// `spruce_fence`.
+pub const SPRUCE_FENCE: BlockStateId = BlockStateId::new(1139);
+/// `birch_fence`.
+pub const BIRCH_FENCE: BlockStateId = BlockStateId::new(1140);
+/// `jungle_fence`.
+pub const JUNGLE_FENCE: BlockStateId = BlockStateId::new(1141);
+/// `acacia_fence`.
+pub const ACACIA_FENCE: BlockStateId = BlockStateId::new(1142);
+/// `cherry_fence`.
+pub const CHERRY_FENCE: BlockStateId = BlockStateId::new(1143);
+/// `dark_oak_fence`.
+pub const DARK_OAK_FENCE: BlockStateId = BlockStateId::new(1144);
+/// `pale_oak_fence`.
+pub const PALE_OAK_FENCE: BlockStateId = BlockStateId::new(1145);
+/// `mangrove_fence`.
+pub const MANGROVE_FENCE: BlockStateId = BlockStateId::new(1146);
+/// `bamboo_fence`.
+pub const BAMBOO_FENCE: BlockStateId = BlockStateId::new(1147);
+/// `crimson_fence`.
+pub const CRIMSON_FENCE: BlockStateId = BlockStateId::new(1148);
+/// `warped_fence`.
+pub const WARPED_FENCE: BlockStateId = BlockStateId::new(1149);
+
+/// `oak_door`.
+pub const OAK_DOOR: BlockStateId = BlockStateId::new(1150);
+/// `iron_door`.
+pub const IRON_DOOR: BlockStateId = BlockStateId::new(1151);
+/// `spruce_door`.
+pub const SPRUCE_DOOR: BlockStateId = BlockStateId::new(1152);
+/// `birch_door`.
+pub const BIRCH_DOOR: BlockStateId = BlockStateId::new(1153);
+/// `jungle_door`.
+pub const JUNGLE_DOOR: BlockStateId = BlockStateId::new(1154);
+/// `acacia_door`.
+pub const ACACIA_DOOR: BlockStateId = BlockStateId::new(1155);
+/// `cherry_door`.
+pub const CHERRY_DOOR: BlockStateId = BlockStateId::new(1156);
+/// `dark_oak_door`.
+pub const DARK_OAK_DOOR: BlockStateId = BlockStateId::new(1157);
+/// `pale_oak_door`.
+pub const PALE_OAK_DOOR: BlockStateId = BlockStateId::new(1158);
+/// `mangrove_door`.
+pub const MANGROVE_DOOR: BlockStateId = BlockStateId::new(1159);
+/// `bamboo_door`.
+pub const BAMBOO_DOOR: BlockStateId = BlockStateId::new(1160);
+/// `crimson_door`.
+pub const CRIMSON_DOOR: BlockStateId = BlockStateId::new(1161);
+/// `warped_door`.
+pub const WARPED_DOOR: BlockStateId = BlockStateId::new(1162);
+/// `copper_door`.
+pub const COPPER_DOOR: BlockStateId = BlockStateId::new(1163);
+/// `exposed_copper_door`.
+pub const EXPOSED_COPPER_DOOR: BlockStateId = BlockStateId::new(1164);
+/// `oxidized_copper_door`.
+pub const OXIDIZED_COPPER_DOOR: BlockStateId = BlockStateId::new(1165);
+/// `weathered_copper_door`.
+pub const WEATHERED_COPPER_DOOR: BlockStateId = BlockStateId::new(1166);
+/// `waxed_copper_door`.
+pub const WAXED_COPPER_DOOR: BlockStateId = BlockStateId::new(1167);
+/// `waxed_exposed_copper_door`.
+pub const WAXED_EXPOSED_COPPER_DOOR: BlockStateId = BlockStateId::new(1168);
+/// `waxed_oxidized_copper_door`.
+pub const WAXED_OXIDIZED_COPPER_DOOR: BlockStateId = BlockStateId::new(1169);
+/// `waxed_weathered_copper_door`.
+pub const WAXED_WEATHERED_COPPER_DOOR: BlockStateId = BlockStateId::new(1170);
+
+/// `oak_trapdoor`.
+pub const OAK_TRAPDOOR: BlockStateId = BlockStateId::new(1171);
+/// `spruce_trapdoor`.
+pub const SPRUCE_TRAPDOOR: BlockStateId = BlockStateId::new(1172);
+/// `birch_trapdoor`.
+pub const BIRCH_TRAPDOOR: BlockStateId = BlockStateId::new(1173);
+/// `jungle_trapdoor`.
+pub const JUNGLE_TRAPDOOR: BlockStateId = BlockStateId::new(1174);
+/// `acacia_trapdoor`.
+pub const ACACIA_TRAPDOOR: BlockStateId = BlockStateId::new(1175);
+/// `cherry_trapdoor`.
+pub const CHERRY_TRAPDOOR: BlockStateId = BlockStateId::new(1176);
+/// `dark_oak_trapdoor`.
+pub const DARK_OAK_TRAPDOOR: BlockStateId = BlockStateId::new(1177);
+/// `pale_oak_trapdoor`.
+pub const PALE_OAK_TRAPDOOR: BlockStateId = BlockStateId::new(1178);
+/// `mangrove_trapdoor`.
+pub const MANGROVE_TRAPDOOR: BlockStateId = BlockStateId::new(1179);
+/// `bamboo_trapdoor`.
+pub const BAMBOO_TRAPDOOR: BlockStateId = BlockStateId::new(1180);
+/// `iron_trapdoor`.
+pub const IRON_TRAPDOOR: BlockStateId = BlockStateId::new(1181);
+/// `crimson_trapdoor`.
+pub const CRIMSON_TRAPDOOR: BlockStateId = BlockStateId::new(1182);
+/// `warped_trapdoor`.
+pub const WARPED_TRAPDOOR: BlockStateId = BlockStateId::new(1183);
+/// `copper_trapdoor`.
+pub const COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1184);
+/// `exposed_copper_trapdoor`.
+pub const EXPOSED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1185);
+/// `oxidized_copper_trapdoor`.
+pub const OXIDIZED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1186);
+/// `weathered_copper_trapdoor`.
+pub const WEATHERED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1187);
+/// `waxed_copper_trapdoor`.
+pub const WAXED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1188);
+/// `waxed_exposed_copper_trapdoor`.
+pub const WAXED_EXPOSED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1189);
+/// `waxed_oxidized_copper_trapdoor`.
+pub const WAXED_OXIDIZED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1190);
+/// `waxed_weathered_copper_trapdoor`.
+pub const WAXED_WEATHERED_COPPER_TRAPDOOR: BlockStateId = BlockStateId::new(1191);
+
+/// `stone_button`.
+pub const STONE_BUTTON: BlockStateId = BlockStateId::new(1192);
+/// `oak_button`.
+pub const OAK_BUTTON: BlockStateId = BlockStateId::new(1193);
+/// `spruce_button`.
+pub const SPRUCE_BUTTON: BlockStateId = BlockStateId::new(1194);
+/// `birch_button`.
+pub const BIRCH_BUTTON: BlockStateId = BlockStateId::new(1195);
+/// `jungle_button`.
+pub const JUNGLE_BUTTON: BlockStateId = BlockStateId::new(1196);
+/// `acacia_button`.
+pub const ACACIA_BUTTON: BlockStateId = BlockStateId::new(1197);
+/// `cherry_button`.
+pub const CHERRY_BUTTON: BlockStateId = BlockStateId::new(1198);
+/// `dark_oak_button`.
+pub const DARK_OAK_BUTTON: BlockStateId = BlockStateId::new(1199);
+/// `pale_oak_button`.
+pub const PALE_OAK_BUTTON: BlockStateId = BlockStateId::new(1200);
+/// `mangrove_button`.
+pub const MANGROVE_BUTTON: BlockStateId = BlockStateId::new(1201);
+/// `bamboo_button`.
+pub const BAMBOO_BUTTON: BlockStateId = BlockStateId::new(1202);
+/// `crimson_button`.
+pub const CRIMSON_BUTTON: BlockStateId = BlockStateId::new(1203);
+/// `warped_button`.
+pub const WARPED_BUTTON: BlockStateId = BlockStateId::new(1204);
+/// `polished_blackstone_button`.
+pub const POLISHED_BLACKSTONE_BUTTON: BlockStateId = BlockStateId::new(1205);
+
+/// `stone_pressure_plate`.
+pub const STONE_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1206);
+/// `oak_pressure_plate`.
+pub const OAK_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1207);
+/// `spruce_pressure_plate`.
+pub const SPRUCE_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1208);
+/// `birch_pressure_plate`.
+pub const BIRCH_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1209);
+/// `jungle_pressure_plate`.
+pub const JUNGLE_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1210);
+/// `acacia_pressure_plate`.
+pub const ACACIA_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1211);
+/// `cherry_pressure_plate`.
+pub const CHERRY_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1212);
+/// `dark_oak_pressure_plate`.
+pub const DARK_OAK_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1213);
+/// `pale_oak_pressure_plate`.
+pub const PALE_OAK_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1214);
+/// `mangrove_pressure_plate`.
+pub const MANGROVE_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1215);
+/// `bamboo_pressure_plate`.
+pub const BAMBOO_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1216);
+/// `light_weighted_pressure_plate`.
+pub const LIGHT_WEIGHTED_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1217);
+/// `heavy_weighted_pressure_plate`.
+pub const HEAVY_WEIGHTED_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1218);
+/// `crimson_pressure_plate`.
+pub const CRIMSON_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1219);
+/// `warped_pressure_plate`.
+pub const WARPED_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1220);
+/// `polished_blackstone_pressure_plate`.
+pub const POLISHED_BLACKSTONE_PRESSURE_PLATE: BlockStateId = BlockStateId::new(1221);
+
+/// `oak_hanging_sign`.
+pub const OAK_HANGING_SIGN: BlockStateId = BlockStateId::new(1222);
+/// `spruce_hanging_sign`.
+pub const SPRUCE_HANGING_SIGN: BlockStateId = BlockStateId::new(1223);
+/// `birch_hanging_sign`.
+pub const BIRCH_HANGING_SIGN: BlockStateId = BlockStateId::new(1224);
+/// `acacia_hanging_sign`.
+pub const ACACIA_HANGING_SIGN: BlockStateId = BlockStateId::new(1225);
+/// `cherry_hanging_sign`.
+pub const CHERRY_HANGING_SIGN: BlockStateId = BlockStateId::new(1226);
+/// `jungle_hanging_sign`.
+pub const JUNGLE_HANGING_SIGN: BlockStateId = BlockStateId::new(1227);
+/// `dark_oak_hanging_sign`.
+pub const DARK_OAK_HANGING_SIGN: BlockStateId = BlockStateId::new(1228);
+/// `pale_oak_hanging_sign`.
+pub const PALE_OAK_HANGING_SIGN: BlockStateId = BlockStateId::new(1229);
+/// `crimson_hanging_sign`.
+pub const CRIMSON_HANGING_SIGN: BlockStateId = BlockStateId::new(1230);
+/// `warped_hanging_sign`.
+pub const WARPED_HANGING_SIGN: BlockStateId = BlockStateId::new(1231);
+/// `mangrove_hanging_sign`.
+pub const MANGROVE_HANGING_SIGN: BlockStateId = BlockStateId::new(1232);
+/// `bamboo_hanging_sign`.
+pub const BAMBOO_HANGING_SIGN: BlockStateId = BlockStateId::new(1233);
+/// `oak_wall_hanging_sign`.
+pub const OAK_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1234);
+/// `spruce_wall_hanging_sign`.
+pub const SPRUCE_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1235);
+/// `birch_wall_hanging_sign`.
+pub const BIRCH_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1236);
+/// `acacia_wall_hanging_sign`.
+pub const ACACIA_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1237);
+/// `cherry_wall_hanging_sign`.
+pub const CHERRY_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1238);
+/// `jungle_wall_hanging_sign`.
+pub const JUNGLE_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1239);
+/// `dark_oak_wall_hanging_sign`.
+pub const DARK_OAK_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1240);
+/// `pale_oak_wall_hanging_sign`.
+pub const PALE_OAK_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1241);
+/// `mangrove_wall_hanging_sign`.
+pub const MANGROVE_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1242);
+/// `crimson_wall_hanging_sign`.
+pub const CRIMSON_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1243);
+/// `warped_wall_hanging_sign`.
+pub const WARPED_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1244);
+/// `bamboo_wall_hanging_sign`.
+pub const BAMBOO_WALL_HANGING_SIGN: BlockStateId = BlockStateId::new(1245);
+
+/// `oak_sign`.
+pub const OAK_SIGN: BlockStateId = BlockStateId::new(1246);
+/// `spruce_sign`.
+pub const SPRUCE_SIGN: BlockStateId = BlockStateId::new(1247);
+/// `birch_sign`.
+pub const BIRCH_SIGN: BlockStateId = BlockStateId::new(1248);
+/// `acacia_sign`.
+pub const ACACIA_SIGN: BlockStateId = BlockStateId::new(1249);
+/// `cherry_sign`.
+pub const CHERRY_SIGN: BlockStateId = BlockStateId::new(1250);
+/// `jungle_sign`.
+pub const JUNGLE_SIGN: BlockStateId = BlockStateId::new(1251);
+/// `dark_oak_sign`.
+pub const DARK_OAK_SIGN: BlockStateId = BlockStateId::new(1252);
+/// `pale_oak_sign`.
+pub const PALE_OAK_SIGN: BlockStateId = BlockStateId::new(1253);
+/// `mangrove_sign`.
+pub const MANGROVE_SIGN: BlockStateId = BlockStateId::new(1254);
+/// `bamboo_sign`.
+pub const BAMBOO_SIGN: BlockStateId = BlockStateId::new(1255);
+/// `oak_wall_sign`.
+pub const OAK_WALL_SIGN: BlockStateId = BlockStateId::new(1256);
+/// `spruce_wall_sign`.
+pub const SPRUCE_WALL_SIGN: BlockStateId = BlockStateId::new(1257);
+/// `birch_wall_sign`.
+pub const BIRCH_WALL_SIGN: BlockStateId = BlockStateId::new(1258);
+/// `acacia_wall_sign`.
+pub const ACACIA_WALL_SIGN: BlockStateId = BlockStateId::new(1259);
+/// `cherry_wall_sign`.
+pub const CHERRY_WALL_SIGN: BlockStateId = BlockStateId::new(1260);
+/// `jungle_wall_sign`.
+pub const JUNGLE_WALL_SIGN: BlockStateId = BlockStateId::new(1261);
+/// `dark_oak_wall_sign`.
+pub const DARK_OAK_WALL_SIGN: BlockStateId = BlockStateId::new(1262);
+/// `pale_oak_wall_sign`.
+pub const PALE_OAK_WALL_SIGN: BlockStateId = BlockStateId::new(1263);
+/// `mangrove_wall_sign`.
+pub const MANGROVE_WALL_SIGN: BlockStateId = BlockStateId::new(1264);
+/// `bamboo_wall_sign`.
+pub const BAMBOO_WALL_SIGN: BlockStateId = BlockStateId::new(1265);
+/// `crimson_sign`.
+pub const CRIMSON_SIGN: BlockStateId = BlockStateId::new(1266);
+/// `warped_sign`.
+pub const WARPED_SIGN: BlockStateId = BlockStateId::new(1267);
+/// `crimson_wall_sign`.
+pub const CRIMSON_WALL_SIGN: BlockStateId = BlockStateId::new(1268);
+/// `warped_wall_sign`.
+pub const WARPED_WALL_SIGN: BlockStateId = BlockStateId::new(1269);
+
+/// `white_candle`.
+pub const WHITE_CANDLE: BlockStateId = BlockStateId::new(1270);
+/// `orange_candle`.
+pub const ORANGE_CANDLE: BlockStateId = BlockStateId::new(1271);
+/// `magenta_candle`.
+pub const MAGENTA_CANDLE: BlockStateId = BlockStateId::new(1272);
+/// `light_blue_candle`.
+pub const LIGHT_BLUE_CANDLE: BlockStateId = BlockStateId::new(1273);
+/// `yellow_candle`.
+pub const YELLOW_CANDLE: BlockStateId = BlockStateId::new(1274);
+/// `lime_candle`.
+pub const LIME_CANDLE: BlockStateId = BlockStateId::new(1275);
+/// `pink_candle`.
+pub const PINK_CANDLE: BlockStateId = BlockStateId::new(1276);
+/// `gray_candle`.
+pub const GRAY_CANDLE: BlockStateId = BlockStateId::new(1277);
+/// `light_gray_candle`.
+pub const LIGHT_GRAY_CANDLE: BlockStateId = BlockStateId::new(1278);
+/// `cyan_candle`.
+pub const CYAN_CANDLE: BlockStateId = BlockStateId::new(1279);
+/// `purple_candle`.
+pub const PURPLE_CANDLE: BlockStateId = BlockStateId::new(1280);
+/// `blue_candle`.
+pub const BLUE_CANDLE: BlockStateId = BlockStateId::new(1281);
+/// `brown_candle`.
+pub const BROWN_CANDLE: BlockStateId = BlockStateId::new(1282);
+/// `green_candle`.
+pub const GREEN_CANDLE: BlockStateId = BlockStateId::new(1283);
+/// `red_candle`.
+pub const RED_CANDLE: BlockStateId = BlockStateId::new(1284);
+/// `black_candle`.
+pub const BLACK_CANDLE: BlockStateId = BlockStateId::new(1285);
+
+/// `white_banner`.
+pub const WHITE_BANNER: BlockStateId = BlockStateId::new(1286);
+/// `orange_banner`.
+pub const ORANGE_BANNER: BlockStateId = BlockStateId::new(1287);
+/// `magenta_banner`.
+pub const MAGENTA_BANNER: BlockStateId = BlockStateId::new(1288);
+/// `light_blue_banner`.
+pub const LIGHT_BLUE_BANNER: BlockStateId = BlockStateId::new(1289);
+/// `yellow_banner`.
+pub const YELLOW_BANNER: BlockStateId = BlockStateId::new(1290);
+/// `lime_banner`.
+pub const LIME_BANNER: BlockStateId = BlockStateId::new(1291);
+/// `pink_banner`.
+pub const PINK_BANNER: BlockStateId = BlockStateId::new(1292);
+/// `gray_banner`.
+pub const GRAY_BANNER: BlockStateId = BlockStateId::new(1293);
+/// `light_gray_banner`.
+pub const LIGHT_GRAY_BANNER: BlockStateId = BlockStateId::new(1294);
+/// `cyan_banner`.
+pub const CYAN_BANNER: BlockStateId = BlockStateId::new(1295);
+/// `purple_banner`.
+pub const PURPLE_BANNER: BlockStateId = BlockStateId::new(1296);
+/// `blue_banner`.
+pub const BLUE_BANNER: BlockStateId = BlockStateId::new(1297);
+/// `brown_banner`.
+pub const BROWN_BANNER: BlockStateId = BlockStateId::new(1298);
+/// `green_banner`.
+pub const GREEN_BANNER: BlockStateId = BlockStateId::new(1299);
+/// `red_banner`.
+pub const RED_BANNER: BlockStateId = BlockStateId::new(1300);
+/// `black_banner`.
+pub const BLACK_BANNER: BlockStateId = BlockStateId::new(1301);
+/// `white_wall_banner`.
+pub const WHITE_WALL_BANNER: BlockStateId = BlockStateId::new(1302);
+/// `orange_wall_banner`.
+pub const ORANGE_WALL_BANNER: BlockStateId = BlockStateId::new(1303);
+/// `magenta_wall_banner`.
+pub const MAGENTA_WALL_BANNER: BlockStateId = BlockStateId::new(1304);
+/// `light_blue_wall_banner`.
+pub const LIGHT_BLUE_WALL_BANNER: BlockStateId = BlockStateId::new(1305);
+/// `yellow_wall_banner`.
+pub const YELLOW_WALL_BANNER: BlockStateId = BlockStateId::new(1306);
+/// `lime_wall_banner`.
+pub const LIME_WALL_BANNER: BlockStateId = BlockStateId::new(1307);
+/// `pink_wall_banner`.
+pub const PINK_WALL_BANNER: BlockStateId = BlockStateId::new(1308);
+/// `gray_wall_banner`.
+pub const GRAY_WALL_BANNER: BlockStateId = BlockStateId::new(1309);
+/// `light_gray_wall_banner`.
+pub const LIGHT_GRAY_WALL_BANNER: BlockStateId = BlockStateId::new(1310);
+/// `cyan_wall_banner`.
+pub const CYAN_WALL_BANNER: BlockStateId = BlockStateId::new(1311);
+/// `purple_wall_banner`.
+pub const PURPLE_WALL_BANNER: BlockStateId = BlockStateId::new(1312);
+/// `blue_wall_banner`.
+pub const BLUE_WALL_BANNER: BlockStateId = BlockStateId::new(1313);
+/// `brown_wall_banner`.
+pub const BROWN_WALL_BANNER: BlockStateId = BlockStateId::new(1314);
+/// `green_wall_banner`.
+pub const GREEN_WALL_BANNER: BlockStateId = BlockStateId::new(1315);
+/// `red_wall_banner`.
+pub const RED_WALL_BANNER: BlockStateId = BlockStateId::new(1316);
+/// `black_wall_banner`.
+pub const BLACK_WALL_BANNER: BlockStateId = BlockStateId::new(1317);
+
+/// `white_shulker_box`.
+pub const WHITE_SHULKER_BOX: BlockStateId = BlockStateId::new(1318);
+/// `orange_shulker_box`.
+pub const ORANGE_SHULKER_BOX: BlockStateId = BlockStateId::new(1319);
+/// `magenta_shulker_box`.
+pub const MAGENTA_SHULKER_BOX: BlockStateId = BlockStateId::new(1320);
+/// `light_blue_shulker_box`.
+pub const LIGHT_BLUE_SHULKER_BOX: BlockStateId = BlockStateId::new(1321);
+/// `yellow_shulker_box`.
+pub const YELLOW_SHULKER_BOX: BlockStateId = BlockStateId::new(1322);
+/// `lime_shulker_box`.
+pub const LIME_SHULKER_BOX: BlockStateId = BlockStateId::new(1323);
+/// `pink_shulker_box`.
+pub const PINK_SHULKER_BOX: BlockStateId = BlockStateId::new(1324);
+/// `gray_shulker_box`.
+pub const GRAY_SHULKER_BOX: BlockStateId = BlockStateId::new(1325);
+/// `light_gray_shulker_box`.
+pub const LIGHT_GRAY_SHULKER_BOX: BlockStateId = BlockStateId::new(1326);
+/// `cyan_shulker_box`.
+pub const CYAN_SHULKER_BOX: BlockStateId = BlockStateId::new(1327);
+/// `purple_shulker_box`.
+pub const PURPLE_SHULKER_BOX: BlockStateId = BlockStateId::new(1328);
+/// `blue_shulker_box`.
+pub const BLUE_SHULKER_BOX: BlockStateId = BlockStateId::new(1329);
+/// `brown_shulker_box`.
+pub const BROWN_SHULKER_BOX: BlockStateId = BlockStateId::new(1330);
+/// `green_shulker_box`.
+pub const GREEN_SHULKER_BOX: BlockStateId = BlockStateId::new(1331);
+/// `red_shulker_box`.
+pub const RED_SHULKER_BOX: BlockStateId = BlockStateId::new(1332);
+/// `black_shulker_box`.
+pub const BLACK_SHULKER_BOX: BlockStateId = BlockStateId::new(1333);
+
+/// `white_bed`.
+pub const WHITE_BED: BlockStateId = BlockStateId::new(1334);
+/// `orange_bed`.
+pub const ORANGE_BED: BlockStateId = BlockStateId::new(1335);
+/// `magenta_bed`.
+pub const MAGENTA_BED: BlockStateId = BlockStateId::new(1336);
+/// `light_blue_bed`.
+pub const LIGHT_BLUE_BED: BlockStateId = BlockStateId::new(1337);
+/// `yellow_bed`.
+pub const YELLOW_BED: BlockStateId = BlockStateId::new(1338);
+/// `lime_bed`.
+pub const LIME_BED: BlockStateId = BlockStateId::new(1339);
+/// `pink_bed`.
+pub const PINK_BED: BlockStateId = BlockStateId::new(1340);
+/// `gray_bed`.
+pub const GRAY_BED: BlockStateId = BlockStateId::new(1341);
+/// `light_gray_bed`.
+pub const LIGHT_GRAY_BED: BlockStateId = BlockStateId::new(1342);
+/// `cyan_bed`.
+pub const CYAN_BED: BlockStateId = BlockStateId::new(1343);
+/// `purple_bed`.
+pub const PURPLE_BED: BlockStateId = BlockStateId::new(1344);
+/// `blue_bed`.
+pub const BLUE_BED: BlockStateId = BlockStateId::new(1345);
+/// `brown_bed`.
+pub const BROWN_BED: BlockStateId = BlockStateId::new(1346);
+/// `green_bed`.
+pub const GREEN_BED: BlockStateId = BlockStateId::new(1347);
+/// `red_bed`.
+pub const RED_BED: BlockStateId = BlockStateId::new(1348);
+/// `black_bed`.
+pub const BLACK_BED: BlockStateId = BlockStateId::new(1349);
+
+/// `acacia_shelf`.
+pub const ACACIA_SHELF: BlockStateId = BlockStateId::new(1350);
+/// `bamboo_shelf`.
+pub const BAMBOO_SHELF: BlockStateId = BlockStateId::new(1351);
+/// `birch_shelf`.
+pub const BIRCH_SHELF: BlockStateId = BlockStateId::new(1352);
+/// `cherry_shelf`.
+pub const CHERRY_SHELF: BlockStateId = BlockStateId::new(1353);
+/// `crimson_shelf`.
+pub const CRIMSON_SHELF: BlockStateId = BlockStateId::new(1354);
+/// `dark_oak_shelf`.
+pub const DARK_OAK_SHELF: BlockStateId = BlockStateId::new(1355);
+/// `jungle_shelf`.
+pub const JUNGLE_SHELF: BlockStateId = BlockStateId::new(1356);
+/// `mangrove_shelf`.
+pub const MANGROVE_SHELF: BlockStateId = BlockStateId::new(1357);
+/// `oak_shelf`.
+pub const OAK_SHELF: BlockStateId = BlockStateId::new(1358);
+/// `pale_oak_shelf`.
+pub const PALE_OAK_SHELF: BlockStateId = BlockStateId::new(1359);
+/// `spruce_shelf`.
+pub const SPRUCE_SHELF: BlockStateId = BlockStateId::new(1360);
+/// `warped_shelf`.
+pub const WARPED_SHELF: BlockStateId = BlockStateId::new(1361);
+
+/// `jack_o_lantern`.
+pub const JACK_O_LANTERN: BlockStateId = BlockStateId::new(1362);
+/// `soul_lantern`.
+pub const SOUL_LANTERN: BlockStateId = BlockStateId::new(1363);
+/// `copper_lantern`.
+pub const COPPER_LANTERN: BlockStateId = BlockStateId::new(1364);
+/// `exposed_copper_lantern`.
+pub const EXPOSED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1365);
+/// `weathered_copper_lantern`.
+pub const WEATHERED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1366);
+/// `oxidized_copper_lantern`.
+pub const OXIDIZED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1367);
+/// `waxed_copper_lantern`.
+pub const WAXED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1368);
+/// `waxed_exposed_copper_lantern`.
+pub const WAXED_EXPOSED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1369);
+/// `waxed_weathered_copper_lantern`.
+pub const WAXED_WEATHERED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1370);
+/// `waxed_oxidized_copper_lantern`.
+pub const WAXED_OXIDIZED_COPPER_LANTERN: BlockStateId = BlockStateId::new(1371);
+
+/// `suspicious_sand`.
+pub const SUSPICIOUS_SAND: BlockStateId = BlockStateId::new(1372);
+/// `suspicious_gravel`.
+pub const SUSPICIOUS_GRAVEL: BlockStateId = BlockStateId::new(1373);
+/// `dispenser`.
+pub const DISPENSER: BlockStateId = BlockStateId::new(1374);
+/// `powered_rail`.
+pub const POWERED_RAIL: BlockStateId = BlockStateId::new(1375);
+/// `detector_rail`.
+pub const DETECTOR_RAIL: BlockStateId = BlockStateId::new(1376);
+/// `tall_dry_grass`.
+pub const TALL_DRY_GRASS: BlockStateId = BlockStateId::new(1377);
+/// `seagrass`.
+pub const SEAGRASS: BlockStateId = BlockStateId::new(1378);
+/// `tall_seagrass`.
+pub const TALL_SEAGRASS: BlockStateId = BlockStateId::new(1379);
+/// `moving_piston`.
+pub const MOVING_PISTON: BlockStateId = BlockStateId::new(1380);
+/// `chiseled_bookshelf`.
+pub const CHISELED_BOOKSHELF: BlockStateId = BlockStateId::new(1381);
+/// `wall_torch`.
+pub const WALL_TORCH: BlockStateId = BlockStateId::new(1382);
+/// `fire`.
+pub const FIRE: BlockStateId = BlockStateId::new(1383);
+/// `soul_fire`.
+pub const SOUL_FIRE: BlockStateId = BlockStateId::new(1384);
+/// `spawner`.
+pub const SPAWNER: BlockStateId = BlockStateId::new(1385);
+/// `chest`.
+pub const CHEST: BlockStateId = BlockStateId::new(1386);
+/// `furnace`.
+pub const FURNACE: BlockStateId = BlockStateId::new(1387);
+/// `ladder`.
+pub const LADDER: BlockStateId = BlockStateId::new(1388);
+/// `rail`.
+pub const RAIL: BlockStateId = BlockStateId::new(1389);
+/// `redstone_wall_torch`.
+pub const REDSTONE_WALL_TORCH: BlockStateId = BlockStateId::new(1390);
+/// `snow`.
+pub const SNOW: BlockStateId = BlockStateId::new(1391);
+/// `cactus_flower`.
+pub const CACTUS_FLOWER: BlockStateId = BlockStateId::new(1392);
+/// `sugar_cane`.
+pub const SUGAR_CANE: BlockStateId = BlockStateId::new(1393);
+/// `jukebox`.
+pub const JUKEBOX: BlockStateId = BlockStateId::new(1394);
+/// `soul_torch`.
+pub const SOUL_TORCH: BlockStateId = BlockStateId::new(1395);
+/// `soul_wall_torch`.
+pub const SOUL_WALL_TORCH: BlockStateId = BlockStateId::new(1396);
+/// `copper_torch`.
+pub const COPPER_TORCH: BlockStateId = BlockStateId::new(1397);
+/// `copper_wall_torch`.
+pub const COPPER_WALL_TORCH: BlockStateId = BlockStateId::new(1398);
+/// `nether_portal`.
+pub const NETHER_PORTAL: BlockStateId = BlockStateId::new(1399);
+/// `cake`.
+pub const CAKE: BlockStateId = BlockStateId::new(1400);
+/// `repeater`.
+pub const REPEATER: BlockStateId = BlockStateId::new(1401);
+/// `iron_bars`.
+pub const IRON_BARS: BlockStateId = BlockStateId::new(1402);
+/// `copper_bars`.
+pub const COPPER_BARS: BlockStateId = BlockStateId::new(1403);
+/// `exposed_copper_bars`.
+pub const EXPOSED_COPPER_BARS: BlockStateId = BlockStateId::new(1404);
+/// `weathered_copper_bars`.
+pub const WEATHERED_COPPER_BARS: BlockStateId = BlockStateId::new(1405);
+/// `oxidized_copper_bars`.
+pub const OXIDIZED_COPPER_BARS: BlockStateId = BlockStateId::new(1406);
+/// `waxed_copper_bars`.
+pub const WAXED_COPPER_BARS: BlockStateId = BlockStateId::new(1407);
+/// `waxed_exposed_copper_bars`.
+pub const WAXED_EXPOSED_COPPER_BARS: BlockStateId = BlockStateId::new(1408);
+/// `waxed_weathered_copper_bars`.
+pub const WAXED_WEATHERED_COPPER_BARS: BlockStateId = BlockStateId::new(1409);
+/// `waxed_oxidized_copper_bars`.
+pub const WAXED_OXIDIZED_COPPER_BARS: BlockStateId = BlockStateId::new(1410);
+/// `iron_chain`.
+pub const IRON_CHAIN: BlockStateId = BlockStateId::new(1411);
+/// `copper_chain`.
+pub const COPPER_CHAIN: BlockStateId = BlockStateId::new(1412);
+/// `exposed_copper_chain`.
+pub const EXPOSED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1413);
+/// `weathered_copper_chain`.
+pub const WEATHERED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1414);
+/// `oxidized_copper_chain`.
+pub const OXIDIZED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1415);
+/// `waxed_copper_chain`.
+pub const WAXED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1416);
+/// `waxed_exposed_copper_chain`.
+pub const WAXED_EXPOSED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1417);
+/// `waxed_weathered_copper_chain`.
+pub const WAXED_WEATHERED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1418);
+/// `waxed_oxidized_copper_chain`.
+pub const WAXED_OXIDIZED_COPPER_CHAIN: BlockStateId = BlockStateId::new(1419);
+/// `glass_pane`.
+pub const GLASS_PANE: BlockStateId = BlockStateId::new(1420);
+/// `attached_pumpkin_stem`.
+pub const ATTACHED_PUMPKIN_STEM: BlockStateId = BlockStateId::new(1421);
+/// `attached_melon_stem`.
+pub const ATTACHED_MELON_STEM: BlockStateId = BlockStateId::new(1422);
+/// `pumpkin_stem`.
+pub const PUMPKIN_STEM: BlockStateId = BlockStateId::new(1423);
+/// `melon_stem`.
+pub const MELON_STEM: BlockStateId = BlockStateId::new(1424);
+/// `vine`.
+pub const VINE: BlockStateId = BlockStateId::new(1425);
+/// `glow_lichen`.
+pub const GLOW_LICHEN: BlockStateId = BlockStateId::new(1426);
+/// `resin_clump`.
+pub const RESIN_CLUMP: BlockStateId = BlockStateId::new(1427);
+/// `oak_fence_gate`.
+pub const OAK_FENCE_GATE: BlockStateId = BlockStateId::new(1428);
+/// `lily_pad`.
+pub const LILY_PAD: BlockStateId = BlockStateId::new(1429);
+/// `nether_wart`.
+pub const NETHER_WART: BlockStateId = BlockStateId::new(1430);
+/// `enchanting_table`.
+pub const ENCHANTING_TABLE: BlockStateId = BlockStateId::new(1431);
+/// `brewing_stand`.
+pub const BREWING_STAND: BlockStateId = BlockStateId::new(1432);
+/// `cauldron`.
+pub const CAULDRON: BlockStateId = BlockStateId::new(1433);
+/// `water_cauldron`.
+pub const WATER_CAULDRON: BlockStateId = BlockStateId::new(1434);
+/// `lava_cauldron`.
+pub const LAVA_CAULDRON: BlockStateId = BlockStateId::new(1435);
+/// `powder_snow_cauldron`.
+pub const POWDER_SNOW_CAULDRON: BlockStateId = BlockStateId::new(1436);
+/// `end_portal`.
+pub const END_PORTAL: BlockStateId = BlockStateId::new(1437);
+/// `end_portal_frame`.
+pub const END_PORTAL_FRAME: BlockStateId = BlockStateId::new(1438);
+/// `dragon_egg`.
+pub const DRAGON_EGG: BlockStateId = BlockStateId::new(1439);
+/// `cocoa`.
+pub const COCOA: BlockStateId = BlockStateId::new(1440);
+/// `ender_chest`.
+pub const ENDER_CHEST: BlockStateId = BlockStateId::new(1441);
+/// `tripwire_hook`.
+pub const TRIPWIRE_HOOK: BlockStateId = BlockStateId::new(1442);
+/// `tripwire`.
+pub const TRIPWIRE: BlockStateId = BlockStateId::new(1443);
+/// `command_block`.
+pub const COMMAND_BLOCK: BlockStateId = BlockStateId::new(1444);
+/// `beacon`.
+pub const BEACON: BlockStateId = BlockStateId::new(1445);
+/// `flower_pot`.
+pub const FLOWER_POT: BlockStateId = BlockStateId::new(1446);
+/// `potted_torchflower`.
+pub const POTTED_TORCHFLOWER: BlockStateId = BlockStateId::new(1447);
+/// `potted_oak_sapling`.
+pub const POTTED_OAK_SAPLING: BlockStateId = BlockStateId::new(1448);
+/// `potted_spruce_sapling`.
+pub const POTTED_SPRUCE_SAPLING: BlockStateId = BlockStateId::new(1449);
+/// `potted_birch_sapling`.
+pub const POTTED_BIRCH_SAPLING: BlockStateId = BlockStateId::new(1450);
+/// `potted_jungle_sapling`.
+pub const POTTED_JUNGLE_SAPLING: BlockStateId = BlockStateId::new(1451);
+/// `potted_acacia_sapling`.
+pub const POTTED_ACACIA_SAPLING: BlockStateId = BlockStateId::new(1452);
+/// `potted_cherry_sapling`.
+pub const POTTED_CHERRY_SAPLING: BlockStateId = BlockStateId::new(1453);
+/// `potted_dark_oak_sapling`.
+pub const POTTED_DARK_OAK_SAPLING: BlockStateId = BlockStateId::new(1454);
+/// `potted_pale_oak_sapling`.
+pub const POTTED_PALE_OAK_SAPLING: BlockStateId = BlockStateId::new(1455);
+/// `potted_mangrove_propagule`.
+pub const POTTED_MANGROVE_PROPAGULE: BlockStateId = BlockStateId::new(1456);
+/// `potted_fern`.
+pub const POTTED_FERN: BlockStateId = BlockStateId::new(1457);
+/// `potted_dandelion`.
+pub const POTTED_DANDELION: BlockStateId = BlockStateId::new(1458);
+/// `potted_golden_dandelion`.
+pub const POTTED_GOLDEN_DANDELION: BlockStateId = BlockStateId::new(1459);
+/// `potted_poppy`.
+pub const POTTED_POPPY: BlockStateId = BlockStateId::new(1460);
+/// `potted_blue_orchid`.
+pub const POTTED_BLUE_ORCHID: BlockStateId = BlockStateId::new(1461);
+/// `potted_allium`.
+pub const POTTED_ALLIUM: BlockStateId = BlockStateId::new(1462);
+/// `potted_azure_bluet`.
+pub const POTTED_AZURE_BLUET: BlockStateId = BlockStateId::new(1463);
+/// `potted_red_tulip`.
+pub const POTTED_RED_TULIP: BlockStateId = BlockStateId::new(1464);
+/// `potted_orange_tulip`.
+pub const POTTED_ORANGE_TULIP: BlockStateId = BlockStateId::new(1465);
+/// `potted_white_tulip`.
+pub const POTTED_WHITE_TULIP: BlockStateId = BlockStateId::new(1466);
+/// `potted_pink_tulip`.
+pub const POTTED_PINK_TULIP: BlockStateId = BlockStateId::new(1467);
+/// `potted_oxeye_daisy`.
+pub const POTTED_OXEYE_DAISY: BlockStateId = BlockStateId::new(1468);
+/// `potted_cornflower`.
+pub const POTTED_CORNFLOWER: BlockStateId = BlockStateId::new(1469);
+/// `potted_lily_of_the_valley`.
+pub const POTTED_LILY_OF_THE_VALLEY: BlockStateId = BlockStateId::new(1470);
+/// `potted_wither_rose`.
+pub const POTTED_WITHER_ROSE: BlockStateId = BlockStateId::new(1471);
+/// `potted_red_mushroom`.
+pub const POTTED_RED_MUSHROOM: BlockStateId = BlockStateId::new(1472);
+/// `potted_brown_mushroom`.
+pub const POTTED_BROWN_MUSHROOM: BlockStateId = BlockStateId::new(1473);
+/// `potted_dead_bush`.
+pub const POTTED_DEAD_BUSH: BlockStateId = BlockStateId::new(1474);
+/// `potted_cactus`.
+pub const POTTED_CACTUS: BlockStateId = BlockStateId::new(1475);
+/// `carrots`.
+pub const CARROTS: BlockStateId = BlockStateId::new(1476);
+/// `potatoes`.
+pub const POTATOES: BlockStateId = BlockStateId::new(1477);
+/// `skeleton_skull`.
+pub const SKELETON_SKULL: BlockStateId = BlockStateId::new(1478);
+/// `skeleton_wall_skull`.
+pub const SKELETON_WALL_SKULL: BlockStateId = BlockStateId::new(1479);
+/// `wither_skeleton_skull`.
+pub const WITHER_SKELETON_SKULL: BlockStateId = BlockStateId::new(1480);
+/// `wither_skeleton_wall_skull`.
+pub const WITHER_SKELETON_WALL_SKULL: BlockStateId = BlockStateId::new(1481);
+/// `zombie_head`.
+pub const ZOMBIE_HEAD: BlockStateId = BlockStateId::new(1482);
+/// `zombie_wall_head`.
+pub const ZOMBIE_WALL_HEAD: BlockStateId = BlockStateId::new(1483);
+/// `player_head`.
+pub const PLAYER_HEAD: BlockStateId = BlockStateId::new(1484);
+/// `player_wall_head`.
+pub const PLAYER_WALL_HEAD: BlockStateId = BlockStateId::new(1485);
+/// `creeper_head`.
+pub const CREEPER_HEAD: BlockStateId = BlockStateId::new(1486);
+/// `creeper_wall_head`.
+pub const CREEPER_WALL_HEAD: BlockStateId = BlockStateId::new(1487);
+/// `dragon_head`.
+pub const DRAGON_HEAD: BlockStateId = BlockStateId::new(1488);
+/// `dragon_wall_head`.
+pub const DRAGON_WALL_HEAD: BlockStateId = BlockStateId::new(1489);
+/// `piglin_head`.
+pub const PIGLIN_HEAD: BlockStateId = BlockStateId::new(1490);
+/// `piglin_wall_head`.
+pub const PIGLIN_WALL_HEAD: BlockStateId = BlockStateId::new(1491);
+/// `anvil`.
+pub const ANVIL: BlockStateId = BlockStateId::new(1492);
+/// `chipped_anvil`.
+pub const CHIPPED_ANVIL: BlockStateId = BlockStateId::new(1493);
+/// `damaged_anvil`.
+pub const DAMAGED_ANVIL: BlockStateId = BlockStateId::new(1494);
+/// `trapped_chest`.
+pub const TRAPPED_CHEST: BlockStateId = BlockStateId::new(1495);
+/// `comparator`.
+pub const COMPARATOR: BlockStateId = BlockStateId::new(1496);
+/// `daylight_detector`.
+pub const DAYLIGHT_DETECTOR: BlockStateId = BlockStateId::new(1497);
+/// `hopper`.
+pub const HOPPER: BlockStateId = BlockStateId::new(1498);
+/// `activator_rail`.
+pub const ACTIVATOR_RAIL: BlockStateId = BlockStateId::new(1499);
+/// `dropper`.
+pub const DROPPER: BlockStateId = BlockStateId::new(1500);
+/// `white_stained_glass_pane`.
+pub const WHITE_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1501);
+/// `orange_stained_glass_pane`.
+pub const ORANGE_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1502);
+/// `magenta_stained_glass_pane`.
+pub const MAGENTA_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1503);
+/// `light_blue_stained_glass_pane`.
+pub const LIGHT_BLUE_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1504);
+/// `yellow_stained_glass_pane`.
+pub const YELLOW_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1505);
+/// `lime_stained_glass_pane`.
+pub const LIME_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1506);
+/// `pink_stained_glass_pane`.
+pub const PINK_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1507);
+/// `gray_stained_glass_pane`.
+pub const GRAY_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1508);
+/// `light_gray_stained_glass_pane`.
+pub const LIGHT_GRAY_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1509);
+/// `cyan_stained_glass_pane`.
+pub const CYAN_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1510);
+/// `purple_stained_glass_pane`.
+pub const PURPLE_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1511);
+/// `blue_stained_glass_pane`.
+pub const BLUE_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1512);
+/// `brown_stained_glass_pane`.
+pub const BROWN_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1513);
+/// `green_stained_glass_pane`.
+pub const GREEN_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1514);
+/// `red_stained_glass_pane`.
+pub const RED_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1515);
+/// `black_stained_glass_pane`.
+pub const BLACK_STAINED_GLASS_PANE: BlockStateId = BlockStateId::new(1516);
+/// `barrier`.
+pub const BARRIER: BlockStateId = BlockStateId::new(1517);
+/// `light`.
+pub const LIGHT: BlockStateId = BlockStateId::new(1518);
+/// `sunflower`.
+pub const SUNFLOWER: BlockStateId = BlockStateId::new(1519);
+/// `lilac`.
+pub const LILAC: BlockStateId = BlockStateId::new(1520);
+/// `rose_bush`.
+pub const ROSE_BUSH: BlockStateId = BlockStateId::new(1521);
+/// `peony`.
+pub const PEONY: BlockStateId = BlockStateId::new(1522);
+/// `tall_grass`.
+pub const TALL_GRASS: BlockStateId = BlockStateId::new(1523);
+/// `large_fern`.
+pub const LARGE_FERN: BlockStateId = BlockStateId::new(1524);
+/// `spruce_fence_gate`.
+pub const SPRUCE_FENCE_GATE: BlockStateId = BlockStateId::new(1525);
+/// `birch_fence_gate`.
+pub const BIRCH_FENCE_GATE: BlockStateId = BlockStateId::new(1526);
+/// `jungle_fence_gate`.
+pub const JUNGLE_FENCE_GATE: BlockStateId = BlockStateId::new(1527);
+/// `acacia_fence_gate`.
+pub const ACACIA_FENCE_GATE: BlockStateId = BlockStateId::new(1528);
+/// `cherry_fence_gate`.
+pub const CHERRY_FENCE_GATE: BlockStateId = BlockStateId::new(1529);
+/// `dark_oak_fence_gate`.
+pub const DARK_OAK_FENCE_GATE: BlockStateId = BlockStateId::new(1530);
+/// `pale_oak_fence_gate`.
+pub const PALE_OAK_FENCE_GATE: BlockStateId = BlockStateId::new(1531);
+/// `mangrove_fence_gate`.
+pub const MANGROVE_FENCE_GATE: BlockStateId = BlockStateId::new(1532);
+/// `bamboo_fence_gate`.
+pub const BAMBOO_FENCE_GATE: BlockStateId = BlockStateId::new(1533);
+/// `end_rod`.
+pub const END_ROD: BlockStateId = BlockStateId::new(1534);
+/// `chorus_plant`.
+pub const CHORUS_PLANT: BlockStateId = BlockStateId::new(1535);
+/// `chorus_flower`.
+pub const CHORUS_FLOWER: BlockStateId = BlockStateId::new(1536);
+/// `torchflower_crop`.
+pub const TORCHFLOWER_CROP: BlockStateId = BlockStateId::new(1537);
+/// `pitcher_crop`.
+pub const PITCHER_CROP: BlockStateId = BlockStateId::new(1538);
+/// `pitcher_plant`.
+pub const PITCHER_PLANT: BlockStateId = BlockStateId::new(1539);
+/// `beetroots`.
+pub const BEETROOTS: BlockStateId = BlockStateId::new(1540);
+/// `dirt_path`.
+pub const DIRT_PATH: BlockStateId = BlockStateId::new(1541);
+/// `end_gateway`.
+pub const END_GATEWAY: BlockStateId = BlockStateId::new(1542);
+/// `repeating_command_block`.
+pub const REPEATING_COMMAND_BLOCK: BlockStateId = BlockStateId::new(1543);
+/// `chain_command_block`.
+pub const CHAIN_COMMAND_BLOCK: BlockStateId = BlockStateId::new(1544);
+/// `frosted_ice`.
+pub const FROSTED_ICE: BlockStateId = BlockStateId::new(1545);
+/// `structure_void`.
+pub const STRUCTURE_VOID: BlockStateId = BlockStateId::new(1546);
+/// `observer`.
+pub const OBSERVER: BlockStateId = BlockStateId::new(1547);
+/// `shulker_box`.
+pub const SHULKER_BOX: BlockStateId = BlockStateId::new(1548);
+/// `kelp`.
+pub const KELP: BlockStateId = BlockStateId::new(1549);
+/// `kelp_plant`.
+pub const KELP_PLANT: BlockStateId = BlockStateId::new(1550);
+/// `turtle_egg`.
+pub const TURTLE_EGG: BlockStateId = BlockStateId::new(1551);
+/// `sniffer_egg`.
+pub const SNIFFER_EGG: BlockStateId = BlockStateId::new(1552);
+/// `dried_ghast`.
+pub const DRIED_GHAST: BlockStateId = BlockStateId::new(1553);
+/// `dead_tube_coral`.
+pub const DEAD_TUBE_CORAL: BlockStateId = BlockStateId::new(1554);
+/// `dead_brain_coral`.
+pub const DEAD_BRAIN_CORAL: BlockStateId = BlockStateId::new(1555);
+/// `dead_bubble_coral`.
+pub const DEAD_BUBBLE_CORAL: BlockStateId = BlockStateId::new(1556);
+/// `dead_fire_coral`.
+pub const DEAD_FIRE_CORAL: BlockStateId = BlockStateId::new(1557);
+/// `dead_horn_coral`.
+pub const DEAD_HORN_CORAL: BlockStateId = BlockStateId::new(1558);
+/// `tube_coral`.
+pub const TUBE_CORAL: BlockStateId = BlockStateId::new(1559);
+/// `brain_coral`.
+pub const BRAIN_CORAL: BlockStateId = BlockStateId::new(1560);
+/// `bubble_coral`.
+pub const BUBBLE_CORAL: BlockStateId = BlockStateId::new(1561);
+/// `fire_coral`.
+pub const FIRE_CORAL: BlockStateId = BlockStateId::new(1562);
+/// `horn_coral`.
+pub const HORN_CORAL: BlockStateId = BlockStateId::new(1563);
+/// `dead_tube_coral_fan`.
+pub const DEAD_TUBE_CORAL_FAN: BlockStateId = BlockStateId::new(1564);
+/// `dead_brain_coral_fan`.
+pub const DEAD_BRAIN_CORAL_FAN: BlockStateId = BlockStateId::new(1565);
+/// `dead_bubble_coral_fan`.
+pub const DEAD_BUBBLE_CORAL_FAN: BlockStateId = BlockStateId::new(1566);
+/// `dead_fire_coral_fan`.
+pub const DEAD_FIRE_CORAL_FAN: BlockStateId = BlockStateId::new(1567);
+/// `dead_horn_coral_fan`.
+pub const DEAD_HORN_CORAL_FAN: BlockStateId = BlockStateId::new(1568);
+/// `tube_coral_fan`.
+pub const TUBE_CORAL_FAN: BlockStateId = BlockStateId::new(1569);
+/// `brain_coral_fan`.
+pub const BRAIN_CORAL_FAN: BlockStateId = BlockStateId::new(1570);
+/// `bubble_coral_fan`.
+pub const BUBBLE_CORAL_FAN: BlockStateId = BlockStateId::new(1571);
+/// `fire_coral_fan`.
+pub const FIRE_CORAL_FAN: BlockStateId = BlockStateId::new(1572);
+/// `horn_coral_fan`.
+pub const HORN_CORAL_FAN: BlockStateId = BlockStateId::new(1573);
+/// `dead_tube_coral_wall_fan`.
+pub const DEAD_TUBE_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1574);
+/// `dead_brain_coral_wall_fan`.
+pub const DEAD_BRAIN_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1575);
+/// `dead_bubble_coral_wall_fan`.
+pub const DEAD_BUBBLE_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1576);
+/// `dead_fire_coral_wall_fan`.
+pub const DEAD_FIRE_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1577);
+/// `dead_horn_coral_wall_fan`.
+pub const DEAD_HORN_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1578);
+/// `tube_coral_wall_fan`.
+pub const TUBE_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1579);
+/// `brain_coral_wall_fan`.
+pub const BRAIN_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1580);
+/// `bubble_coral_wall_fan`.
+pub const BUBBLE_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1581);
+/// `fire_coral_wall_fan`.
+pub const FIRE_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1582);
+/// `horn_coral_wall_fan`.
+pub const HORN_CORAL_WALL_FAN: BlockStateId = BlockStateId::new(1583);
+/// `sea_pickle`.
+pub const SEA_PICKLE: BlockStateId = BlockStateId::new(1584);
+/// `conduit`.
+pub const CONDUIT: BlockStateId = BlockStateId::new(1585);
+/// `bamboo_sapling`.
+pub const BAMBOO_SAPLING: BlockStateId = BlockStateId::new(1586);
+/// `bamboo`.
+pub const BAMBOO: BlockStateId = BlockStateId::new(1587);
+/// `potted_bamboo`.
+pub const POTTED_BAMBOO: BlockStateId = BlockStateId::new(1588);
+/// `void_air`.
+pub const VOID_AIR: BlockStateId = BlockStateId::new(1589);
+/// `cave_air`.
+pub const CAVE_AIR: BlockStateId = BlockStateId::new(1590);
+/// `bubble_column`.
+pub const BUBBLE_COLUMN: BlockStateId = BlockStateId::new(1591);
+/// `scaffolding`.
+pub const SCAFFOLDING: BlockStateId = BlockStateId::new(1592);
+/// `smoker`.
+pub const SMOKER: BlockStateId = BlockStateId::new(1593);
+/// `blast_furnace`.
+pub const BLAST_FURNACE: BlockStateId = BlockStateId::new(1594);
+/// `grindstone`.
+pub const GRINDSTONE: BlockStateId = BlockStateId::new(1595);
+/// `lectern`.
+pub const LECTERN: BlockStateId = BlockStateId::new(1596);
+/// `stonecutter`.
+pub const STONECUTTER: BlockStateId = BlockStateId::new(1597);
+/// `bell`.
+pub const BELL: BlockStateId = BlockStateId::new(1598);
+/// `campfire`.
+pub const CAMPFIRE: BlockStateId = BlockStateId::new(1599);
+/// `soul_campfire`.
+pub const SOUL_CAMPFIRE: BlockStateId = BlockStateId::new(1600);
+/// `sweet_berry_bush`.
+pub const SWEET_BERRY_BUSH: BlockStateId = BlockStateId::new(1601);
+/// `warped_stem`.
+pub const WARPED_STEM: BlockStateId = BlockStateId::new(1602);
+/// `stripped_warped_stem`.
+pub const STRIPPED_WARPED_STEM: BlockStateId = BlockStateId::new(1603);
+/// `warped_hyphae`.
+pub const WARPED_HYPHAE: BlockStateId = BlockStateId::new(1604);
+/// `stripped_warped_hyphae`.
+pub const STRIPPED_WARPED_HYPHAE: BlockStateId = BlockStateId::new(1605);
+/// `warped_fungus`.
+pub const WARPED_FUNGUS: BlockStateId = BlockStateId::new(1606);
+/// `warped_roots`.
+pub const WARPED_ROOTS: BlockStateId = BlockStateId::new(1607);
+/// `nether_sprouts`.
+pub const NETHER_SPROUTS: BlockStateId = BlockStateId::new(1608);
+/// `crimson_stem`.
+pub const CRIMSON_STEM: BlockStateId = BlockStateId::new(1609);
+/// `stripped_crimson_stem`.
+pub const STRIPPED_CRIMSON_STEM: BlockStateId = BlockStateId::new(1610);
+/// `crimson_hyphae`.
+pub const CRIMSON_HYPHAE: BlockStateId = BlockStateId::new(1611);
+/// `stripped_crimson_hyphae`.
+pub const STRIPPED_CRIMSON_HYPHAE: BlockStateId = BlockStateId::new(1612);
+/// `crimson_fungus`.
+pub const CRIMSON_FUNGUS: BlockStateId = BlockStateId::new(1613);
+/// `weeping_vines`.
+pub const WEEPING_VINES: BlockStateId = BlockStateId::new(1614);
+/// `weeping_vines_plant`.
+pub const WEEPING_VINES_PLANT: BlockStateId = BlockStateId::new(1615);
+/// `twisting_vines`.
+pub const TWISTING_VINES: BlockStateId = BlockStateId::new(1616);
+/// `twisting_vines_plant`.
+pub const TWISTING_VINES_PLANT: BlockStateId = BlockStateId::new(1617);
+/// `crimson_roots`.
+pub const CRIMSON_ROOTS: BlockStateId = BlockStateId::new(1618);
+/// `crimson_fence_gate`.
+pub const CRIMSON_FENCE_GATE: BlockStateId = BlockStateId::new(1619);
+/// `warped_fence_gate`.
+pub const WARPED_FENCE_GATE: BlockStateId = BlockStateId::new(1620);
+/// `structure_block`.
+pub const STRUCTURE_BLOCK: BlockStateId = BlockStateId::new(1621);
+/// `jigsaw`.
+pub const JIGSAW: BlockStateId = BlockStateId::new(1622);
+/// `test_block`.
+pub const TEST_BLOCK: BlockStateId = BlockStateId::new(1623);
+/// `test_instance_block`.
+pub const TEST_INSTANCE_BLOCK: BlockStateId = BlockStateId::new(1624);
+/// `composter`.
+pub const COMPOSTER: BlockStateId = BlockStateId::new(1625);
+/// `bee_nest`.
+pub const BEE_NEST: BlockStateId = BlockStateId::new(1626);
+/// `beehive`.
+pub const BEEHIVE: BlockStateId = BlockStateId::new(1627);
+/// `respawn_anchor`.
+pub const RESPAWN_ANCHOR: BlockStateId = BlockStateId::new(1628);
+/// `potted_crimson_fungus`.
+pub const POTTED_CRIMSON_FUNGUS: BlockStateId = BlockStateId::new(1629);
+/// `potted_warped_fungus`.
+pub const POTTED_WARPED_FUNGUS: BlockStateId = BlockStateId::new(1630);
+/// `potted_crimson_roots`.
+pub const POTTED_CRIMSON_ROOTS: BlockStateId = BlockStateId::new(1631);
+/// `potted_warped_roots`.
+pub const POTTED_WARPED_ROOTS: BlockStateId = BlockStateId::new(1632);
+/// `chiseled_polished_blackstone`.
+pub const CHISELED_POLISHED_BLACKSTONE: BlockStateId = BlockStateId::new(1633);
+/// `candle`.
+pub const CANDLE: BlockStateId = BlockStateId::new(1634);
+/// `candle_cake`.
+pub const CANDLE_CAKE: BlockStateId = BlockStateId::new(1635);
+/// `white_candle_cake`.
+pub const WHITE_CANDLE_CAKE: BlockStateId = BlockStateId::new(1636);
+/// `orange_candle_cake`.
+pub const ORANGE_CANDLE_CAKE: BlockStateId = BlockStateId::new(1637);
+/// `magenta_candle_cake`.
+pub const MAGENTA_CANDLE_CAKE: BlockStateId = BlockStateId::new(1638);
+/// `light_blue_candle_cake`.
+pub const LIGHT_BLUE_CANDLE_CAKE: BlockStateId = BlockStateId::new(1639);
+/// `yellow_candle_cake`.
+pub const YELLOW_CANDLE_CAKE: BlockStateId = BlockStateId::new(1640);
+/// `lime_candle_cake`.
+pub const LIME_CANDLE_CAKE: BlockStateId = BlockStateId::new(1641);
+/// `pink_candle_cake`.
+pub const PINK_CANDLE_CAKE: BlockStateId = BlockStateId::new(1642);
+/// `gray_candle_cake`.
+pub const GRAY_CANDLE_CAKE: BlockStateId = BlockStateId::new(1643);
+/// `light_gray_candle_cake`.
+pub const LIGHT_GRAY_CANDLE_CAKE: BlockStateId = BlockStateId::new(1644);
+/// `cyan_candle_cake`.
+pub const CYAN_CANDLE_CAKE: BlockStateId = BlockStateId::new(1645);
+/// `purple_candle_cake`.
+pub const PURPLE_CANDLE_CAKE: BlockStateId = BlockStateId::new(1646);
+/// `blue_candle_cake`.
+pub const BLUE_CANDLE_CAKE: BlockStateId = BlockStateId::new(1647);
+/// `brown_candle_cake`.
+pub const BROWN_CANDLE_CAKE: BlockStateId = BlockStateId::new(1648);
+/// `green_candle_cake`.
+pub const GREEN_CANDLE_CAKE: BlockStateId = BlockStateId::new(1649);
+/// `red_candle_cake`.
+pub const RED_CANDLE_CAKE: BlockStateId = BlockStateId::new(1650);
+/// `black_candle_cake`.
+pub const BLACK_CANDLE_CAKE: BlockStateId = BlockStateId::new(1651);
+/// `amethyst_cluster`.
+pub const AMETHYST_CLUSTER: BlockStateId = BlockStateId::new(1652);
+/// `large_amethyst_bud`.
+pub const LARGE_AMETHYST_BUD: BlockStateId = BlockStateId::new(1653);
+/// `medium_amethyst_bud`.
+pub const MEDIUM_AMETHYST_BUD: BlockStateId = BlockStateId::new(1654);
+/// `small_amethyst_bud`.
+pub const SMALL_AMETHYST_BUD: BlockStateId = BlockStateId::new(1655);
+/// `tinted_glass`.
+pub const TINTED_GLASS: BlockStateId = BlockStateId::new(1656);
+/// `sculk_sensor`.
+pub const SCULK_SENSOR: BlockStateId = BlockStateId::new(1657);
+/// `calibrated_sculk_sensor`.
+pub const CALIBRATED_SCULK_SENSOR: BlockStateId = BlockStateId::new(1658);
+/// `sculk_vein`.
+pub const SCULK_VEIN: BlockStateId = BlockStateId::new(1659);
+/// `sculk_catalyst`.
+pub const SCULK_CATALYST: BlockStateId = BlockStateId::new(1660);
+/// `sculk_shrieker`.
+pub const SCULK_SHRIEKER: BlockStateId = BlockStateId::new(1661);
+/// `copper_bulb`.
+pub const COPPER_BULB: BlockStateId = BlockStateId::new(1662);
+/// `exposed_copper_bulb`.
+pub const EXPOSED_COPPER_BULB: BlockStateId = BlockStateId::new(1663);
+/// `weathered_copper_bulb`.
+pub const WEATHERED_COPPER_BULB: BlockStateId = BlockStateId::new(1664);
+/// `oxidized_copper_bulb`.
+pub const OXIDIZED_COPPER_BULB: BlockStateId = BlockStateId::new(1665);
+/// `waxed_copper_bulb`.
+pub const WAXED_COPPER_BULB: BlockStateId = BlockStateId::new(1666);
+/// `waxed_exposed_copper_bulb`.
+pub const WAXED_EXPOSED_COPPER_BULB: BlockStateId = BlockStateId::new(1667);
+/// `waxed_weathered_copper_bulb`.
+pub const WAXED_WEATHERED_COPPER_BULB: BlockStateId = BlockStateId::new(1668);
+/// `waxed_oxidized_copper_bulb`.
+pub const WAXED_OXIDIZED_COPPER_BULB: BlockStateId = BlockStateId::new(1669);
+/// `copper_chest`.
+pub const COPPER_CHEST: BlockStateId = BlockStateId::new(1670);
+/// `exposed_copper_chest`.
+pub const EXPOSED_COPPER_CHEST: BlockStateId = BlockStateId::new(1671);
+/// `weathered_copper_chest`.
+pub const WEATHERED_COPPER_CHEST: BlockStateId = BlockStateId::new(1672);
+/// `oxidized_copper_chest`.
+pub const OXIDIZED_COPPER_CHEST: BlockStateId = BlockStateId::new(1673);
+/// `waxed_copper_chest`.
+pub const WAXED_COPPER_CHEST: BlockStateId = BlockStateId::new(1674);
+/// `waxed_exposed_copper_chest`.
+pub const WAXED_EXPOSED_COPPER_CHEST: BlockStateId = BlockStateId::new(1675);
+/// `waxed_weathered_copper_chest`.
+pub const WAXED_WEATHERED_COPPER_CHEST: BlockStateId = BlockStateId::new(1676);
+/// `waxed_oxidized_copper_chest`.
+pub const WAXED_OXIDIZED_COPPER_CHEST: BlockStateId = BlockStateId::new(1677);
+/// `copper_golem_statue`.
+pub const COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1678);
+/// `exposed_copper_golem_statue`.
+pub const EXPOSED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1679);
+/// `weathered_copper_golem_statue`.
+pub const WEATHERED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1680);
+/// `oxidized_copper_golem_statue`.
+pub const OXIDIZED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1681);
+/// `waxed_copper_golem_statue`.
+pub const WAXED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1682);
+/// `waxed_exposed_copper_golem_statue`.
+pub const WAXED_EXPOSED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1683);
+/// `waxed_weathered_copper_golem_statue`.
+pub const WAXED_WEATHERED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1684);
+/// `waxed_oxidized_copper_golem_statue`.
+pub const WAXED_OXIDIZED_COPPER_GOLEM_STATUE: BlockStateId = BlockStateId::new(1685);
+/// `lightning_rod`.
+pub const LIGHTNING_ROD: BlockStateId = BlockStateId::new(1686);
+/// `exposed_lightning_rod`.
+pub const EXPOSED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1687);
+/// `weathered_lightning_rod`.
+pub const WEATHERED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1688);
+/// `oxidized_lightning_rod`.
+pub const OXIDIZED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1689);
+/// `waxed_lightning_rod`.
+pub const WAXED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1690);
+/// `waxed_exposed_lightning_rod`.
+pub const WAXED_EXPOSED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1691);
+/// `waxed_weathered_lightning_rod`.
+pub const WAXED_WEATHERED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1692);
+/// `waxed_oxidized_lightning_rod`.
+pub const WAXED_OXIDIZED_LIGHTNING_ROD: BlockStateId = BlockStateId::new(1693);
+/// `pointed_dripstone`.
+pub const POINTED_DRIPSTONE: BlockStateId = BlockStateId::new(1694);
+/// `cave_vines`.
+pub const CAVE_VINES: BlockStateId = BlockStateId::new(1695);
+/// `cave_vines_plant`.
+pub const CAVE_VINES_PLANT: BlockStateId = BlockStateId::new(1696);
+/// `spore_blossom`.
+pub const SPORE_BLOSSOM: BlockStateId = BlockStateId::new(1697);
+/// `moss_carpet`.
+pub const MOSS_CARPET: BlockStateId = BlockStateId::new(1698);
+/// `pink_petals`.
+pub const PINK_PETALS: BlockStateId = BlockStateId::new(1699);
+/// `wildflowers`.
+pub const WILDFLOWERS: BlockStateId = BlockStateId::new(1700);
+/// `leaf_litter`.
+pub const LEAF_LITTER: BlockStateId = BlockStateId::new(1701);
+/// `big_dripleaf`.
+pub const BIG_DRIPLEAF: BlockStateId = BlockStateId::new(1702);
+/// `big_dripleaf_stem`.
+pub const BIG_DRIPLEAF_STEM: BlockStateId = BlockStateId::new(1703);
+/// `small_dripleaf`.
+pub const SMALL_DRIPLEAF: BlockStateId = BlockStateId::new(1704);
+/// `hanging_roots`.
+pub const HANGING_ROOTS: BlockStateId = BlockStateId::new(1705);
+/// `potted_azalea_bush`.
+pub const POTTED_AZALEA_BUSH: BlockStateId = BlockStateId::new(1706);
+/// `potted_flowering_azalea_bush`.
+pub const POTTED_FLOWERING_AZALEA_BUSH: BlockStateId = BlockStateId::new(1707);
+/// `frogspawn`.
+pub const FROGSPAWN: BlockStateId = BlockStateId::new(1708);
+/// `decorated_pot`.
+pub const DECORATED_POT: BlockStateId = BlockStateId::new(1709);
+/// `crafter`.
+pub const CRAFTER: BlockStateId = BlockStateId::new(1710);
+/// `trial_spawner`.
+pub const TRIAL_SPAWNER: BlockStateId = BlockStateId::new(1711);
+/// `vault`.
+pub const VAULT: BlockStateId = BlockStateId::new(1712);
+/// `heavy_core`.
+pub const HEAVY_CORE: BlockStateId = BlockStateId::new(1713);
+/// `pale_moss_carpet`.
+pub const PALE_MOSS_CARPET: BlockStateId = BlockStateId::new(1714);
+/// `pale_hanging_moss`.
+pub const PALE_HANGING_MOSS: BlockStateId = BlockStateId::new(1715);
+/// `open_eyeblossom`.
+pub const OPEN_EYEBLOSSOM: BlockStateId = BlockStateId::new(1716);
+/// `closed_eyeblossom`.
+pub const CLOSED_EYEBLOSSOM: BlockStateId = BlockStateId::new(1717);
+/// `potted_open_eyeblossom`.
+pub const POTTED_OPEN_EYEBLOSSOM: BlockStateId = BlockStateId::new(1718);
+/// `potted_closed_eyeblossom`.
+pub const POTTED_CLOSED_EYEBLOSSOM: BlockStateId = BlockStateId::new(1719);
+/// `firefly_bush`.
+pub const FIREFLY_BUSH: BlockStateId = BlockStateId::new(1720);
+
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
 /// 3 stripped wood; axis 0=x, 1=y, 2=z. Zero = form not allocated
@@ -2233,6 +3585,22 @@ const fn slab_def(key: &'static str, top: bool, hardness: f32, tool: ToolTag) ->
     }
 }
 
+/// Non-full placeholder def (family registration; model/logic later).
+const fn nonfull_def(key: &'static str, hardness: f32, tool: ToolTag) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 0,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Opaque,
+        shape: BlockShape::NonFull,
+        has_collision: true,
+        hardness,
+        tool,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 /// Carpet: 1/16 thin `NonFull`, no collision handled by shape.
 const fn carpet_def(key: &'static str) -> BlockDef {
     BlockDef {
@@ -2294,7 +3662,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 1052] = [
+static BUILTIN_DEFS: [BlockDef; 1720] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3686,6 +5054,690 @@ static BUILTIN_DEFS: [BlockDef; 1052] = [
         ToolTag::Pickaxe,
     ),
     slab_def("zc:deepslate_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oak_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cobblestone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stone_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mud_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:resin_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:nether_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sandstone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:spruce_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:birch_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:jungle_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:quartz_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:acacia_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cherry_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dark_oak_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pale_oak_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mangrove_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bamboo_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bamboo_mosaic_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:prismarine_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:prismarine_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dark_prismarine_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_sandstone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:purpur_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_granite_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:smooth_red_sandstone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mossy_stone_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_diorite_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mossy_cobblestone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:end_stone_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:smooth_sandstone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:smooth_quartz_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:granite_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:andesite_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_nether_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_andesite_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:diorite_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crimson_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:warped_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:blackstone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_blackstone_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_blackstone_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tuff_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_tuff_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tuff_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def(
+        "zc:waxed_weathered_cut_copper_stairs",
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    nonfull_def("zc:waxed_exposed_cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_cut_copper_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cobbled_deepslate_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_deepslate_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:deepslate_tile_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:deepslate_brick_stairs", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:resin_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cobblestone_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mossy_cobblestone_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:prismarine_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_sandstone_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mossy_stone_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:granite_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stone_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mud_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:nether_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:andesite_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_nether_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sandstone_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:end_stone_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:diorite_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:blackstone_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_blackstone_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_blackstone_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tuff_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_tuff_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tuff_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cobbled_deepslate_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:polished_deepslate_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:deepslate_tile_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:deepslate_brick_wall", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oak_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:nether_brick_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:birch_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:warped_fence", 2.0, ToolTag::Axe),
+    nonfull_def("zc:oak_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:iron_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:birch_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:warped_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:exposed_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:oxidized_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:weathered_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_exposed_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_oxidized_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_weathered_copper_door", 3.0, ToolTag::Axe),
+    nonfull_def("zc:oak_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:birch_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:iron_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:warped_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:exposed_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:oxidized_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:weathered_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_exposed_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_oxidized_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:waxed_weathered_copper_trapdoor", 3.0, ToolTag::Axe),
+    nonfull_def("zc:stone_button", 0.5, ToolTag::None),
+    nonfull_def("zc:oak_button", 0.5, ToolTag::None),
+    nonfull_def("zc:spruce_button", 0.5, ToolTag::None),
+    nonfull_def("zc:birch_button", 0.5, ToolTag::None),
+    nonfull_def("zc:jungle_button", 0.5, ToolTag::None),
+    nonfull_def("zc:acacia_button", 0.5, ToolTag::None),
+    nonfull_def("zc:cherry_button", 0.5, ToolTag::None),
+    nonfull_def("zc:dark_oak_button", 0.5, ToolTag::None),
+    nonfull_def("zc:pale_oak_button", 0.5, ToolTag::None),
+    nonfull_def("zc:mangrove_button", 0.5, ToolTag::None),
+    nonfull_def("zc:bamboo_button", 0.5, ToolTag::None),
+    nonfull_def("zc:crimson_button", 0.5, ToolTag::None),
+    nonfull_def("zc:warped_button", 0.5, ToolTag::None),
+    nonfull_def("zc:polished_blackstone_button", 0.5, ToolTag::None),
+    nonfull_def("zc:stone_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:oak_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:spruce_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:birch_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:jungle_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:acacia_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:cherry_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:mangrove_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:bamboo_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:light_weighted_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:heavy_weighted_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:crimson_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:warped_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:polished_blackstone_pressure_plate", 0.5, ToolTag::Axe),
+    nonfull_def("zc:oak_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:birch_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:warped_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:oak_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:birch_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:warped_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_wall_hanging_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:oak_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:birch_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:oak_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:birch_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:acacia_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:warped_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:warped_wall_sign", 1.0, ToolTag::Axe),
+    nonfull_def("zc:white_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:orange_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:magenta_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:light_blue_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:yellow_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:lime_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:pink_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:gray_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:light_gray_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:cyan_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:purple_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:blue_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:brown_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:green_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:red_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:black_candle", 0.1, ToolTag::None),
+    nonfull_def("zc:white_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:orange_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:magenta_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:light_blue_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:yellow_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:lime_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:pink_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:gray_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:light_gray_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:cyan_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:purple_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:blue_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:brown_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:green_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:red_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:black_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:white_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:orange_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:magenta_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:light_blue_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:yellow_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:lime_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:pink_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:gray_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:light_gray_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:cyan_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:purple_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:blue_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:brown_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:green_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:red_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:black_wall_banner", 1.0, ToolTag::Axe),
+    nonfull_def("zc:white_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:orange_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:magenta_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light_blue_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:yellow_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lime_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pink_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:gray_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light_gray_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cyan_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:purple_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:blue_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brown_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:green_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:black_shulker_box", 2.0, ToolTag::Pickaxe),
+    nonfull_def("zc:white_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:orange_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:magenta_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:light_blue_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:yellow_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:lime_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:pink_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:gray_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:light_gray_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:cyan_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:purple_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:blue_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:brown_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:green_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:red_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:black_bed", 0.2, ToolTag::None),
+    nonfull_def("zc:acacia_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:bamboo_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:birch_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:cherry_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:crimson_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:dark_oak_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:jungle_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:mangrove_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:oak_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:pale_oak_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:spruce_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:warped_shelf", 2.0, ToolTag::Axe),
+    nonfull_def("zc:jack_o_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:soul_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_exposed_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_weathered_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_copper_lantern", 3.5, ToolTag::Pickaxe),
+    nonfull_def("zc:suspicious_sand", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:suspicious_gravel", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dispenser", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:powered_rail", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:detector_rail", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tall_dry_grass", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:seagrass", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tall_seagrass", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:moving_piston", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chiseled_bookshelf", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:wall_torch", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:fire", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:soul_fire", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:spawner", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:furnace", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:ladder", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:rail", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:redstone_wall_torch", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:snow", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cactus_flower", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sugar_cane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:jukebox", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:soul_torch", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:soul_wall_torch", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_torch", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_wall_torch", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:nether_portal", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:repeater", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:iron_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_exposed_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_weathered_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_copper_bars", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:iron_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_exposed_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_weathered_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_copper_chain", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:attached_pumpkin_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:attached_melon_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pumpkin_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:melon_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:vine", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:glow_lichen", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:resin_clump", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oak_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lily_pad", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:nether_wart", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:enchanting_table", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brewing_stand", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cauldron", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:water_cauldron", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lava_cauldron", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:powder_snow_cauldron", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:end_portal", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:end_portal_frame", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dragon_egg", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cocoa", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:ender_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tripwire_hook", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tripwire", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:command_block", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:beacon", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:flower_pot", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_torchflower", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_oak_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_spruce_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_birch_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_jungle_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_acacia_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_cherry_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_dark_oak_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_pale_oak_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_mangrove_propagule", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_fern", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_dandelion", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_golden_dandelion", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_poppy", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_blue_orchid", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_allium", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_azure_bluet", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_red_tulip", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_orange_tulip", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_white_tulip", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_pink_tulip", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_oxeye_daisy", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_cornflower", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_lily_of_the_valley", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_wither_rose", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_red_mushroom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_brown_mushroom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_dead_bush", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_cactus", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:carrots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potatoes", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:skeleton_skull", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:skeleton_wall_skull", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:wither_skeleton_skull", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:wither_skeleton_wall_skull", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:zombie_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:zombie_wall_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:player_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:player_wall_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:creeper_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:creeper_wall_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dragon_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dragon_wall_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:piglin_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:piglin_wall_head", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:anvil", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chipped_anvil", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:damaged_anvil", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:trapped_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:comparator", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:daylight_detector", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:hopper", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:activator_rail", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dropper", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:white_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:orange_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:magenta_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light_blue_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:yellow_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lime_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pink_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:gray_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light_gray_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cyan_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:purple_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:blue_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brown_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:green_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:black_stained_glass_pane", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:barrier", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sunflower", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lilac", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:rose_bush", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:peony", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tall_grass", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:large_fern", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:spruce_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:birch_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:jungle_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:acacia_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cherry_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dark_oak_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pale_oak_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:mangrove_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bamboo_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:end_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chorus_plant", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chorus_flower", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:torchflower_crop", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pitcher_crop", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pitcher_plant", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:beetroots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dirt_path", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:end_gateway", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:repeating_command_block", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chain_command_block", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:frosted_ice", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:structure_void", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:observer", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:shulker_box", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:kelp", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:kelp_plant", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:turtle_egg", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sniffer_egg", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dried_ghast", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_tube_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_brain_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_bubble_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_fire_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_horn_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tube_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brain_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bubble_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:fire_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:horn_coral", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_tube_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_brain_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_bubble_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_fire_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_horn_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tube_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brain_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bubble_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:fire_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:horn_coral_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_tube_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_brain_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_bubble_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_fire_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:dead_horn_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tube_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brain_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bubble_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:fire_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:horn_coral_wall_fan", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sea_pickle", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:conduit", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bamboo_sapling", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bamboo", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_bamboo", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:void_air", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cave_air", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bubble_column", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:scaffolding", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:smoker", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:blast_furnace", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:grindstone", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lectern", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stonecutter", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bell", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:campfire", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:soul_campfire", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sweet_berry_bush", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:warped_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stripped_warped_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:warped_hyphae", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stripped_warped_hyphae", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:warped_fungus", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:warped_roots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:nether_sprouts", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crimson_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stripped_crimson_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crimson_hyphae", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:stripped_crimson_hyphae", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crimson_fungus", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weeping_vines", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weeping_vines_plant", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:twisting_vines", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:twisting_vines_plant", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crimson_roots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crimson_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:warped_fence_gate", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:structure_block", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:jigsaw", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:test_block", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:test_instance_block", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:composter", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:bee_nest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:beehive", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:respawn_anchor", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_crimson_fungus", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_warped_fungus", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_crimson_roots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_warped_roots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:chiseled_polished_blackstone", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:candle", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:white_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:orange_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:magenta_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light_blue_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:yellow_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:lime_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pink_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:gray_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:light_gray_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cyan_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:purple_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:blue_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:brown_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:green_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:red_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:black_candle_cake", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:amethyst_cluster", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:large_amethyst_bud", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:medium_amethyst_bud", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:small_amethyst_bud", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:tinted_glass", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sculk_sensor", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:calibrated_sculk_sensor", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sculk_vein", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sculk_catalyst", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:sculk_shrieker", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_exposed_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_weathered_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_copper_bulb", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_exposed_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_weathered_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_copper_chest", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:copper_golem_statue", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_copper_golem_statue", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_copper_golem_statue", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_copper_golem_statue", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_copper_golem_statue", 1.0, ToolTag::Pickaxe),
+    nonfull_def(
+        "zc:waxed_exposed_copper_golem_statue",
+        1.0,
+        ToolTag::Pickaxe,
+    ),
+    nonfull_def(
+        "zc:waxed_weathered_copper_golem_statue",
+        1.0,
+        ToolTag::Pickaxe,
+    ),
+    nonfull_def(
+        "zc:waxed_oxidized_copper_golem_statue",
+        1.0,
+        ToolTag::Pickaxe,
+    ),
+    nonfull_def("zc:lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:exposed_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:weathered_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:oxidized_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_exposed_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_weathered_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:waxed_oxidized_lightning_rod", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pointed_dripstone", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cave_vines", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:cave_vines_plant", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:spore_blossom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:moss_carpet", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pink_petals", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:wildflowers", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:leaf_litter", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:big_dripleaf", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:big_dripleaf_stem", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:small_dripleaf", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:hanging_roots", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_azalea_bush", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_flowering_azalea_bush", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:frogspawn", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:decorated_pot", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:crafter", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:trial_spawner", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:vault", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:heavy_core", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pale_moss_carpet", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:pale_hanging_moss", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:open_eyeblossom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:closed_eyeblossom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_open_eyeblossom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:potted_closed_eyeblossom", 1.0, ToolTag::Pickaxe),
+    nonfull_def("zc:firefly_bush", 1.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
