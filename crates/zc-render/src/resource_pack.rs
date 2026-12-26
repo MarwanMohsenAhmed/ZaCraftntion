@@ -455,12 +455,28 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "dead_bubble_coral_block",
     "dead_fire_coral_block",
     "dead_horn_coral_block",
+    "copper_block",
+    "cut_copper",
+    "chiseled_copper",
+    "copper_grate",
+    "exposed_copper",
+    "exposed_cut_copper",
+    "exposed_chiseled_copper",
+    "exposed_copper_grate",
+    "weathered_copper",
+    "weathered_cut_copper",
+    "weathered_chiseled_copper",
+    "weathered_copper_grate",
+    "oxidized_copper",
+    "oxidized_cut_copper",
+    "oxidized_chiseled_copper",
+    "oxidized_copper_grate",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 373);
+    assert!(BUILTIN_TILE_COUNT == 389);
     assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

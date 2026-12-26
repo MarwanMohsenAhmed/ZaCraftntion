@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 373;
+pub const BUILTIN_TILE_COUNT: usize = 389;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -776,6 +776,39 @@ pub const DEAD_FIRE_CORAL_BLOCK: u16 = 371;
 /// Tile `dead_horn_coral_block`.
 pub const DEAD_HORN_CORAL_BLOCK: u16 = 372;
 
+/// Tile `copper_block`.
+pub const COPPER_BLOCK: u16 = 373;
+/// Tile `cut_copper`.
+pub const CUT_COPPER: u16 = 374;
+/// Tile `chiseled_copper`.
+pub const CHISELED_COPPER: u16 = 375;
+/// Tile `copper_grate`.
+pub const COPPER_GRATE: u16 = 376;
+/// Tile `exposed_copper`.
+pub const EXPOSED_COPPER: u16 = 377;
+/// Tile `exposed_cut_copper`.
+pub const EXPOSED_CUT_COPPER: u16 = 378;
+/// Tile `exposed_chiseled_copper`.
+pub const EXPOSED_CHISELED_COPPER: u16 = 379;
+/// Tile `exposed_copper_grate`.
+pub const EXPOSED_COPPER_GRATE: u16 = 380;
+/// Tile `weathered_copper`.
+pub const WEATHERED_COPPER: u16 = 381;
+/// Tile `weathered_cut_copper`.
+pub const WEATHERED_CUT_COPPER: u16 = 382;
+/// Tile `weathered_chiseled_copper`.
+pub const WEATHERED_CHISELED_COPPER: u16 = 383;
+/// Tile `weathered_copper_grate`.
+pub const WEATHERED_COPPER_GRATE: u16 = 384;
+/// Tile `oxidized_copper`.
+pub const OXIDIZED_COPPER: u16 = 385;
+/// Tile `oxidized_cut_copper`.
+pub const OXIDIZED_CUT_COPPER: u16 = 386;
+/// Tile `oxidized_chiseled_copper`.
+pub const OXIDIZED_CHISELED_COPPER: u16 = 387;
+/// Tile `oxidized_copper_grate`.
+pub const OXIDIZED_COPPER_GRATE: u16 = 388;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1359,6 +1392,22 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::DEAD_BUBBLE_CORAL_BLOCK => DEAD_BUBBLE_CORAL_BLOCK,
         builtin::DEAD_FIRE_CORAL_BLOCK => DEAD_FIRE_CORAL_BLOCK,
         builtin::DEAD_HORN_CORAL_BLOCK => DEAD_HORN_CORAL_BLOCK,
+        builtin::COPPER_BLOCK => COPPER_BLOCK,
+        builtin::CUT_COPPER => CUT_COPPER,
+        builtin::CHISELED_COPPER => CHISELED_COPPER,
+        builtin::COPPER_GRATE => COPPER_GRATE,
+        builtin::EXPOSED_COPPER_BLOCK => EXPOSED_COPPER,
+        builtin::EXPOSED_CUT_COPPER => EXPOSED_CUT_COPPER,
+        builtin::EXPOSED_CHISELED_COPPER => EXPOSED_CHISELED_COPPER,
+        builtin::EXPOSED_COPPER_GRATE => EXPOSED_COPPER_GRATE,
+        builtin::WEATHERED_COPPER_BLOCK => WEATHERED_COPPER,
+        builtin::WEATHERED_CUT_COPPER => WEATHERED_CUT_COPPER,
+        builtin::WEATHERED_CHISELED_COPPER => WEATHERED_CHISELED_COPPER,
+        builtin::WEATHERED_COPPER_GRATE => WEATHERED_COPPER_GRATE,
+        builtin::OXIDIZED_COPPER_BLOCK => OXIDIZED_COPPER,
+        builtin::OXIDIZED_CUT_COPPER => OXIDIZED_CUT_COPPER,
+        builtin::OXIDIZED_CHISELED_COPPER => OXIDIZED_CHISELED_COPPER,
+        builtin::OXIDIZED_COPPER_GRATE => OXIDIZED_COPPER_GRATE,
         _ => MISSING,
     }
 }

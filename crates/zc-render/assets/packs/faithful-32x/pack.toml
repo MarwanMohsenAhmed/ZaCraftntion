@@ -691,6 +691,38 @@ dead_fire_coral_block = "tiles/dead_fire_coral_block.png"
 
 dead_horn_coral_block = "tiles/dead_horn_coral_block.png"
 
+copper_block = "tiles/copper_block.png"
+
+cut_copper = "tiles/cut_copper.png"
+
+chiseled_copper = "tiles/chiseled_copper.png"
+
+copper_grate = "tiles/copper_grate.png"
+
+exposed_copper = "tiles/exposed_copper.png"
+
+exposed_cut_copper = "tiles/exposed_cut_copper.png"
+
+exposed_chiseled_copper = "tiles/exposed_chiseled_copper.png"
+
+exposed_copper_grate = "tiles/exposed_copper_grate.png"
+
+weathered_copper = "tiles/weathered_copper.png"
+
+weathered_cut_copper = "tiles/weathered_cut_copper.png"
+
+weathered_chiseled_copper = "tiles/weathered_chiseled_copper.png"
+
+weathered_copper_grate = "tiles/weathered_copper_grate.png"
+
+oxidized_copper = "tiles/oxidized_copper.png"
+
+oxidized_cut_copper = "tiles/oxidized_cut_copper.png"
+
+oxidized_chiseled_copper = "tiles/oxidized_chiseled_copper.png"
+
+oxidized_copper_grate = "tiles/oxidized_copper_grate.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

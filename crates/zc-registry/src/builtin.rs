@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 845;
+pub const BUILTIN_COUNT: usize = 861;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -689,6 +689,39 @@ pub const DEAD_BUBBLE_CORAL_BLOCK: BlockStateId = BlockStateId::new(842);
 pub const DEAD_FIRE_CORAL_BLOCK: BlockStateId = BlockStateId::new(843);
 /// `dead_horn_coral_block`.
 pub const DEAD_HORN_CORAL_BLOCK: BlockStateId = BlockStateId::new(844);
+
+/// `copper_block`.
+pub const COPPER_BLOCK: BlockStateId = BlockStateId::new(845);
+/// `cut_copper`.
+pub const CUT_COPPER: BlockStateId = BlockStateId::new(846);
+/// `chiseled_copper`.
+pub const CHISELED_COPPER: BlockStateId = BlockStateId::new(847);
+/// `copper_grate`.
+pub const COPPER_GRATE: BlockStateId = BlockStateId::new(848);
+/// `exposed_copper_block`.
+pub const EXPOSED_COPPER_BLOCK: BlockStateId = BlockStateId::new(849);
+/// `exposed_cut_copper`.
+pub const EXPOSED_CUT_COPPER: BlockStateId = BlockStateId::new(850);
+/// `exposed_chiseled_copper`.
+pub const EXPOSED_CHISELED_COPPER: BlockStateId = BlockStateId::new(851);
+/// `exposed_copper_grate`.
+pub const EXPOSED_COPPER_GRATE: BlockStateId = BlockStateId::new(852);
+/// `weathered_copper_block`.
+pub const WEATHERED_COPPER_BLOCK: BlockStateId = BlockStateId::new(853);
+/// `weathered_cut_copper`.
+pub const WEATHERED_CUT_COPPER: BlockStateId = BlockStateId::new(854);
+/// `weathered_chiseled_copper`.
+pub const WEATHERED_CHISELED_COPPER: BlockStateId = BlockStateId::new(855);
+/// `weathered_copper_grate`.
+pub const WEATHERED_COPPER_GRATE: BlockStateId = BlockStateId::new(856);
+/// `oxidized_copper_block`.
+pub const OXIDIZED_COPPER_BLOCK: BlockStateId = BlockStateId::new(857);
+/// `oxidized_cut_copper`.
+pub const OXIDIZED_CUT_COPPER: BlockStateId = BlockStateId::new(858);
+/// `oxidized_chiseled_copper`.
+pub const OXIDIZED_CHISELED_COPPER: BlockStateId = BlockStateId::new(859);
+/// `oxidized_copper_grate`.
+pub const OXIDIZED_COPPER_GRATE: BlockStateId = BlockStateId::new(860);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1832,7 +1865,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 844] = [
+static BUILTIN_DEFS: [BlockDef; 860] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2837,6 +2870,22 @@ static BUILTIN_DEFS: [BlockDef; 844] = [
     opaque_cube("zc:dead_bubble_coral_block", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dead_fire_coral_block", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dead_horn_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cut_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:exposed_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:exposed_cut_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:exposed_chiseled_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:exposed_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:weathered_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:weathered_cut_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:weathered_chiseled_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:weathered_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oxidized_copper_block", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oxidized_cut_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oxidized_chiseled_copper", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:oxidized_copper_grate", 3.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3702,7 +3751,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:dripstone_block" => {
             p.blast_resistance = 1.0;
-            p.map_color = 26;
+            p.map_color = 48;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
@@ -3713,9 +3762,14 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.drop = None; // XP only without silk
         }
-        "zc:packed_mud" | "zc:mud_bricks" => {
+        "zc:packed_mud" => {
             p.blast_resistance = 3.0;
-            p.map_color = 26;
+            p.map_color = 10;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:mud_bricks" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 44;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
@@ -3728,19 +3782,19 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:blue_ice" => {
             p.blast_resistance = 2.8;
-            p.map_color = 8;
+            p.map_color = 5;
             p.sound = SoundGroup::Glass;
             p.drop = None; // silk only
-            p.friction = 0.98;
+            p.friction = 0.989;
         }
         "zc:powder_snow" => {
             p.blast_resistance = 0.25;
-            p.map_color = 8;
+            p.map_color = 5;
             p.sound = SoundGroup::Snow;
         }
         "zc:packed_ice" | "zc:ice" => {
             p.blast_resistance = 0.5;
-            p.map_color = 8;
+            p.map_color = 5; // ICE
             p.sound = SoundGroup::Glass;
             p.drop = None; // silk only
             p.friction = 0.98;
@@ -3757,7 +3811,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:shroomlight" => {
             p.blast_resistance = 1.0;
-            p.map_color = 15;
+            p.map_color = 28;
             p.sound = SoundGroup::Grass;
         }
         "zc:crying_obsidian" => {
@@ -3766,10 +3820,11 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Diamond;
             p.requires_correct_tool = true;
+            p.push = PushReaction::Block;
         }
         "zc:ancient_debris" => {
             p.blast_resistance = 1200.0;
-            p.map_color = 26;
+            p.map_color = 29;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Diamond;
             p.requires_correct_tool = true;
@@ -3839,6 +3894,13 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 21;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        _ if key.contains("copper") => {
+            p.blast_resistance = 6.0;
+            p.map_color = 15;
+            p.sound = SoundGroup::Metal;
+            p.tool_tier = crate::ToolTier::Stone;
             p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:oak_log")

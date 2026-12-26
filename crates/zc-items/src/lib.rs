@@ -650,6 +650,31 @@ pub static ITEMS: &[ItemDef] = &[
     ),
     block_item("zc:dead_fire_coral_block", builtin::DEAD_FIRE_CORAL_BLOCK),
     block_item("zc:dead_horn_coral_block", builtin::DEAD_HORN_CORAL_BLOCK),
+    block_item("zc:copper_block", builtin::COPPER_BLOCK),
+    block_item("zc:cut_copper", builtin::CUT_COPPER),
+    block_item("zc:chiseled_copper", builtin::CHISELED_COPPER),
+    block_item("zc:copper_grate", builtin::COPPER_GRATE),
+    block_item("zc:exposed_copper_block", builtin::EXPOSED_COPPER_BLOCK),
+    block_item("zc:exposed_cut_copper", builtin::EXPOSED_CUT_COPPER),
+    block_item(
+        "zc:exposed_chiseled_copper",
+        builtin::EXPOSED_CHISELED_COPPER,
+    ),
+    block_item("zc:exposed_copper_grate", builtin::EXPOSED_COPPER_GRATE),
+    block_item("zc:weathered_copper_block", builtin::WEATHERED_COPPER_BLOCK),
+    block_item("zc:weathered_cut_copper", builtin::WEATHERED_CUT_COPPER),
+    block_item(
+        "zc:weathered_chiseled_copper",
+        builtin::WEATHERED_CHISELED_COPPER,
+    ),
+    block_item("zc:weathered_copper_grate", builtin::WEATHERED_COPPER_GRATE),
+    block_item("zc:oxidized_copper_block", builtin::OXIDIZED_COPPER_BLOCK),
+    block_item("zc:oxidized_cut_copper", builtin::OXIDIZED_CUT_COPPER),
+    block_item(
+        "zc:oxidized_chiseled_copper",
+        builtin::OXIDIZED_CHISELED_COPPER,
+    ),
+    block_item("zc:oxidized_copper_grate", builtin::OXIDIZED_COPPER_GRATE),
 ];
 
 /// Item definition by id.
