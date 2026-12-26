@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 902;
+pub const BUILTIN_COUNT: usize = 904;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -816,6 +816,11 @@ pub const REINFORCED_DEEPSLATE: BlockStateId = BlockStateId::new(899);
 pub const RAW_IRON_BLOCK: BlockStateId = BlockStateId::new(900);
 /// `raw_gold_block`.
 pub const RAW_GOLD_BLOCK: BlockStateId = BlockStateId::new(901);
+
+/// `dried_kelp_block`.
+pub const DRIED_KELP_BLOCK: BlockStateId = BlockStateId::new(902);
+/// `honeycomb_block`.
+pub const HONEYCOMB_BLOCK: BlockStateId = BlockStateId::new(903);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1959,7 +1964,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 901] = [
+static BUILTIN_DEFS: [BlockDef; 903] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3021,6 +3026,8 @@ static BUILTIN_DEFS: [BlockDef; 901] = [
     opaque_cube("zc:reinforced_deepslate", 55.0, ToolTag::Pickaxe),
     opaque_cube("zc:raw_iron_block", 5.0, ToolTag::Pickaxe),
     opaque_cube("zc:raw_gold_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:dried_kelp_block", 0.5, ToolTag::Hoe),
+    opaque_cube("zc:honeycomb_block", 0.6, ToolTag::None),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4178,6 +4185,16 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 6.0;
             p.map_color = 30;
             p.sound = SoundGroup::Stone;
+        }
+        "zc:dried_kelp_block" => {
+            p.blast_resistance = 2.5;
+            p.map_color = 26;
+            p.sound = SoundGroup::Grass;
+        }
+        "zc:honeycomb_block" => {
+            p.blast_resistance = 0.6;
+            p.map_color = 30;
+            p.sound = SoundGroup::Wood;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

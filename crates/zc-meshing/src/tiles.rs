@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 442;
+pub const BUILTIN_TILE_COUNT: usize = 446;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -926,6 +926,15 @@ pub const RAW_IRON_BLOCK: u16 = 440;
 /// Tile `raw_gold_block`.
 pub const RAW_GOLD_BLOCK: u16 = 441;
 
+/// Tile `dried_kelp_top`.
+pub const DRIED_KELP_TOP: u16 = 442;
+/// Tile `dried_kelp_side`.
+pub const DRIED_KELP_SIDE: u16 = 443;
+/// Tile `dried_kelp_bottom`.
+pub const DRIED_KELP_BOTTOM: u16 = 444;
+/// Tile `honeycomb_block`.
+pub const HONEYCOMB_BLOCK: u16 = 445;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1627,6 +1636,12 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         },
         builtin::RAW_IRON_BLOCK => RAW_IRON_BLOCK,
         builtin::RAW_GOLD_BLOCK => RAW_GOLD_BLOCK,
+        builtin::DRIED_KELP_BLOCK => match dir {
+            Direction::Up => DRIED_KELP_TOP,
+            Direction::Down => DRIED_KELP_BOTTOM,
+            _ => DRIED_KELP_SIDE,
+        },
+        builtin::HONEYCOMB_BLOCK => HONEYCOMB_BLOCK,
         _ => MISSING,
     }
 }
