@@ -573,6 +573,22 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:green_stained_glass", builtin::GREEN_STAINED_GLASS),
     block_item("zc:red_stained_glass", builtin::RED_STAINED_GLASS),
     block_item("zc:black_stained_glass", builtin::BLACK_STAINED_GLASS),
+    block_item("zc:white_carpet", builtin::WHITE_CARPET),
+    block_item("zc:orange_carpet", builtin::ORANGE_CARPET),
+    block_item("zc:magenta_carpet", builtin::MAGENTA_CARPET),
+    block_item("zc:light_blue_carpet", builtin::LIGHT_BLUE_CARPET),
+    block_item("zc:yellow_carpet", builtin::YELLOW_CARPET),
+    block_item("zc:lime_carpet", builtin::LIME_CARPET),
+    block_item("zc:pink_carpet", builtin::PINK_CARPET),
+    block_item("zc:gray_carpet", builtin::GRAY_CARPET),
+    block_item("zc:light_gray_carpet", builtin::LIGHT_GRAY_CARPET),
+    block_item("zc:cyan_carpet", builtin::CYAN_CARPET),
+    block_item("zc:purple_carpet", builtin::PURPLE_CARPET),
+    block_item("zc:blue_carpet", builtin::BLUE_CARPET),
+    block_item("zc:brown_carpet", builtin::BROWN_CARPET),
+    block_item("zc:green_carpet", builtin::GREEN_CARPET),
+    block_item("zc:red_carpet", builtin::RED_CARPET),
+    block_item("zc:black_carpet", builtin::BLACK_CARPET),
 ];
 
 /// Item definition by id.
@@ -1308,7 +1324,7 @@ pub static RECIPES: &[Recipe] = &[
         result_count: 4,
         ingredients: &[("zc:stone", 4)],
         any_of: &[],
-        needs_table: true,
+        needs_table: false,
     },
     Recipe {
         result: "zc:clay",

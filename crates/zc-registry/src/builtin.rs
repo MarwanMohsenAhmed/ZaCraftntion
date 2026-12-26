@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 776;
+pub const BUILTIN_COUNT: usize = 792;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -543,6 +543,39 @@ pub const GREEN_STAINED_GLASS: BlockStateId = BlockStateId::new(773);
 pub const RED_STAINED_GLASS: BlockStateId = BlockStateId::new(774);
 /// `black_stained_glass`.
 pub const BLACK_STAINED_GLASS: BlockStateId = BlockStateId::new(775);
+
+/// `white_carpet`.
+pub const WHITE_CARPET: BlockStateId = BlockStateId::new(776);
+/// `orange_carpet`.
+pub const ORANGE_CARPET: BlockStateId = BlockStateId::new(777);
+/// `magenta_carpet`.
+pub const MAGENTA_CARPET: BlockStateId = BlockStateId::new(778);
+/// `light_blue_carpet`.
+pub const LIGHT_BLUE_CARPET: BlockStateId = BlockStateId::new(779);
+/// `yellow_carpet`.
+pub const YELLOW_CARPET: BlockStateId = BlockStateId::new(780);
+/// `lime_carpet`.
+pub const LIME_CARPET: BlockStateId = BlockStateId::new(781);
+/// `pink_carpet`.
+pub const PINK_CARPET: BlockStateId = BlockStateId::new(782);
+/// `gray_carpet`.
+pub const GRAY_CARPET: BlockStateId = BlockStateId::new(783);
+/// `light_gray_carpet`.
+pub const LIGHT_GRAY_CARPET: BlockStateId = BlockStateId::new(784);
+/// `cyan_carpet`.
+pub const CYAN_CARPET: BlockStateId = BlockStateId::new(785);
+/// `purple_carpet`.
+pub const PURPLE_CARPET: BlockStateId = BlockStateId::new(786);
+/// `blue_carpet`.
+pub const BLUE_CARPET: BlockStateId = BlockStateId::new(787);
+/// `brown_carpet`.
+pub const BROWN_CARPET: BlockStateId = BlockStateId::new(788);
+/// `green_carpet`.
+pub const GREEN_CARPET: BlockStateId = BlockStateId::new(789);
+/// `red_carpet`.
+pub const RED_CARPET: BlockStateId = BlockStateId::new(790);
+/// `black_carpet`.
+pub const BLACK_CARPET: BlockStateId = BlockStateId::new(791);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1609,6 +1642,38 @@ const fn glass_def(key: &'static str) -> BlockDef {
     }
 }
 
+/// Opaque cube with light emission.
+const fn emissive_cube(key: &'static str, hardness: f32, emission: u8) -> BlockDef {
+    BlockDef {
+        key,
+        hardness,
+        opacity: 15,
+        emission,
+        face_occlusion: face_mask::ALL,
+        render_layer: RenderLayer::Opaque,
+        shape: BlockShape::FullCube,
+        tool: ToolTag::Pickaxe,
+        has_collision: true,
+        props: BlockProps::DEFAULT,
+    }
+}
+
+/// Carpet: 1/16 thin `NonFull`, no collision handled by shape.
+const fn carpet_def(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        hardness: 0.1,
+        opacity: 0,
+        emission: 0,
+        face_occlusion: face_mask::NONE,
+        render_layer: RenderLayer::Opaque,
+        shape: BlockShape::NonFull,
+        tool: ToolTag::None,
+        has_collision: false,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 const fn sapling_def(key: &'static str) -> BlockDef {
     BlockDef {
         key,
@@ -1654,7 +1719,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 775] = [
+static BUILTIN_DEFS: [BlockDef; 791] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2508,7 +2573,7 @@ static BUILTIN_DEFS: [BlockDef; 775] = [
     opaque_cube("zc:chiseled_quartz_block", 0.8, ToolTag::Pickaxe),
     opaque_cube("zc:quartz_pillar", 0.8, ToolTag::Pickaxe),
     opaque_cube("zc:smooth_quartz", 2.0, ToolTag::Pickaxe),
-    opaque_cube("zc:magma_block", 0.5, ToolTag::Pickaxe),
+    emissive_cube("zc:magma_block", 0.5, 3),
     opaque_cube("zc:nether_wart_block", 1.0, ToolTag::Hoe),
     opaque_cube("zc:white_concrete", 1.8, ToolTag::Pickaxe),
     opaque_cube("zc:orange_concrete", 1.8, ToolTag::Pickaxe),
@@ -2590,6 +2655,22 @@ static BUILTIN_DEFS: [BlockDef; 775] = [
     glass_def("zc:green_stained_glass"),
     glass_def("zc:red_stained_glass"),
     glass_def("zc:black_stained_glass"),
+    carpet_def("zc:white_carpet"),
+    carpet_def("zc:orange_carpet"),
+    carpet_def("zc:magenta_carpet"),
+    carpet_def("zc:light_blue_carpet"),
+    carpet_def("zc:yellow_carpet"),
+    carpet_def("zc:lime_carpet"),
+    carpet_def("zc:pink_carpet"),
+    carpet_def("zc:gray_carpet"),
+    carpet_def("zc:light_gray_carpet"),
+    carpet_def("zc:cyan_carpet"),
+    carpet_def("zc:purple_carpet"),
+    carpet_def("zc:blue_carpet"),
+    carpet_def("zc:brown_carpet"),
+    carpet_def("zc:green_carpet"),
+    carpet_def("zc:red_carpet"),
+    carpet_def("zc:black_carpet"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2665,22 +2746,24 @@ fn concrete_map_color(key: &str) -> u8 {
 }
 
 fn terracotta_map_color(key: &str) -> u8 {
-    // Terracotta map colours are muted variants [verify table].
+    // Dedicated TERRACOTTA_* range 36-51 in dye order.
     match key {
-        "zc:white_terracotta" => 14,
-        "zc:orange_terracotta" => 34,
-        "zc:magenta_terracotta" => 24,
-        "zc:light_blue_terracotta" => 23,
-        "zc:yellow_terracotta" => 18,
-        "zc:lime_terracotta" => 19,
-        "zc:pink_terracotta" => 20,
-        "zc:gray_terracotta" => 21,
-        "zc:light_gray_terracotta" => 22,
-        "zc:cyan_terracotta" => 17,
-        "zc:purple_terracotta" | "zc:brown_terracotta" => 26,
-        "zc:blue_terracotta" | "zc:green_terracotta" => 27,
-        "zc:red_terracotta" => 28,
-        _ => 29,
+        "zc:white_terracotta" => 36,
+        "zc:orange_terracotta" => 37,
+        "zc:magenta_terracotta" => 38,
+        "zc:light_blue_terracotta" => 39,
+        "zc:yellow_terracotta" => 40,
+        "zc:lime_terracotta" => 41,
+        "zc:pink_terracotta" => 42,
+        "zc:gray_terracotta" => 43,
+        "zc:light_gray_terracotta" => 44,
+        "zc:cyan_terracotta" => 45,
+        "zc:purple_terracotta" => 46,
+        "zc:blue_terracotta" => 47,
+        "zc:brown_terracotta" => 48,
+        "zc:green_terracotta" => 49,
+        "zc:red_terracotta" => 50,
+        _ => 51,
     }
 }
 
@@ -3107,13 +3190,13 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:clay" => {
             p.blast_resistance = 0.6;
-            p.map_color = 19;
+            p.map_color = 9; // CLAY
             p.sound = SoundGroup::Gravel;
             p.drop = Some("zc:clay_ball"); // x4 via loot arm
         }
         "zc:terracotta" => {
             p.blast_resistance = 4.2;
-            p.map_color = 34;
+            p.map_color = 15; // COLOR_ORANGE [verify]
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
@@ -3130,8 +3213,10 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:netherrack" => {
             p.blast_resistance = 0.4;
-            p.map_color = 28;
+            p.map_color = 35; // NETHER
             p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         "zc:soul_sand" => {
             p.blast_resistance = 0.5;
@@ -3140,7 +3225,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:glowstone" => {
             p.blast_resistance = 0.3;
-            p.map_color = 18;
+            p.map_color = 2; // SAND
             p.sound = SoundGroup::Glass;
             p.drop = Some("zc:glowstone_dust"); // 2-4 via loot arm
         }
@@ -3154,6 +3239,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.6;
             p.map_color = 24;
             p.sound = SoundGroup::Grass;
+            p.drop = Some("zc:dirt"); // silk self-drop later
         }
         "zc:nether_bricks" => {
             p.blast_resistance = 6.0;
@@ -3176,21 +3262,21 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:bone_block" => {
             p.blast_resistance = 2.0;
-            p.map_color = 8;
+            p.map_color = 2; // SAND
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
         }
         "zc:end_stone" | "zc:end_stone_bricks" => {
             p.blast_resistance = 9.0;
-            p.map_color = 18;
+            p.map_color = 2; // SAND
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
         }
         "zc:prismarine" | "zc:prismarine_bricks" | "zc:dark_prismarine" => {
             p.blast_resistance = 6.0;
-            p.map_color = 27;
+            p.map_color = 23; // COLOR_CYAN [bricks/dark verify]
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
@@ -3204,8 +3290,10 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         }
         "zc:magma_block" => {
             p.blast_resistance = 0.5;
-            p.map_color = 28;
+            p.map_color = 35; // NETHER
             p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         "zc:nether_wart_block" => {
             p.blast_resistance = 1.0;
@@ -3296,6 +3384,31 @@ fn apply_minecraft_props(def: &mut BlockDef) {
                 }));
             p.sound = SoundGroup::Glass;
             p.drop = None; // no drop without silk
+            p.spawn_surface = false;
+        }
+        _ if key.ends_with("_carpet") => {
+            p.blast_resistance = 0.1;
+            p.map_color = wool_map_color(key.strip_suffix("_carpet").map_or(key, |c| match c {
+                "zc:white" => "zc:white_wool",
+                "zc:orange" => "zc:orange_wool",
+                "zc:magenta" => "zc:magenta_wool",
+                "zc:light_blue" => "zc:light_blue_wool",
+                "zc:yellow" => "zc:yellow_wool",
+                "zc:lime" => "zc:lime_wool",
+                "zc:pink" => "zc:pink_wool",
+                "zc:gray" => "zc:gray_wool",
+                "zc:light_gray" => "zc:light_gray_wool",
+                "zc:cyan" => "zc:cyan_wool",
+                "zc:purple" => "zc:purple_wool",
+                "zc:blue" => "zc:blue_wool",
+                "zc:brown" => "zc:brown_wool",
+                "zc:green" => "zc:green_wool",
+                "zc:red" => "zc:red_wool",
+                _ => "zc:black_wool",
+            }));
+            p.sound = SoundGroup::Wool;
+            p.ignite_odds = 60;
+            p.burn_odds = 20;
             p.spawn_surface = false;
         }
         _ if key.starts_with("zc:oak_log")
