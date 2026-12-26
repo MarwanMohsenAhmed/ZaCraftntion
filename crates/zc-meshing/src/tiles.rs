@@ -1592,6 +1592,13 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => POLISHED_BASALT_SIDE,
         },
         builtin::QUARTZ_BRICKS => QUARTZ_BRICKS,
+        builtin::INFESTED_STONE => STONE,
+        builtin::INFESTED_COBBLESTONE => COBBLESTONE,
+        builtin::INFESTED_STONE_BRICKS => STONE_BRICKS,
+        builtin::INFESTED_MOSSY_STONE_BRICKS => MOSSY_STONE_BRICKS,
+        builtin::INFESTED_CRACKED_STONE_BRICKS => CRACKED_STONE_BRICKS,
+        builtin::INFESTED_CHISELED_STONE_BRICKS => CHISELED_STONE_BRICKS,
+        builtin::INFESTED_DEEPSLATE => DEEPSLATE,
         _ => MISSING,
     }
 }

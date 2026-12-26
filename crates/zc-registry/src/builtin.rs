@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 889;
+pub const BUILTIN_COUNT: usize = 896;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -787,6 +787,21 @@ pub const WARPED_PLANKS: BlockStateId = BlockStateId::new(886);
 pub const POLISHED_BASALT: BlockStateId = BlockStateId::new(887);
 /// `quartz_bricks`.
 pub const QUARTZ_BRICKS: BlockStateId = BlockStateId::new(888);
+
+/// `infested_stone`.
+pub const INFESTED_STONE: BlockStateId = BlockStateId::new(889);
+/// `infested_cobblestone`.
+pub const INFESTED_COBBLESTONE: BlockStateId = BlockStateId::new(890);
+/// `infested_stone_bricks`.
+pub const INFESTED_STONE_BRICKS: BlockStateId = BlockStateId::new(891);
+/// `infested_mossy_stone_bricks`.
+pub const INFESTED_MOSSY_STONE_BRICKS: BlockStateId = BlockStateId::new(892);
+/// `infested_cracked_stone_bricks`.
+pub const INFESTED_CRACKED_STONE_BRICKS: BlockStateId = BlockStateId::new(893);
+/// `infested_chiseled_stone_bricks`.
+pub const INFESTED_CHISELED_STONE_BRICKS: BlockStateId = BlockStateId::new(894);
+/// `infested_deepslate`.
+pub const INFESTED_DEEPSLATE: BlockStateId = BlockStateId::new(895);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1930,7 +1945,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 888] = [
+static BUILTIN_DEFS: [BlockDef; 895] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2979,6 +2994,13 @@ static BUILTIN_DEFS: [BlockDef; 888] = [
     opaque_cube("zc:warped_planks", 2.0, ToolTag::Axe),
     opaque_cube("zc:polished_basalt", 1.25, ToolTag::Pickaxe),
     opaque_cube("zc:quartz_bricks", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_stone", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_cobblestone", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_stone_bricks", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_mossy_stone_bricks", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_cracked_stone_bricks", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_chiseled_stone_bricks", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:infested_deepslate", 1.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4101,6 +4123,41 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.8;
             p.map_color = 14;
             p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_stone" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_cobblestone" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_stone_bricks" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_mossy_stone_bricks" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_cracked_stone_bricks" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_chiseled_stone_bricks" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:infested_deepslate" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 29;
+            p.sound = SoundGroup::Deepslate;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

@@ -703,6 +703,22 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:warped_planks", builtin::WARPED_PLANKS),
     block_item("zc:polished_basalt", builtin::POLISHED_BASALT),
     block_item("zc:quartz_bricks", builtin::QUARTZ_BRICKS),
+    block_item("zc:infested_stone", builtin::INFESTED_STONE),
+    block_item("zc:infested_cobblestone", builtin::INFESTED_COBBLESTONE),
+    block_item("zc:infested_stone_bricks", builtin::INFESTED_STONE_BRICKS),
+    block_item(
+        "zc:infested_mossy_stone_bricks",
+        builtin::INFESTED_MOSSY_STONE_BRICKS,
+    ),
+    block_item(
+        "zc:infested_cracked_stone_bricks",
+        builtin::INFESTED_CRACKED_STONE_BRICKS,
+    ),
+    block_item(
+        "zc:infested_chiseled_stone_bricks",
+        builtin::INFESTED_CHISELED_STONE_BRICKS,
+    ),
+    block_item("zc:infested_deepslate", builtin::INFESTED_DEEPSLATE),
 ];
 
 /// Item definition by id.
