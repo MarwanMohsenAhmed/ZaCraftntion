@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 526. Done: 0.
+Total: 1168 blocks. Studied: 597. Done: 0.
 
 - grass_block -
 - dirt -
@@ -227,72 +227,72 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - farmland -
 - furnace -
 - oak_sign -
-- spruce_sign
-- birch_sign
-- acacia_sign
-- cherry_sign
-- jungle_sign
-- dark_oak_sign
-- pale_oak_sign
-- mangrove_sign
-- bamboo_sign
+- spruce_sign -
+- birch_sign -
+- acacia_sign -
+- cherry_sign -
+- jungle_sign -
+- dark_oak_sign -
+- pale_oak_sign -
+- mangrove_sign -
+- bamboo_sign -
 - oak_door -
 - ladder -
 - rail -
 - cobblestone_stairs -
-- oak_wall_sign
-- spruce_wall_sign
-- birch_wall_sign
-- acacia_wall_sign
-- cherry_wall_sign
-- jungle_wall_sign
-- dark_oak_wall_sign
-- pale_oak_wall_sign
-- mangrove_wall_sign
-- bamboo_wall_sign
-- oak_hanging_sign
-- spruce_hanging_sign
-- birch_hanging_sign
-- acacia_hanging_sign
-- cherry_hanging_sign
-- jungle_hanging_sign
-- dark_oak_hanging_sign
-- pale_oak_hanging_sign
-- crimson_hanging_sign
-- warped_hanging_sign
-- mangrove_hanging_sign
-- bamboo_hanging_sign
-- oak_wall_hanging_sign
-- spruce_wall_hanging_sign
-- birch_wall_hanging_sign
-- acacia_wall_hanging_sign
-- cherry_wall_hanging_sign
-- jungle_wall_hanging_sign
-- dark_oak_wall_hanging_sign
-- pale_oak_wall_hanging_sign
-- mangrove_wall_hanging_sign
-- crimson_wall_hanging_sign
-- warped_wall_hanging_sign
-- bamboo_wall_hanging_sign
+- oak_wall_sign -
+- spruce_wall_sign -
+- birch_wall_sign -
+- acacia_wall_sign -
+- cherry_wall_sign -
+- jungle_wall_sign -
+- dark_oak_wall_sign -
+- pale_oak_wall_sign -
+- mangrove_wall_sign -
+- bamboo_wall_sign -
+- oak_hanging_sign -
+- spruce_hanging_sign -
+- birch_hanging_sign -
+- acacia_hanging_sign -
+- cherry_hanging_sign -
+- jungle_hanging_sign -
+- dark_oak_hanging_sign -
+- pale_oak_hanging_sign -
+- crimson_hanging_sign -
+- warped_hanging_sign -
+- mangrove_hanging_sign -
+- bamboo_hanging_sign -
+- oak_wall_hanging_sign -
+- spruce_wall_hanging_sign -
+- birch_wall_hanging_sign -
+- acacia_wall_hanging_sign -
+- cherry_wall_hanging_sign -
+- jungle_wall_hanging_sign -
+- dark_oak_wall_hanging_sign -
+- pale_oak_wall_hanging_sign -
+- mangrove_wall_hanging_sign -
+- crimson_wall_hanging_sign -
+- warped_wall_hanging_sign -
+- bamboo_wall_hanging_sign -
 - lever -
 - stone_pressure_plate -
 - iron_door -
-- oak_pressure_plate
-- spruce_pressure_plate
-- birch_pressure_plate
-- jungle_pressure_plate
-- acacia_pressure_plate
-- cherry_pressure_plate
-- dark_oak_pressure_plate
-- pale_oak_pressure_plate
-- mangrove_pressure_plate
-- bamboo_pressure_plate
+- oak_pressure_plate -
+- spruce_pressure_plate -
+- birch_pressure_plate -
+- jungle_pressure_plate -
+- acacia_pressure_plate -
+- cherry_pressure_plate -
+- dark_oak_pressure_plate -
+- pale_oak_pressure_plate -
+- mangrove_pressure_plate -
+- bamboo_pressure_plate -
 - redstone_ore -
 - deepslate_redstone_ore
 - redstone_torch
 - redstone_wall_torch
-- stone_button
-- snow
+- stone_button -
+- snow -
 - ice -
 - snow_block -
 - cactus -
@@ -343,9 +343,9 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - mangrove_trapdoor
 - bamboo_trapdoor
 - stone_bricks -
-- mossy_stone_bricks
-- cracked_stone_bricks
-- chiseled_stone_bricks
+- mossy_stone_bricks -
+- cracked_stone_bricks -
+- chiseled_stone_bricks -
 - packed_mud -
 - mud_bricks -
 - infested_stone -
@@ -396,7 +396,7 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - resin_brick_stairs
 - resin_brick_slab
 - resin_brick_wall
-- chiseled_resin_bricks
+- chiseled_resin_bricks -
 - nether_bricks -
 - nether_brick_fence
 - nether_brick_stairs
@@ -487,16 +487,16 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - chipped_anvil
 - damaged_anvil
 - trapped_chest
-- light_weighted_pressure_plate
-- heavy_weighted_pressure_plate
+- light_weighted_pressure_plate -
+- heavy_weighted_pressure_plate -
 - comparator
 - daylight_detector -
 - redstone_block -
-- nether_quartz_ore
+- nether_quartz_ore -
 - hopper
 - quartz_block -
-- chiseled_quartz_block
-- quartz_pillar
+- chiseled_quartz_block -
+- quartz_pillar -
 - quartz_stairs
 - activator_rail
 - dropper -
@@ -903,8 +903,8 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - warped_planks -
 - crimson_slab
 - warped_slab
-- crimson_pressure_plate
-- warped_pressure_plate
+- crimson_pressure_plate -
+- warped_pressure_plate -
 - crimson_fence
 - warped_fence
 - crimson_trapdoor
@@ -917,10 +917,10 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - warped_button
 - crimson_door
 - warped_door
-- crimson_sign
-- warped_sign
-- crimson_wall_sign
-- warped_wall_sign
+- crimson_sign -
+- warped_sign -
+- crimson_wall_sign -
+- warped_wall_sign -
 - structure_block
 - jigsaw
 - test_block
@@ -954,7 +954,7 @@ Total: 1168 blocks. Studied: 526. Done: 0.
 - gilded_blackstone -
 - polished_blackstone_stairs
 - polished_blackstone_slab
-- polished_blackstone_pressure_plate
+- polished_blackstone_pressure_plate -
 - polished_blackstone_button
 - polished_blackstone_wall
 - chiseled_nether_bricks -
