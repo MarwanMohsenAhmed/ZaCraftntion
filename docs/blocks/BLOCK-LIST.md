@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 325. Done: 0.
+Total: 1168 blocks. Studied: 330. Done: 0.
 
 - grass_block -
 - dirt -
@@ -346,8 +346,8 @@ Total: 1168 blocks. Studied: 325. Done: 0.
 - mossy_stone_bricks
 - cracked_stone_bricks
 - chiseled_stone_bricks
-- packed_mud
-- mud_bricks
+- packed_mud -
+- mud_bricks -
 - infested_stone
 - infested_cobblestone
 - infested_stone_bricks
@@ -1019,7 +1019,7 @@ Total: 1168 blocks. Studied: 325. Done: 0.
 - powder_snow
 - sculk_sensor
 - calibrated_sculk_sensor
-- sculk
+- sculk -
 - sculk_vein
 - sculk_catalyst
 - sculk_shrieker
@@ -1122,7 +1122,7 @@ Total: 1168 blocks. Studied: 325. Done: 0.
 - waxed_weathered_lightning_rod
 - waxed_oxidized_lightning_rod
 - pointed_dripstone
-- dripstone_block
+- dripstone_block -
 - cave_vines
 - cave_vines_plant
 - spore_blossom
@@ -1132,7 +1132,7 @@ Total: 1168 blocks. Studied: 325. Done: 0.
 - pink_petals
 - wildflowers
 - leaf_litter
-- moss_block
+- moss_block -
 - big_dripleaf
 - big_dripleaf_stem
 - small_dripleaf
