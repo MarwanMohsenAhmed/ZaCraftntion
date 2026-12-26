@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 220. Done: 0.
+Total: 1168 blocks. Studied: 300. Done: 0.
 
 - grass_block -
 - dirt -
