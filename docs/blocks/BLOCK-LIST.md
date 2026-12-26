@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 648. Done: 0.
+Total: 1168 blocks. Studied: 658. Done: 0.
 
 - grass_block -
 - dirt -
@@ -218,11 +218,11 @@ Total: 1168 blocks. Studied: 648. Done: 0.
 - creaking_heart -
 - oak_stairs -
 - chest -
-- redstone_wire
-- diamond_ore
-- deepslate_diamond_ore
-- diamond_block
-- crafting_table
+- redstone_wire -
+- diamond_ore -
+- deepslate_diamond_ore -
+- diamond_block -
+- crafting_table -
 - wheat -
 - farmland -
 - furnace -
@@ -288,9 +288,9 @@ Total: 1168 blocks. Studied: 648. Done: 0.
 - mangrove_pressure_plate -
 - bamboo_pressure_plate -
 - redstone_ore -
-- deepslate_redstone_ore
-- redstone_torch
-- redstone_wall_torch
+- deepslate_redstone_ore -
+- redstone_torch -
+- redstone_wall_torch -
 - stone_button -
 - snow -
 - ice -
@@ -307,14 +307,14 @@ Total: 1168 blocks. Studied: 648. Done: 0.
 - basalt -
 - polished_basalt -
 - soul_torch -
-- soul_wall_torch
+- soul_wall_torch -
 - copper_torch
 - copper_wall_torch
 - glowstone -
 - nether_portal
 - carved_pumpkin -
 - jack_o_lantern -
-- cake
+- cake -
 - repeater
 - white_stained_glass -
 - orange_stained_glass -
