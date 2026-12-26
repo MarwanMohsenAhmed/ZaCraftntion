@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 420. Done: 0.
+Total: 1168 blocks. Studied: 428. Done: 0.
 
 - grass_block -
 - dirt -
@@ -689,7 +689,7 @@ Total: 1168 blocks. Studied: 420. Done: 0.
 - frosted_ice
 - magma_block -
 - nether_wart_block -
-- red_nether_bricks
+- red_nether_bricks -
 - bone_block -
 - structure_void
 - observer -
@@ -882,21 +882,21 @@ Total: 1168 blocks. Studied: 420. Done: 0.
 - stripped_warped_stem
 - warped_hyphae
 - stripped_warped_hyphae
-- warped_nylium
+- warped_nylium -
 - warped_fungus
 - warped_wart_block -
 - warped_roots
 - nether_sprouts
-- crimson_stem
+- crimson_stem -
 - stripped_crimson_stem
 - crimson_hyphae
 - stripped_crimson_hyphae
-- crimson_nylium
+- crimson_nylium -
 - crimson_fungus
 - shroomlight -
-- weeping_vines
+- weeping_vines -
 - weeping_vines_plant
-- twisting_vines
+- twisting_vines -
 - twisting_vines_plant
 - crimson_roots
 - crimson_planks
@@ -957,8 +957,8 @@ Total: 1168 blocks. Studied: 420. Done: 0.
 - polished_blackstone_pressure_plate
 - polished_blackstone_button
 - polished_blackstone_wall
-- chiseled_nether_bricks
-- cracked_nether_bricks
+- chiseled_nether_bricks -
+- cracked_nether_bricks -
 - quartz_bricks
 - candle -
 - white_candle
