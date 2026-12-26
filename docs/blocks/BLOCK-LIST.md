@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 485. Done: 0.
+Total: 1168 blocks. Studied: 493. Done: 0.
 
 - grass_block -
 - dirt -
@@ -181,11 +181,11 @@ Total: 1168 blocks. Studied: 485. Done: 0.
 - allium -
 - azure_bluet -
 - red_tulip -
-- orange_tulip
-- white_tulip
-- pink_tulip
-- oxeye_daisy
-- cornflower
+- orange_tulip -
+- white_tulip -
+- pink_tulip -
+- oxeye_daisy -
+- cornflower -
 - wither_rose
 - lily_of_the_valley
 - brown_mushroom -
@@ -1050,9 +1050,9 @@ Total: 1168 blocks. Studied: 485. Done: 0.
 - exposed_cut_copper_slab
 - cut_copper_slab
 - waxed_copper_block
-- waxed_weathered_copper
-- waxed_exposed_copper
-- waxed_oxidized_copper
+- waxed_weathered_copper -
+- waxed_exposed_copper -
+- waxed_oxidized_copper -
 - waxed_oxidized_cut_copper
 - waxed_weathered_cut_copper
 - waxed_exposed_cut_copper
