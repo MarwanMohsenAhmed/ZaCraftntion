@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 1152. Done: 0.
+Total: 1168 blocks. Studied: 1168. Done: 0.
 
 - grass_block -
 - dirt -
@@ -1126,19 +1126,19 @@ Total: 1168 blocks. Studied: 1152. Done: 0.
 - cave_vines -
 - cave_vines_plant -
 - spore_blossom -
-- azalea
-- flowering_azalea
-- moss_carpet
+- azalea -
+- flowering_azalea -
+- moss_carpet -
 - pink_petals -
 - wildflowers -
 - leaf_litter -
 - moss_block -
 - big_dripleaf -
 - big_dripleaf_stem -
-- small_dripleaf
-- hanging_roots
+- small_dripleaf -
+- hanging_roots -
 - rooted_dirt -
-- mud
+- mud -
 - deepslate -
 - cobbled_deepslate -
 - cobbled_deepslate_stairs -
@@ -1166,21 +1166,21 @@ Total: 1168 blocks. Studied: 1152. Done: 0.
 - raw_gold_block -
 - potted_azalea_bush -
 - potted_flowering_azalea_bush -
-- ochre_froglight
-- verdant_froglight
-- pearlescent_froglight
-- frogspawn
+- ochre_froglight -
+- verdant_froglight -
+- pearlescent_froglight -
+- frogspawn -
 - reinforced_deepslate -
-- decorated_pot
-- crafter
+- decorated_pot -
+- crafter -
 - trial_spawner -
 - vault -
 - heavy_core -
 - pale_moss_block -
-- pale_moss_carpet
-- pale_hanging_moss
-- open_eyeblossom
-- closed_eyeblossom
+- pale_moss_carpet -
+- pale_hanging_moss -
+- open_eyeblossom -
+- closed_eyeblossom -
 - potted_open_eyeblossom -
 - potted_closed_eyeblossom -
 - firefly_bush -
