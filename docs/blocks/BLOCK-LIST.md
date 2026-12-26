@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 387. Done: 0.
+Total: 1168 blocks. Studied: 392. Done: 0.
 
 - grass_block -
 - dirt -
@@ -854,16 +854,16 @@ Total: 1168 blocks. Studied: 387. Done: 0.
 - end_stone_brick_wall
 - diorite_wall
 - scaffolding
-- loom
+- loom -
 - barrel
 - smoker
 - blast_furnace
-- cartography_table
-- fletching_table
+- cartography_table -
+- fletching_table -
 - grindstone
 - lectern
-- smithing_table
-- stonecutter
+- smithing_table -
+- stonecutter -
 - bell
 - lantern -
 - soul_lantern
