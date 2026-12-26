@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 389;
+pub const BUILTIN_TILE_COUNT: usize = 394;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -809,6 +809,17 @@ pub const OXIDIZED_CHISELED_COPPER: u16 = 387;
 /// Tile `oxidized_copper_grate`.
 pub const OXIDIZED_COPPER_GRATE: u16 = 388;
 
+/// Tile `resin_block`.
+pub const RESIN_BLOCK: u16 = 389;
+/// Tile `resin_bricks`.
+pub const RESIN_BRICKS: u16 = 390;
+/// Tile `pale_moss_block`.
+pub const PALE_MOSS_BLOCK: u16 = 391;
+/// Tile `creaking_heart_top`.
+pub const CREAKING_HEART_TOP: u16 = 392;
+/// Tile `creaking_heart`.
+pub const CREAKING_HEART: u16 = 393;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1408,6 +1419,13 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::OXIDIZED_CUT_COPPER => OXIDIZED_CUT_COPPER,
         builtin::OXIDIZED_CHISELED_COPPER => OXIDIZED_CHISELED_COPPER,
         builtin::OXIDIZED_COPPER_GRATE => OXIDIZED_COPPER_GRATE,
+        builtin::RESIN_BLOCK => RESIN_BLOCK,
+        builtin::RESIN_BRICKS => RESIN_BRICKS,
+        builtin::PALE_MOSS_BLOCK => PALE_MOSS_BLOCK,
+        builtin::CREAKING_HEART => match dir {
+            Direction::Up | Direction::Down => CREAKING_HEART_TOP,
+            _ => CREAKING_HEART,
+        },
         _ => MISSING,
     }
 }

@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 861;
+pub const BUILTIN_COUNT: usize = 865;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -722,6 +722,15 @@ pub const OXIDIZED_CUT_COPPER: BlockStateId = BlockStateId::new(858);
 pub const OXIDIZED_CHISELED_COPPER: BlockStateId = BlockStateId::new(859);
 /// `oxidized_copper_grate`.
 pub const OXIDIZED_COPPER_GRATE: BlockStateId = BlockStateId::new(860);
+
+/// `resin_block`.
+pub const RESIN_BLOCK: BlockStateId = BlockStateId::new(861);
+/// `resin_bricks`.
+pub const RESIN_BRICKS: BlockStateId = BlockStateId::new(862);
+/// `pale_moss_block`.
+pub const PALE_MOSS_BLOCK: BlockStateId = BlockStateId::new(863);
+/// `creaking_heart`.
+pub const CREAKING_HEART: BlockStateId = BlockStateId::new(864);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1865,7 +1874,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 860] = [
+static BUILTIN_DEFS: [BlockDef; 864] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2886,6 +2895,10 @@ static BUILTIN_DEFS: [BlockDef; 860] = [
     opaque_cube("zc:oxidized_cut_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:oxidized_chiseled_copper", 3.0, ToolTag::Pickaxe),
     opaque_cube("zc:oxidized_copper_grate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:resin_block", 0.0, ToolTag::None),
+    opaque_cube("zc:resin_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:pale_moss_block", 0.1, ToolTag::Hoe),
+    opaque_cube("zc:creaking_heart", 10.0, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3901,6 +3914,28 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 15;
             p.sound = SoundGroup::Metal;
             p.tool_tier = crate::ToolTier::Stone;
+            p.requires_correct_tool = true;
+        }
+        "zc:pale_moss_block" => {
+            p.blast_resistance = 0.1;
+            p.map_color = 8;
+            p.sound = SoundGroup::Grass;
+        }
+        "zc:creaking_heart" => {
+            p.blast_resistance = 10.0;
+            p.map_color = 26;
+            p.sound = SoundGroup::Wood;
+        }
+        "zc:resin_block" => {
+            p.blast_resistance = 0.0;
+            p.map_color = 37;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:resin_bricks" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 37;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:oak_log")

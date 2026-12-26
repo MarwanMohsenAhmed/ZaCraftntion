@@ -675,6 +675,10 @@ pub static ITEMS: &[ItemDef] = &[
         builtin::OXIDIZED_CHISELED_COPPER,
     ),
     block_item("zc:oxidized_copper_grate", builtin::OXIDIZED_COPPER_GRATE),
+    block_item("zc:resin_block", builtin::RESIN_BLOCK),
+    block_item("zc:resin_bricks", builtin::RESIN_BRICKS),
+    block_item("zc:pale_moss_block", builtin::PALE_MOSS_BLOCK),
+    block_item("zc:creaking_heart", builtin::CREAKING_HEART),
 ];
 
 /// Item definition by id.

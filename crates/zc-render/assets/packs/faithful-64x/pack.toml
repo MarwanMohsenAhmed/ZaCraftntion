@@ -723,6 +723,16 @@ oxidized_chiseled_copper = "tiles/oxidized_chiseled_copper.png"
 
 oxidized_copper_grate = "tiles/oxidized_copper_grate.png"
 
+resin_block = "tiles/resin_block.png"
+
+resin_bricks = "tiles/resin_bricks.png"
+
+pale_moss_block = "tiles/pale_moss_block.png"
+
+creaking_heart_top = "tiles/creaking_heart_top.png"
+
+creaking_heart = "tiles/creaking_heart.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
