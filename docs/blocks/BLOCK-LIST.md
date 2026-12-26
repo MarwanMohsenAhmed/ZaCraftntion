@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 392. Done: 0.
+Total: 1168 blocks. Studied: 398. Done: 0.
 
 - grass_block -
 - dirt -
@@ -401,7 +401,7 @@ Total: 1168 blocks. Studied: 392. Done: 0.
 - nether_brick_fence
 - nether_brick_stairs
 - nether_wart
-- enchanting_table
+- enchanting_table -
 - brewing_stand
 - cauldron
 - water_cauldron
@@ -424,7 +424,7 @@ Total: 1168 blocks. Studied: 392. Done: 0.
 - birch_stairs
 - jungle_stairs
 - command_block
-- beacon
+- beacon -
 - cobblestone_wall
 - mossy_cobblestone_wall
 - flower_pot
@@ -855,12 +855,12 @@ Total: 1168 blocks. Studied: 392. Done: 0.
 - diorite_wall
 - scaffolding
 - loom -
-- barrel
+- barrel -
 - smoker
 - blast_furnace
 - cartography_table -
 - fletching_table -
-- grindstone
+- grindstone -
 - lectern
 - smithing_table -
 - stonecutter -
@@ -925,7 +925,7 @@ Total: 1168 blocks. Studied: 392. Done: 0.
 - jigsaw
 - test_block
 - test_instance_block
-- composter
+- composter -
 - target -
 - bee_nest
 - beehive
@@ -934,7 +934,7 @@ Total: 1168 blocks. Studied: 392. Done: 0.
 - netherite_block -
 - ancient_debris -
 - crying_obsidian -
-- respawn_anchor
+- respawn_anchor -
 - potted_crimson_fungus
 - potted_warped_fungus
 - potted_crimson_roots
