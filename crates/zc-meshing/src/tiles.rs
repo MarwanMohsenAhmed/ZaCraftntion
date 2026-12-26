@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 400;
+pub const BUILTIN_TILE_COUNT: usize = 409;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -833,6 +833,25 @@ pub const TARGET_TOP: u16 = 398;
 /// Tile `target_side`.
 pub const TARGET_SIDE: u16 = 399;
 
+/// Tile `cartography_table_top`.
+pub const CARTOGRAPHY_TABLE_TOP: u16 = 400;
+/// Tile `cartography_table_side1`.
+pub const CARTOGRAPHY_TABLE_SIDE1: u16 = 401;
+/// Tile `fletching_table_top`.
+pub const FLETCHING_TABLE_TOP: u16 = 402;
+/// Tile `fletching_table_side`.
+pub const FLETCHING_TABLE_SIDE: u16 = 403;
+/// Tile `smithing_table_top`.
+pub const SMITHING_TABLE_TOP: u16 = 404;
+/// Tile `smithing_table_side`.
+pub const SMITHING_TABLE_SIDE: u16 = 405;
+/// Tile `smithing_table_bottom`.
+pub const SMITHING_TABLE_BOTTOM: u16 = 406;
+/// Tile `loom_top`.
+pub const LOOM_TOP: u16 = 407;
+/// Tile `loom_side`.
+pub const LOOM_SIDE: u16 = 408;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1448,6 +1467,26 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::TARGET => match dir {
             Direction::Up | Direction::Down => TARGET_TOP,
             _ => TARGET_SIDE,
+        },
+        builtin::CARTOGRAPHY_TABLE => match dir {
+            Direction::Up => CARTOGRAPHY_TABLE_TOP,
+            Direction::Down => OAK_PLANKS,
+            _ => CARTOGRAPHY_TABLE_SIDE1,
+        },
+        builtin::FLETCHING_TABLE => match dir {
+            Direction::Up => FLETCHING_TABLE_TOP,
+            Direction::Down => OAK_PLANKS,
+            _ => FLETCHING_TABLE_SIDE,
+        },
+        builtin::SMITHING_TABLE => match dir {
+            Direction::Up => SMITHING_TABLE_TOP,
+            Direction::Down => SMITHING_TABLE_BOTTOM,
+            _ => SMITHING_TABLE_SIDE,
+        },
+        builtin::LOOM => match dir {
+            Direction::Up => LOOM_TOP,
+            Direction::Down => OAK_PLANKS,
+            _ => LOOM_SIDE,
         },
         _ => MISSING,
     }

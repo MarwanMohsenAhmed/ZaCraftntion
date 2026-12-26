@@ -745,6 +745,24 @@ target_top = "tiles/target_top.png"
 
 target_side = "tiles/target_side.png"
 
+cartography_table_top = "tiles/cartography_table_top.png"
+
+cartography_table_side1 = "tiles/cartography_table_side1.png"
+
+fletching_table_top = "tiles/fletching_table_top.png"
+
+fletching_table_side = "tiles/fletching_table_side.png"
+
+smithing_table_top = "tiles/smithing_table_top.png"
+
+smithing_table_side = "tiles/smithing_table_side.png"
+
+smithing_table_bottom = "tiles/smithing_table_bottom.png"
+
+loom_top = "tiles/loom_top.png"
+
+loom_side = "tiles/loom_side.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

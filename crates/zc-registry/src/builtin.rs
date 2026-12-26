@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 868;
+pub const BUILTIN_COUNT: usize = 872;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -738,6 +738,15 @@ pub const SLIME_BLOCK: BlockStateId = BlockStateId::new(865);
 pub const HONEY_BLOCK: BlockStateId = BlockStateId::new(866);
 /// `target`.
 pub const TARGET: BlockStateId = BlockStateId::new(867);
+
+/// `cartography_table`.
+pub const CARTOGRAPHY_TABLE: BlockStateId = BlockStateId::new(868);
+/// `fletching_table`.
+pub const FLETCHING_TABLE: BlockStateId = BlockStateId::new(869);
+/// `smithing_table`.
+pub const SMITHING_TABLE: BlockStateId = BlockStateId::new(870);
+/// `loom`.
+pub const LOOM: BlockStateId = BlockStateId::new(871);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1881,7 +1890,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 867] = [
+static BUILTIN_DEFS: [BlockDef; 871] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2909,6 +2918,10 @@ static BUILTIN_DEFS: [BlockDef; 867] = [
     glass_def("zc:slime_block"),
     glass_def("zc:honey_block"),
     opaque_cube("zc:target", 0.5, ToolTag::Hoe),
+    opaque_cube("zc:cartography_table", 2.5, ToolTag::Axe),
+    opaque_cube("zc:fletching_table", 2.5, ToolTag::Axe),
+    opaque_cube("zc:smithing_table", 2.5, ToolTag::Axe),
+    opaque_cube("zc:loom", 2.5, ToolTag::Axe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3964,6 +3977,11 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.5;
             p.map_color = 8;
             p.sound = SoundGroup::Grass;
+        }
+        "zc:cartography_table" | "zc:fletching_table" | "zc:smithing_table" | "zc:loom" => {
+            p.blast_resistance = 2.5;
+            p.map_color = 13;
+            p.sound = SoundGroup::Wood;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
