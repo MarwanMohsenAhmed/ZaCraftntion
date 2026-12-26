@@ -335,13 +335,29 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "green_concrete",
     "red_concrete",
     "black_concrete",
+    "white_concrete_powder",
+    "orange_concrete_powder",
+    "magenta_concrete_powder",
+    "light_blue_concrete_powder",
+    "yellow_concrete_powder",
+    "lime_concrete_powder",
+    "pink_concrete_powder",
+    "gray_concrete_powder",
+    "light_gray_concrete_powder",
+    "cyan_concrete_powder",
+    "purple_concrete_powder",
+    "blue_concrete_powder",
+    "brown_concrete_powder",
+    "green_concrete_powder",
+    "red_concrete_powder",
+    "black_concrete_powder",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 253);
-    assert!(BUILTIN_TILE_COUNT <= 256);
+    assert!(BUILTIN_TILE_COUNT == 269);
+    assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
     assert!(tiles::DIRT == 2);

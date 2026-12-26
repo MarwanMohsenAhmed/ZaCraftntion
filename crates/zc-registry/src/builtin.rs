@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 712;
+pub const BUILTIN_COUNT: usize = 728;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -411,6 +411,39 @@ pub const GREEN_CONCRETE: BlockStateId = BlockStateId::new(709);
 pub const RED_CONCRETE: BlockStateId = BlockStateId::new(710);
 /// `black_concrete`.
 pub const BLACK_CONCRETE: BlockStateId = BlockStateId::new(711);
+
+/// `white_concrete_powder`.
+pub const WHITE_CONCRETE_POWDER: BlockStateId = BlockStateId::new(712);
+/// `orange_concrete_powder`.
+pub const ORANGE_CONCRETE_POWDER: BlockStateId = BlockStateId::new(713);
+/// `magenta_concrete_powder`.
+pub const MAGENTA_CONCRETE_POWDER: BlockStateId = BlockStateId::new(714);
+/// `light_blue_concrete_powder`.
+pub const LIGHT_BLUE_CONCRETE_POWDER: BlockStateId = BlockStateId::new(715);
+/// `yellow_concrete_powder`.
+pub const YELLOW_CONCRETE_POWDER: BlockStateId = BlockStateId::new(716);
+/// `lime_concrete_powder`.
+pub const LIME_CONCRETE_POWDER: BlockStateId = BlockStateId::new(717);
+/// `pink_concrete_powder`.
+pub const PINK_CONCRETE_POWDER: BlockStateId = BlockStateId::new(718);
+/// `gray_concrete_powder`.
+pub const GRAY_CONCRETE_POWDER: BlockStateId = BlockStateId::new(719);
+/// `light_gray_concrete_powder`.
+pub const LIGHT_GRAY_CONCRETE_POWDER: BlockStateId = BlockStateId::new(720);
+/// `cyan_concrete_powder`.
+pub const CYAN_CONCRETE_POWDER: BlockStateId = BlockStateId::new(721);
+/// `purple_concrete_powder`.
+pub const PURPLE_CONCRETE_POWDER: BlockStateId = BlockStateId::new(722);
+/// `blue_concrete_powder`.
+pub const BLUE_CONCRETE_POWDER: BlockStateId = BlockStateId::new(723);
+/// `brown_concrete_powder`.
+pub const BROWN_CONCRETE_POWDER: BlockStateId = BlockStateId::new(724);
+/// `green_concrete_powder`.
+pub const GREEN_CONCRETE_POWDER: BlockStateId = BlockStateId::new(725);
+/// `red_concrete_powder`.
+pub const RED_CONCRETE_POWDER: BlockStateId = BlockStateId::new(726);
+/// `black_concrete_powder`.
+pub const BLACK_CONCRETE_POWDER: BlockStateId = BlockStateId::new(727);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1506,7 +1539,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 711] = [
+static BUILTIN_DEFS: [BlockDef; 727] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2378,6 +2411,22 @@ static BUILTIN_DEFS: [BlockDef; 711] = [
     opaque_cube("zc:green_concrete", 1.8, ToolTag::Pickaxe),
     opaque_cube("zc:red_concrete", 1.8, ToolTag::Pickaxe),
     opaque_cube("zc:black_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:white_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:orange_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:magenta_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:light_blue_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:yellow_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:lime_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:pink_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:gray_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:light_gray_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:cyan_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:purple_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:blue_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:brown_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:green_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:red_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:black_concrete_powder", 0.5, ToolTag::Shovel),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3000,6 +3049,12 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
+        }
+        _ if key.ends_with("_concrete_powder") => {
+            p.blast_resistance = 0.5;
+            p.map_color = concrete_map_color(key.strip_suffix("_powder").unwrap_or(key));
+            p.sound = SoundGroup::Sand;
+            p.gravity = true;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

@@ -451,6 +451,38 @@ red_concrete = "tiles/red_concrete.png"
 
 black_concrete = "tiles/black_concrete.png"
 
+white_concrete_powder = "tiles/white_concrete_powder.png"
+
+orange_concrete_powder = "tiles/orange_concrete_powder.png"
+
+magenta_concrete_powder = "tiles/magenta_concrete_powder.png"
+
+light_blue_concrete_powder = "tiles/light_blue_concrete_powder.png"
+
+yellow_concrete_powder = "tiles/yellow_concrete_powder.png"
+
+lime_concrete_powder = "tiles/lime_concrete_powder.png"
+
+pink_concrete_powder = "tiles/pink_concrete_powder.png"
+
+gray_concrete_powder = "tiles/gray_concrete_powder.png"
+
+light_gray_concrete_powder = "tiles/light_gray_concrete_powder.png"
+
+cyan_concrete_powder = "tiles/cyan_concrete_powder.png"
+
+purple_concrete_powder = "tiles/purple_concrete_powder.png"
+
+blue_concrete_powder = "tiles/blue_concrete_powder.png"
+
+brown_concrete_powder = "tiles/brown_concrete_powder.png"
+
+green_concrete_powder = "tiles/green_concrete_powder.png"
+
+red_concrete_powder = "tiles/red_concrete_powder.png"
+
+black_concrete_powder = "tiles/black_concrete_powder.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

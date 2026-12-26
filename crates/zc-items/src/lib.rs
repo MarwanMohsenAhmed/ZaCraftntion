@@ -464,6 +464,31 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:green_concrete", builtin::GREEN_CONCRETE),
     block_item("zc:red_concrete", builtin::RED_CONCRETE),
     block_item("zc:black_concrete", builtin::BLACK_CONCRETE),
+    block_item("zc:white_concrete_powder", builtin::WHITE_CONCRETE_POWDER),
+    block_item("zc:orange_concrete_powder", builtin::ORANGE_CONCRETE_POWDER),
+    block_item(
+        "zc:magenta_concrete_powder",
+        builtin::MAGENTA_CONCRETE_POWDER,
+    ),
+    block_item(
+        "zc:light_blue_concrete_powder",
+        builtin::LIGHT_BLUE_CONCRETE_POWDER,
+    ),
+    block_item("zc:yellow_concrete_powder", builtin::YELLOW_CONCRETE_POWDER),
+    block_item("zc:lime_concrete_powder", builtin::LIME_CONCRETE_POWDER),
+    block_item("zc:pink_concrete_powder", builtin::PINK_CONCRETE_POWDER),
+    block_item("zc:gray_concrete_powder", builtin::GRAY_CONCRETE_POWDER),
+    block_item(
+        "zc:light_gray_concrete_powder",
+        builtin::LIGHT_GRAY_CONCRETE_POWDER,
+    ),
+    block_item("zc:cyan_concrete_powder", builtin::CYAN_CONCRETE_POWDER),
+    block_item("zc:purple_concrete_powder", builtin::PURPLE_CONCRETE_POWDER),
+    block_item("zc:blue_concrete_powder", builtin::BLUE_CONCRETE_POWDER),
+    block_item("zc:brown_concrete_powder", builtin::BROWN_CONCRETE_POWDER),
+    block_item("zc:green_concrete_powder", builtin::GREEN_CONCRETE_POWDER),
+    block_item("zc:red_concrete_powder", builtin::RED_CONCRETE_POWDER),
+    block_item("zc:black_concrete_powder", builtin::BLACK_CONCRETE_POWDER),
 ];
 
 /// Item definition by id.
