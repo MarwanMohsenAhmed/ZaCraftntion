@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 175. Done: 0.
+Total: 1168 blocks. Studied: 180. Done: 0.
 
 - grass_block -
 - dirt -
@@ -300,7 +300,7 @@ Total: 1168 blocks. Studied: 175. Done: 0.
 - clay
 - sugar_cane
 - jukebox
-- oak_fence
+- oak_fence -
 - netherrack
 - soul_sand
 - soul_soil
@@ -375,7 +375,7 @@ Total: 1168 blocks. Studied: 175. Done: 0.
 - waxed_exposed_copper_chain
 - waxed_weathered_copper_chain
 - waxed_oxidized_copper_chain
-- glass_pane
+- glass_pane -
 - pumpkin
 - melon
 - attached_pumpkin_stem
@@ -615,7 +615,7 @@ Total: 1168 blocks. Studied: 175. Done: 0.
 - chiseled_red_sandstone
 - cut_red_sandstone
 - red_sandstone_stairs
-- oak_slab
+- oak_slab -
 - spruce_slab
 - birch_slab
 - jungle_slab
@@ -865,7 +865,7 @@ Total: 1168 blocks. Studied: 175. Done: 0.
 - smithing_table
 - stonecutter
 - bell
-- lantern
+- lantern -
 - soul_lantern
 - copper_lantern
 - exposed_copper_lantern
@@ -960,7 +960,7 @@ Total: 1168 blocks. Studied: 175. Done: 0.
 - chiseled_nether_bricks
 - cracked_nether_bricks
 - quartz_bricks
-- candle
+- candle -
 - white_candle
 - orange_candle
 - magenta_candle
