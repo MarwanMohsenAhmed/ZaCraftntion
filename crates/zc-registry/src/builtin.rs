@@ -4124,40 +4124,20 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 14;
             p.sound = SoundGroup::Stone;
         }
-        "zc:infested_stone" => {
-            p.blast_resistance = 0.75;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
-        }
-        "zc:infested_cobblestone" => {
-            p.blast_resistance = 0.75;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
-        }
-        "zc:infested_stone_bricks" => {
-            p.blast_resistance = 0.75;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
-        }
-        "zc:infested_mossy_stone_bricks" => {
-            p.blast_resistance = 0.75;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
-        }
-        "zc:infested_cracked_stone_bricks" => {
-            p.blast_resistance = 0.75;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
-        }
-        "zc:infested_chiseled_stone_bricks" => {
-            p.blast_resistance = 0.75;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
-        }
         "zc:infested_deepslate" => {
             p.blast_resistance = 0.75;
             p.map_color = 29;
             p.sound = SoundGroup::Deepslate;
+        }
+        "zc:infested_stone"
+        | "zc:infested_cobblestone"
+        | "zc:infested_stone_bricks"
+        | "zc:infested_mossy_stone_bricks"
+        | "zc:infested_cracked_stone_bricks"
+        | "zc:infested_chiseled_stone_bricks" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")
