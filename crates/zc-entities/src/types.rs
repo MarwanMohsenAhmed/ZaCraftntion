@@ -4,6 +4,8 @@ use std::fmt;
 
 use zc_physics::{Aabb, Vec3};
 
+use crate::mobs::MobKind;
+
 /// Stable, session-unique entity identifier. Never reused within a session.
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -51,6 +53,8 @@ pub enum EntityKind {
     EnderPearl,
     /// Experience orb carrying XP points (`item_id` stores XP value).
     XpOrb,
+    /// Generic mob from the 85-mob registry (`Entity::mob_kind` identifies species).
+    Mob,
 }
 
 impl EntityKind {
@@ -69,6 +73,7 @@ impl EntityKind {
             Self::Arrow => "zc:arrow",
             Self::EnderPearl => "zc:ender_pearl",
             Self::XpOrb => "zc:xp_orb",
+            Self::Mob => "zc:mob",
         }
     }
 
@@ -85,6 +90,7 @@ impl EntityKind {
             "arrow" => Some(Self::Arrow),
             "ender_pearl" => Some(Self::EnderPearl),
             "xp_orb" => Some(Self::XpOrb),
+            "mob" => Some(Self::Mob),
             _ => None,
         }
     }
@@ -94,7 +100,7 @@ impl EntityKind {
     pub const fn width(self) -> f64 {
         match self {
             Self::Pig => 0.9,
-            Self::Zombie | Self::Villager => 0.6,
+            Self::Zombie | Self::Villager | Self::Mob => 0.6,
             Self::ItemDrop | Self::EnderPearl => 0.25,
             Self::FallingBlock => 0.98,
             Self::Arrow | Self::XpOrb => 0.5,
@@ -106,7 +112,7 @@ impl EntityKind {
     pub const fn height(self) -> f64 {
         match self {
             Self::Pig => 0.9,
-            Self::Zombie | Self::Villager => 1.95,
+            Self::Zombie | Self::Villager | Self::Mob => 1.95,
             Self::ItemDrop | Self::EnderPearl => 0.25,
             Self::FallingBlock => 0.98,
             Self::Arrow | Self::XpOrb => 0.5,
@@ -118,7 +124,7 @@ impl EntityKind {
     pub const fn max_health(self) -> f32 {
         match self {
             Self::Pig => 10.0,
-            Self::Zombie | Self::Villager => 20.0,
+            Self::Zombie | Self::Villager | Self::Mob => 20.0,
             Self::ItemDrop | Self::FallingBlock | Self::Arrow | Self::EnderPearl | Self::XpOrb => {
                 5.0
             }
@@ -130,7 +136,7 @@ impl EntityKind {
     pub const fn walk_speed(self) -> f64 {
         match self {
             Self::Pig => 2.2,
-            Self::Zombie | Self::Villager => 2.0,
+            Self::Zombie | Self::Villager | Self::Mob => 2.0,
             Self::ItemDrop | Self::FallingBlock | Self::Arrow | Self::EnderPearl | Self::XpOrb => {
                 0.0
             }
@@ -155,6 +161,7 @@ impl EntityKind {
             Self::Arrow => 6,
             Self::EnderPearl => 7,
             Self::XpOrb => 8,
+            Self::Mob => 9,
         }
     }
 }
@@ -226,13 +233,22 @@ pub struct Entity {
     pub pickup_delay_ticks: u16,
     /// Block payload for `FallingBlock` (raw `BlockStateId`; 0 otherwise).
     pub block_state: u16,
+    /// Specific registered mob kind when spawned via `MobKind` (1 byte with niche).
+    pub mob_kind: Option<MobKind>,
 }
 
 impl Entity {
     /// Returns the world-space collision AABB for this entity's current feet position.
     #[must_use]
     pub fn aabb(&self) -> Aabb {
-        Aabb::from_feet_center(self.feet, self.kind.width(), self.kind.height())
+        let (w, h) = match self.mob_kind {
+            Some(mk) => {
+                let def = mk.def();
+                (def.width, def.height)
+            }
+            None => (self.kind.width(), self.kind.height()),
+        };
+        Aabb::from_feet_center(self.feet, w, h)
     }
 
     /// Builds an immutable render/replay snapshot of this entity.
@@ -249,6 +265,7 @@ impl Entity {
             item_id: self.item_id,
             item_count: self.item_count,
             block_state: self.block_state,
+            mob_kind: self.mob_kind,
         }
     }
 }
@@ -276,13 +293,22 @@ pub struct EntitySnapshot {
     pub item_count: u8,
     /// Block payload for `FallingBlock`.
     pub block_state: u16,
+    /// Specific registered mob kind, if any.
+    pub mob_kind: Option<MobKind>,
 }
 
 impl EntitySnapshot {
     /// Returns the world-space collision AABB for this snapshot's feet position and kind.
     #[must_use]
     pub fn aabb(&self) -> Aabb {
-        Aabb::from_feet_center(self.feet, self.kind.width(), self.kind.height())
+        let (w, h) = match self.mob_kind {
+            Some(mk) => {
+                let def = mk.def();
+                (def.width, def.height)
+            }
+            None => (self.kind.width(), self.kind.height()),
+        };
+        Aabb::from_feet_center(self.feet, w, h)
     }
 }
 

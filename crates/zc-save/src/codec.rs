@@ -9,14 +9,15 @@ use zc_world::{
 
 use crate::be_codec::{decode_block_entities, encode_block_entities};
 use crate::crc32::crc32_ieee_parts;
+use crate::entity_codec::{decode_entity_extras, encode_entity_extras};
 use crate::io::{Reader, Writer};
 use crate::types::{
-    CommandBlockSave, EntitySave, LoadedSave, PlayerSave, SaveError, SaveInfo, SaveMetadata,
-    FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_BLOCK_ENTITIES, MAX_CHUNKS, MAX_COMMAND_BLOCKS,
-    MAX_COMMAND_LEN, MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN, MAX_NON_EMPTY_SECTIONS,
-    MAX_PALETTE_SIZE, MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES, MIN_FORMAT_VERSION,
-    SECTION_TAG_BLOCK_ENTITIES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
-    SECTION_TAG_ENTITIES, SECTION_TAG_METADATA,
+    CommandBlockSave, EntityExtraSave, EntitySave, LoadedSave, LoadedSaveV2, PlayerSave, SaveError,
+    SaveInfo, SaveMetadata, FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_BLOCK_ENTITIES, MAX_CHUNKS,
+    MAX_COMMAND_BLOCKS, MAX_COMMAND_LEN, MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN,
+    MAX_NON_EMPTY_SECTIONS, MAX_PALETTE_SIZE, MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES,
+    MIN_FORMAT_VERSION, SECTION_TAG_BLOCK_ENTITIES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
+    SECTION_TAG_ENTITIES, SECTION_TAG_ENTITY_EXTRAS, SECTION_TAG_METADATA,
 };
 use crate::varint::{decode_varint_u32, encode_varint_u32};
 
@@ -81,6 +82,89 @@ pub fn save_world(
     Ok(bytes)
 }
 
+/// Encodes a `ZCSAVE01` v2 byte buffer including optional extended mob entity data
+/// (`SECTION_TAG_ENTITY_EXTRAS`).
+///
+/// # Errors
+/// Returns [`SaveError`] on any validation, limit, or framing error.
+pub fn save_world_v2(
+    world: &World,
+    registry: &Registry,
+    meta: &SaveMetadata,
+    commands: &[CommandBlockSave],
+    entities: &[EntitySave],
+    entity_extras: &[EntityExtraSave],
+) -> Result<Vec<u8>, SaveError> {
+    let mut out = Writer::with_capacity(4096);
+    out.write_bytes(&MAGIC);
+    out.write_u32(FORMAT_VERSION);
+
+    let meta_payload = encode_metadata(meta, registry)?;
+    write_section(&mut out, SECTION_TAG_METADATA, &meta_payload)?;
+
+    let chunks_payload = encode_chunks(world, registry)?;
+    write_section(&mut out, SECTION_TAG_CHUNKS, &chunks_payload)?;
+
+    let commands_payload = encode_command_blocks(commands)?;
+    write_section(&mut out, SECTION_TAG_COMMAND_BLOCKS, &commands_payload)?;
+
+    let entities_payload = encode_entities(entities)?;
+    write_section(&mut out, SECTION_TAG_ENTITIES, &entities_payload)?;
+
+    if world.block_entity_count() > 0 {
+        let be_payload = encode_block_entities(world)?;
+        write_section(&mut out, SECTION_TAG_BLOCK_ENTITIES, &be_payload)?;
+    }
+
+    if !entity_extras.is_empty() {
+        let ee_payload = encode_entity_extras(entity_extras)?;
+        write_section(&mut out, SECTION_TAG_ENTITY_EXTRAS, &ee_payload)?;
+    }
+
+    let bytes = out.into_inner();
+    if bytes.len() > MAX_FILE_BYTES {
+        return Err(SaveError::FileTooLarge {
+            size: bytes.len(),
+            max: MAX_FILE_BYTES,
+        });
+    }
+    Ok(bytes)
+}
+
+/// Decodes a `ZCSAVE01` v1/v2 byte buffer, including optional `SECTION_TAG_ENTITY_EXTRAS`.
+///
+/// # Errors
+/// Returns [`SaveError`] on framing, CRC, version, or payload validation errors.
+pub fn load_world_v2(bytes: &[u8], registry: &Registry) -> Result<LoadedSaveV2, SaveError> {
+    let base = load_world(bytes, registry)?;
+    let mut entity_extras = Vec::new();
+    let mut r = Reader::new(bytes);
+    let _ = r.read_slice(MAGIC.len() + 4)?;
+    let mut seen = false;
+    let mut section_count = 0_usize;
+    while r.remaining() > 0 {
+        let (tag, payload) = read_section_frame(&mut r, &mut section_count, true)?;
+        if tag == SECTION_TAG_ENTITY_EXTRAS {
+            if seen {
+                return Err(SaveError::DuplicateSection { tag });
+            }
+            seen = true;
+            let mut sub = Reader::new(payload);
+            entity_extras = decode_entity_extras(&mut sub)?;
+            if sub.remaining() != 0 {
+                return Err(SaveError::TrailingSectionData {
+                    tag,
+                    extra_bytes: sub.remaining(),
+                });
+            }
+        }
+    }
+    Ok(LoadedSaveV2 {
+        base,
+        entity_extras,
+    })
+}
+
 /// Decodes and validates a `ZCSAVE01` v1 byte buffer into a [`LoadedSave`].
 ///
 /// Light arrays are not stored in v1; loaded chunks have uniform `0` sky/block light and
@@ -111,6 +195,7 @@ pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveE
     let mut commands: Option<Vec<CommandBlockSave>> = None;
     let mut entities: Option<Vec<EntitySave>> = None;
     let mut block_entities: Option<Vec<(zc_world::BlockPos, zc_world::BlockEntity)>> = None;
+    let mut entity_extras_seen = false;
     let mut section_count: usize = 0;
 
     while reader.remaining() > 0 {
@@ -175,6 +260,12 @@ pub fn load_world(bytes: &[u8], registry: &Registry) -> Result<LoadedSave, SaveE
                     });
                 }
                 entities = Some(parsed);
+            }
+            SECTION_TAG_ENTITY_EXTRAS => {
+                if entity_extras_seen {
+                    return Err(SaveError::DuplicateSection { tag });
+                }
+                entity_extras_seen = true;
             }
             SECTION_TAG_BLOCK_ENTITIES => {
                 if block_entities.is_some() {
@@ -249,6 +340,7 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
     let mut command_count: Option<u32> = None;
     let mut entity_count: Option<u32> = None;
     let mut be_seen = false;
+    let mut ee_seen = false;
     let mut unknown_section_count: usize = 0;
     let mut section_count: usize = 0;
 
@@ -365,6 +457,20 @@ pub fn inspect_header(bytes: &[u8]) -> Result<SaveInfo, SaveError> {
                     });
                 }
                 be_seen = true;
+            }
+            SECTION_TAG_ENTITY_EXTRAS => {
+                if ee_seen {
+                    return Err(SaveError::DuplicateSection { tag });
+                }
+                let mut sub = Reader::new(payload);
+                let count = crate::varint::decode_varint_u32(&mut sub)? as usize;
+                if count > MAX_ENTITIES {
+                    return Err(SaveError::TooManyEntities {
+                        count,
+                        max: MAX_ENTITIES,
+                    });
+                }
+                ee_seen = true;
             }
             _ => {
                 unknown_section_count += 1;

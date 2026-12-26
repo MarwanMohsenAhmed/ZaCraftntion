@@ -31,6 +31,9 @@ pub const SECTION_TAG_ENTITIES: u32 = 4;
 /// Section tag for block-entity payloads (save format v2, optional for v1 migration).
 pub const SECTION_TAG_BLOCK_ENTITIES: u32 = 5;
 
+/// Section tag for extended mob entity payloads (save format v2, optional).
+pub const SECTION_TAG_ENTITY_EXTRAS: u32 = 6;
+
 /// Maximum accepted total save file size in bytes (256 MiB).
 pub const MAX_FILE_BYTES: usize = 256 * 1024 * 1024;
 
@@ -126,6 +129,47 @@ pub struct EntitySave {
     pub yaw: f64,
     /// `health`.
     pub health: f32,
+}
+
+/// Extended per-mob save payload stored in `SECTION_TAG_ENTITY_EXTRAS` (save v2).
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityExtraSave {
+    /// Namespaced mob key (e.g. `"zc:wolf"`, `"zc:villager"`).
+    pub kind_key: String,
+    /// World feet position.
+    pub feet: [f64; 3],
+    /// Facing yaw in radians.
+    pub yaw: f64,
+    /// Current health points.
+    pub health: f32,
+    /// Baby growth ticks (`< 0` = baby, `0` = adult).
+    pub baby_ticks: i32,
+    /// Optional custom name tag.
+    pub custom_name: Option<String>,
+    /// True if mob never naturally despawns.
+    pub persistent: bool,
+    /// True if tamed.
+    pub tamed: bool,
+    /// True if sitting.
+    pub sitting: bool,
+    /// True if saddled.
+    pub saddled: bool,
+    /// Villager profession index (`0..=12`).
+    pub villager_profession: u8,
+    /// Villager gossip reputation (`-100..=100`).
+    pub villager_gossip: i32,
+    /// Optional leash anchor world position.
+    pub leashed_pos: Option<[f64; 3]>,
+}
+
+/// Complete result of loading a `ZCSAVE01` v2 save file via [`crate::load_world_v2`].
+#[derive(Clone, Debug)]
+pub struct LoadedSaveV2 {
+    /// Loaded base save fields.
+    pub base: LoadedSave,
+    /// Extended mob records from `SECTION_TAG_ENTITY_EXTRAS` (empty if absent).
+    pub entity_extras: Vec<EntityExtraSave>,
 }
 
 /// Complete result of loading a `ZCSAVE01` v1 save file via [`crate::load_world`].

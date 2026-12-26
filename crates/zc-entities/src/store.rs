@@ -1,11 +1,15 @@
 //! Single-owner, bounded, deterministic entity store (`EntityStore`).
 
+use std::collections::BTreeMap;
+
 use zc_physics::constants::TERMINAL_VELOCITY;
 use zc_physics::{block_collision_aabb, is_aabb_free, query_aabb_medium, Aabb, Vec3};
 use zc_registry::Registry;
 use zc_world::{BlockPos, World, EMPTY_HEIGHTMAP_VALUE, MIN_Y};
 
 use crate::ai::{initial_ai_state, step_ai, trigger_flee, yaw_forward_xz};
+use crate::mob_ai::MobExtra;
+use crate::mobs::MobKind;
 use crate::physics::step_entity_physics;
 use crate::rng::EntityRng;
 use crate::types::{
@@ -34,6 +38,7 @@ pub struct EntityStore {
     pending_events: Vec<EntityEvent>,
     dropped_events_pending: usize,
     dropped_events_last_tick: usize,
+    extras: BTreeMap<EntityId, MobExtra>,
 }
 
 impl EntityStore {
@@ -57,6 +62,7 @@ impl EntityStore {
             pending_events: Vec::new(),
             dropped_events_pending: 0,
             dropped_events_last_tick: 0,
+            extras: BTreeMap::new(),
         }
     }
 
@@ -171,6 +177,12 @@ impl EntityStore {
             item_count: 0,
             pickup_delay_ticks: 0,
             block_state: 0,
+            mob_kind: match kind {
+                EntityKind::Pig => Some(MobKind::Pig),
+                EntityKind::Zombie => Some(MobKind::Zombie),
+                EntityKind::Villager => Some(MobKind::Villager),
+                _ => None,
+            },
         };
         self.entities.push(entity);
         self.push_pending_event(EntityEvent::Spawned { id, kind, pos });
@@ -222,6 +234,7 @@ impl EntityStore {
             item_count: count,
             pickup_delay_ticks: 10,
             block_state: 0,
+            mob_kind: None,
         });
         Ok(id)
     }
@@ -268,6 +281,7 @@ impl EntityStore {
             item_count: 0,
             pickup_delay_ticks: 0,
             block_state: state,
+            mob_kind: None,
         });
         Ok(id)
     }
@@ -337,6 +351,7 @@ impl EntityStore {
             item_count: 0,
             pickup_delay_ticks: 0,
             block_state: 0,
+            mob_kind: None,
         });
         Ok(id)
     }
@@ -378,6 +393,7 @@ impl EntityStore {
             item_count: 0,
             pickup_delay_ticks: 0,
             block_state: 0,
+            mob_kind: None,
         });
         Ok(id)
     }
@@ -419,8 +435,93 @@ impl EntityStore {
             item_count: 1,
             pickup_delay_ticks: 2,
             block_state: 0,
+            mob_kind: None,
         });
         Ok(id)
+    }
+
+    /// Spawns any of the 85 registered Minecraft mobs by [`MobKind`], attaching
+    /// its default [`MobExtra`] record.
+    ///
+    /// # Errors
+    /// Returns [`SpawnError::StoreFull`], [`SpawnError::InvalidPosition`], or
+    /// [`SpawnError::IdExhausted`] on invalid input or capacity limits.
+    pub fn spawn_mob(&mut self, mob_kind: MobKind, pos: Vec3) -> Result<EntityId, SpawnError> {
+        if !pos.is_finite() {
+            return Err(SpawnError::InvalidPosition);
+        }
+        if self.entities.len() >= self.capacity_limit {
+            return Err(SpawnError::StoreFull {
+                capacity: self.capacity_limit,
+            });
+        }
+        if self.next_id == u64::MAX {
+            return Err(SpawnError::IdExhausted);
+        }
+        let id = EntityId::new(self.next_id);
+        self.next_id += 1;
+        let def = mob_kind.def();
+        let kind = match mob_kind {
+            MobKind::Pig => EntityKind::Pig,
+            MobKind::Zombie => EntityKind::Zombie,
+            MobKind::Villager => EntityKind::Villager,
+            _ => EntityKind::Mob,
+        };
+        let yaw = self.rng.next_yaw();
+        let ai_state = initial_ai_state(&mut self.rng);
+        let entity = Entity {
+            id,
+            kind,
+            feet: pos,
+            velocity: Vec3::ZERO,
+            yaw,
+            health: def.max_health,
+            max_health: def.max_health,
+            on_ground: false,
+            age_ticks: 0,
+            hurt_flash_ticks: 0,
+            attack_cooldown_ticks: 0,
+            fall_distance: 0.0,
+            ai_state,
+            blocked_horizontally: false,
+            item_id: 0,
+            item_count: 0,
+            pickup_delay_ticks: 0,
+            block_state: 0,
+            mob_kind: Some(mob_kind),
+        };
+        self.entities.push(entity);
+        self.extras.insert(id, MobExtra::new(mob_kind));
+        Ok(id)
+    }
+
+    /// Spawns a mob from a `zc-items` spawn egg key (e.g. `"zc:creeper_spawn_egg"`).
+    ///
+    /// # Errors
+    /// Returns [`SpawnError::UnsupportedKind`] if `egg_key` is not a valid spawn egg,
+    /// or standard spawn errors on capacity/position failure.
+    pub fn spawn_from_egg(&mut self, egg_key: &str, pos: Vec3) -> Result<EntityId, SpawnError> {
+        let Some(mob_kind) = MobKind::from_spawn_egg_key(egg_key) else {
+            return Err(SpawnError::UnsupportedKind(EntityKind::Mob));
+        };
+        self.spawn_mob(mob_kind, pos)
+    }
+
+    /// Returns the extended mob state for `id`, if present.
+    #[must_use]
+    pub fn extra(&self, id: EntityId) -> Option<&MobExtra> {
+        self.extras.get(&id)
+    }
+
+    /// Returns mutable extended mob state for `id`, if present.
+    pub fn extra_mut(&mut self, id: EntityId) -> Option<&mut MobExtra> {
+        self.extras.get_mut(&id)
+    }
+
+    /// Returns all extended mob records in deterministic `EntityId` order.
+    #[must_use]
+    pub const fn extras(&self) -> &BTreeMap<EntityId, MobExtra> {
+        &self.extras
     }
 
     /// Collects all experience orbs within pickup range of `player_feet` and returns total XP gained.

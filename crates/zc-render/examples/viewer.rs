@@ -34,7 +34,9 @@ use zc_commands::{
     complete, execute, parse, CallerContext, CommandEffect, Gamemode, LookAngles, PermissionLevel,
     Pos3, TargetId, WorldTime,
 };
-use zc_entities::{DamageSource, EntityEvent, EntityKind, EntityStore};
+use zc_entities::{
+    build_mob_model_boxes, DamageSource, EntityEvent, EntityKind, EntityStore, MobKind,
+};
 use zc_items::{break_ticks, item_by_key, item_def, resolve_loot, Inventory, ItemKind, ItemStack};
 use zc_lighting::LightEngine;
 use zc_meshing::{tiles, Mesher};
@@ -1295,70 +1297,124 @@ impl ViewerApp {
         let mut boxes = Vec::new();
         // Playback renders recorded entity frames; live play renders
         // the entity store. Both normalize to (kind, feet, yaw, flash).
-        let snaps: Vec<(EntityKind, PhysicsVec3, f64, u8)> = if self.playback.is_some() {
-            self.playback_entities
-                .iter()
-                .map(|e| {
-                    (
-                        EntityKind::from_key(&e.kind_key).unwrap_or(EntityKind::Pig),
-                        PhysicsVec3::new(e.feet[0], e.feet[1], e.feet[2]),
-                        e.yaw,
-                        e.hurt_flash,
-                    )
-                })
-                .collect()
-        } else {
-            self.entities
-                .snapshots()
-                .map(|snap| (snap.kind, snap.feet, snap.yaw, snap.hurt_flash_ticks))
-                .collect()
-        };
-        for (kind, feet, yaw, hurt_flash) in snaps {
-            let snap_kind = kind;
-            let (half, height, color): (f32, f32, [f32; 4]) = match snap_kind {
-                EntityKind::Pig => (0.45, 0.9, [0.95, 0.62, 0.70, 1.0]),
-                EntityKind::Zombie => (0.3, 1.95, [0.25, 0.55, 0.30, 1.0]),
-                EntityKind::Villager => (0.3, 1.95, [0.55, 0.40, 0.25, 1.0]),
-                EntityKind::ItemDrop => (0.125, 0.25, [0.9, 0.8, 0.3, 1.0]),
-                EntityKind::FallingBlock => (0.49, 0.98, [0.85, 0.75, 0.55, 1.0]),
-                EntityKind::Arrow => (0.15, 0.15, [0.95, 0.92, 0.75, 1.0]),
-                EntityKind::EnderPearl => (0.125, 0.25, [0.10, 0.55, 0.50, 1.0]),
-                EntityKind::XpOrb => (0.15, 0.15, [0.45, 0.95, 0.25, 1.0]),
-            };
-            let color = if hurt_flash > 0 {
-                [1.0, 0.25, 0.25, 1.0]
+        let tick_phase = (self.sim.as_ref().map_or(0, zc_sim::Sim::tick) % 10_000) as f32 * 0.25;
+        let snaps: Vec<(EntityKind, Option<MobKind>, PhysicsVec3, f64, u8, bool)> =
+            if self.playback.is_some() {
+                self.playback_entities
+                    .iter()
+                    .map(|e| {
+                        let mob_k = MobKind::from_key(&e.kind_key);
+                        (
+                            EntityKind::from_key(&e.kind_key).unwrap_or(EntityKind::Mob),
+                            mob_k,
+                            PhysicsVec3::new(e.feet[0], e.feet[1], e.feet[2]),
+                            e.yaw,
+                            e.hurt_flash,
+                            false,
+                        )
+                    })
+                    .collect()
             } else {
-                color
+                self.entities
+                    .snapshots()
+                    .map(|snap| {
+                        let is_baby = self
+                            .entities
+                            .extra(snap.id)
+                            .is_some_and(zc_entities::MobExtra::is_baby);
+                        (
+                            snap.kind,
+                            snap.mob_kind,
+                            snap.feet,
+                            snap.yaw,
+                            snap.hurt_flash_ticks,
+                            is_baby,
+                        )
+                    })
+                    .collect()
             };
-            let (fx, fy, fz) = (feet.x as f32, feet.y as f32, feet.z as f32);
-            boxes.push(EntityBox {
-                min: [fx - half, fy, fz - half],
-                max: [fx + half, fy + height * 0.72, fz + half],
-                color,
+        for (kind, mob_kind, feet, yaw, hurt_flash, is_baby) in snaps {
+            let resolved_mob = mob_kind.or(match kind {
+                EntityKind::Pig => Some(MobKind::Pig),
+                EntityKind::Zombie => Some(MobKind::Zombie),
+                EntityKind::Villager => Some(MobKind::Villager),
+                _ => None,
             });
-            let head_half = half * 0.85;
-            let look_x = yaw.sin() as f32 * half * 0.4;
-            let look_z = -yaw.cos() as f32 * half * 0.4;
-            boxes.push(EntityBox {
-                min: [
-                    fx + look_x - head_half,
-                    fy + height * 0.72,
-                    fz + look_z - head_half,
-                ],
-                max: [
-                    fx + look_x + head_half,
-                    fy + height,
-                    fz + look_z + head_half,
-                ],
-                color: [
-                    (color[0] * 1.15).min(1.0),
-                    (color[1] * 1.15).min(1.0),
-                    (color[2] * 1.15).min(1.0),
-                    1.0,
-                ],
-            });
+            if let Some(mk) = resolved_mob {
+                let parts = build_mob_model_boxes(
+                    mk,
+                    [feet.x as f32, feet.y as f32, feet.z as f32],
+                    yaw as f32,
+                    0.0,
+                    0.0,
+                    tick_phase,
+                    is_baby,
+                    hurt_flash > 0,
+                );
+                for part in parts {
+                    boxes.push(EntityBox {
+                        min: part.min,
+                        max: part.max,
+                        color: part.color,
+                    });
+                }
+                continue;
+            }
+            Self::push_non_mob_boxes(&mut boxes, kind, feet, yaw, hurt_flash);
         }
         boxes
+    }
+
+    fn push_non_mob_boxes(
+        boxes: &mut Vec<EntityBox>,
+        kind: EntityKind,
+        feet: PhysicsVec3,
+        yaw: f64,
+        hurt_flash: u8,
+    ) {
+        let (half, height, base_color): (f32, f32, [f32; 4]) = match kind {
+            EntityKind::Pig => (0.45, 0.9, [0.95, 0.62, 0.70, 1.0]),
+            EntityKind::Zombie => (0.3, 1.95, [0.25, 0.55, 0.30, 1.0]),
+            EntityKind::Villager => (0.3, 1.95, [0.55, 0.40, 0.25, 1.0]),
+            EntityKind::Mob => (0.3, 1.8, [0.65, 0.65, 0.65, 1.0]),
+            EntityKind::ItemDrop => (0.125, 0.25, [0.9, 0.8, 0.3, 1.0]),
+            EntityKind::FallingBlock => (0.49, 0.98, [0.85, 0.75, 0.55, 1.0]),
+            EntityKind::Arrow => (0.15, 0.15, [0.95, 0.92, 0.75, 1.0]),
+            EntityKind::EnderPearl => (0.125, 0.25, [0.10, 0.55, 0.50, 1.0]),
+            EntityKind::XpOrb => (0.15, 0.15, [0.45, 0.95, 0.25, 1.0]),
+        };
+        let color = if hurt_flash > 0 {
+            [1.0, 0.25, 0.25, 1.0]
+        } else {
+            base_color
+        };
+        let (fx, fy, fz) = (feet.x as f32, feet.y as f32, feet.z as f32);
+        boxes.push(EntityBox {
+            min: [fx - half, fy, fz - half],
+            max: [fx + half, fy + height * 0.72, fz + half],
+            color,
+        });
+        let head_half = half * 0.85;
+        let look_x = yaw.sin() as f32 * half * 0.4;
+        let look_z = -yaw.cos() as f32 * half * 0.4;
+        boxes.push(EntityBox {
+            min: [
+                fx + look_x - head_half,
+                fy + height * 0.72,
+                fz + look_z - head_half,
+            ],
+            max: [
+                fx + look_x + head_half,
+                fy + height,
+                fz + look_z + head_half,
+            ],
+            color: [
+                (color[0] * 1.15).min(1.0),
+                (color[1] * 1.15).min(1.0),
+                (color[2] * 1.15).min(1.0),
+                1.0,
+            ],
+        });
     }
 
     /// Save file path (relative to the working directory).

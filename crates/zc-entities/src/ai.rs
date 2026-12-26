@@ -268,7 +268,7 @@ pub(crate) fn step_ai(
 ) -> SteeringIntent {
     match entity.kind {
         EntityKind::Zombie => step_zombie_ai(entity, world, registry, player_pos, in_lava, rng),
-        EntityKind::Pig | EntityKind::Villager => {
+        EntityKind::Pig | EntityKind::Villager | EntityKind::Mob => {
             step_passive_ai(entity, world, registry, in_lava, rng)
         }
         EntityKind::ItemDrop

@@ -70,17 +70,18 @@
 mod be_codec;
 mod codec;
 mod crc32;
+mod entity_codec;
 mod io;
 mod types;
 mod varint;
 
-pub use codec::{inspect_header, load_world, save_world};
+pub use codec::{inspect_header, load_world, load_world_v2, save_world, save_world_v2};
 pub use crc32::crc32_ieee;
 pub use types::{
-    CommandBlockSave, EntitySave, LoadedSave, PlayerSave, SaveError, SaveInfo, SaveMetadata,
-    FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_BLOCK_ENTITIES, MAX_CHUNKS, MAX_COMMAND_BLOCKS,
-    MAX_COMMAND_LEN, MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN, MAX_NON_EMPTY_SECTIONS,
-    MAX_PALETTE_SIZE, MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES, MIN_FORMAT_VERSION,
-    SECTION_TAG_BLOCK_ENTITIES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
-    SECTION_TAG_ENTITIES, SECTION_TAG_METADATA,
+    CommandBlockSave, EntityExtraSave, EntitySave, LoadedSave, LoadedSaveV2, PlayerSave, SaveError,
+    SaveInfo, SaveMetadata, FORMAT_VERSION, HOTBAR_SLOTS, MAGIC, MAX_BLOCK_ENTITIES, MAX_CHUNKS,
+    MAX_COMMAND_BLOCKS, MAX_COMMAND_LEN, MAX_ENTITIES, MAX_FILE_BYTES, MAX_KEY_LEN,
+    MAX_NON_EMPTY_SECTIONS, MAX_PALETTE_SIZE, MAX_RLE_RUNS, MAX_SECTIONS, MAX_SECTION_BYTES,
+    MIN_FORMAT_VERSION, SECTION_TAG_BLOCK_ENTITIES, SECTION_TAG_CHUNKS, SECTION_TAG_COMMAND_BLOCKS,
+    SECTION_TAG_ENTITIES, SECTION_TAG_ENTITY_EXTRAS, SECTION_TAG_METADATA,
 };

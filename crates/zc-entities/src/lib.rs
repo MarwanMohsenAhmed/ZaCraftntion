@@ -34,12 +34,22 @@
 #![forbid(unsafe_code)]
 
 pub mod ai;
+pub mod mob_ai;
+pub mod mobs;
+pub mod models;
 pub mod physics;
 pub mod rng;
 pub mod store;
 pub mod types;
 
 pub use ai::{is_drop_ahead, is_player_in_zombie_range, yaw_forward_xz, yaw_from_delta_xz};
+pub use mob_ai::{
+    can_spawn_mob, check_despawn, compute_mount_ride, step_mob_goal, try_breed_pair,
+    DespawnOutcome, MobExtra, MobGoalAction, SpawnCapConfig, BABY_GROWTH_TICKS, CREEPER_FUSE_TICKS,
+    MOB_LEASH_MAX_DIST,
+};
+pub use mobs::{resolve_mob_drops, MobArchetype, MobCategory, MobDef, MobDrop, MobKind, MOB_DEFS};
+pub use models::{build_mob_model_boxes, ModelBox};
 pub use physics::compute_fall_damage;
 pub use rng::EntityRng;
 pub use store::EntityStore;
