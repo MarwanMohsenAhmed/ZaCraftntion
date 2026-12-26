@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 135. Done: 0.
+Total: 1168 blocks. Studied: 165. Done: 0.
 
 - grass_block -
 - dirt -
@@ -127,21 +127,21 @@ Total: 1168 blocks. Studied: 135. Done: 0.
 - cut_sandstone -
 - note_block -
 - white_bed -
-- orange_bed
-- magenta_bed
-- light_blue_bed
-- yellow_bed
-- lime_bed
-- pink_bed
-- gray_bed
-- light_gray_bed
-- cyan_bed
-- purple_bed
-- blue_bed
-- brown_bed
-- green_bed
-- red_bed
-- black_bed
+- orange_bed -
+- magenta_bed -
+- light_blue_bed -
+- yellow_bed -
+- lime_bed -
+- pink_bed -
+- gray_bed -
+- light_gray_bed -
+- cyan_bed -
+- purple_bed -
+- blue_bed -
+- brown_bed -
+- green_bed -
+- red_bed -
+- black_bed -
 - powered_rail -
 - detector_rail -
 - sticky_piston
@@ -157,21 +157,21 @@ Total: 1168 blocks. Studied: 135. Done: 0.
 - piston
 - piston_head
 - white_wool -
-- orange_wool
-- magenta_wool
-- light_blue_wool
-- yellow_wool
-- lime_wool
-- pink_wool
-- gray_wool
-- light_gray_wool
-- cyan_wool
-- purple_wool
-- blue_wool
-- brown_wool
-- green_wool
-- red_wool
-- black_wool
+- orange_wool -
+- magenta_wool -
+- light_blue_wool -
+- yellow_wool -
+- lime_wool -
+- pink_wool -
+- gray_wool -
+- light_gray_wool -
+- cyan_wool -
+- purple_wool -
+- blue_wool -
+- brown_wool -
+- green_wool -
+- red_wool -
+- black_wool -
 - moving_piston
 - dandelion -
 - golden_dandelion
