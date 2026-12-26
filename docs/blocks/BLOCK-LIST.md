@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 700. Done: 0.
+Total: 1168 blocks. Studied: 856. Done: 0.
 
 - grass_block -
 - dirt -
@@ -386,20 +386,20 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - glow_lichen -
 - resin_clump -
 - oak_fence_gate -
-- brick_stairs
-- stone_brick_stairs
-- mud_brick_stairs
+- brick_stairs -
+- stone_brick_stairs -
+- mud_brick_stairs -
 - mycelium -
 - lily_pad -
 - resin_block -
 - resin_bricks -
-- resin_brick_stairs
-- resin_brick_slab
-- resin_brick_wall
+- resin_brick_stairs -
+- resin_brick_slab -
+- resin_brick_wall -
 - chiseled_resin_bricks -
 - nether_bricks -
-- nether_brick_fence
-- nether_brick_stairs
+- nether_brick_fence -
+- nether_brick_stairs -
 - nether_wart -
 - enchanting_table -
 - brewing_stand -
@@ -413,20 +413,20 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - dragon_egg -
 - redstone_lamp -
 - cocoa -
-- sandstone_stairs
+- sandstone_stairs -
 - emerald_ore -
 - deepslate_emerald_ore -
 - ender_chest -
 - tripwire_hook -
-- tripwire
+- tripwire -
 - emerald_block -
-- spruce_stairs
-- birch_stairs
-- jungle_stairs
+- spruce_stairs -
+- birch_stairs -
+- jungle_stairs -
 - command_block
 - beacon -
-- cobblestone_wall
-- mossy_cobblestone_wall
+- cobblestone_wall -
+- mossy_cobblestone_wall -
 - flower_pot
 - potted_torchflower
 - potted_oak_sapling
@@ -497,7 +497,7 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - quartz_block -
 - chiseled_quartz_block -
 - quartz_pillar -
-- quartz_stairs
+- quartz_stairs -
 - activator_rail
 - dropper -
 - white_terracotta -
@@ -532,13 +532,13 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - green_stained_glass_pane
 - red_stained_glass_pane
 - black_stained_glass_pane
-- acacia_stairs
-- cherry_stairs
-- dark_oak_stairs
-- pale_oak_stairs
-- mangrove_stairs
-- bamboo_stairs
-- bamboo_mosaic_stairs
+- acacia_stairs -
+- cherry_stairs -
+- dark_oak_stairs -
+- pale_oak_stairs -
+- mangrove_stairs -
+- bamboo_stairs -
+- bamboo_mosaic_stairs -
 - slime_block -
 - barrier
 - light
@@ -546,12 +546,12 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - prismarine -
 - prismarine_bricks
 - dark_prismarine
-- prismarine_stairs
-- prismarine_brick_stairs
-- dark_prismarine_stairs
-- prismarine_slab
-- prismarine_brick_slab
-- dark_prismarine_slab
+- prismarine_stairs -
+- prismarine_brick_stairs -
+- dark_prismarine_stairs -
+- prismarine_slab -
+- prismarine_brick_slab -
+- dark_prismarine_slab -
 - sea_lantern -
 - hay_block -
 - white_carpet -
@@ -614,32 +614,32 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - red_sandstone -
 - chiseled_red_sandstone -
 - cut_red_sandstone -
-- red_sandstone_stairs
+- red_sandstone_stairs -
 - oak_slab -
-- spruce_slab
-- birch_slab
-- jungle_slab
-- acacia_slab
-- cherry_slab
-- dark_oak_slab
-- pale_oak_slab
-- mangrove_slab
-- bamboo_slab
-- bamboo_mosaic_slab
-- stone_slab
-- smooth_stone_slab
-- sandstone_slab
-- cut_sandstone_slab
-- petrified_oak_slab
-- cobblestone_slab
-- brick_slab
-- stone_brick_slab
-- mud_brick_slab
-- nether_brick_slab
-- quartz_slab
-- red_sandstone_slab
-- cut_red_sandstone_slab
-- purpur_slab
+- spruce_slab -
+- birch_slab -
+- jungle_slab -
+- acacia_slab -
+- cherry_slab -
+- dark_oak_slab -
+- pale_oak_slab -
+- mangrove_slab -
+- bamboo_slab -
+- bamboo_mosaic_slab -
+- stone_slab -
+- smooth_stone_slab -
+- sandstone_slab -
+- cut_sandstone_slab -
+- petrified_oak_slab -
+- cobblestone_slab -
+- brick_slab -
+- stone_brick_slab -
+- mud_brick_slab -
+- nether_brick_slab -
+- quartz_slab -
+- red_sandstone_slab -
+- cut_red_sandstone_slab -
+- purpur_slab -
 - smooth_stone -
 - smooth_sandstone
 - smooth_quartz
@@ -653,15 +653,15 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - pale_oak_fence_gate -
 - mangrove_fence_gate -
 - bamboo_fence_gate -
-- spruce_fence
-- birch_fence
-- jungle_fence
-- acacia_fence
-- cherry_fence
-- dark_oak_fence
-- pale_oak_fence
-- mangrove_fence
-- bamboo_fence
+- spruce_fence -
+- birch_fence -
+- jungle_fence -
+- acacia_fence -
+- cherry_fence -
+- dark_oak_fence -
+- pale_oak_fence -
+- mangrove_fence -
+- bamboo_fence -
 - spruce_door
 - birch_door
 - jungle_door
@@ -676,7 +676,7 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - chorus_flower -
 - purpur_block -
 - purpur_pillar
-- purpur_stairs
+- purpur_stairs -
 - end_stone_bricks
 - torchflower_crop
 - pitcher_crop
@@ -813,46 +813,46 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - void_air
 - cave_air
 - bubble_column
-- polished_granite_stairs
-- smooth_red_sandstone_stairs
-- mossy_stone_brick_stairs
-- polished_diorite_stairs
-- mossy_cobblestone_stairs
-- end_stone_brick_stairs
-- stone_stairs
-- smooth_sandstone_stairs
-- smooth_quartz_stairs
-- granite_stairs
-- andesite_stairs
-- red_nether_brick_stairs
-- polished_andesite_stairs
-- diorite_stairs
-- polished_granite_slab
-- smooth_red_sandstone_slab
-- mossy_stone_brick_slab
-- polished_diorite_slab
-- mossy_cobblestone_slab
-- end_stone_brick_slab
-- smooth_sandstone_slab
-- smooth_quartz_slab
-- granite_slab
-- andesite_slab
-- red_nether_brick_slab
-- polished_andesite_slab
-- diorite_slab
-- brick_wall
-- prismarine_wall
-- red_sandstone_wall
-- mossy_stone_brick_wall
-- granite_wall
-- stone_brick_wall
-- mud_brick_wall
-- nether_brick_wall
-- andesite_wall
-- red_nether_brick_wall
-- sandstone_wall
-- end_stone_brick_wall
-- diorite_wall
+- polished_granite_stairs -
+- smooth_red_sandstone_stairs -
+- mossy_stone_brick_stairs -
+- polished_diorite_stairs -
+- mossy_cobblestone_stairs -
+- end_stone_brick_stairs -
+- stone_stairs -
+- smooth_sandstone_stairs -
+- smooth_quartz_stairs -
+- granite_stairs -
+- andesite_stairs -
+- red_nether_brick_stairs -
+- polished_andesite_stairs -
+- diorite_stairs -
+- polished_granite_slab -
+- smooth_red_sandstone_slab -
+- mossy_stone_brick_slab -
+- polished_diorite_slab -
+- mossy_cobblestone_slab -
+- end_stone_brick_slab -
+- smooth_sandstone_slab -
+- smooth_quartz_slab -
+- granite_slab -
+- andesite_slab -
+- red_nether_brick_slab -
+- polished_andesite_slab -
+- diorite_slab -
+- brick_wall -
+- prismarine_wall -
+- red_sandstone_wall -
+- mossy_stone_brick_wall -
+- granite_wall -
+- stone_brick_wall -
+- mud_brick_wall -
+- nether_brick_wall -
+- andesite_wall -
+- red_nether_brick_wall -
+- sandstone_wall -
+- end_stone_brick_wall -
+- diorite_wall -
 - scaffolding
 - loom -
 - barrel -
@@ -901,18 +901,18 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - crimson_roots
 - crimson_planks -
 - warped_planks -
-- crimson_slab
-- warped_slab
+- crimson_slab -
+- warped_slab -
 - crimson_pressure_plate -
 - warped_pressure_plate -
-- crimson_fence
-- warped_fence
+- crimson_fence -
+- warped_fence -
 - crimson_trapdoor -
 - warped_trapdoor -
 - crimson_fence_gate -
 - warped_fence_gate -
-- crimson_stairs
-- warped_stairs
+- crimson_stairs -
+- warped_stairs -
 - crimson_button -
 - warped_button -
 - crimson_door
@@ -941,22 +941,22 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - potted_warped_roots
 - lodestone -
 - blackstone -
-- blackstone_stairs
-- blackstone_wall
-- blackstone_slab
+- blackstone_stairs -
+- blackstone_wall -
+- blackstone_slab -
 - polished_blackstone -
 - polished_blackstone_bricks -
 - cracked_polished_blackstone_bricks
 - chiseled_polished_blackstone
-- polished_blackstone_brick_slab
-- polished_blackstone_brick_stairs
-- polished_blackstone_brick_wall
+- polished_blackstone_brick_slab -
+- polished_blackstone_brick_stairs -
+- polished_blackstone_brick_wall -
 - gilded_blackstone -
-- polished_blackstone_stairs
-- polished_blackstone_slab
+- polished_blackstone_stairs -
+- polished_blackstone_slab -
 - polished_blackstone_pressure_plate -
 - polished_blackstone_button -
-- polished_blackstone_wall
+- polished_blackstone_wall -
 - chiseled_nether_bricks -
 - cracked_nether_bricks -
 - quartz_bricks -
@@ -1001,18 +1001,18 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - medium_amethyst_bud -
 - small_amethyst_bud -
 - tuff -
-- tuff_slab
-- tuff_stairs
-- tuff_wall
+- tuff_slab -
+- tuff_stairs -
+- tuff_wall -
 - polished_tuff -
-- polished_tuff_slab
-- polished_tuff_stairs
-- polished_tuff_wall
+- polished_tuff_slab -
+- polished_tuff_stairs -
+- polished_tuff_wall -
 - chiseled_tuff
 - tuff_bricks -
-- tuff_brick_slab
-- tuff_brick_stairs
-- tuff_brick_wall
+- tuff_brick_slab -
+- tuff_brick_stairs -
+- tuff_brick_wall -
 - chiseled_tuff_bricks
 - calcite -
 - tinted_glass -
@@ -1041,14 +1041,14 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - waxed_weathered_chiseled_copper -
 - waxed_exposed_chiseled_copper -
 - waxed_chiseled_copper -
-- oxidized_cut_copper_stairs
-- weathered_cut_copper_stairs
-- exposed_cut_copper_stairs
-- cut_copper_stairs
-- oxidized_cut_copper_slab
-- weathered_cut_copper_slab
-- exposed_cut_copper_slab
-- cut_copper_slab
+- oxidized_cut_copper_stairs -
+- weathered_cut_copper_stairs -
+- exposed_cut_copper_stairs -
+- cut_copper_stairs -
+- oxidized_cut_copper_slab -
+- weathered_cut_copper_slab -
+- exposed_cut_copper_slab -
+- cut_copper_slab -
 - waxed_copper_block
 - waxed_weathered_copper -
 - waxed_exposed_copper -
@@ -1057,14 +1057,14 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - waxed_weathered_cut_copper -
 - waxed_exposed_cut_copper -
 - waxed_cut_copper -
-- waxed_oxidized_cut_copper_stairs
-- waxed_weathered_cut_copper_stairs
-- waxed_exposed_cut_copper_stairs
-- waxed_cut_copper_stairs
-- waxed_oxidized_cut_copper_slab
-- waxed_weathered_cut_copper_slab
-- waxed_exposed_cut_copper_slab
-- waxed_cut_copper_slab
+- waxed_oxidized_cut_copper_stairs -
+- waxed_weathered_cut_copper_stairs -
+- waxed_exposed_cut_copper_stairs -
+- waxed_cut_copper_stairs -
+- waxed_oxidized_cut_copper_slab -
+- waxed_weathered_cut_copper_slab -
+- waxed_exposed_cut_copper_slab -
+- waxed_cut_copper_slab -
 - copper_door
 - exposed_copper_door
 - oxidized_copper_door
@@ -1141,21 +1141,21 @@ Total: 1168 blocks. Studied: 700. Done: 0.
 - mud
 - deepslate -
 - cobbled_deepslate -
-- cobbled_deepslate_stairs
-- cobbled_deepslate_slab
-- cobbled_deepslate_wall
+- cobbled_deepslate_stairs -
+- cobbled_deepslate_slab -
+- cobbled_deepslate_wall -
 - polished_deepslate -
-- polished_deepslate_stairs
-- polished_deepslate_slab
-- polished_deepslate_wall
+- polished_deepslate_stairs -
+- polished_deepslate_slab -
+- polished_deepslate_wall -
 - deepslate_tiles -
-- deepslate_tile_stairs
-- deepslate_tile_slab
-- deepslate_tile_wall
+- deepslate_tile_stairs -
+- deepslate_tile_slab -
+- deepslate_tile_wall -
 - deepslate_bricks -
-- deepslate_brick_stairs
-- deepslate_brick_slab
-- deepslate_brick_wall
+- deepslate_brick_stairs -
+- deepslate_brick_slab -
+- deepslate_brick_wall -
 - chiseled_deepslate -
 - cracked_deepslate_bricks -
 - cracked_deepslate_tiles -
