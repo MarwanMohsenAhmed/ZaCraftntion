@@ -380,6 +380,14 @@ pub const fn update_delay(state: BlockStateId) -> Option<u64> {
     if is_falling_block(state) {
         return Some(FALLING_TICK_DELAY);
     }
+    if builtin::is_redstone_wire(state) {
+        // Minecraft dust recomputes instantly in the same tick.
+        return Some(0);
+    }
+    if is_redstone_torch(state) {
+        // Minecraft redstone torch delay is 2 game ticks.
+        return Some(2);
+    }
     if is_redstone_block(state) || is_tnt(state) {
         return Some(REDSTONE_TICK_DELAY);
     }
@@ -498,6 +506,12 @@ impl BehaviorEngine {
             || builtin::is_ground_plant(state)
         {
             return Some(1);
+        }
+        if builtin::is_redstone_wire(state) {
+            return Some(0);
+        }
+        if is_redstone_torch(state) {
+            return Some(2);
         }
         if is_redstone_block(state) || is_tnt(state) {
             return Some(REDSTONE_TICK_DELAY);

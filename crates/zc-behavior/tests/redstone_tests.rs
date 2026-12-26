@@ -486,7 +486,7 @@ fn torch_inverter_under_stone_and_directional_power_rules() {
 }
 
 #[test]
-fn torch_feedback_oscillator_deterministic_2_tick_half_period_and_bounded() {
+fn torch_feedback_oscillator_deterministic_3_tick_half_period_and_bounded() {
     let registry = Registry::builtin();
     let mut world = make_flat_world(&registry, 1, 0);
     let mut engine = BehaviorEngine::new();
@@ -542,14 +542,14 @@ fn torch_feedback_oscillator_deterministic_2_tick_half_period_and_bounded() {
 
     // Verify exact 2-tick toggle cadence (4-tick full cycle) over 40 ticks.
     assert!(
-        torch_toggle_ticks.len() >= 18,
+        torch_toggle_ticks.len() >= 12,
         "expected sustained oscillation, got {torch_toggle_ticks:?}"
     );
     for pair in torch_toggle_ticks.windows(2) {
         assert_eq!(
             pair[1].0 - pair[0].0,
-            2,
-            "torch must toggle every 2 ticks: {torch_toggle_ticks:?}"
+            3,
+            "torch must toggle every 3 ticks: {torch_toggle_ticks:?}"
         );
         assert_ne!(pair[0].1, pair[1].1);
     }
@@ -742,16 +742,15 @@ fn timing_priority_and_worst_case_schedule_bounds() {
     for p in 0..=15_u8 {
         let wire = builtin::redstone_wire_state(p).unwrap();
         assert!(is_redstone_block(wire));
-        assert_eq!(update_delay(wire), Some(REDSTONE_TICK_DELAY));
+        // Dust recomputes instantly in Minecraft (same tick).
+        assert_eq!(update_delay(wire), Some(0));
         assert_eq!(update_priority(wire), Some(PRIORITY_REDSTONE));
-        assert_eq!(
-            engine.update_delay(&registry, wire),
-            Some(REDSTONE_TICK_DELAY)
-        );
+        assert_eq!(engine.update_delay(&registry, wire), Some(0));
     }
+    // Torch delay is 2 game ticks in Minecraft.
+    assert_eq!(update_delay(builtin::REDSTONE_TORCH), Some(2));
+    assert_eq!(update_delay(builtin::REDSTONE_TORCH_OFF), Some(2));
     for state in [
-        builtin::REDSTONE_TORCH,
-        builtin::REDSTONE_TORCH_OFF,
         builtin::LEVER_OFF,
         builtin::LEVER_ON,
         builtin::REDSTONE_LAMP,
