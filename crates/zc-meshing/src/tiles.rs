@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 329;
+pub const BUILTIN_TILE_COUNT: usize = 344;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -682,6 +682,37 @@ pub const BASALT_SIDE: u16 = 327;
 /// Tile `smooth_basalt`.
 pub const SMOOTH_BASALT: u16 = 328;
 
+/// Tile `copper_ore`.
+pub const COPPER_ORE: u16 = 329;
+/// Tile `deepslate_copper_ore`.
+pub const DEEPSLATE_COPPER_ORE: u16 = 330;
+/// Tile `raw_copper_block`.
+pub const RAW_COPPER_BLOCK: u16 = 331;
+/// Tile `deepslate_top`.
+pub const DEEPSLATE_TOP: u16 = 332;
+/// Tile `deepslate`.
+pub const DEEPSLATE: u16 = 333;
+/// Tile `cobbled_deepslate`.
+pub const COBBLED_DEEPSLATE: u16 = 334;
+/// Tile `polished_deepslate`.
+pub const POLISHED_DEEPSLATE: u16 = 335;
+/// Tile `deepslate_bricks`.
+pub const DEEPSLATE_BRICKS: u16 = 336;
+/// Tile `deepslate_tiles`.
+pub const DEEPSLATE_TILES: u16 = 337;
+/// Tile `tuff`.
+pub const TUFF: u16 = 338;
+/// Tile `polished_tuff`.
+pub const POLISHED_TUFF: u16 = 339;
+/// Tile `tuff_bricks`.
+pub const TUFF_BRICKS: u16 = 340;
+/// Tile `calcite`.
+pub const CALCITE: u16 = 341;
+/// Tile `amethyst_block`.
+pub const AMETHYST_BLOCK: u16 = 342;
+/// Tile `budding_amethyst`.
+pub const BUDDING_AMETHYST: u16 = 343;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1214,6 +1245,23 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => BASALT_SIDE,
         },
         builtin::SMOOTH_BASALT => SMOOTH_BASALT,
+        builtin::COPPER_ORE => COPPER_ORE,
+        builtin::DEEPSLATE_COPPER_ORE => DEEPSLATE_COPPER_ORE,
+        builtin::RAW_COPPER_BLOCK => RAW_COPPER_BLOCK,
+        builtin::DEEPSLATE => match dir {
+            Direction::Up | Direction::Down => DEEPSLATE_TOP,
+            _ => DEEPSLATE,
+        },
+        builtin::COBBLED_DEEPSLATE => COBBLED_DEEPSLATE,
+        builtin::POLISHED_DEEPSLATE => POLISHED_DEEPSLATE,
+        builtin::DEEPSLATE_BRICKS => DEEPSLATE_BRICKS,
+        builtin::DEEPSLATE_TILES => DEEPSLATE_TILES,
+        builtin::TUFF => TUFF,
+        builtin::POLISHED_TUFF => POLISHED_TUFF,
+        builtin::TUFF_BRICKS => TUFF_BRICKS,
+        builtin::CALCITE => CALCITE,
+        builtin::AMETHYST_BLOCK => AMETHYST_BLOCK,
+        builtin::BUDDING_AMETHYST => BUDDING_AMETHYST,
         _ => MISSING,
     }
 }

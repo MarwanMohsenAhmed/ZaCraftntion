@@ -603,6 +603,36 @@ basalt_side = "tiles/basalt_side.png"
 
 smooth_basalt = "tiles/smooth_basalt.png"
 
+copper_ore = "tiles/copper_ore.png"
+
+deepslate_copper_ore = "tiles/deepslate_copper_ore.png"
+
+raw_copper_block = "tiles/raw_copper_block.png"
+
+deepslate_top = "tiles/deepslate_top.png"
+
+deepslate = "tiles/deepslate.png"
+
+cobbled_deepslate = "tiles/cobbled_deepslate.png"
+
+polished_deepslate = "tiles/polished_deepslate.png"
+
+deepslate_bricks = "tiles/deepslate_bricks.png"
+
+deepslate_tiles = "tiles/deepslate_tiles.png"
+
+tuff = "tiles/tuff.png"
+
+polished_tuff = "tiles/polished_tuff.png"
+
+tuff_bricks = "tiles/tuff_bricks.png"
+
+calcite = "tiles/calcite.png"
+
+amethyst_block = "tiles/amethyst_block.png"
+
+budding_amethyst = "tiles/budding_amethyst.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

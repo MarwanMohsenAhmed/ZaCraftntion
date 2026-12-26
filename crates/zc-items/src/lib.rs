@@ -604,6 +604,21 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:basalt", builtin::BASALT),
     block_item("zc:smooth_basalt", builtin::SMOOTH_BASALT),
     material("zc:emerald"),
+    block_item("zc:copper_ore", builtin::COPPER_ORE),
+    block_item("zc:deepslate_copper_ore", builtin::DEEPSLATE_COPPER_ORE),
+    block_item("zc:raw_copper_block", builtin::RAW_COPPER_BLOCK),
+    block_item("zc:deepslate", builtin::DEEPSLATE),
+    block_item("zc:cobbled_deepslate", builtin::COBBLED_DEEPSLATE),
+    block_item("zc:polished_deepslate", builtin::POLISHED_DEEPSLATE),
+    block_item("zc:deepslate_bricks", builtin::DEEPSLATE_BRICKS),
+    block_item("zc:deepslate_tiles", builtin::DEEPSLATE_TILES),
+    block_item("zc:tuff", builtin::TUFF),
+    block_item("zc:polished_tuff", builtin::POLISHED_TUFF),
+    block_item("zc:tuff_bricks", builtin::TUFF_BRICKS),
+    block_item("zc:calcite", builtin::CALCITE),
+    block_item("zc:amethyst_block", builtin::AMETHYST_BLOCK),
+    block_item("zc:budding_amethyst", builtin::BUDDING_AMETHYST),
+    material("zc:raw_copper"),
 ];
 
 /// Item definition by id.
@@ -767,6 +782,7 @@ pub fn break_ticks(def: &BlockDef, held: Option<&ItemDef>) -> Option<u32> {
 /// gravel 10% flint else itself (exactly one item), oak leaves
 /// independent sapling 5% / sticks 2% (1-2) / apple 0.5%.
 /// Fortune/Silk Touch layer on later via enchantment context.
+#[allow(clippy::too_many_lines)] // loot table
 pub fn resolve_loot(
     def: &BlockDef,
     held: Option<&ItemDef>,
@@ -827,6 +843,10 @@ pub fn resolve_loot(
         "zc:melon" => {
             let count = 3 + (next_bounded(5) as u8);
             item_by_key("zc:melon_slice").map_or_else(Vec::new, |id| vec![(id, count)])
+        }
+        "zc:copper_ore" | "zc:deepslate_copper_ore" => {
+            let count = 2 + (next_bounded(4) as u8);
+            item_by_key("zc:raw_copper").map_or_else(Vec::new, |id| vec![(id, count)])
         }
         "zc:bookshelf" => item_by_key("zc:book").map_or_else(Vec::new, |id| vec![(id, 3)]),
         "zc:short_grass" | "zc:fern" => {

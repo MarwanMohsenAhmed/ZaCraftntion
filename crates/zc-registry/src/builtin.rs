@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 803;
+pub const BUILTIN_COUNT: usize = 817;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -599,6 +599,35 @@ pub const GILDED_BLACKSTONE: BlockStateId = BlockStateId::new(800);
 pub const BASALT: BlockStateId = BlockStateId::new(801);
 /// `smooth_basalt`.
 pub const SMOOTH_BASALT: BlockStateId = BlockStateId::new(802);
+
+/// `copper_ore`.
+pub const COPPER_ORE: BlockStateId = BlockStateId::new(803);
+/// `deepslate_copper_ore`.
+pub const DEEPSLATE_COPPER_ORE: BlockStateId = BlockStateId::new(804);
+/// `raw_copper_block`.
+pub const RAW_COPPER_BLOCK: BlockStateId = BlockStateId::new(805);
+/// `deepslate`.
+pub const DEEPSLATE: BlockStateId = BlockStateId::new(806);
+/// `cobbled_deepslate`.
+pub const COBBLED_DEEPSLATE: BlockStateId = BlockStateId::new(807);
+/// `polished_deepslate`.
+pub const POLISHED_DEEPSLATE: BlockStateId = BlockStateId::new(808);
+/// `deepslate_bricks`.
+pub const DEEPSLATE_BRICKS: BlockStateId = BlockStateId::new(809);
+/// `deepslate_tiles`.
+pub const DEEPSLATE_TILES: BlockStateId = BlockStateId::new(810);
+/// `tuff`.
+pub const TUFF: BlockStateId = BlockStateId::new(811);
+/// `polished_tuff`.
+pub const POLISHED_TUFF: BlockStateId = BlockStateId::new(812);
+/// `tuff_bricks`.
+pub const TUFF_BRICKS: BlockStateId = BlockStateId::new(813);
+/// `calcite`.
+pub const CALCITE: BlockStateId = BlockStateId::new(814);
+/// `amethyst_block`.
+pub const AMETHYST_BLOCK: BlockStateId = BlockStateId::new(815);
+/// `budding_amethyst`.
+pub const BUDDING_AMETHYST: BlockStateId = BlockStateId::new(816);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1742,7 +1771,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 802] = [
+static BUILTIN_DEFS: [BlockDef; 816] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2705,6 +2734,20 @@ static BUILTIN_DEFS: [BlockDef; 802] = [
     opaque_cube("zc:gilded_blackstone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:basalt", 1.25, ToolTag::Pickaxe),
     opaque_cube("zc:smooth_basalt", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:copper_ore", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_copper_ore", 4.5, ToolTag::Pickaxe),
+    opaque_cube("zc:raw_copper_block", 5.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:cobbled_deepslate", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_deepslate", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_bricks", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_tiles", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:tuff", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:polished_tuff", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:tuff_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:calcite", 0.75, ToolTag::Pickaxe),
+    opaque_cube("zc:amethyst_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:budding_amethyst", 1.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3489,6 +3532,76 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:basalt" | "zc:smooth_basalt" => {
             p.blast_resistance = 4.2;
             p.map_color = 29;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:copper_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Stone;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:raw_copper"); // 2-5 via loot arm
+        }
+        "zc:deepslate_copper_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 59;
+            p.sound = SoundGroup::Deepslate;
+            p.tool_tier = crate::ToolTier::Stone;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:raw_copper"); // 2-5 via loot arm
+        }
+        "zc:raw_copper_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 15;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:deepslate" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 59;
+            p.sound = SoundGroup::Deepslate;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:cobbled_deepslate");
+        }
+        "zc:calcite" => {
+            p.blast_resistance = 0.75;
+            p.map_color = 36; // TERRACOTTA_WHITE
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:amethyst_block" => {
+            p.blast_resistance = 1.5;
+            p.map_color = 24;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:budding_amethyst" => {
+            p.blast_resistance = 1.5;
+            p.map_color = 24;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+            p.drop = None; // unobtainable, piston Block later
+        }
+        "zc:cobbled_deepslate"
+        | "zc:polished_deepslate"
+        | "zc:deepslate_bricks"
+        | "zc:deepslate_tiles" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 59;
+            p.sound = SoundGroup::Deepslate;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:tuff" | "zc:polished_tuff" | "zc:tuff_bricks" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 11;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
