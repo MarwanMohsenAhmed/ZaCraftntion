@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 375. Done: 0.
+Total: 1168 blocks. Studied: 382. Done: 0.
 
 - grass_block -
 - dirt -
@@ -215,7 +215,7 @@ Total: 1168 blocks. Studied: 375. Done: 0.
 - fire -
 - soul_fire
 - spawner
-- creaking_heart
+- creaking_heart -
 - oak_stairs -
 - chest -
 - redstone_wire
@@ -391,8 +391,8 @@ Total: 1168 blocks. Studied: 375. Done: 0.
 - mud_brick_stairs
 - mycelium -
 - lily_pad
-- resin_block
-- resin_bricks
+- resin_block -
+- resin_bricks -
 - resin_brick_stairs
 - resin_brick_slab
 - resin_brick_wall
@@ -1173,10 +1173,10 @@ Total: 1168 blocks. Studied: 375. Done: 0.
 - reinforced_deepslate
 - decorated_pot
 - crafter
-- trial_spawner
-- vault
-- heavy_core
-- pale_moss_block
+- trial_spawner -
+- vault -
+- heavy_core -
+- pale_moss_block -
 - pale_moss_carpet
 - pale_hanging_moss
 - open_eyeblossom
