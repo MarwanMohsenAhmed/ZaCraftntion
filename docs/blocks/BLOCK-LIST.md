@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 335. Done: 0.
+Total: 1168 blocks. Studied: 342. Done: 0.
 
 - grass_block -
 - dirt -
@@ -303,7 +303,7 @@ Total: 1168 blocks. Studied: 335. Done: 0.
 - oak_fence -
 - netherrack -
 - soul_sand -
-- soul_soil
+- soul_soil -
 - basalt -
 - polished_basalt
 - soul_torch
@@ -884,7 +884,7 @@ Total: 1168 blocks. Studied: 335. Done: 0.
 - stripped_warped_hyphae
 - warped_nylium
 - warped_fungus
-- warped_wart_block
+- warped_wart_block -
 - warped_roots
 - nether_sprouts
 - crimson_stem
@@ -893,7 +893,7 @@ Total: 1168 blocks. Studied: 335. Done: 0.
 - stripped_crimson_hyphae
 - crimson_nylium
 - crimson_fungus
-- shroomlight
+- shroomlight -
 - weeping_vines
 - weeping_vines_plant
 - twisting_vines
@@ -931,15 +931,15 @@ Total: 1168 blocks. Studied: 335. Done: 0.
 - beehive
 - honey_block
 - honeycomb_block
-- netherite_block
-- ancient_debris
-- crying_obsidian
+- netherite_block -
+- ancient_debris -
+- crying_obsidian -
 - respawn_anchor
 - potted_crimson_fungus
 - potted_warped_fungus
 - potted_crimson_roots
 - potted_warped_roots
-- lodestone
+- lodestone -
 - blackstone -
 - blackstone_stairs
 - blackstone_wall
