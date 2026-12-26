@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 382. Done: 0.
+Total: 1168 blocks. Studied: 387. Done: 0.
 
 - grass_block -
 - dirt -
@@ -299,7 +299,7 @@ Total: 1168 blocks. Studied: 382. Done: 0.
 - cactus_flower
 - clay -
 - sugar_cane
-- jukebox
+- jukebox -
 - oak_fence -
 - netherrack -
 - soul_sand -
@@ -539,7 +539,7 @@ Total: 1168 blocks. Studied: 382. Done: 0.
 - mangrove_stairs
 - bamboo_stairs
 - bamboo_mosaic_stairs
-- slime_block
+- slime_block -
 - barrier
 - light
 - iron_trapdoor
@@ -692,7 +692,7 @@ Total: 1168 blocks. Studied: 382. Done: 0.
 - red_nether_bricks
 - bone_block -
 - structure_void
-- observer
+- observer -
 - shulker_box
 - white_shulker_box -
 - orange_shulker_box
@@ -926,10 +926,10 @@ Total: 1168 blocks. Studied: 382. Done: 0.
 - test_block
 - test_instance_block
 - composter
-- target
+- target -
 - bee_nest
 - beehive
-- honey_block
+- honey_block -
 - honeycomb_block
 - netherite_block -
 - ancient_debris -
