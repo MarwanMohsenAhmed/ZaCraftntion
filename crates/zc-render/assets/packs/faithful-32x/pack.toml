@@ -825,6 +825,10 @@ reinforced_deepslate_side = "tiles/reinforced_deepslate_side.png"
 
 reinforced_deepslate_bottom = "tiles/reinforced_deepslate_bottom.png"
 
+raw_iron_block = "tiles/raw_iron_block.png"
+
+raw_gold_block = "tiles/raw_gold_block.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 440;
+pub const BUILTIN_TILE_COUNT: usize = 442;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -921,6 +921,11 @@ pub const REINFORCED_DEEPSLATE_SIDE: u16 = 438;
 /// Tile `reinforced_deepslate_bottom`.
 pub const REINFORCED_DEEPSLATE_BOTTOM: u16 = 439;
 
+/// Tile `raw_iron_block`.
+pub const RAW_IRON_BLOCK: u16 = 440;
+/// Tile `raw_gold_block`.
+pub const RAW_GOLD_BLOCK: u16 = 441;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1620,6 +1625,8 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Down => REINFORCED_DEEPSLATE_BOTTOM,
             _ => REINFORCED_DEEPSLATE_SIDE,
         },
+        builtin::RAW_IRON_BLOCK => RAW_IRON_BLOCK,
+        builtin::RAW_GOLD_BLOCK => RAW_GOLD_BLOCK,
         _ => MISSING,
     }
 }

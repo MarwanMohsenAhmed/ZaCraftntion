@@ -729,6 +729,8 @@ pub static ITEMS: &[ItemDef] = &[
         builtin::CRACKED_DEEPSLATE_TILES,
     ),
     block_item("zc:reinforced_deepslate", builtin::REINFORCED_DEEPSLATE),
+    block_item("zc:raw_iron_block", builtin::RAW_IRON_BLOCK),
+    block_item("zc:raw_gold_block", builtin::RAW_GOLD_BLOCK),
 ];
 
 /// Item definition by id.
