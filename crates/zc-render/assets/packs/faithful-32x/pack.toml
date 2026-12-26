@@ -643,6 +643,14 @@ mud_bricks = "tiles/mud_bricks.png"
 
 sculk = "tiles/sculk.png"
 
+packed_ice = "tiles/packed_ice.png"
+
+blue_ice = "tiles/blue_ice.png"
+
+powder_snow = "tiles/powder_snow.png"
+
+ice = "tiles/ice.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

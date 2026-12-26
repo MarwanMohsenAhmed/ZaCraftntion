@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 822;
+pub const BUILTIN_COUNT: usize = 827;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -639,6 +639,18 @@ pub const PACKED_MUD: BlockStateId = BlockStateId::new(819);
 pub const MUD_BRICKS: BlockStateId = BlockStateId::new(820);
 /// `sculk`.
 pub const SCULK: BlockStateId = BlockStateId::new(821);
+
+/// `snow_block`.
+pub const SNOW_BLOCK: BlockStateId = BlockStateId::new(822);
+/// `packed_ice`.
+pub const PACKED_ICE: BlockStateId = BlockStateId::new(823);
+/// `blue_ice`.
+pub const BLUE_ICE: BlockStateId = BlockStateId::new(824);
+/// `powder_snow`.
+pub const POWDER_SNOW: BlockStateId = BlockStateId::new(825);
+
+/// `ice`.
+pub const ICE: BlockStateId = BlockStateId::new(826);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1782,7 +1794,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 821] = [
+static BUILTIN_DEFS: [BlockDef; 826] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2764,6 +2776,11 @@ static BUILTIN_DEFS: [BlockDef; 821] = [
     opaque_cube("zc:packed_mud", 1.0, ToolTag::Pickaxe),
     opaque_cube("zc:mud_bricks", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:sculk", 0.2, ToolTag::Hoe),
+    opaque_cube("zc:snow_block", 0.2, ToolTag::Shovel),
+    opaque_cube("zc:packed_ice", 0.5, ToolTag::Pickaxe),
+    opaque_cube("zc:blue_ice", 2.8, ToolTag::Pickaxe),
+    opaque_cube("zc:powder_snow", 0.25, ToolTag::Shovel),
+    glass_def("zc:ice"),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3646,6 +3663,31 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
+        }
+        "zc:snow_block" => {
+            p.blast_resistance = 0.2;
+            p.map_color = 8;
+            p.sound = SoundGroup::Snow;
+            p.drop = Some("zc:snowball"); // x4 via loot arm
+        }
+        "zc:blue_ice" => {
+            p.blast_resistance = 2.8;
+            p.map_color = 8;
+            p.sound = SoundGroup::Glass;
+            p.drop = None; // silk only
+            p.friction = 0.98;
+        }
+        "zc:powder_snow" => {
+            p.blast_resistance = 0.25;
+            p.map_color = 8;
+            p.sound = SoundGroup::Snow;
+        }
+        "zc:packed_ice" | "zc:ice" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 8;
+            p.sound = SoundGroup::Glass;
+            p.drop = None; // silk only
+            p.friction = 0.98;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

@@ -624,6 +624,11 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:packed_mud", builtin::PACKED_MUD),
     block_item("zc:mud_bricks", builtin::MUD_BRICKS),
     block_item("zc:sculk", builtin::SCULK),
+    block_item("zc:snow_block", builtin::SNOW_BLOCK),
+    block_item("zc:packed_ice", builtin::PACKED_ICE),
+    block_item("zc:blue_ice", builtin::BLUE_ICE),
+    block_item("zc:powder_snow", builtin::POWDER_SNOW),
+    block_item("zc:ice", builtin::ICE),
 ];
 
 /// Item definition by id.

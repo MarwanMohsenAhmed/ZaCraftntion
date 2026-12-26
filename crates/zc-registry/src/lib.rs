@@ -240,6 +240,8 @@ pub enum SoundGroup {
     Cobweb,
     /// Iron block dedicated sound type.
     Iron,
+    /// Snow sound type.
+    Snow,
     /// No sound (air, fluids).
     None,
 }

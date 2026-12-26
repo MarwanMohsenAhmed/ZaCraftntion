@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 349;
+pub const BUILTIN_TILE_COUNT: usize = 353;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -724,6 +724,16 @@ pub const MUD_BRICKS: u16 = 347;
 /// Tile `sculk`.
 pub const SCULK: u16 = 348;
 
+/// Tile `packed_ice`.
+pub const PACKED_ICE: u16 = 349;
+/// Tile `blue_ice`.
+pub const BLUE_ICE: u16 = 350;
+/// Tile `powder_snow`.
+pub const POWDER_SNOW: u16 = 351;
+
+/// Tile `ice`.
+pub const ICE: u16 = 352;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1278,6 +1288,11 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::PACKED_MUD => PACKED_MUD,
         builtin::MUD_BRICKS => MUD_BRICKS,
         builtin::SCULK => SCULK,
+        builtin::SNOW_BLOCK => SNOW,
+        builtin::PACKED_ICE => PACKED_ICE,
+        builtin::BLUE_ICE => BLUE_ICE,
+        builtin::POWDER_SNOW => POWDER_SNOW,
+        builtin::ICE => ICE,
         _ => MISSING,
     }
 }

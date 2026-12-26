@@ -431,12 +431,16 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "packed_mud",
     "mud_bricks",
     "sculk",
+    "packed_ice",
+    "blue_ice",
+    "powder_snow",
+    "ice",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 349);
+    assert!(BUILTIN_TILE_COUNT == 353);
     assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);
