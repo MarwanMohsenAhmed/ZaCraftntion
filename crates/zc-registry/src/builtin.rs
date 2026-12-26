@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 696;
+pub const BUILTIN_COUNT: usize = 712;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -378,6 +378,39 @@ pub const SMOOTH_QUARTZ: BlockStateId = BlockStateId::new(693);
 pub const MAGMA_BLOCK: BlockStateId = BlockStateId::new(694);
 /// `nether_wart_block`.
 pub const NETHER_WART_BLOCK: BlockStateId = BlockStateId::new(695);
+
+/// `white_concrete`.
+pub const WHITE_CONCRETE: BlockStateId = BlockStateId::new(696);
+/// `orange_concrete`.
+pub const ORANGE_CONCRETE: BlockStateId = BlockStateId::new(697);
+/// `magenta_concrete`.
+pub const MAGENTA_CONCRETE: BlockStateId = BlockStateId::new(698);
+/// `light_blue_concrete`.
+pub const LIGHT_BLUE_CONCRETE: BlockStateId = BlockStateId::new(699);
+/// `yellow_concrete`.
+pub const YELLOW_CONCRETE: BlockStateId = BlockStateId::new(700);
+/// `lime_concrete`.
+pub const LIME_CONCRETE: BlockStateId = BlockStateId::new(701);
+/// `pink_concrete`.
+pub const PINK_CONCRETE: BlockStateId = BlockStateId::new(702);
+/// `gray_concrete`.
+pub const GRAY_CONCRETE: BlockStateId = BlockStateId::new(703);
+/// `light_gray_concrete`.
+pub const LIGHT_GRAY_CONCRETE: BlockStateId = BlockStateId::new(704);
+/// `cyan_concrete`.
+pub const CYAN_CONCRETE: BlockStateId = BlockStateId::new(705);
+/// `purple_concrete`.
+pub const PURPLE_CONCRETE: BlockStateId = BlockStateId::new(706);
+/// `blue_concrete`.
+pub const BLUE_CONCRETE: BlockStateId = BlockStateId::new(707);
+/// `brown_concrete`.
+pub const BROWN_CONCRETE: BlockStateId = BlockStateId::new(708);
+/// `green_concrete`.
+pub const GREEN_CONCRETE: BlockStateId = BlockStateId::new(709);
+/// `red_concrete`.
+pub const RED_CONCRETE: BlockStateId = BlockStateId::new(710);
+/// `black_concrete`.
+pub const BLACK_CONCRETE: BlockStateId = BlockStateId::new(711);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1473,7 +1506,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 695] = [
+static BUILTIN_DEFS: [BlockDef; 711] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2329,6 +2362,22 @@ static BUILTIN_DEFS: [BlockDef; 695] = [
     opaque_cube("zc:smooth_quartz", 2.0, ToolTag::Pickaxe),
     opaque_cube("zc:magma_block", 0.5, ToolTag::Pickaxe),
     opaque_cube("zc:nether_wart_block", 1.0, ToolTag::Hoe),
+    opaque_cube("zc:white_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:orange_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:magenta_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:light_blue_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:yellow_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:lime_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:pink_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:gray_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:light_gray_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:cyan_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:purple_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:blue_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:brown_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:green_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:red_concrete", 1.8, ToolTag::Pickaxe),
+    opaque_cube("zc:black_concrete", 1.8, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2382,6 +2431,27 @@ pub(crate) fn build_builtin_registry() -> Registry {
 /// family waves.
 #[allow(clippy::too_many_lines)] // one flat Minecraft data table
 /// Wool map colour by dye colour [verify against Wiki list].
+fn concrete_map_color(key: &str) -> u8 {
+    match key {
+        "zc:white_concrete" => 8,
+        "zc:orange_concrete" => 15,
+        "zc:magenta_concrete" => 16,
+        "zc:light_blue_concrete" => 17,
+        "zc:yellow_concrete" => 18,
+        "zc:lime_concrete" => 19,
+        "zc:pink_concrete" => 20,
+        "zc:gray_concrete" => 21,
+        "zc:light_gray_concrete" => 22,
+        "zc:cyan_concrete" => 23,
+        "zc:purple_concrete" => 24,
+        "zc:blue_concrete" => 25,
+        "zc:brown_concrete" => 26,
+        "zc:green_concrete" => 27,
+        "zc:red_concrete" => 28,
+        _ => 29,
+    }
+}
+
 fn wool_map_color(key: &str) -> u8 {
     match key {
         "zc:white_wool" => 8,
@@ -2920,6 +2990,13 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:quartz_block" | "zc:chiseled_quartz_block" | "zc:quartz_pillar" => {
             p.blast_resistance = 0.8;
             p.map_color = 14;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        _ if key.ends_with("_concrete") => {
+            p.blast_resistance = 1.8;
+            p.map_color = concrete_map_color(key);
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;

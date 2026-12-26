@@ -419,6 +419,38 @@ magma = "tiles/magma.png"
 
 nether_wart_block = "tiles/nether_wart_block.png"
 
+white_concrete = "tiles/white_concrete.png"
+
+orange_concrete = "tiles/orange_concrete.png"
+
+magenta_concrete = "tiles/magenta_concrete.png"
+
+light_blue_concrete = "tiles/light_blue_concrete.png"
+
+yellow_concrete = "tiles/yellow_concrete.png"
+
+lime_concrete = "tiles/lime_concrete.png"
+
+pink_concrete = "tiles/pink_concrete.png"
+
+gray_concrete = "tiles/gray_concrete.png"
+
+light_gray_concrete = "tiles/light_gray_concrete.png"
+
+cyan_concrete = "tiles/cyan_concrete.png"
+
+purple_concrete = "tiles/purple_concrete.png"
+
+blue_concrete = "tiles/blue_concrete.png"
+
+brown_concrete = "tiles/brown_concrete.png"
+
+green_concrete = "tiles/green_concrete.png"
+
+red_concrete = "tiles/red_concrete.png"
+
+black_concrete = "tiles/black_concrete.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

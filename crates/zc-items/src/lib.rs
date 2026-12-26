@@ -448,6 +448,22 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:smooth_quartz", builtin::SMOOTH_QUARTZ),
     block_item("zc:magma_block", builtin::MAGMA_BLOCK),
     block_item("zc:nether_wart_block", builtin::NETHER_WART_BLOCK),
+    block_item("zc:white_concrete", builtin::WHITE_CONCRETE),
+    block_item("zc:orange_concrete", builtin::ORANGE_CONCRETE),
+    block_item("zc:magenta_concrete", builtin::MAGENTA_CONCRETE),
+    block_item("zc:light_blue_concrete", builtin::LIGHT_BLUE_CONCRETE),
+    block_item("zc:yellow_concrete", builtin::YELLOW_CONCRETE),
+    block_item("zc:lime_concrete", builtin::LIME_CONCRETE),
+    block_item("zc:pink_concrete", builtin::PINK_CONCRETE),
+    block_item("zc:gray_concrete", builtin::GRAY_CONCRETE),
+    block_item("zc:light_gray_concrete", builtin::LIGHT_GRAY_CONCRETE),
+    block_item("zc:cyan_concrete", builtin::CYAN_CONCRETE),
+    block_item("zc:purple_concrete", builtin::PURPLE_CONCRETE),
+    block_item("zc:blue_concrete", builtin::BLUE_CONCRETE),
+    block_item("zc:brown_concrete", builtin::BROWN_CONCRETE),
+    block_item("zc:green_concrete", builtin::GREEN_CONCRETE),
+    block_item("zc:red_concrete", builtin::RED_CONCRETE),
+    block_item("zc:black_concrete", builtin::BLACK_CONCRETE),
 ];
 
 /// Item definition by id.

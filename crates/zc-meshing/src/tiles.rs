@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 237;
+pub const BUILTIN_TILE_COUNT: usize = 253;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -492,6 +492,39 @@ pub const MAGMA: u16 = 235;
 /// Tile `nether_wart_block`.
 pub const NETHER_WART_BLOCK: u16 = 236;
 
+/// Tile `white_concrete`.
+pub const WHITE_CONCRETE: u16 = 237;
+/// Tile `orange_concrete`.
+pub const ORANGE_CONCRETE: u16 = 238;
+/// Tile `magenta_concrete`.
+pub const MAGENTA_CONCRETE: u16 = 239;
+/// Tile `light_blue_concrete`.
+pub const LIGHT_BLUE_CONCRETE: u16 = 240;
+/// Tile `yellow_concrete`.
+pub const YELLOW_CONCRETE: u16 = 241;
+/// Tile `lime_concrete`.
+pub const LIME_CONCRETE: u16 = 242;
+/// Tile `pink_concrete`.
+pub const PINK_CONCRETE: u16 = 243;
+/// Tile `gray_concrete`.
+pub const GRAY_CONCRETE: u16 = 244;
+/// Tile `light_gray_concrete`.
+pub const LIGHT_GRAY_CONCRETE: u16 = 245;
+/// Tile `cyan_concrete`.
+pub const CYAN_CONCRETE: u16 = 246;
+/// Tile `purple_concrete`.
+pub const PURPLE_CONCRETE: u16 = 247;
+/// Tile `blue_concrete`.
+pub const BLUE_CONCRETE: u16 = 248;
+/// Tile `brown_concrete`.
+pub const BROWN_CONCRETE: u16 = 249;
+/// Tile `green_concrete`.
+pub const GREEN_CONCRETE: u16 = 250;
+/// Tile `red_concrete`.
+pub const RED_CONCRETE: u16 = 251;
+/// Tile `black_concrete`.
+pub const BLACK_CONCRETE: u16 = 252;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -914,6 +947,22 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::SMOOTH_QUARTZ => QUARTZ_BLOCK_BOTTOM,
         builtin::MAGMA_BLOCK => MAGMA,
         builtin::NETHER_WART_BLOCK => NETHER_WART_BLOCK,
+        builtin::WHITE_CONCRETE => WHITE_CONCRETE,
+        builtin::ORANGE_CONCRETE => ORANGE_CONCRETE,
+        builtin::MAGENTA_CONCRETE => MAGENTA_CONCRETE,
+        builtin::LIGHT_BLUE_CONCRETE => LIGHT_BLUE_CONCRETE,
+        builtin::YELLOW_CONCRETE => YELLOW_CONCRETE,
+        builtin::LIME_CONCRETE => LIME_CONCRETE,
+        builtin::PINK_CONCRETE => PINK_CONCRETE,
+        builtin::GRAY_CONCRETE => GRAY_CONCRETE,
+        builtin::LIGHT_GRAY_CONCRETE => LIGHT_GRAY_CONCRETE,
+        builtin::CYAN_CONCRETE => CYAN_CONCRETE,
+        builtin::PURPLE_CONCRETE => PURPLE_CONCRETE,
+        builtin::BLUE_CONCRETE => BLUE_CONCRETE,
+        builtin::BROWN_CONCRETE => BROWN_CONCRETE,
+        builtin::GREEN_CONCRETE => GREEN_CONCRETE,
+        builtin::RED_CONCRETE => RED_CONCRETE,
+        builtin::BLACK_CONCRETE => BLACK_CONCRETE,
         _ => MISSING,
     }
 }
