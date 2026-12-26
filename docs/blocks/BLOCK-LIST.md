@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 1009. Done: 0.
+Total: 1168 blocks. Studied: 1050. Done: 0.
 
 - grass_block -
 - dirt -
@@ -758,12 +758,12 @@ Total: 1168 blocks. Studied: 1009. Done: 0.
 - green_concrete_powder -
 - red_concrete_powder -
 - black_concrete_powder -
-- kelp
-- kelp_plant
+- kelp -
+- kelp_plant -
 - dried_kelp_block -
-- turtle_egg
-- sniffer_egg
-- dried_ghast
+- turtle_egg -
+- sniffer_egg -
+- dried_ghast -
 - dead_tube_coral_block -
 - dead_brain_coral_block -
 - dead_bubble_coral_block -
@@ -774,44 +774,44 @@ Total: 1168 blocks. Studied: 1009. Done: 0.
 - bubble_coral_block -
 - fire_coral_block -
 - horn_coral_block -
-- dead_tube_coral
-- dead_brain_coral
-- dead_bubble_coral
-- dead_fire_coral
-- dead_horn_coral
-- tube_coral
-- brain_coral
-- bubble_coral
-- fire_coral
-- horn_coral
-- dead_tube_coral_fan
-- dead_brain_coral_fan
-- dead_bubble_coral_fan
-- dead_fire_coral_fan
-- dead_horn_coral_fan
-- tube_coral_fan
-- brain_coral_fan
-- bubble_coral_fan
-- fire_coral_fan
-- horn_coral_fan
-- dead_tube_coral_wall_fan
-- dead_brain_coral_wall_fan
-- dead_bubble_coral_wall_fan
-- dead_fire_coral_wall_fan
-- dead_horn_coral_wall_fan
-- tube_coral_wall_fan
-- brain_coral_wall_fan
-- bubble_coral_wall_fan
-- fire_coral_wall_fan
-- horn_coral_wall_fan
-- sea_pickle
+- dead_tube_coral -
+- dead_brain_coral -
+- dead_bubble_coral -
+- dead_fire_coral -
+- dead_horn_coral -
+- tube_coral -
+- brain_coral -
+- bubble_coral -
+- fire_coral -
+- horn_coral -
+- dead_tube_coral_fan -
+- dead_brain_coral_fan -
+- dead_bubble_coral_fan -
+- dead_fire_coral_fan -
+- dead_horn_coral_fan -
+- tube_coral_fan -
+- brain_coral_fan -
+- bubble_coral_fan -
+- fire_coral_fan -
+- horn_coral_fan -
+- dead_tube_coral_wall_fan -
+- dead_brain_coral_wall_fan -
+- dead_bubble_coral_wall_fan -
+- dead_fire_coral_wall_fan -
+- dead_horn_coral_wall_fan -
+- tube_coral_wall_fan -
+- brain_coral_wall_fan -
+- bubble_coral_wall_fan -
+- fire_coral_wall_fan -
+- horn_coral_wall_fan -
+- sea_pickle -
 - blue_ice -
-- conduit
-- bamboo_sapling
-- bamboo
+- conduit -
+- bamboo_sapling -
+- bamboo -
 - potted_bamboo -
-- void_air
-- cave_air
+- void_air -
+- cave_air -
 - bubble_column
 - polished_granite_stairs -
 - smooth_red_sandstone_stairs -
