@@ -312,26 +312,26 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - copper_wall_torch
 - glowstone -
 - nether_portal
-- carved_pumpkin
-- jack_o_lantern
+- carved_pumpkin -
+- jack_o_lantern -
 - cake
 - repeater
 - white_stained_glass -
-- orange_stained_glass
-- magenta_stained_glass
-- light_blue_stained_glass
-- yellow_stained_glass
-- lime_stained_glass
-- pink_stained_glass
-- gray_stained_glass
-- light_gray_stained_glass
-- cyan_stained_glass
-- purple_stained_glass
-- blue_stained_glass
-- brown_stained_glass
-- green_stained_glass
-- red_stained_glass
-- black_stained_glass
+- orange_stained_glass -
+- magenta_stained_glass -
+- light_blue_stained_glass -
+- yellow_stained_glass -
+- lime_stained_glass -
+- pink_stained_glass -
+- gray_stained_glass -
+- light_gray_stained_glass -
+- cyan_stained_glass -
+- purple_stained_glass -
+- blue_stained_glass -
+- brown_stained_glass -
+- green_stained_glass -
+- red_stained_glass -
+- black_stained_glass -
 - oak_trapdoor
 - spruce_trapdoor
 - birch_trapdoor
@@ -494,7 +494,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - redstone_block
 - nether_quartz_ore
 - hopper
-- quartz_block
+- quartz_block -
 - chiseled_quartz_block
 - quartz_pillar
 - quartz_stairs
@@ -674,7 +674,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - end_rod
 - chorus_plant
 - chorus_flower
-- purpur_block
+- purpur_block -
 - purpur_pillar
 - purpur_stairs
 - end_stone_bricks
@@ -688,7 +688,7 @@ Total: 1168 blocks. Studied: 220. Done: 0.
 - chain_command_block
 - frosted_ice
 - magma_block -
-- nether_wart_block
+- nether_wart_block -
 - red_nether_bricks
 - bone_block -
 - structure_void
