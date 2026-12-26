@@ -758,6 +758,19 @@ pub static ITEMS: &[ItemDef] = &[
         "zc:waxed_oxidized_cut_copper",
         builtin::WAXED_OXIDIZED_CUT_COPPER,
     ),
+    block_item("zc:waxed_chiseled_copper", builtin::WAXED_CHISELED_COPPER),
+    block_item(
+        "zc:waxed_exposed_chiseled_copper",
+        builtin::WAXED_EXPOSED_CHISELED_COPPER,
+    ),
+    block_item(
+        "zc:waxed_weathered_chiseled_copper",
+        builtin::WAXED_WEATHERED_CHISELED_COPPER,
+    ),
+    block_item(
+        "zc:waxed_oxidized_chiseled_copper",
+        builtin::WAXED_OXIDIZED_CHISELED_COPPER,
+    ),
 ];
 
 /// Item definition by id.
@@ -1668,6 +1681,18 @@ pub static RECIPES: &[Recipe] = &[
         any_of: &[],
         needs_table: false,
     },
+    block_item(
+        "zc:waxed_exposed_chiseled_copper",
+        builtin::WAXED_EXPOSED_CHISELED_COPPER,
+    ),
+    block_item(
+        "zc:waxed_weathered_chiseled_copper",
+        builtin::WAXED_WEATHERED_CHISELED_COPPER,
+    ),
+    block_item(
+        "zc:waxed_oxidized_chiseled_copper",
+        builtin::WAXED_OXIDIZED_CHISELED_COPPER,
+    ),
 ];
 
 impl Inventory {
