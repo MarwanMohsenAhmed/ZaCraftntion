@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 856. Done: 0.
+Total: 1168 blocks. Studied: 903. Done: 0.
 
 - grass_block -
 - dirt -
@@ -423,40 +423,40 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - spruce_stairs -
 - birch_stairs -
 - jungle_stairs -
-- command_block
+- command_block -
 - beacon -
 - cobblestone_wall -
 - mossy_cobblestone_wall -
-- flower_pot
-- potted_torchflower
-- potted_oak_sapling
-- potted_spruce_sapling
-- potted_birch_sapling
-- potted_jungle_sapling
-- potted_acacia_sapling
-- potted_cherry_sapling
-- potted_dark_oak_sapling
-- potted_pale_oak_sapling
-- potted_mangrove_propagule
-- potted_fern
-- potted_dandelion
-- potted_golden_dandelion
-- potted_poppy
-- potted_blue_orchid
-- potted_allium
-- potted_azure_bluet
-- potted_red_tulip
-- potted_orange_tulip
-- potted_white_tulip
-- potted_pink_tulip
-- potted_oxeye_daisy
-- potted_cornflower
-- potted_lily_of_the_valley
-- potted_wither_rose
-- potted_red_mushroom
-- potted_brown_mushroom
-- potted_dead_bush
-- potted_cactus
+- flower_pot -
+- potted_torchflower -
+- potted_oak_sapling -
+- potted_spruce_sapling -
+- potted_birch_sapling -
+- potted_jungle_sapling -
+- potted_acacia_sapling -
+- potted_cherry_sapling -
+- potted_dark_oak_sapling -
+- potted_pale_oak_sapling -
+- potted_mangrove_propagule -
+- potted_fern -
+- potted_dandelion -
+- potted_golden_dandelion -
+- potted_poppy -
+- potted_blue_orchid -
+- potted_allium -
+- potted_azure_bluet -
+- potted_red_tulip -
+- potted_orange_tulip -
+- potted_white_tulip -
+- potted_pink_tulip -
+- potted_oxeye_daisy -
+- potted_cornflower -
+- potted_lily_of_the_valley -
+- potted_wither_rose -
+- potted_red_mushroom -
+- potted_brown_mushroom -
+- potted_dead_bush -
+- potted_cactus -
 - carrots -
 - potatoes -
 - oak_button -
@@ -483,13 +483,13 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - dragon_wall_head
 - piglin_head -
 - piglin_wall_head
-- anvil
-- chipped_anvil
-- damaged_anvil
-- trapped_chest
+- anvil -
+- chipped_anvil -
+- damaged_anvil -
+- trapped_chest -
 - light_weighted_pressure_plate -
 - heavy_weighted_pressure_plate -
-- comparator
+- comparator -
 - daylight_detector -
 - redstone_block -
 - nether_quartz_ore -
@@ -684,8 +684,8 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - beetroots -
 - dirt_path
 - end_gateway
-- repeating_command_block
-- chain_command_block
+- repeating_command_block -
+- chain_command_block -
 - frosted_ice
 - magma_block -
 - nether_wart_block -
@@ -809,7 +809,7 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - conduit
 - bamboo_sapling
 - bamboo
-- potted_bamboo
+- potted_bamboo -
 - void_air
 - cave_air
 - bubble_column
@@ -935,10 +935,10 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - ancient_debris -
 - crying_obsidian -
 - respawn_anchor -
-- potted_crimson_fungus
-- potted_warped_fungus
-- potted_crimson_roots
-- potted_warped_roots
+- potted_crimson_fungus -
+- potted_warped_fungus -
+- potted_crimson_roots -
+- potted_warped_roots -
 - lodestone -
 - blackstone -
 - blackstone_stairs -
@@ -1164,8 +1164,8 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - raw_iron_block -
 - raw_copper_block -
 - raw_gold_block -
-- potted_azalea_bush
-- potted_flowering_azalea_bush
+- potted_azalea_bush -
+- potted_flowering_azalea_bush -
 - ochre_froglight
 - verdant_froglight
 - pearlescent_froglight
@@ -1181,6 +1181,6 @@ Total: 1168 blocks. Studied: 856. Done: 0.
 - pale_hanging_moss
 - open_eyeblossom
 - closed_eyeblossom
-- potted_open_eyeblossom
-- potted_closed_eyeblossom
+- potted_open_eyeblossom -
+- potted_closed_eyeblossom -
 - firefly_bush -
