@@ -440,6 +440,14 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:hay_block", builtin::HAY_BLOCK),
     block_item("zc:bone_block", builtin::BONE_BLOCK),
     material("zc:bone_meal"),
+    block_item("zc:purpur_block", builtin::PURPUR_BLOCK),
+    block_item("zc:purpur_pillar", builtin::PURPUR_PILLAR),
+    block_item("zc:quartz_block", builtin::QUARTZ_BLOCK),
+    block_item("zc:chiseled_quartz_block", builtin::CHISELED_QUARTZ_BLOCK),
+    block_item("zc:quartz_pillar", builtin::QUARTZ_PILLAR),
+    block_item("zc:smooth_quartz", builtin::SMOOTH_QUARTZ),
+    block_item("zc:magma_block", builtin::MAGMA_BLOCK),
+    block_item("zc:nether_wart_block", builtin::NETHER_WART_BLOCK),
 ];
 
 /// Item definition by id.

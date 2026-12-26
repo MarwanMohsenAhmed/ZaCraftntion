@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 688;
+pub const BUILTIN_COUNT: usize = 696;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -361,6 +361,23 @@ pub const DARK_PRISMARINE: BlockStateId = BlockStateId::new(685);
 pub const HAY_BLOCK: BlockStateId = BlockStateId::new(686);
 /// `bone_block`.
 pub const BONE_BLOCK: BlockStateId = BlockStateId::new(687);
+
+/// `purpur_block`.
+pub const PURPUR_BLOCK: BlockStateId = BlockStateId::new(688);
+/// `purpur_pillar`.
+pub const PURPUR_PILLAR: BlockStateId = BlockStateId::new(689);
+/// `quartz_block`.
+pub const QUARTZ_BLOCK: BlockStateId = BlockStateId::new(690);
+/// `chiseled_quartz_block`.
+pub const CHISELED_QUARTZ_BLOCK: BlockStateId = BlockStateId::new(691);
+/// `quartz_pillar`.
+pub const QUARTZ_PILLAR: BlockStateId = BlockStateId::new(692);
+/// `smooth_quartz`.
+pub const SMOOTH_QUARTZ: BlockStateId = BlockStateId::new(693);
+/// `magma_block`.
+pub const MAGMA_BLOCK: BlockStateId = BlockStateId::new(694);
+/// `nether_wart_block`.
+pub const NETHER_WART_BLOCK: BlockStateId = BlockStateId::new(695);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1456,7 +1473,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 687] = [
+static BUILTIN_DEFS: [BlockDef; 695] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2304,6 +2321,14 @@ static BUILTIN_DEFS: [BlockDef; 687] = [
     opaque_cube("zc:dark_prismarine", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:hay_block", 0.5, ToolTag::None),
     opaque_cube("zc:bone_block", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:purpur_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:purpur_pillar", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:quartz_block", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_quartz_block", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:quartz_pillar", 0.8, ToolTag::Pickaxe),
+    opaque_cube("zc:smooth_quartz", 2.0, ToolTag::Pickaxe),
+    opaque_cube("zc:magma_block", 0.5, ToolTag::Pickaxe),
+    opaque_cube("zc:nether_wart_block", 1.0, ToolTag::Hoe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2864,6 +2889,37 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:prismarine" | "zc:prismarine_bricks" | "zc:dark_prismarine" => {
             p.blast_resistance = 6.0;
             p.map_color = 27;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:smooth_quartz" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 14;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:magma_block" => {
+            p.blast_resistance = 0.5;
+            p.map_color = 28;
+            p.sound = SoundGroup::Stone;
+        }
+        "zc:nether_wart_block" => {
+            p.blast_resistance = 1.0;
+            p.map_color = 28;
+            p.sound = SoundGroup::Grass;
+        }
+        "zc:purpur_block" | "zc:purpur_pillar" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 24;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:quartz_block" | "zc:chiseled_quartz_block" | "zc:quartz_pillar" => {
+            p.blast_resistance = 0.8;
+            p.map_color = 14;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;

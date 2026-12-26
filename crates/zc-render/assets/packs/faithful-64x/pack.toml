@@ -395,6 +395,30 @@ bone_block_top = "tiles/bone_block_top.png"
 
 bone_block_side = "tiles/bone_block_side.png"
 
+purpur_block = "tiles/purpur_block.png"
+
+purpur_pillar_top = "tiles/purpur_pillar_top.png"
+
+purpur_pillar_side = "tiles/purpur_pillar_side.png"
+
+quartz_block_top = "tiles/quartz_block_top.png"
+
+quartz_block_side = "tiles/quartz_block_side.png"
+
+quartz_block_bottom = "tiles/quartz_block_bottom.png"
+
+chiseled_quartz_block_top = "tiles/chiseled_quartz_block_top.png"
+
+chiseled_quartz_block = "tiles/chiseled_quartz_block.png"
+
+quartz_pillar_top = "tiles/quartz_pillar_top.png"
+
+quartz_pillar_side = "tiles/quartz_pillar_side.png"
+
+magma = "tiles/magma.png"
+
+nether_wart_block = "tiles/nether_wart_block.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

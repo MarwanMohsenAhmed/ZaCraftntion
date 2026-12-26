@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 225;
+pub const BUILTIN_TILE_COUNT: usize = 237;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -467,6 +467,31 @@ pub const BONE_BLOCK_TOP: u16 = 223;
 /// Tile `bone_block_side`.
 pub const BONE_BLOCK_SIDE: u16 = 224;
 
+/// Tile `purpur_block`.
+pub const PURPUR_BLOCK: u16 = 225;
+/// Tile `purpur_pillar_top`.
+pub const PURPUR_PILLAR_TOP: u16 = 226;
+/// Tile `purpur_pillar_side`.
+pub const PURPUR_PILLAR_SIDE: u16 = 227;
+/// Tile `quartz_block_top`.
+pub const QUARTZ_BLOCK_TOP: u16 = 228;
+/// Tile `quartz_block_side`.
+pub const QUARTZ_BLOCK_SIDE: u16 = 229;
+/// Tile `quartz_block_bottom`.
+pub const QUARTZ_BLOCK_BOTTOM: u16 = 230;
+/// Tile `chiseled_quartz_block_top`.
+pub const CHISELED_QUARTZ_BLOCK_TOP: u16 = 231;
+/// Tile `chiseled_quartz_block`.
+pub const CHISELED_QUARTZ_BLOCK: u16 = 232;
+/// Tile `quartz_pillar_top`.
+pub const QUARTZ_PILLAR_TOP: u16 = 233;
+/// Tile `quartz_pillar_side`.
+pub const QUARTZ_PILLAR_SIDE: u16 = 234;
+/// Tile `magma`.
+pub const MAGMA: u16 = 235;
+/// Tile `nether_wart_block`.
+pub const NETHER_WART_BLOCK: u16 = 236;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -868,6 +893,27 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Up | Direction::Down => BONE_BLOCK_TOP,
             _ => BONE_BLOCK_SIDE,
         },
+        builtin::PURPUR_BLOCK => PURPUR_BLOCK,
+        builtin::PURPUR_PILLAR => match dir {
+            Direction::Up | Direction::Down => PURPUR_PILLAR_TOP,
+            _ => PURPUR_PILLAR_SIDE,
+        },
+        builtin::QUARTZ_BLOCK => match dir {
+            Direction::Up => QUARTZ_BLOCK_TOP,
+            Direction::Down => QUARTZ_BLOCK_BOTTOM,
+            _ => QUARTZ_BLOCK_SIDE,
+        },
+        builtin::CHISELED_QUARTZ_BLOCK => match dir {
+            Direction::Up | Direction::Down => CHISELED_QUARTZ_BLOCK_TOP,
+            _ => CHISELED_QUARTZ_BLOCK,
+        },
+        builtin::QUARTZ_PILLAR => match dir {
+            Direction::Up | Direction::Down => QUARTZ_PILLAR_TOP,
+            _ => QUARTZ_PILLAR_SIDE,
+        },
+        builtin::SMOOTH_QUARTZ => QUARTZ_BLOCK_BOTTOM,
+        builtin::MAGMA_BLOCK => MAGMA,
+        builtin::NETHER_WART_BLOCK => NETHER_WART_BLOCK,
         _ => MISSING,
     }
 }
