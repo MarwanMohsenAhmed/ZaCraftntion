@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 311. Done: 0.
+Total: 1168 blocks. Studied: 325. Done: 0.
 
 - grass_block -
 - dirt -
@@ -994,27 +994,27 @@ Total: 1168 blocks. Studied: 311. Done: 0.
 - green_candle_cake
 - red_candle_cake
 - black_candle_cake
-- amethyst_block
-- budding_amethyst
+- amethyst_block -
+- budding_amethyst -
 - amethyst_cluster
 - large_amethyst_bud
 - medium_amethyst_bud
 - small_amethyst_bud
-- tuff
+- tuff -
 - tuff_slab
 - tuff_stairs
 - tuff_wall
-- polished_tuff
+- polished_tuff -
 - polished_tuff_slab
 - polished_tuff_stairs
 - polished_tuff_wall
 - chiseled_tuff
-- tuff_bricks
+- tuff_bricks -
 - tuff_brick_slab
 - tuff_brick_stairs
 - tuff_brick_wall
 - chiseled_tuff_bricks
-- calcite
+- calcite -
 - tinted_glass
 - powder_snow
 - sculk_sensor
@@ -1027,8 +1027,8 @@ Total: 1168 blocks. Studied: 311. Done: 0.
 - exposed_copper
 - weathered_copper
 - oxidized_copper
-- copper_ore
-- deepslate_copper_ore
+- copper_ore -
+- deepslate_copper_ore -
 - oxidized_cut_copper
 - weathered_cut_copper
 - exposed_cut_copper
@@ -1139,20 +1139,20 @@ Total: 1168 blocks. Studied: 311. Done: 0.
 - hanging_roots
 - rooted_dirt
 - mud
-- deepslate
-- cobbled_deepslate
+- deepslate -
+- cobbled_deepslate -
 - cobbled_deepslate_stairs
 - cobbled_deepslate_slab
 - cobbled_deepslate_wall
-- polished_deepslate
+- polished_deepslate -
 - polished_deepslate_stairs
 - polished_deepslate_slab
 - polished_deepslate_wall
-- deepslate_tiles
+- deepslate_tiles -
 - deepslate_tile_stairs
 - deepslate_tile_slab
 - deepslate_tile_wall
-- deepslate_bricks
+- deepslate_bricks -
 - deepslate_brick_stairs
 - deepslate_brick_slab
 - deepslate_brick_wall
@@ -1162,7 +1162,7 @@ Total: 1168 blocks. Studied: 311. Done: 0.
 - infested_deepslate
 - smooth_basalt -
 - raw_iron_block
-- raw_copper_block
+- raw_copper_block -
 - raw_gold_block
 - potted_azalea_bush
 - potted_flowering_azalea_bush
