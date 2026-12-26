@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 330. Done: 0.
+Total: 1168 blocks. Studied: 335. Done: 0.
 
 - grass_block -
 - dirt -
@@ -293,8 +293,8 @@ Total: 1168 blocks. Studied: 330. Done: 0.
 - redstone_wall_torch
 - stone_button
 - snow
-- ice
-- snow_block
+- ice -
+- snow_block -
 - cactus
 - cactus_flower
 - clay -
@@ -572,7 +572,7 @@ Total: 1168 blocks. Studied: 330. Done: 0.
 - black_carpet -
 - terracotta -
 - coal_block -
-- packed_ice
+- packed_ice -
 - sunflower
 - lilac
 - rose_bush
@@ -805,7 +805,7 @@ Total: 1168 blocks. Studied: 330. Done: 0.
 - fire_coral_wall_fan
 - horn_coral_wall_fan
 - sea_pickle
-- blue_ice
+- blue_ice -
 - conduit
 - bamboo_sapling
 - bamboo
@@ -1016,7 +1016,7 @@ Total: 1168 blocks. Studied: 330. Done: 0.
 - chiseled_tuff_bricks
 - calcite -
 - tinted_glass
-- powder_snow
+- powder_snow -
 - sculk_sensor
 - calibrated_sculk_sensor
 - sculk -
