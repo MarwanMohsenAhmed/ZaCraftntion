@@ -270,12 +270,24 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "mossy_cobblestone",
     "diamond_block",
     "deepslate_diamond_ore",
+    "farmland",
+    "farmland_moist",
+    "wheat_stage0",
+    "wheat_stage1",
+    "wheat_stage2",
+    "wheat_stage3",
+    "wheat_stage4",
+    "wheat_stage5",
+    "wheat_stage6",
+    "wheat_stage7",
+    "redstone_ore",
+    "deepslate_redstone_ore",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 188);
+    assert!(BUILTIN_TILE_COUNT == 200);
     assert!(BUILTIN_TILE_COUNT <= 256);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

@@ -415,6 +415,8 @@ pub static ITEMS: &[ItemDef] = &[
     material("zc:leather"),
     material("zc:yellow_dye"),
     material("zc:red_dye"),
+    material("zc:wheat"),
+    material("zc:bread"),
 ];
 
 /// Item definition by id.
@@ -1101,6 +1103,13 @@ pub static RECIPES: &[Recipe] = &[
         result: "zc:gold_nugget",
         result_count: 9,
         ingredients: &[("zc:gold_ingot", 1)],
+        any_of: &[],
+        needs_table: false,
+    },
+    Recipe {
+        result: "zc:bread",
+        result_count: 1,
+        ingredients: &[("zc:wheat", 3)],
         any_of: &[],
         needs_table: false,
     },

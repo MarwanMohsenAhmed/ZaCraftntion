@@ -403,7 +403,11 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     if is_falling_block(state) {
         return Some(PRIORITY_FALLING);
     }
-    if builtin::is_leaves(state) || builtin::is_sapling(state) || builtin::is_ground_plant(state) {
+    if builtin::is_leaves(state)
+        || builtin::is_sapling(state)
+        || builtin::is_ground_plant(state)
+        || builtin::wheat_age(state).is_some()
+    {
         return Some(PRIORITY_FLUID);
     }
     if is_tnt(state) {
@@ -570,6 +574,20 @@ impl BehaviorEngine {
                 &mut outcome,
             );
         }
+        if builtin::farmland_moisture(state).is_some() {
+            random_tick_farmland(world, registry, pos, state, &mut outcome);
+        }
+        if builtin::wheat_age(state).is_some() {
+            random_tick_wheat(
+                world,
+                registry,
+                pos,
+                state,
+                sky_darkening,
+                next_bounded,
+                &mut outcome,
+            );
+        }
         if state == builtin::GRASS_BLOCK || state == builtin::GRASS_BLOCK_SNOWY {
             grass::random_tick_grass(
                 world,
@@ -614,7 +632,7 @@ impl BehaviorEngine {
         if builtin::is_leaves(state) {
             return leaves::step_leaves(self, world, registry, pos);
         }
-        if builtin::is_ground_plant(state) {
+        if builtin::is_ground_plant(state) || builtin::wheat_age(state).is_some() {
             return step_ground_plant(world, registry, pos, state);
         }
         if builtin::is_sapling(state) {
@@ -809,11 +827,102 @@ fn step_ground_plant(
     let dry = matches!(state.get(), 623 | 625);
     let mushroom = matches!(state.get(), 641 | 642);
     let opaque_below = registry.get(support).is_some_and(|d| d.opacity >= 15);
-    if builtin::sapling_can_survive_on(support) || (dry && sandy) || (mushroom && opaque_below) {
+    let wheat = builtin::wheat_age(state).is_some();
+    if wheat {
+        if builtin::farmland_moisture(support).is_some() {
+            return outcome;
+        }
+    } else if builtin::sapling_can_survive_on(support)
+        || (dry && sandy)
+        || (mushroom && opaque_below)
+    {
         return outcome;
     }
     if commit_edit(world, registry, pos, builtin::AIR, &mut outcome) && state.get() == 623 {
         outcome.drops.push((pos, "zc:stick"));
     }
     outcome
+}
+
+/// Farmland hydration: water within 4 horizontal (same level or
+/// one above) sets moisture 7; otherwise moisture decrements and
+/// dry farmland with no crop reverts to dirt (Minecraft).
+fn random_tick_farmland(
+    world: &mut World,
+    registry: &Registry,
+    pos: BlockPos,
+    state: BlockStateId,
+    outcome: &mut BehaviorOutcome,
+) {
+    let Some(moisture) = builtin::farmland_moisture(state) else {
+        return;
+    };
+    let mut hydrated = false;
+    'scan: for dx in -4..=4_i32 {
+        for dz in -4..=4_i32 {
+            for dy in 0..=1_i32 {
+                let p = BlockPos::new(pos.x + dx, pos.y + dy, pos.z + dz);
+                if matches!(
+                    builtin::fluid_kind(world.get_block(p)),
+                    Some(FluidKind::Water)
+                ) {
+                    hydrated = true;
+                    break 'scan;
+                }
+            }
+        }
+    }
+    if hydrated {
+        if moisture != 7 {
+            commit_edit(world, registry, pos, BlockStateId::new(657), outcome);
+        }
+    } else if moisture > 0 {
+        commit_edit(
+            world,
+            registry,
+            pos,
+            BlockStateId::new(650 + u16::from(moisture - 1)),
+            outcome,
+        );
+    } else {
+        let above = pos
+            .checked_offset(Direction::Up)
+            .map_or(builtin::AIR, |a| world.get_block(a));
+        if builtin::wheat_age(above).is_none() {
+            commit_edit(world, registry, pos, builtin::DIRT, outcome);
+        }
+    }
+}
+
+/// Wheat growth: light >= 9 at crop, simplified 1/4 advance roll
+/// (exact Minecraft growth-speed formula deferred, documented).
+fn random_tick_wheat(
+    world: &mut World,
+    registry: &Registry,
+    pos: BlockPos,
+    state: BlockStateId,
+    sky_darkening: u8,
+    next_bounded: &mut dyn FnMut(u64) -> u64,
+    outcome: &mut BehaviorOutcome,
+) {
+    let Some(age) = builtin::wheat_age(state) else {
+        return;
+    };
+    if age >= 7 {
+        return;
+    }
+    let sky = world.get_sky_light(pos).saturating_sub(sky_darkening);
+    let light = sky.max(world.get_block_light(pos));
+    if light < 9 {
+        return;
+    }
+    if next_bounded(4) == 0 {
+        commit_edit(
+            world,
+            registry,
+            pos,
+            BlockStateId::new(659 + u16::from(age)),
+            outcome,
+        );
+    }
 }

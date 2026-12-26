@@ -321,6 +321,30 @@ diamond_block = "tiles/diamond_block.png"
 
 deepslate_diamond_ore = "tiles/deepslate_diamond_ore.png"
 
+farmland = "tiles/farmland.png"
+
+farmland_moist = "tiles/farmland_moist.png"
+
+wheat_stage0 = "tiles/wheat_stage0.png"
+
+wheat_stage1 = "tiles/wheat_stage1.png"
+
+wheat_stage2 = "tiles/wheat_stage2.png"
+
+wheat_stage3 = "tiles/wheat_stage3.png"
+
+wheat_stage4 = "tiles/wheat_stage4.png"
+
+wheat_stage5 = "tiles/wheat_stage5.png"
+
+wheat_stage6 = "tiles/wheat_stage6.png"
+
+wheat_stage7 = "tiles/wheat_stage7.png"
+
+redstone_ore = "tiles/redstone_ore.png"
+
+deepslate_redstone_ore = "tiles/deepslate_redstone_ore.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

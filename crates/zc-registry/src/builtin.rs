@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 650;
+pub const BUILTIN_COUNT: usize = 668;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -291,6 +291,33 @@ pub const MOSSY_COBBLESTONE: BlockStateId = BlockStateId::new(647);
 pub const DIAMOND_BLOCK: BlockStateId = BlockStateId::new(648);
 /// `deepslate_diamond_ore`.
 pub const DEEPSLATE_DIAMOND_ORE: BlockStateId = BlockStateId::new(649);
+
+/// Farmland moisture 0 (dry).
+pub const FARMLAND: BlockStateId = BlockStateId::new(650);
+/// Wheat age 0.
+pub const WHEAT: BlockStateId = BlockStateId::new(658);
+/// Redstone ore.
+pub const REDSTONE_ORE: BlockStateId = BlockStateId::new(666);
+/// Deepslate redstone ore.
+pub const DEEPSLATE_REDSTONE_ORE: BlockStateId = BlockStateId::new(667);
+/// Farmland moisture of a state, if farmland.
+#[must_use]
+pub const fn farmland_moisture(id: BlockStateId) -> Option<u8> {
+    if id.get() >= 650 && id.get() <= 657 {
+        Some((id.get() - 650) as u8)
+    } else {
+        None
+    }
+}
+/// Wheat age of a state, if wheat.
+#[must_use]
+pub const fn wheat_age(id: BlockStateId) -> Option<u8> {
+    if id.get() >= 658 && id.get() <= 665 {
+        Some((id.get() - 658) as u8)
+    } else {
+        None
+    }
+}
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1325,6 +1352,22 @@ const fn plant_def(key: &'static str, emission: u8) -> BlockDef {
     def
 }
 
+/// Farmland: 15/16 box via `NonFull` extents, opaque.
+const fn farmland_def(key: &'static str) -> BlockDef {
+    BlockDef {
+        key,
+        hardness: 0.6,
+        opacity: 15,
+        emission: 0,
+        face_occlusion: face_mask::ALL,
+        render_layer: RenderLayer::Opaque,
+        shape: BlockShape::NonFull,
+        tool: ToolTag::Shovel,
+        has_collision: true,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 const fn sapling_def(key: &'static str) -> BlockDef {
     BlockDef {
         key,
@@ -1370,7 +1413,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 649] = [
+static BUILTIN_DEFS: [BlockDef; 667] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2180,6 +2223,24 @@ static BUILTIN_DEFS: [BlockDef; 649] = [
     opaque_cube("zc:mossy_cobblestone", 2.0, ToolTag::Pickaxe),
     opaque_cube("zc:diamond_block", 5.0, ToolTag::Pickaxe),
     opaque_cube("zc:deepslate_diamond_ore", 4.5, ToolTag::Pickaxe),
+    farmland_def("zc:farmland/m0"),
+    farmland_def("zc:farmland/m1"),
+    farmland_def("zc:farmland/m2"),
+    farmland_def("zc:farmland/m3"),
+    farmland_def("zc:farmland/m4"),
+    farmland_def("zc:farmland/m5"),
+    farmland_def("zc:farmland/m6"),
+    farmland_def("zc:farmland/m7"),
+    sapling_def("zc:wheat/a0"),
+    sapling_def("zc:wheat/a1"),
+    sapling_def("zc:wheat/a2"),
+    sapling_def("zc:wheat/a3"),
+    sapling_def("zc:wheat/a4"),
+    sapling_def("zc:wheat/a5"),
+    sapling_def("zc:wheat/a6"),
+    sapling_def("zc:wheat/a7"),
+    opaque_cube("zc:redstone_ore", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:deepslate_redstone_ore", 4.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2619,6 +2680,39 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.tool_tier = crate::ToolTier::Iron;
             p.requires_correct_tool = true;
             p.drop = Some("zc:diamond");
+        }
+        _ if key.starts_with("zc:farmland") => {
+            p.blast_resistance = 0.6;
+            p.map_color = 34;
+            p.sound = SoundGroup::Gravel;
+            p.random_tick = true;
+            p.drop = Some("zc:dirt");
+        }
+        _ if key.starts_with("zc:wheat") => {
+            p.blast_resistance = 0.0;
+            p.map_color = 18;
+            p.sound = SoundGroup::Grass;
+            p.random_tick = true;
+            p.push = PushReaction::Destroy;
+            p.spawn_surface = false;
+            p.replaceable = false;
+            p.drop = None; // age loot in items engine
+        }
+        "zc:redstone_ore" | "zc:deepslate_redstone_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = if key.starts_with("zc:deepslate") {
+                59
+            } else {
+                11
+            };
+            p.sound = if key.starts_with("zc:deepslate") {
+                SoundGroup::Deepslate
+            } else {
+                SoundGroup::Stone
+            };
+            p.tool_tier = crate::ToolTier::Iron;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:redstone"); // 4-5 via loot arm
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

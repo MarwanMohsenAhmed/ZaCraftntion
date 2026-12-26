@@ -66,6 +66,7 @@ fn sapling_supported(world: &World, pos: zc_world::BlockPos) -> bool {
         .is_some_and(|below| builtin::sapling_can_survive_on(world.get_block(below)))
 }
 
+#[allow(clippy::too_many_lines)] // placement rule table
 fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> ActionOutcome {
     if !player.feet.is_finite() {
         return ActionOutcome::Refused(ActionRefusal::NoTarget);
@@ -159,6 +160,25 @@ fn try_place(world: &mut World, registry: &Registry, player: &PlayerState) -> Ac
 
     if builtin::is_sapling(place_id) && !sapling_supported(world, place_pos) {
         return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
+    }
+    // Ground plants need soil; wheat needs farmland (Minecraft
+    // refuses unsupported placement instead of pop-after-place).
+    if builtin::is_ground_plant(place_id) && !sapling_supported(world, place_pos) {
+        let dry = matches!(place_id.get(), 623 | 625);
+        let below = place_pos
+            .checked_offset(zc_world::Direction::Down)
+            .map_or(builtin::AIR, |b| world.get_block(b));
+        if !(dry && matches!(below.get(), 4 | 204)) {
+            return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
+        }
+    }
+    if builtin::wheat_age(place_id).is_some() {
+        let below = place_pos
+            .checked_offset(zc_world::Direction::Down)
+            .map_or(builtin::AIR, |b| world.get_block(b));
+        if builtin::farmland_moisture(below).is_none() {
+            return ActionOutcome::Refused(ActionRefusal::TargetOccupied);
+        }
     }
     if would_block_overlap_aabb(place_pos, place_id, registry, player.aabb()) {
         return ActionOutcome::Refused(ActionRefusal::OverlapsPlayer);

@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 188;
+pub const BUILTIN_TILE_COUNT: usize = 200;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -389,6 +389,31 @@ pub const DIAMOND_BLOCK: u16 = 186;
 /// Tile `deepslate_diamond_ore`.
 pub const DEEPSLATE_DIAMOND_ORE: u16 = 187;
 
+/// Tile `farmland`.
+pub const FARMLAND: u16 = 188;
+/// Tile `farmland_moist`.
+pub const FARMLAND_MOIST: u16 = 189;
+/// Tile `wheat_stage0`.
+pub const WHEAT_STAGE0: u16 = 190;
+/// Tile `wheat_stage1`.
+pub const WHEAT_STAGE1: u16 = 191;
+/// Tile `wheat_stage2`.
+pub const WHEAT_STAGE2: u16 = 192;
+/// Tile `wheat_stage3`.
+pub const WHEAT_STAGE3: u16 = 193;
+/// Tile `wheat_stage4`.
+pub const WHEAT_STAGE4: u16 = 194;
+/// Tile `wheat_stage5`.
+pub const WHEAT_STAGE5: u16 = 195;
+/// Tile `wheat_stage6`.
+pub const WHEAT_STAGE6: u16 = 196;
+/// Tile `wheat_stage7`.
+pub const WHEAT_STAGE7: u16 = 197;
+/// Tile `redstone_ore`.
+pub const REDSTONE_ORE: u16 = 198;
+/// Tile `deepslate_redstone_ore`.
+pub const DEEPSLATE_REDSTONE_ORE: u16 = 199;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -732,6 +757,25 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::MOSSY_COBBLESTONE => MOSSY_COBBLESTONE,
         builtin::DIAMOND_BLOCK => DIAMOND_BLOCK,
         builtin::DEEPSLATE_DIAMOND_ORE => DEEPSLATE_DIAMOND_ORE,
+        id if builtin::farmland_moisture(id).is_some() => match dir {
+            Direction::Up => match builtin::farmland_moisture(id) {
+                Some(7) => FARMLAND_MOIST,
+                _ => FARMLAND,
+            },
+            _ => DIRT,
+        },
+        id if builtin::wheat_age(id).is_some() => match builtin::wheat_age(id) {
+            Some(0) => WHEAT_STAGE0,
+            Some(1) => WHEAT_STAGE1,
+            Some(2) => WHEAT_STAGE2,
+            Some(3) => WHEAT_STAGE3,
+            Some(4) => WHEAT_STAGE4,
+            Some(5) => WHEAT_STAGE5,
+            Some(6) => WHEAT_STAGE6,
+            _ => WHEAT_STAGE7,
+        },
+        builtin::REDSTONE_ORE => REDSTONE_ORE,
+        builtin::DEEPSLATE_REDSTONE_ORE => DEEPSLATE_REDSTONE_ORE,
         _ => MISSING,
     }
 }

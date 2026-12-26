@@ -73,9 +73,16 @@ pub const fn non_full_extents(id: BlockStateId) -> BoxExtents {
         builtin::LANTERN => LANTERN_EXTENTS,
         builtin::LEVER_OFF | builtin::LEVER_ON => LEVER_EXTENTS,
         id if builtin::is_redstone_wire(id) => WIRE_EXTENTS,
+        id if builtin::farmland_moisture(id).is_some() => FARMLAND_EXTENTS,
         _ => FALLBACK_NON_FULL_EXTENTS,
     }
 }
+
+/// Farmland extents (full footprint, 15/16 tall).
+pub const FARMLAND_EXTENTS: BoxExtents = BoxExtents {
+    min: [0.0, 0.0, 0.0],
+    max: [1.0, 15.0 / 16.0, 1.0],
+};
 
 /// Redstone wire dust extents (full footprint, `1/16` tall on the floor).
 pub const WIRE_EXTENTS: BoxExtents = BoxExtents {
