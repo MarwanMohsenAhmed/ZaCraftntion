@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 931;
+pub const BUILTIN_COUNT: usize = 1053;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -882,6 +882,251 @@ pub const OCHRE_FROGLIGHT: BlockStateId = BlockStateId::new(928);
 pub const VERDANT_FROGLIGHT: BlockStateId = BlockStateId::new(929);
 /// `pearlescent_froglight`.
 pub const PEARLESCENT_FROGLIGHT: BlockStateId = BlockStateId::new(930);
+
+/// `resin_brick_slab` bottom.
+pub const RESIN_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(931);
+/// `resin_brick_slab` top.
+pub const RESIN_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(932);
+/// `prismarine_slab` bottom.
+pub const PRISMARINE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(933);
+/// `prismarine_slab` top.
+pub const PRISMARINE_SLAB_TOP: BlockStateId = BlockStateId::new(934);
+/// `prismarine_brick_slab` bottom.
+pub const PRISMARINE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(935);
+/// `prismarine_brick_slab` top.
+pub const PRISMARINE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(936);
+/// `dark_prismarine_slab` bottom.
+pub const DARK_PRISMARINE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(937);
+/// `dark_prismarine_slab` top.
+pub const DARK_PRISMARINE_SLAB_TOP: BlockStateId = BlockStateId::new(938);
+/// `spruce_slab` bottom.
+pub const SPRUCE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(939);
+/// `spruce_slab` top.
+pub const SPRUCE_SLAB_TOP: BlockStateId = BlockStateId::new(940);
+/// `birch_slab` bottom.
+pub const BIRCH_SLAB_BOTTOM: BlockStateId = BlockStateId::new(941);
+/// `birch_slab` top.
+pub const BIRCH_SLAB_TOP: BlockStateId = BlockStateId::new(942);
+/// `jungle_slab` bottom.
+pub const JUNGLE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(943);
+/// `jungle_slab` top.
+pub const JUNGLE_SLAB_TOP: BlockStateId = BlockStateId::new(944);
+/// `acacia_slab` bottom.
+pub const ACACIA_SLAB_BOTTOM: BlockStateId = BlockStateId::new(945);
+/// `acacia_slab` top.
+pub const ACACIA_SLAB_TOP: BlockStateId = BlockStateId::new(946);
+/// `cherry_slab` bottom.
+pub const CHERRY_SLAB_BOTTOM: BlockStateId = BlockStateId::new(947);
+/// `cherry_slab` top.
+pub const CHERRY_SLAB_TOP: BlockStateId = BlockStateId::new(948);
+/// `dark_oak_slab` bottom.
+pub const DARK_OAK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(949);
+/// `dark_oak_slab` top.
+pub const DARK_OAK_SLAB_TOP: BlockStateId = BlockStateId::new(950);
+/// `pale_oak_slab` bottom.
+pub const PALE_OAK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(951);
+/// `pale_oak_slab` top.
+pub const PALE_OAK_SLAB_TOP: BlockStateId = BlockStateId::new(952);
+/// `mangrove_slab` bottom.
+pub const MANGROVE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(953);
+/// `mangrove_slab` top.
+pub const MANGROVE_SLAB_TOP: BlockStateId = BlockStateId::new(954);
+/// `bamboo_slab` bottom.
+pub const BAMBOO_SLAB_BOTTOM: BlockStateId = BlockStateId::new(955);
+/// `bamboo_slab` top.
+pub const BAMBOO_SLAB_TOP: BlockStateId = BlockStateId::new(956);
+/// `bamboo_mosaic_slab` bottom.
+pub const BAMBOO_MOSAIC_SLAB_BOTTOM: BlockStateId = BlockStateId::new(957);
+/// `bamboo_mosaic_slab` top.
+pub const BAMBOO_MOSAIC_SLAB_TOP: BlockStateId = BlockStateId::new(958);
+/// `stone_slab` bottom.
+pub const STONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(959);
+/// `stone_slab` top.
+pub const STONE_SLAB_TOP: BlockStateId = BlockStateId::new(960);
+/// `smooth_stone_slab` bottom.
+pub const SMOOTH_STONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(961);
+/// `smooth_stone_slab` top.
+pub const SMOOTH_STONE_SLAB_TOP: BlockStateId = BlockStateId::new(962);
+/// `sandstone_slab` bottom.
+pub const SANDSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(963);
+/// `sandstone_slab` top.
+pub const SANDSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(964);
+/// `cut_sandstone_slab` bottom.
+pub const CUT_SANDSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(965);
+/// `cut_sandstone_slab` top.
+pub const CUT_SANDSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(966);
+/// `petrified_oak_slab` bottom.
+pub const PETRIFIED_OAK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(967);
+/// `petrified_oak_slab` top.
+pub const PETRIFIED_OAK_SLAB_TOP: BlockStateId = BlockStateId::new(968);
+/// `cobblestone_slab` bottom.
+pub const COBBLESTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(969);
+/// `cobblestone_slab` top.
+pub const COBBLESTONE_SLAB_TOP: BlockStateId = BlockStateId::new(970);
+/// `brick_slab` bottom.
+pub const BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(971);
+/// `brick_slab` top.
+pub const BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(972);
+/// `stone_brick_slab` bottom.
+pub const STONE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(973);
+/// `stone_brick_slab` top.
+pub const STONE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(974);
+/// `mud_brick_slab` bottom.
+pub const MUD_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(975);
+/// `mud_brick_slab` top.
+pub const MUD_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(976);
+/// `nether_brick_slab` bottom.
+pub const NETHER_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(977);
+/// `nether_brick_slab` top.
+pub const NETHER_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(978);
+/// `quartz_slab` bottom.
+pub const QUARTZ_SLAB_BOTTOM: BlockStateId = BlockStateId::new(979);
+/// `quartz_slab` top.
+pub const QUARTZ_SLAB_TOP: BlockStateId = BlockStateId::new(980);
+/// `red_sandstone_slab` bottom.
+pub const RED_SANDSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(981);
+/// `red_sandstone_slab` top.
+pub const RED_SANDSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(982);
+/// `cut_red_sandstone_slab` bottom.
+pub const CUT_RED_SANDSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(983);
+/// `cut_red_sandstone_slab` top.
+pub const CUT_RED_SANDSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(984);
+/// `purpur_slab` bottom.
+pub const PURPUR_SLAB_BOTTOM: BlockStateId = BlockStateId::new(985);
+/// `purpur_slab` top.
+pub const PURPUR_SLAB_TOP: BlockStateId = BlockStateId::new(986);
+/// `polished_granite_slab` bottom.
+pub const POLISHED_GRANITE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(987);
+/// `polished_granite_slab` top.
+pub const POLISHED_GRANITE_SLAB_TOP: BlockStateId = BlockStateId::new(988);
+/// `smooth_red_sandstone_slab` bottom.
+pub const SMOOTH_RED_SANDSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(989);
+/// `smooth_red_sandstone_slab` top.
+pub const SMOOTH_RED_SANDSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(990);
+/// `mossy_stone_brick_slab` bottom.
+pub const MOSSY_STONE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(991);
+/// `mossy_stone_brick_slab` top.
+pub const MOSSY_STONE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(992);
+/// `polished_diorite_slab` bottom.
+pub const POLISHED_DIORITE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(993);
+/// `polished_diorite_slab` top.
+pub const POLISHED_DIORITE_SLAB_TOP: BlockStateId = BlockStateId::new(994);
+/// `mossy_cobblestone_slab` bottom.
+pub const MOSSY_COBBLESTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(995);
+/// `mossy_cobblestone_slab` top.
+pub const MOSSY_COBBLESTONE_SLAB_TOP: BlockStateId = BlockStateId::new(996);
+/// `end_stone_brick_slab` bottom.
+pub const END_STONE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(997);
+/// `end_stone_brick_slab` top.
+pub const END_STONE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(998);
+/// `smooth_sandstone_slab` bottom.
+pub const SMOOTH_SANDSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(999);
+/// `smooth_sandstone_slab` top.
+pub const SMOOTH_SANDSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(1000);
+/// `smooth_quartz_slab` bottom.
+pub const SMOOTH_QUARTZ_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1001);
+/// `smooth_quartz_slab` top.
+pub const SMOOTH_QUARTZ_SLAB_TOP: BlockStateId = BlockStateId::new(1002);
+/// `granite_slab` bottom.
+pub const GRANITE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1003);
+/// `granite_slab` top.
+pub const GRANITE_SLAB_TOP: BlockStateId = BlockStateId::new(1004);
+/// `andesite_slab` bottom.
+pub const ANDESITE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1005);
+/// `andesite_slab` top.
+pub const ANDESITE_SLAB_TOP: BlockStateId = BlockStateId::new(1006);
+/// `red_nether_brick_slab` bottom.
+pub const RED_NETHER_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1007);
+/// `red_nether_brick_slab` top.
+pub const RED_NETHER_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(1008);
+/// `polished_andesite_slab` bottom.
+pub const POLISHED_ANDESITE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1009);
+/// `polished_andesite_slab` top.
+pub const POLISHED_ANDESITE_SLAB_TOP: BlockStateId = BlockStateId::new(1010);
+/// `diorite_slab` bottom.
+pub const DIORITE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1011);
+/// `diorite_slab` top.
+pub const DIORITE_SLAB_TOP: BlockStateId = BlockStateId::new(1012);
+/// `crimson_slab` bottom.
+pub const CRIMSON_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1013);
+/// `crimson_slab` top.
+pub const CRIMSON_SLAB_TOP: BlockStateId = BlockStateId::new(1014);
+/// `warped_slab` bottom.
+pub const WARPED_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1015);
+/// `warped_slab` top.
+pub const WARPED_SLAB_TOP: BlockStateId = BlockStateId::new(1016);
+/// `blackstone_slab` bottom.
+pub const BLACKSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1017);
+/// `blackstone_slab` top.
+pub const BLACKSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(1018);
+/// `polished_blackstone_brick_slab` bottom.
+pub const POLISHED_BLACKSTONE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1019);
+/// `polished_blackstone_brick_slab` top.
+pub const POLISHED_BLACKSTONE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(1020);
+/// `polished_blackstone_slab` bottom.
+pub const POLISHED_BLACKSTONE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1021);
+/// `polished_blackstone_slab` top.
+pub const POLISHED_BLACKSTONE_SLAB_TOP: BlockStateId = BlockStateId::new(1022);
+/// `tuff_slab` bottom.
+pub const TUFF_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1023);
+/// `tuff_slab` top.
+pub const TUFF_SLAB_TOP: BlockStateId = BlockStateId::new(1024);
+/// `polished_tuff_slab` bottom.
+pub const POLISHED_TUFF_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1025);
+/// `polished_tuff_slab` top.
+pub const POLISHED_TUFF_SLAB_TOP: BlockStateId = BlockStateId::new(1026);
+/// `tuff_brick_slab` bottom.
+pub const TUFF_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1027);
+/// `tuff_brick_slab` top.
+pub const TUFF_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(1028);
+/// `oxidized_cut_copper_slab` bottom.
+pub const OXIDIZED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1029);
+/// `oxidized_cut_copper_slab` top.
+pub const OXIDIZED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1030);
+/// `weathered_cut_copper_slab` bottom.
+pub const WEATHERED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1031);
+/// `weathered_cut_copper_slab` top.
+pub const WEATHERED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1032);
+/// `exposed_cut_copper_slab` bottom.
+pub const EXPOSED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1033);
+/// `exposed_cut_copper_slab` top.
+pub const EXPOSED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1034);
+/// `cut_copper_slab` bottom.
+pub const CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1035);
+/// `cut_copper_slab` top.
+pub const CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1036);
+/// `waxed_oxidized_cut_copper_slab` bottom.
+pub const WAXED_OXIDIZED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1037);
+/// `waxed_oxidized_cut_copper_slab` top.
+pub const WAXED_OXIDIZED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1038);
+/// `waxed_weathered_cut_copper_slab` bottom.
+pub const WAXED_WEATHERED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1039);
+/// `waxed_weathered_cut_copper_slab` top.
+pub const WAXED_WEATHERED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1040);
+/// `waxed_exposed_cut_copper_slab` bottom.
+pub const WAXED_EXPOSED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1041);
+/// `waxed_exposed_cut_copper_slab` top.
+pub const WAXED_EXPOSED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1042);
+/// `waxed_cut_copper_slab` bottom.
+pub const WAXED_CUT_COPPER_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1043);
+/// `waxed_cut_copper_slab` top.
+pub const WAXED_CUT_COPPER_SLAB_TOP: BlockStateId = BlockStateId::new(1044);
+/// `cobbled_deepslate_slab` bottom.
+pub const COBBLED_DEEPSLATE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1045);
+/// `cobbled_deepslate_slab` top.
+pub const COBBLED_DEEPSLATE_SLAB_TOP: BlockStateId = BlockStateId::new(1046);
+/// `polished_deepslate_slab` bottom.
+pub const POLISHED_DEEPSLATE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1047);
+/// `polished_deepslate_slab` top.
+pub const POLISHED_DEEPSLATE_SLAB_TOP: BlockStateId = BlockStateId::new(1048);
+/// `deepslate_tile_slab` bottom.
+pub const DEEPSLATE_TILE_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1049);
+/// `deepslate_tile_slab` top.
+pub const DEEPSLATE_TILE_SLAB_TOP: BlockStateId = BlockStateId::new(1050);
+/// `deepslate_brick_slab` bottom.
+pub const DEEPSLATE_BRICK_SLAB_BOTTOM: BlockStateId = BlockStateId::new(1051);
+/// `deepslate_brick_slab` top.
+pub const DEEPSLATE_BRICK_SLAB_TOP: BlockStateId = BlockStateId::new(1052);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1964,6 +2209,30 @@ const fn emissive_cube(key: &'static str, hardness: f32, emission: u8) -> BlockD
     }
 }
 
+/// Slab half (bottom or top).
+const fn slab_def(key: &'static str, top: bool, hardness: f32, tool: ToolTag) -> BlockDef {
+    BlockDef {
+        key,
+        opacity: 0,
+        emission: 0,
+        face_occlusion: if top {
+            face_mask::POS_Y
+        } else {
+            face_mask::NEG_Y
+        },
+        render_layer: RenderLayer::Opaque,
+        shape: if top {
+            BlockShape::SlabTop
+        } else {
+            BlockShape::SlabBottom
+        },
+        has_collision: true,
+        hardness,
+        tool,
+        props: BlockProps::DEFAULT,
+    }
+}
+
 /// Carpet: 1/16 thin `NonFull`, no collision handled by shape.
 const fn carpet_def(key: &'static str) -> BlockDef {
     BlockDef {
@@ -2025,7 +2294,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 930] = [
+static BUILTIN_DEFS: [BlockDef; 1052] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3120,6 +3389,303 @@ static BUILTIN_DEFS: [BlockDef; 930] = [
     emissive_cube("zc:ochre_froglight", 0.3, 15),
     emissive_cube("zc:verdant_froglight", 0.3, 15),
     emissive_cube("zc:pearlescent_froglight", 0.3, 15),
+    slab_def("zc:resin_brick_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:resin_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:prismarine_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:prismarine_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:prismarine_brick_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:prismarine_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:dark_prismarine_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:dark_prismarine_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:spruce_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:spruce_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:birch_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:birch_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:jungle_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:jungle_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:acacia_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:acacia_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:cherry_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:cherry_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:dark_oak_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:dark_oak_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:pale_oak_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:pale_oak_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:mangrove_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:mangrove_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:bamboo_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:bamboo_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:bamboo_mosaic_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:bamboo_mosaic_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:stone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:stone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:smooth_stone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:smooth_stone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:sandstone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:sandstone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:cut_sandstone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:cut_sandstone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:petrified_oak_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:petrified_oak_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:cobblestone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:cobblestone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:brick_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:stone_brick_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:stone_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:mud_brick_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:mud_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:nether_brick_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:nether_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:quartz_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:quartz_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:red_sandstone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:red_sandstone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:cut_red_sandstone_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:cut_red_sandstone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:purpur_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:purpur_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:polished_granite_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:polished_granite_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:smooth_red_sandstone_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:smooth_red_sandstone_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:mossy_stone_brick_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:mossy_stone_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:polished_diorite_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:polished_diorite_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:mossy_cobblestone_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:mossy_cobblestone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:end_stone_brick_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:end_stone_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:smooth_sandstone_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:smooth_sandstone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:smooth_quartz_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:smooth_quartz_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:granite_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:granite_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:andesite_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:andesite_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:red_nether_brick_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:red_nether_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:polished_andesite_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:polished_andesite_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:diorite_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:diorite_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:crimson_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:crimson_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:warped_slab_bottom", false, 2.0, ToolTag::Axe),
+    slab_def("zc:warped_slab_top", true, 2.0, ToolTag::Axe),
+    slab_def("zc:blackstone_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:blackstone_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:polished_blackstone_brick_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:polished_blackstone_brick_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:polished_blackstone_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:polished_blackstone_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:tuff_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:tuff_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:polished_tuff_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:polished_tuff_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:tuff_brick_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:tuff_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:oxidized_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:oxidized_cut_copper_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:weathered_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:weathered_cut_copper_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:exposed_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:exposed_cut_copper_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:cut_copper_slab_bottom", false, 2.0, ToolTag::Pickaxe),
+    slab_def("zc:cut_copper_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:waxed_oxidized_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:waxed_oxidized_cut_copper_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:waxed_weathered_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:waxed_weathered_cut_copper_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:waxed_exposed_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:waxed_exposed_cut_copper_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:waxed_cut_copper_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:waxed_cut_copper_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:cobbled_deepslate_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:cobbled_deepslate_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:polished_deepslate_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:polished_deepslate_slab_top",
+        true,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def(
+        "zc:deepslate_tile_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:deepslate_tile_slab_top", true, 2.0, ToolTag::Pickaxe),
+    slab_def(
+        "zc:deepslate_brick_slab_bottom",
+        false,
+        2.0,
+        ToolTag::Pickaxe,
+    ),
+    slab_def("zc:deepslate_brick_slab_top", true, 2.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the

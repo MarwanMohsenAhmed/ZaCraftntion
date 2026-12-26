@@ -993,7 +993,7 @@ fn contract_builtin_tiles_and_vertex_binary_layout() {
 
     // Unknown custom block falls back cleanly to tiles::MISSING.
     assert_eq!(
-        tile_for_face(zc_registry::BlockStateId::new(999), Direction::Up),
+        tile_for_face(zc_registry::BlockStateId::new(60000), Direction::Up),
         tiles::MISSING
     );
 
@@ -1345,7 +1345,7 @@ fn edge_cases_unknown_id_fallback_non_full_lava_and_light_helpers() {
     assert_eq!(light_to_u8(15), 255);
     assert_eq!(light_to_u8(20), 255);
     assert_eq!(
-        non_full_extents(BlockStateId::new(999)),
+        non_full_extents(BlockStateId::new(60000)),
         FALLBACK_NON_FULL_EXTENTS
     );
 
