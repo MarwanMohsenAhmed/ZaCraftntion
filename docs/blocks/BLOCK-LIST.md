@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 597. Done: 0.
+Total: 1168 blocks. Studied: 648. Done: 0.
 
 - grass_block -
 - dirt -
@@ -196,18 +196,18 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - tnt -
 - bookshelf -
 - chiseled_bookshelf -
-- acacia_shelf
-- bamboo_shelf
-- birch_shelf
-- cherry_shelf
-- crimson_shelf
-- dark_oak_shelf
-- jungle_shelf
-- mangrove_shelf
+- acacia_shelf -
+- bamboo_shelf -
+- birch_shelf -
+- cherry_shelf -
+- crimson_shelf -
+- dark_oak_shelf -
+- jungle_shelf -
+- mangrove_shelf -
 - oak_shelf -
-- pale_oak_shelf
-- spruce_shelf
-- warped_shelf
+- pale_oak_shelf -
+- spruce_shelf -
+- warped_shelf -
 - mossy_cobblestone -
 - obsidian -
 - torch -
@@ -332,16 +332,16 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - green_stained_glass -
 - red_stained_glass -
 - black_stained_glass -
-- oak_trapdoor
-- spruce_trapdoor
-- birch_trapdoor
-- jungle_trapdoor
-- acacia_trapdoor
-- cherry_trapdoor
-- dark_oak_trapdoor
-- pale_oak_trapdoor
-- mangrove_trapdoor
-- bamboo_trapdoor
+- oak_trapdoor -
+- spruce_trapdoor -
+- birch_trapdoor -
+- jungle_trapdoor -
+- acacia_trapdoor -
+- cherry_trapdoor -
+- dark_oak_trapdoor -
+- pale_oak_trapdoor -
+- mangrove_trapdoor -
+- bamboo_trapdoor -
 - stone_bricks -
 - mossy_stone_bricks -
 - cracked_stone_bricks -
@@ -402,11 +402,11 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - nether_brick_stairs
 - nether_wart -
 - enchanting_table -
-- brewing_stand
-- cauldron
-- water_cauldron
-- lava_cauldron
-- powder_snow_cauldron
+- brewing_stand -
+- cauldron -
+- water_cauldron -
+- lava_cauldron -
+- powder_snow_cauldron -
 - end_portal
 - end_portal_frame -
 - end_stone -
@@ -416,7 +416,7 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - sandstone_stairs
 - emerald_ore -
 - deepslate_emerald_ore -
-- ender_chest
+- ender_chest -
 - tripwire_hook -
 - tripwire
 - emerald_block -
@@ -459,16 +459,16 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - potted_cactus
 - carrots -
 - potatoes -
-- oak_button
-- spruce_button
-- birch_button
-- jungle_button
-- acacia_button
-- cherry_button
-- dark_oak_button
-- pale_oak_button
-- mangrove_button
-- bamboo_button
+- oak_button -
+- spruce_button -
+- birch_button -
+- jungle_button -
+- acacia_button -
+- cherry_button -
+- dark_oak_button -
+- pale_oak_button -
+- mangrove_button -
+- bamboo_button -
 - skeleton_skull -
 - skeleton_wall_skull
 - wither_skeleton_skull -
@@ -542,7 +542,7 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - slime_block -
 - barrier
 - light
-- iron_trapdoor
+- iron_trapdoor -
 - prismarine -
 - prismarine_bricks
 - dark_prismarine
@@ -907,14 +907,14 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - warped_pressure_plate -
 - crimson_fence
 - warped_fence
-- crimson_trapdoor
-- warped_trapdoor
+- crimson_trapdoor -
+- warped_trapdoor -
 - crimson_fence_gate
 - warped_fence_gate
 - crimson_stairs
 - warped_stairs
-- crimson_button
-- warped_button
+- crimson_button -
+- warped_button -
 - crimson_door
 - warped_door
 - crimson_sign -
@@ -955,7 +955,7 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - polished_blackstone_stairs
 - polished_blackstone_slab
 - polished_blackstone_pressure_plate -
-- polished_blackstone_button
+- polished_blackstone_button -
 - polished_blackstone_wall
 - chiseled_nether_bricks -
 - cracked_nether_bricks -
@@ -1073,14 +1073,14 @@ Total: 1168 blocks. Studied: 597. Done: 0.
 - waxed_exposed_copper_door
 - waxed_oxidized_copper_door
 - waxed_weathered_copper_door
-- copper_trapdoor
-- exposed_copper_trapdoor
-- oxidized_copper_trapdoor
-- weathered_copper_trapdoor
-- waxed_copper_trapdoor
-- waxed_exposed_copper_trapdoor
-- waxed_oxidized_copper_trapdoor
-- waxed_weathered_copper_trapdoor
+- copper_trapdoor -
+- exposed_copper_trapdoor -
+- oxidized_copper_trapdoor -
+- weathered_copper_trapdoor -
+- waxed_copper_trapdoor -
+- waxed_exposed_copper_trapdoor -
+- waxed_oxidized_copper_trapdoor -
+- waxed_weathered_copper_trapdoor -
 - copper_grate -
 - exposed_copper_grate -
 - weathered_copper_grate -
