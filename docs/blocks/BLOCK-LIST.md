@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 463. Done: 0.
+Total: 1168 blocks. Studied: 470. Done: 0.
 
 - grass_block -
 - dirt -
@@ -417,7 +417,7 @@ Total: 1168 blocks. Studied: 463. Done: 0.
 - emerald_ore -
 - deepslate_emerald_ore -
 - ender_chest
-- tripwire_hook
+- tripwire_hook -
 - tripwire
 - emerald_block -
 - spruce_stairs
@@ -490,7 +490,7 @@ Total: 1168 blocks. Studied: 463. Done: 0.
 - light_weighted_pressure_plate
 - heavy_weighted_pressure_plate
 - comparator
-- daylight_detector
+- daylight_detector -
 - redstone_block -
 - nether_quartz_ore
 - hopper
@@ -760,7 +760,7 @@ Total: 1168 blocks. Studied: 463. Done: 0.
 - black_concrete_powder -
 - kelp
 - kelp_plant
-- dried_kelp_block
+- dried_kelp_block -
 - turtle_egg
 - sniffer_egg
 - dried_ghast
@@ -930,7 +930,7 @@ Total: 1168 blocks. Studied: 463. Done: 0.
 - bee_nest
 - beehive
 - honey_block -
-- honeycomb_block
+- honeycomb_block -
 - netherite_block -
 - ancient_debris -
 - crying_obsidian -
@@ -997,8 +997,8 @@ Total: 1168 blocks. Studied: 463. Done: 0.
 - amethyst_block -
 - budding_amethyst -
 - amethyst_cluster -
-- large_amethyst_bud
-- medium_amethyst_bud
+- large_amethyst_bud -
+- medium_amethyst_bud -
 - small_amethyst_bud -
 - tuff -
 - tuff_slab
@@ -1015,7 +1015,7 @@ Total: 1168 blocks. Studied: 463. Done: 0.
 - tuff_brick_wall
 - chiseled_tuff_bricks
 - calcite -
-- tinted_glass
+- tinted_glass -
 - powder_snow -
 - sculk_sensor -
 - calibrated_sculk_sensor -
