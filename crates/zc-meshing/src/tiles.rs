@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 446;
+pub const BUILTIN_TILE_COUNT: usize = 451;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -935,6 +935,17 @@ pub const DRIED_KELP_BOTTOM: u16 = 444;
 /// Tile `honeycomb_block`.
 pub const HONEYCOMB_BLOCK: u16 = 445;
 
+/// Tile `cracked_polished_blackstone_bricks`.
+pub const CRACKED_POLISHED_BLACKSTONE_BRICKS: u16 = 446;
+/// Tile `chiseled_tuff_bricks_top`.
+pub const CHISELED_TUFF_BRICKS_TOP: u16 = 447;
+/// Tile `chiseled_tuff_bricks`.
+pub const CHISELED_TUFF_BRICKS: u16 = 448;
+/// Tile `chiseled_resin_bricks`.
+pub const CHISELED_RESIN_BRICKS: u16 = 449;
+/// Tile `nether_quartz_ore`.
+pub const NETHER_QUARTZ_ORE: u16 = 450;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1522,7 +1533,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::DEAD_BUBBLE_CORAL_BLOCK => DEAD_BUBBLE_CORAL_BLOCK,
         builtin::DEAD_FIRE_CORAL_BLOCK => DEAD_FIRE_CORAL_BLOCK,
         builtin::DEAD_HORN_CORAL_BLOCK => DEAD_HORN_CORAL_BLOCK,
-        builtin::COPPER_BLOCK => COPPER_BLOCK,
+        builtin::COPPER_BLOCK | builtin::WAXED_COPPER_BLOCK => COPPER_BLOCK,
         builtin::CUT_COPPER => CUT_COPPER,
         builtin::CHISELED_COPPER => CHISELED_COPPER,
         builtin::COPPER_GRATE => COPPER_GRATE,
@@ -1642,6 +1653,13 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             _ => DRIED_KELP_SIDE,
         },
         builtin::HONEYCOMB_BLOCK => HONEYCOMB_BLOCK,
+        builtin::CRACKED_POLISHED_BLACKSTONE_BRICKS => CRACKED_POLISHED_BLACKSTONE_BRICKS,
+        builtin::CHISELED_TUFF_BRICKS => match dir {
+            Direction::Up | Direction::Down => CHISELED_TUFF_BRICKS_TOP,
+            _ => CHISELED_TUFF_BRICKS,
+        },
+        builtin::CHISELED_RESIN_BRICKS => CHISELED_RESIN_BRICKS,
+        builtin::NETHER_QUARTZ_ORE => NETHER_QUARTZ_ORE,
         _ => MISSING,
     }
 }

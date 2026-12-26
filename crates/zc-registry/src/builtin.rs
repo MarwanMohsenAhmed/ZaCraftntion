@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 904;
+pub const BUILTIN_COUNT: usize = 909;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -821,6 +821,17 @@ pub const RAW_GOLD_BLOCK: BlockStateId = BlockStateId::new(901);
 pub const DRIED_KELP_BLOCK: BlockStateId = BlockStateId::new(902);
 /// `honeycomb_block`.
 pub const HONEYCOMB_BLOCK: BlockStateId = BlockStateId::new(903);
+
+/// `cracked_polished_blackstone_bricks`.
+pub const CRACKED_POLISHED_BLACKSTONE_BRICKS: BlockStateId = BlockStateId::new(904);
+/// `chiseled_tuff_bricks`.
+pub const CHISELED_TUFF_BRICKS: BlockStateId = BlockStateId::new(905);
+/// `chiseled_resin_bricks`.
+pub const CHISELED_RESIN_BRICKS: BlockStateId = BlockStateId::new(906);
+/// `nether_quartz_ore`.
+pub const NETHER_QUARTZ_ORE: BlockStateId = BlockStateId::new(907);
+/// `waxed_copper_block`.
+pub const WAXED_COPPER_BLOCK: BlockStateId = BlockStateId::new(908);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1964,7 +1975,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 903] = [
+static BUILTIN_DEFS: [BlockDef; 908] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3028,6 +3039,15 @@ static BUILTIN_DEFS: [BlockDef; 903] = [
     opaque_cube("zc:raw_gold_block", 5.0, ToolTag::Pickaxe),
     opaque_cube("zc:dried_kelp_block", 0.5, ToolTag::Hoe),
     opaque_cube("zc:honeycomb_block", 0.6, ToolTag::None),
+    opaque_cube(
+        "zc:cracked_polished_blackstone_bricks",
+        1.5,
+        ToolTag::Pickaxe,
+    ),
+    opaque_cube("zc:chiseled_tuff_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_resin_bricks", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:nether_quartz_ore", 3.0, ToolTag::Pickaxe),
+    opaque_cube("zc:waxed_copper_block", 3.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3802,7 +3822,8 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         | "zc:blackstone"
         | "zc:polished_blackstone"
         | "zc:polished_blackstone_bricks"
-        | "zc:gilded_blackstone" => {
+        | "zc:gilded_blackstone"
+        | "zc:cracked_polished_blackstone_bricks" => {
             p.blast_resistance = 6.0;
             p.map_color = 29;
             p.sound = SoundGroup::Stone;
@@ -3879,7 +3900,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;
         }
-        "zc:tuff" | "zc:polished_tuff" | "zc:tuff_bricks" => {
+        "zc:tuff" | "zc:polished_tuff" | "zc:tuff_bricks" | "zc:chiseled_tuff_bricks" => {
             p.blast_resistance = 6.0;
             p.map_color = 11;
             p.sound = SoundGroup::Stone;
@@ -4060,7 +4081,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 37;
             p.sound = SoundGroup::Stone;
         }
-        "zc:resin_bricks" => {
+        "zc:resin_bricks" | "zc:chiseled_resin_bricks" => {
             p.blast_resistance = 6.0;
             p.map_color = 37;
             p.sound = SoundGroup::Stone;
@@ -4195,6 +4216,14 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.6;
             p.map_color = 30;
             p.sound = SoundGroup::Wood;
+        }
+        "zc:nether_quartz_ore" => {
+            p.blast_resistance = 3.0;
+            p.map_color = 35;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+            p.drop = Some("zc:quartz");
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

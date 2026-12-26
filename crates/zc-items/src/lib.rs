@@ -194,6 +194,7 @@ pub static ITEMS: &[ItemDef] = &[
     material("zc:raw_gold"),
     material("zc:gold_nugget"),
     material("zc:diamond"),
+    material("zc:quartz"),
     material("zc:glowstone_dust"),
     material("zc:flint"),
     material("zc:stick"),
@@ -733,6 +734,14 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:raw_gold_block", builtin::RAW_GOLD_BLOCK),
     block_item("zc:dried_kelp_block", builtin::DRIED_KELP_BLOCK),
     block_item("zc:honeycomb_block", builtin::HONEYCOMB_BLOCK),
+    block_item(
+        "zc:cracked_polished_blackstone_bricks",
+        builtin::CRACKED_POLISHED_BLACKSTONE_BRICKS,
+    ),
+    block_item("zc:chiseled_tuff_bricks", builtin::CHISELED_TUFF_BRICKS),
+    block_item("zc:chiseled_resin_bricks", builtin::CHISELED_RESIN_BRICKS),
+    block_item("zc:nether_quartz_ore", builtin::NETHER_QUARTZ_ORE),
+    block_item("zc:waxed_copper_block", builtin::WAXED_COPPER_BLOCK),
 ];
 
 /// Item definition by id.

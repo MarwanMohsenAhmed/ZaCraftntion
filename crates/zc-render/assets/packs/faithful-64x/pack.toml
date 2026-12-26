@@ -837,6 +837,16 @@ dried_kelp_bottom = "tiles/dried_kelp_bottom.png"
 
 honeycomb_block = "tiles/honeycomb_block.png"
 
+cracked_polished_blackstone_bricks = "tiles/cracked_polished_blackstone_bricks.png"
+
+chiseled_tuff_bricks_top = "tiles/chiseled_tuff_bricks_top.png"
+
+chiseled_tuff_bricks = "tiles/chiseled_tuff_bricks.png"
+
+chiseled_resin_bricks = "tiles/chiseled_resin_bricks.png"
+
+nether_quartz_ore = "tiles/nether_quartz_ore.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.
