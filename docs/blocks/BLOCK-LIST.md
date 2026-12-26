@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 358. Done: 0.
+Total: 1168 blocks. Studied: 372. Done: 0.
 
 - grass_block -
 - dirt -
@@ -1023,20 +1023,20 @@ Total: 1168 blocks. Studied: 358. Done: 0.
 - sculk_vein
 - sculk_catalyst
 - sculk_shrieker
-- copper_block
+- copper_block -
 - exposed_copper
 - weathered_copper
 - oxidized_copper
 - copper_ore -
 - deepslate_copper_ore -
-- oxidized_cut_copper
-- weathered_cut_copper
-- exposed_cut_copper
-- cut_copper
-- oxidized_chiseled_copper
-- weathered_chiseled_copper
-- exposed_chiseled_copper
-- chiseled_copper
+- oxidized_cut_copper -
+- weathered_cut_copper -
+- exposed_cut_copper -
+- cut_copper -
+- oxidized_chiseled_copper -
+- weathered_chiseled_copper -
+- exposed_chiseled_copper -
+- chiseled_copper -
 - waxed_oxidized_chiseled_copper
 - waxed_weathered_chiseled_copper
 - waxed_exposed_chiseled_copper
@@ -1081,15 +1081,15 @@ Total: 1168 blocks. Studied: 358. Done: 0.
 - waxed_exposed_copper_trapdoor
 - waxed_oxidized_copper_trapdoor
 - waxed_weathered_copper_trapdoor
-- copper_grate
-- exposed_copper_grate
-- weathered_copper_grate
-- oxidized_copper_grate
+- copper_grate -
+- exposed_copper_grate -
+- weathered_copper_grate -
+- oxidized_copper_grate -
 - waxed_copper_grate
 - waxed_exposed_copper_grate
 - waxed_weathered_copper_grate
 - waxed_oxidized_copper_grate
-- copper_bulb
+- copper_bulb -
 - exposed_copper_bulb
 - weathered_copper_bulb
 - oxidized_copper_bulb
