@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 125. Done: 0.
+Total: 1168 blocks. Studied: 129. Done: 0.
 
 - grass_block -
 - dirt -
@@ -193,7 +193,7 @@ Total: 1168 blocks. Studied: 125. Done: 0.
 - gold_block -
 - iron_block -
 - bricks -
-- tnt
+- tnt -
 - bookshelf -
 - chiseled_bookshelf
 - acacia_shelf
@@ -209,9 +209,9 @@ Total: 1168 blocks. Studied: 125. Done: 0.
 - spruce_shelf
 - warped_shelf
 - mossy_cobblestone -
-- obsidian
-- torch
-- wall_torch
+- obsidian -
+- torch -
+- wall_torch -
 - fire
 - soul_fire
 - spawner
