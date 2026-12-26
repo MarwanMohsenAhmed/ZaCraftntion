@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 300. Done: 0.
+Total: 1168 blocks. Studied: 311. Done: 0.
 
 - grass_block -
 - dirt -
@@ -304,7 +304,7 @@ Total: 1168 blocks. Studied: 300. Done: 0.
 - netherrack -
 - soul_sand -
 - soul_soil
-- basalt
+- basalt -
 - polished_basalt
 - soul_torch
 - soul_wall_torch
@@ -414,12 +414,12 @@ Total: 1168 blocks. Studied: 300. Done: 0.
 - redstone_lamp -
 - cocoa
 - sandstone_stairs
-- emerald_ore
-- deepslate_emerald_ore
+- emerald_ore -
+- deepslate_emerald_ore -
 - ender_chest
 - tripwire_hook
 - tripwire
-- emerald_block
+- emerald_block -
 - spruce_stairs
 - birch_stairs
 - jungle_stairs
@@ -491,7 +491,7 @@ Total: 1168 blocks. Studied: 300. Done: 0.
 - heavy_weighted_pressure_plate
 - comparator
 - daylight_detector
-- redstone_block
+- redstone_block -
 - nether_quartz_ore
 - hopper
 - quartz_block -
@@ -571,7 +571,7 @@ Total: 1168 blocks. Studied: 300. Done: 0.
 - red_carpet -
 - black_carpet -
 - terracotta -
-- coal_block
+- coal_block -
 - packed_ice
 - sunflower
 - lilac
@@ -940,18 +940,18 @@ Total: 1168 blocks. Studied: 300. Done: 0.
 - potted_crimson_roots
 - potted_warped_roots
 - lodestone
-- blackstone
+- blackstone -
 - blackstone_stairs
 - blackstone_wall
 - blackstone_slab
-- polished_blackstone
-- polished_blackstone_bricks
+- polished_blackstone -
+- polished_blackstone_bricks -
 - cracked_polished_blackstone_bricks
 - chiseled_polished_blackstone
 - polished_blackstone_brick_slab
 - polished_blackstone_brick_stairs
 - polished_blackstone_brick_wall
-- gilded_blackstone
+- gilded_blackstone -
 - polished_blackstone_stairs
 - polished_blackstone_slab
 - polished_blackstone_pressure_plate
@@ -1160,7 +1160,7 @@ Total: 1168 blocks. Studied: 300. Done: 0.
 - cracked_deepslate_bricks
 - cracked_deepslate_tiles
 - infested_deepslate
-- smooth_basalt
+- smooth_basalt -
 - raw_iron_block
 - raw_copper_block
 - raw_gold_block
