@@ -14,7 +14,7 @@ an exact-parity plan (architecture redesign if the current design blocks
 parity); owner approves; implementation + Faithful 32/64 texture mapping;
 mark `--`.
 
-Total: 1168 blocks. Studied: 428. Done: 0.
+Total: 1168 blocks. Studied: 435. Done: 0.
 
 - grass_block -
 - dirt -
@@ -305,7 +305,7 @@ Total: 1168 blocks. Studied: 428. Done: 0.
 - soul_sand -
 - soul_soil -
 - basalt -
-- polished_basalt
+- polished_basalt -
 - soul_torch -
 - soul_wall_torch
 - copper_torch
@@ -400,7 +400,7 @@ Total: 1168 blocks. Studied: 428. Done: 0.
 - nether_bricks -
 - nether_brick_fence
 - nether_brick_stairs
-- nether_wart
+- nether_wart -
 - enchanting_table -
 - brewing_stand
 - cauldron
@@ -878,7 +878,7 @@ Total: 1168 blocks. Studied: 428. Done: 0.
 - campfire -
 - soul_campfire -
 - sweet_berry_bush
-- warped_stem
+- warped_stem -
 - stripped_warped_stem
 - warped_hyphae
 - stripped_warped_hyphae
@@ -892,15 +892,15 @@ Total: 1168 blocks. Studied: 428. Done: 0.
 - crimson_hyphae
 - stripped_crimson_hyphae
 - crimson_nylium -
-- crimson_fungus
+- crimson_fungus -
 - shroomlight -
 - weeping_vines -
 - weeping_vines_plant
 - twisting_vines -
 - twisting_vines_plant
 - crimson_roots
-- crimson_planks
-- warped_planks
+- crimson_planks -
+- warped_planks -
 - crimson_slab
 - warped_slab
 - crimson_pressure_plate
@@ -959,7 +959,7 @@ Total: 1168 blocks. Studied: 428. Done: 0.
 - polished_blackstone_wall
 - chiseled_nether_bricks -
 - cracked_nether_bricks -
-- quartz_bricks
+- quartz_bricks -
 - candle -
 - white_candle
 - orange_candle
