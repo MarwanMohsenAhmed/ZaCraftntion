@@ -483,6 +483,38 @@ red_concrete_powder = "tiles/red_concrete_powder.png"
 
 black_concrete_powder = "tiles/black_concrete_powder.png"
 
+white_terracotta = "tiles/white_terracotta.png"
+
+orange_terracotta = "tiles/orange_terracotta.png"
+
+magenta_terracotta = "tiles/magenta_terracotta.png"
+
+light_blue_terracotta = "tiles/light_blue_terracotta.png"
+
+yellow_terracotta = "tiles/yellow_terracotta.png"
+
+lime_terracotta = "tiles/lime_terracotta.png"
+
+pink_terracotta = "tiles/pink_terracotta.png"
+
+gray_terracotta = "tiles/gray_terracotta.png"
+
+light_gray_terracotta = "tiles/light_gray_terracotta.png"
+
+cyan_terracotta = "tiles/cyan_terracotta.png"
+
+purple_terracotta = "tiles/purple_terracotta.png"
+
+blue_terracotta = "tiles/blue_terracotta.png"
+
+brown_terracotta = "tiles/brown_terracotta.png"
+
+green_terracotta = "tiles/green_terracotta.png"
+
+red_terracotta = "tiles/red_terracotta.png"
+
+black_terracotta = "tiles/black_terracotta.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

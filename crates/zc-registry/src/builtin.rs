@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 728;
+pub const BUILTIN_COUNT: usize = 744;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -444,6 +444,39 @@ pub const GREEN_CONCRETE_POWDER: BlockStateId = BlockStateId::new(725);
 pub const RED_CONCRETE_POWDER: BlockStateId = BlockStateId::new(726);
 /// `black_concrete_powder`.
 pub const BLACK_CONCRETE_POWDER: BlockStateId = BlockStateId::new(727);
+
+/// `white_terracotta`.
+pub const WHITE_TERRACOTTA: BlockStateId = BlockStateId::new(728);
+/// `orange_terracotta`.
+pub const ORANGE_TERRACOTTA: BlockStateId = BlockStateId::new(729);
+/// `magenta_terracotta`.
+pub const MAGENTA_TERRACOTTA: BlockStateId = BlockStateId::new(730);
+/// `light_blue_terracotta`.
+pub const LIGHT_BLUE_TERRACOTTA: BlockStateId = BlockStateId::new(731);
+/// `yellow_terracotta`.
+pub const YELLOW_TERRACOTTA: BlockStateId = BlockStateId::new(732);
+/// `lime_terracotta`.
+pub const LIME_TERRACOTTA: BlockStateId = BlockStateId::new(733);
+/// `pink_terracotta`.
+pub const PINK_TERRACOTTA: BlockStateId = BlockStateId::new(734);
+/// `gray_terracotta`.
+pub const GRAY_TERRACOTTA: BlockStateId = BlockStateId::new(735);
+/// `light_gray_terracotta`.
+pub const LIGHT_GRAY_TERRACOTTA: BlockStateId = BlockStateId::new(736);
+/// `cyan_terracotta`.
+pub const CYAN_TERRACOTTA: BlockStateId = BlockStateId::new(737);
+/// `purple_terracotta`.
+pub const PURPLE_TERRACOTTA: BlockStateId = BlockStateId::new(738);
+/// `blue_terracotta`.
+pub const BLUE_TERRACOTTA: BlockStateId = BlockStateId::new(739);
+/// `brown_terracotta`.
+pub const BROWN_TERRACOTTA: BlockStateId = BlockStateId::new(740);
+/// `green_terracotta`.
+pub const GREEN_TERRACOTTA: BlockStateId = BlockStateId::new(741);
+/// `red_terracotta`.
+pub const RED_TERRACOTTA: BlockStateId = BlockStateId::new(742);
+/// `black_terracotta`.
+pub const BLACK_TERRACOTTA: BlockStateId = BlockStateId::new(743);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1539,7 +1572,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 727] = [
+static BUILTIN_DEFS: [BlockDef; 743] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2427,6 +2460,22 @@ static BUILTIN_DEFS: [BlockDef; 727] = [
     opaque_cube("zc:green_concrete_powder", 0.5, ToolTag::Shovel),
     opaque_cube("zc:red_concrete_powder", 0.5, ToolTag::Shovel),
     opaque_cube("zc:black_concrete_powder", 0.5, ToolTag::Shovel),
+    opaque_cube("zc:white_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:orange_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:magenta_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:light_blue_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:yellow_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:lime_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:pink_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:gray_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:light_gray_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:cyan_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:purple_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:blue_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:brown_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:green_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:red_terracotta", 1.25, ToolTag::Pickaxe),
+    opaque_cube("zc:black_terracotta", 1.25, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -2497,6 +2546,26 @@ fn concrete_map_color(key: &str) -> u8 {
         "zc:brown_concrete" => 26,
         "zc:green_concrete" => 27,
         "zc:red_concrete" => 28,
+        _ => 29,
+    }
+}
+
+fn terracotta_map_color(key: &str) -> u8 {
+    // Terracotta map colours are muted variants [verify table].
+    match key {
+        "zc:white_terracotta" => 14,
+        "zc:orange_terracotta" => 34,
+        "zc:magenta_terracotta" => 24,
+        "zc:light_blue_terracotta" => 23,
+        "zc:yellow_terracotta" => 18,
+        "zc:lime_terracotta" => 19,
+        "zc:pink_terracotta" => 20,
+        "zc:gray_terracotta" => 21,
+        "zc:light_gray_terracotta" => 22,
+        "zc:cyan_terracotta" => 17,
+        "zc:purple_terracotta" | "zc:brown_terracotta" => 26,
+        "zc:blue_terracotta" | "zc:green_terracotta" => 27,
+        "zc:red_terracotta" => 28,
         _ => 29,
     }
 }
@@ -3055,6 +3124,13 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = concrete_map_color(key.strip_suffix("_powder").unwrap_or(key));
             p.sound = SoundGroup::Sand;
             p.gravity = true;
+        }
+        _ if key.ends_with("_terracotta") && !key.contains("glazed") => {
+            p.blast_resistance = 4.2;
+            p.map_color = terracotta_map_color(key);
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

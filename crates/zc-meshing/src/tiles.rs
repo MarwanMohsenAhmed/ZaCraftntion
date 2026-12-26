@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 269;
+pub const BUILTIN_TILE_COUNT: usize = 285;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -558,6 +558,39 @@ pub const RED_CONCRETE_POWDER: u16 = 267;
 /// Tile `black_concrete_powder`.
 pub const BLACK_CONCRETE_POWDER: u16 = 268;
 
+/// Tile `white_terracotta`.
+pub const WHITE_TERRACOTTA: u16 = 269;
+/// Tile `orange_terracotta`.
+pub const ORANGE_TERRACOTTA: u16 = 270;
+/// Tile `magenta_terracotta`.
+pub const MAGENTA_TERRACOTTA: u16 = 271;
+/// Tile `light_blue_terracotta`.
+pub const LIGHT_BLUE_TERRACOTTA: u16 = 272;
+/// Tile `yellow_terracotta`.
+pub const YELLOW_TERRACOTTA: u16 = 273;
+/// Tile `lime_terracotta`.
+pub const LIME_TERRACOTTA: u16 = 274;
+/// Tile `pink_terracotta`.
+pub const PINK_TERRACOTTA: u16 = 275;
+/// Tile `gray_terracotta`.
+pub const GRAY_TERRACOTTA: u16 = 276;
+/// Tile `light_gray_terracotta`.
+pub const LIGHT_GRAY_TERRACOTTA: u16 = 277;
+/// Tile `cyan_terracotta`.
+pub const CYAN_TERRACOTTA: u16 = 278;
+/// Tile `purple_terracotta`.
+pub const PURPLE_TERRACOTTA: u16 = 279;
+/// Tile `blue_terracotta`.
+pub const BLUE_TERRACOTTA: u16 = 280;
+/// Tile `brown_terracotta`.
+pub const BROWN_TERRACOTTA: u16 = 281;
+/// Tile `green_terracotta`.
+pub const GREEN_TERRACOTTA: u16 = 282;
+/// Tile `red_terracotta`.
+pub const RED_TERRACOTTA: u16 = 283;
+/// Tile `black_terracotta`.
+pub const BLACK_TERRACOTTA: u16 = 284;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1012,6 +1045,22 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::GREEN_CONCRETE_POWDER => GREEN_CONCRETE_POWDER,
         builtin::RED_CONCRETE_POWDER => RED_CONCRETE_POWDER,
         builtin::BLACK_CONCRETE_POWDER => BLACK_CONCRETE_POWDER,
+        builtin::WHITE_TERRACOTTA => WHITE_TERRACOTTA,
+        builtin::ORANGE_TERRACOTTA => ORANGE_TERRACOTTA,
+        builtin::MAGENTA_TERRACOTTA => MAGENTA_TERRACOTTA,
+        builtin::LIGHT_BLUE_TERRACOTTA => LIGHT_BLUE_TERRACOTTA,
+        builtin::YELLOW_TERRACOTTA => YELLOW_TERRACOTTA,
+        builtin::LIME_TERRACOTTA => LIME_TERRACOTTA,
+        builtin::PINK_TERRACOTTA => PINK_TERRACOTTA,
+        builtin::GRAY_TERRACOTTA => GRAY_TERRACOTTA,
+        builtin::LIGHT_GRAY_TERRACOTTA => LIGHT_GRAY_TERRACOTTA,
+        builtin::CYAN_TERRACOTTA => CYAN_TERRACOTTA,
+        builtin::PURPLE_TERRACOTTA => PURPLE_TERRACOTTA,
+        builtin::BLUE_TERRACOTTA => BLUE_TERRACOTTA,
+        builtin::BROWN_TERRACOTTA => BROWN_TERRACOTTA,
+        builtin::GREEN_TERRACOTTA => GREEN_TERRACOTTA,
+        builtin::RED_TERRACOTTA => RED_TERRACOTTA,
+        builtin::BLACK_TERRACOTTA => BLACK_TERRACOTTA,
         _ => MISSING,
     }
 }
