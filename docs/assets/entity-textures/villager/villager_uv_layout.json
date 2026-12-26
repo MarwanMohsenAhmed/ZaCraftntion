@@ -1,0 +1,602 @@
+{
+  "schema_version": 1,
+  "mob_key": "villager",
+  "atlas_size": [
+    64,
+    64
+  ],
+  "face_order": [
+    "FRONT",
+    "BACK",
+    "LEFT",
+    "RIGHT",
+    "TOP",
+    "BOTTOM"
+  ],
+  "face_colors": {
+    "FRONT": [
+      220,
+      48,
+      48,
+      255
+    ],
+    "BACK": [
+      48,
+      108,
+      224,
+      255
+    ],
+    "LEFT": [
+      46,
+      178,
+      86,
+      255
+    ],
+    "RIGHT": [
+      236,
+      140,
+      32,
+      255
+    ],
+    "TOP": [
+      232,
+      212,
+      44,
+      255
+    ],
+    "BOTTOM": [
+      162,
+      62,
+      214,
+      255
+    ]
+  },
+  "parts": {
+    "head": {
+      "description": "Tall villager head with furrowed brow, green eyes, and bald crown",
+      "box": {
+        "u": 0,
+        "v": 0,
+        "w": 8,
+        "h": 10,
+        "d": 8
+      },
+      "grid_image": "villager_head_grid.png",
+      "grid_size": [
+        1056,
+        768
+      ],
+      "uv_faces": {
+        "TOP": [
+          8,
+          0,
+          8,
+          8
+        ],
+        "BOTTOM": [
+          16,
+          0,
+          8,
+          8
+        ],
+        "RIGHT": [
+          0,
+          8,
+          8,
+          10
+        ],
+        "FRONT": [
+          8,
+          8,
+          8,
+          10
+        ],
+        "LEFT": [
+          16,
+          8,
+          8,
+          10
+        ],
+        "BACK": [
+          24,
+          8,
+          8,
+          10
+        ]
+      },
+      "grid_faces": {
+        "FRONT": [
+          77,
+          118,
+          213,
+          266
+        ],
+        "BACK": [
+          421,
+          118,
+          213,
+          266
+        ],
+        "LEFT": [
+          765,
+          118,
+          213,
+          266
+        ],
+        "RIGHT": [
+          77,
+          462,
+          213,
+          266
+        ],
+        "TOP": [
+          395,
+          462,
+          266,
+          266
+        ],
+        "BOTTOM": [
+          739,
+          462,
+          266,
+          266
+        ]
+      }
+    },
+    "nose": {
+      "description": "Iconic protruding villager nose matching warm skin tone",
+      "box": {
+        "u": 24,
+        "v": 0,
+        "w": 2,
+        "h": 4,
+        "d": 2
+      },
+      "grid_image": "villager_nose_grid.png",
+      "grid_size": [
+        1056,
+        768
+      ],
+      "uv_faces": {
+        "TOP": [
+          26,
+          0,
+          2,
+          2
+        ],
+        "BOTTOM": [
+          28,
+          0,
+          2,
+          2
+        ],
+        "RIGHT": [
+          24,
+          2,
+          2,
+          4
+        ],
+        "FRONT": [
+          26,
+          2,
+          2,
+          4
+        ],
+        "LEFT": [
+          28,
+          2,
+          2,
+          4
+        ],
+        "BACK": [
+          30,
+          2,
+          2,
+          4
+        ]
+      },
+      "grid_faces": {
+        "FRONT": [
+          117,
+          118,
+          133,
+          266
+        ],
+        "BACK": [
+          461,
+          118,
+          133,
+          266
+        ],
+        "LEFT": [
+          805,
+          118,
+          133,
+          266
+        ],
+        "RIGHT": [
+          117,
+          462,
+          133,
+          266
+        ],
+        "TOP": [
+          395,
+          462,
+          266,
+          266
+        ],
+        "BOTTOM": [
+          739,
+          462,
+          266,
+          266
+        ]
+      }
+    },
+    "body": {
+      "description": "Upper villager tunic and belted torso",
+      "box": {
+        "u": 16,
+        "v": 20,
+        "w": 8,
+        "h": 12,
+        "d": 6
+      },
+      "grid_image": "villager_body_grid.png",
+      "grid_size": [
+        1056,
+        768
+      ],
+      "uv_faces": {
+        "TOP": [
+          22,
+          20,
+          8,
+          6
+        ],
+        "BOTTOM": [
+          30,
+          20,
+          8,
+          6
+        ],
+        "RIGHT": [
+          16,
+          26,
+          6,
+          12
+        ],
+        "FRONT": [
+          22,
+          26,
+          8,
+          12
+        ],
+        "LEFT": [
+          30,
+          26,
+          6,
+          12
+        ],
+        "BACK": [
+          36,
+          26,
+          8,
+          12
+        ]
+      },
+      "grid_faces": {
+        "FRONT": [
+          95,
+          118,
+          177,
+          266
+        ],
+        "BACK": [
+          439,
+          118,
+          177,
+          266
+        ],
+        "LEFT": [
+          805,
+          118,
+          133,
+          266
+        ],
+        "RIGHT": [
+          117,
+          462,
+          133,
+          266
+        ],
+        "TOP": [
+          380,
+          484,
+          296,
+          222
+        ],
+        "BOTTOM": [
+          724,
+          484,
+          296,
+          222
+        ]
+      }
+    },
+    "robe": {
+      "description": "Full-length woven brown villager robe overlay",
+      "box": {
+        "u": 0,
+        "v": 38,
+        "w": 8,
+        "h": 20,
+        "d": 6
+      },
+      "grid_image": "villager_robe_grid.png",
+      "grid_size": [
+        1056,
+        768
+      ],
+      "uv_faces": {
+        "TOP": [
+          6,
+          38,
+          8,
+          6
+        ],
+        "BOTTOM": [
+          14,
+          38,
+          8,
+          6
+        ],
+        "RIGHT": [
+          0,
+          44,
+          6,
+          20
+        ],
+        "FRONT": [
+          6,
+          44,
+          8,
+          20
+        ],
+        "LEFT": [
+          14,
+          44,
+          6,
+          20
+        ],
+        "BACK": [
+          20,
+          44,
+          8,
+          20
+        ]
+      },
+      "grid_faces": {
+        "FRONT": [
+          131,
+          118,
+          106,
+          266
+        ],
+        "BACK": [
+          475,
+          118,
+          106,
+          266
+        ],
+        "LEFT": [
+          832,
+          118,
+          80,
+          266
+        ],
+        "RIGHT": [
+          144,
+          462,
+          80,
+          266
+        ],
+        "TOP": [
+          380,
+          484,
+          296,
+          222
+        ],
+        "BOTTOM": [
+          724,
+          484,
+          296,
+          222
+        ]
+      }
+    },
+    "arms": {
+      "description": "Folded villager sleeves/arms with dark cuffs",
+      "box": {
+        "u": 44,
+        "v": 22,
+        "w": 4,
+        "h": 8,
+        "d": 4
+      },
+      "grid_image": "villager_arms_grid.png",
+      "grid_size": [
+        1056,
+        768
+      ],
+      "uv_faces": {
+        "TOP": [
+          48,
+          22,
+          4,
+          4
+        ],
+        "BOTTOM": [
+          52,
+          22,
+          4,
+          4
+        ],
+        "RIGHT": [
+          44,
+          26,
+          4,
+          8
+        ],
+        "FRONT": [
+          48,
+          26,
+          4,
+          8
+        ],
+        "LEFT": [
+          52,
+          26,
+          4,
+          8
+        ],
+        "BACK": [
+          56,
+          26,
+          4,
+          8
+        ]
+      },
+      "grid_faces": {
+        "FRONT": [
+          117,
+          118,
+          133,
+          266
+        ],
+        "BACK": [
+          461,
+          118,
+          133,
+          266
+        ],
+        "LEFT": [
+          805,
+          118,
+          133,
+          266
+        ],
+        "RIGHT": [
+          117,
+          462,
+          133,
+          266
+        ],
+        "TOP": [
+          395,
+          462,
+          266,
+          266
+        ],
+        "BOTTOM": [
+          739,
+          462,
+          266,
+          266
+        ]
+      }
+    },
+    "leg": {
+      "description": "Villager trouser leg and leather boot",
+      "box": {
+        "u": 0,
+        "v": 22,
+        "w": 4,
+        "h": 12,
+        "d": 4
+      },
+      "grid_image": "villager_leg_grid.png",
+      "grid_size": [
+        1056,
+        768
+      ],
+      "uv_faces": {
+        "TOP": [
+          4,
+          22,
+          4,
+          4
+        ],
+        "BOTTOM": [
+          8,
+          22,
+          4,
+          4
+        ],
+        "RIGHT": [
+          0,
+          26,
+          4,
+          12
+        ],
+        "FRONT": [
+          4,
+          26,
+          4,
+          12
+        ],
+        "LEFT": [
+          8,
+          26,
+          4,
+          12
+        ],
+        "BACK": [
+          12,
+          26,
+          4,
+          12
+        ]
+      },
+      "grid_faces": {
+        "FRONT": [
+          139,
+          118,
+          89,
+          266
+        ],
+        "BACK": [
+          483,
+          118,
+          89,
+          266
+        ],
+        "LEFT": [
+          827,
+          118,
+          89,
+          266
+        ],
+        "RIGHT": [
+          139,
+          462,
+          89,
+          266
+        ],
+        "TOP": [
+          395,
+          462,
+          266,
+          266
+        ],
+        "BOTTOM": [
+          739,
+          462,
+          266,
+          266
+        ]
+      }
+    }
+  }
+}

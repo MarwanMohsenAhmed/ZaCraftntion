@@ -43,8 +43,9 @@ use zc_meshing::{tiles, Mesher};
 use zc_physics::{raycast, Vec3 as PhysicsVec3};
 use zc_registry::{builtin, BlockStateId, Registry};
 use zc_render::{
-    load_resource_pack, Camera, CameraInput, EntityBox, FrameStats, HudState, HudVertex,
-    ProceduralAtlas, Renderer, RendererConfig, ResourcePackSummary, SeedController, ViewerArgs,
+    load_entity_textures, load_resource_pack, Camera, CameraInput, EntityBox, EntityTexturePack,
+    FrameStats, HudState, HudVertex, ProceduralAtlas, Renderer, RendererConfig,
+    ResourcePackSummary, SeedController, ViewerArgs,
 };
 use zc_replay::{BlockEditFrame, EntityFrame, PlayerFrame, Recorder, Replay, ReplayFrame};
 use zc_save::{CommandBlockSave, EntitySave, PlayerSave, SaveMetadata};
@@ -141,6 +142,7 @@ struct ViewerApp {
     args: ViewerArgs,
     atlas: ProceduralAtlas,
     pack_summary: Option<ResourcePackSummary>,
+    entity_textures: EntityTexturePack,
     registry: Registry,
     seeds: SeedController,
     window: Option<Arc<Window>>,
@@ -242,6 +244,7 @@ impl ViewerApp {
         args: ViewerArgs,
         atlas: ProceduralAtlas,
         pack_summary: Option<ResourcePackSummary>,
+        entity_textures: EntityTexturePack,
     ) -> Self {
         let now = Instant::now();
         Self {
@@ -249,6 +252,7 @@ impl ViewerApp {
             args,
             atlas,
             pack_summary,
+            entity_textures,
             registry: Registry::builtin(),
             window: None,
             renderer: None,
@@ -1351,11 +1355,24 @@ impl ViewerApp {
                     is_baby,
                     hurt_flash > 0,
                 );
-                for part in parts {
+                let pack_tex = self.entity_textures.get(mk.def().key);
+                for (part_idx, part) in parts.into_iter().enumerate() {
+                    let color = if hurt_flash > 0 {
+                        part.color
+                    } else if let Some(tex) = pack_tex {
+                        let region = if part_idx == 1 {
+                            tex.average_region_rgba(8, 8, 8, 10)
+                        } else {
+                            tex.average_region_rgba(22, 26, 8, 12)
+                        };
+                        region.unwrap_or(part.color)
+                    } else {
+                        part.color
+                    };
                     boxes.push(EntityBox {
                         min: part.min,
                         max: part.max,
-                        color: part.color,
+                        color,
                     });
                 }
                 continue;
@@ -3020,9 +3037,9 @@ fn main() -> ExitCode {
             None => p,
         }
     });
-    let (atlas, pack_summary) = if let Some(pack_dir) = pack_dir_owned.as_ref() {
-        match load_resource_pack(pack_dir) {
-            Ok((loaded, summary)) => (loaded, Some(summary)),
+    let (atlas, pack_summary, entity_textures) = if let Some(pack_dir) = pack_dir_owned.as_ref() {
+        let (loaded, summary) = match load_resource_pack(pack_dir) {
+            Ok(pair) => pair,
             Err(err) => {
                 eprintln!(
                     "Error: failed to load resource pack '{}': {err}",
@@ -3030,9 +3047,20 @@ fn main() -> ExitCode {
                 );
                 return ExitCode::FAILURE;
             }
-        }
+        };
+        let ent_pack = match load_entity_textures(pack_dir) {
+            Ok(ep) => ep,
+            Err(err) => {
+                eprintln!(
+                    "Error: failed to load entity textures from '{}': {err}",
+                    pack_dir.display()
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        (loaded, Some(summary), ent_pack)
     } else {
-        (ProceduralAtlas::generate(), None)
+        (ProceduralAtlas::generate(), None, EntityTexturePack::new())
     };
 
     let event_loop = match EventLoop::new() {
@@ -3044,7 +3072,7 @@ fn main() -> ExitCode {
     };
     event_loop.set_control_flow(ControlFlow::Poll);
 
-    let mut app = ViewerApp::new(args, atlas, pack_summary);
+    let mut app = ViewerApp::new(args, atlas, pack_summary, entity_textures);
     if let Err(e) = event_loop.run_app(&mut app) {
         eprintln!("Error: event loop terminated with error: {e}");
         return ExitCode::FAILURE;

@@ -35,6 +35,7 @@
 pub mod atlas;
 pub mod camera;
 pub mod cli;
+pub mod entity_textures;
 pub mod renderer;
 pub mod resource_pack;
 pub mod screenshot;
@@ -51,6 +52,11 @@ pub use camera::{
 pub use cli::{
     hash_seed_text, parse_seed, CliError, SeedController, ViewerArgs, DEFAULT_HEIGHT,
     DEFAULT_RADIUS, DEFAULT_SEED, DEFAULT_WIDTH, MAX_RADIUS, MAX_SEED_INPUT_CHARS, MIN_RADIUS,
+};
+pub use entity_textures::{
+    load_entity_textures, load_entity_textures_from_memory, EntityTexture, EntityTexturePack,
+    MAX_ENTITY_PNG_DECODE_BYTES, MAX_ENTITY_TEX_FILE_BYTES, MAX_ENTITY_TEX_SIZE,
+    MIN_ENTITY_TEX_SIZE,
 };
 pub use renderer::{
     build_entity_vertices, build_hud_vertices, sky_color_for_day_factor, vertex_buffer_layout,

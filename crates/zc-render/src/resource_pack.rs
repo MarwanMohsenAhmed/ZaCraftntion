@@ -808,6 +808,8 @@ pub struct ResourcePackManifest {
     /// Tile resolution the atlas is built at: 16 (default), 32 or 64.
     /// Pack PNGs may be larger (box-downsampled) but not smaller.
     pub tile_size: u32,
+    /// Optional mapping of canonical mob key (e.g. `"villager"`) to relative entity UV PNG path.
+    pub entities: BTreeMap<String, String>,
 }
 
 impl ResourcePackManifest {
@@ -820,6 +822,7 @@ impl ResourcePackManifest {
             Pack,
             Tiles,
             Tint,
+            Entities,
         }
 
         let input = input.strip_prefix('\u{feff}').unwrap_or(input);
@@ -827,6 +830,7 @@ impl ResourcePackManifest {
         let mut seen_pack = false;
         let mut seen_tiles = false;
         let mut seen_tint = false;
+        let mut seen_entities = false;
 
         let mut format_version: Option<u32> = None;
         let mut name: Option<String> = None;
@@ -836,6 +840,7 @@ impl ResourcePackManifest {
         let mut tile_size: Option<u32> = None;
         let mut tiles_map = BTreeMap::new();
         let mut tint_overrides = BTreeMap::new();
+        let mut entities_map = BTreeMap::new();
 
         for (idx, raw_line) in input.lines().enumerate() {
             let line_no = idx + 1;
@@ -884,6 +889,16 @@ impl ResourcePackManifest {
                         }
                         seen_tint = true;
                         Section::Tint
+                    }
+                    "entities" => {
+                        if seen_entities {
+                            return Err(ResourcePackError::ManifestSyntax {
+                                line: line_no,
+                                message: "duplicate section '[entities]'".to_owned(),
+                            });
+                        }
+                        seen_entities = true;
+                        Section::Entities
                     }
                     other => {
                         return Err(ResourcePackError::ManifestSyntax {
@@ -1032,6 +1047,30 @@ impl ResourcePackManifest {
                     };
                     tint_overrides.insert(tile_id, enabled);
                 }
+                Section::Entities => {
+                    let val = parse_manifest_value(raw_val_trimmed, line_no)?;
+                    let valid_key = !key.is_empty()
+                        && key.len() <= 64
+                        && key
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+                    if !valid_key {
+                        return Err(ResourcePackError::ManifestSyntax {
+                            line: line_no,
+                            message: format!(
+                                "invalid [entities] key '{key}': expected lowercase ASCII [a-z0-9_]+"
+                            ),
+                        });
+                    }
+                    if entities_map.contains_key(key) {
+                        return Err(ResourcePackError::ManifestSyntax {
+                            line: line_no,
+                            message: format!("duplicate [entities] key '{key}'"),
+                        });
+                    }
+                    validate_relative_tile_path(key, &val)?;
+                    entities_map.insert(key.to_owned(), val);
+                }
             }
         }
 
@@ -1051,6 +1090,7 @@ impl ResourcePackManifest {
             tiles: tiles_map,
             tint_overrides,
             tile_size: tile_size.unwrap_or(TILE_SIZE),
+            entities: entities_map,
         })
     }
 
@@ -1103,6 +1143,8 @@ pub struct ResourcePackSummary {
     pub replaced_tiles: [bool; BUILTIN_TILE_COUNT],
     /// Tile resolution the atlas was built at (16, 32 or 64).
     pub tile_size: u32,
+    /// Number of entity UV texture entries declared in `[entities]`.
+    pub entity_count: usize,
 }
 
 impl ResourcePackSummary {
@@ -1237,18 +1279,19 @@ where
         fallback_count,
         replaced_tiles,
         tile_size,
+        entity_count: manifest.entities.len(),
     };
 
     Ok((atlas, summary))
 }
 
-enum ContainedReadError {
+pub(crate) enum ContainedReadError {
     Io { path: PathBuf, source: io::Error },
     TooLarge { path: PathBuf, max_bytes: usize },
     EscapesPack,
 }
 
-fn map_contained_err(
+pub(crate) fn map_contained_err(
     err: ContainedReadError,
     tile_rel: Option<&str>,
     raw_rel: &str,
@@ -1280,7 +1323,7 @@ fn map_contained_err(
 /// Reads a regular file strictly inside `pack_root`, rejecting any symlink
 /// along `rel_path`, any canonical target outside `pack_root`, any non-regular
 /// file (directory/FIFO/device), and any content exceeding `max_bytes`.
-fn read_bounded_contained_file(
+pub(crate) fn read_bounded_contained_file(
     pack_root: &Path,
     rel_path: &Path,
     max_bytes: usize,
@@ -1547,7 +1590,10 @@ fn parse_manifest_value(raw: &str, line_no: usize) -> Result<String, ResourcePac
     }
 }
 
-fn validate_relative_tile_path(tile: &str, raw_path: &str) -> Result<(), ResourcePackError> {
+pub(crate) fn validate_relative_tile_path(
+    tile: &str,
+    raw_path: &str,
+) -> Result<(), ResourcePackError> {
     let invalid = || ResourcePackError::InvalidTilePath {
         tile: tile.to_owned(),
         path: raw_path.to_owned(),
@@ -1585,7 +1631,7 @@ fn validate_relative_tile_path(tile: &str, raw_path: &str) -> Result<(), Resourc
     Ok(())
 }
 
-fn convert_png_pixels_to_rgba8(
+pub(crate) fn convert_png_pixels_to_rgba8(
     tile: &str,
     path: &Path,
     color_type: png::ColorType,
