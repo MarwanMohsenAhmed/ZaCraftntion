@@ -853,6 +853,22 @@ red_mushroom_block = "tiles/red_mushroom_block.png"
 
 mushroom_stem = "tiles/mushroom_stem.png"
 
+chiseled_tuff_top = "tiles/chiseled_tuff_top.png"
+
+chiseled_tuff = "tiles/chiseled_tuff.png"
+
+ochre_froglight_top = "tiles/ochre_froglight_top.png"
+
+ochre_froglight_side = "tiles/ochre_froglight_side.png"
+
+verdant_froglight_top = "tiles/verdant_froglight_top.png"
+
+verdant_froglight_side = "tiles/verdant_froglight_side.png"
+
+pearlescent_froglight_top = "tiles/pearlescent_froglight_top.png"
+
+pearlescent_froglight_side = "tiles/pearlescent_froglight_side.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

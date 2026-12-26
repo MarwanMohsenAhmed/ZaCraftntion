@@ -787,6 +787,10 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:brown_mushroom_block", builtin::BROWN_MUSHROOM_BLOCK),
     block_item("zc:red_mushroom_block", builtin::RED_MUSHROOM_BLOCK),
     block_item("zc:mushroom_stem", builtin::MUSHROOM_STEM),
+    block_item("zc:chiseled_tuff", builtin::CHISELED_TUFF),
+    block_item("zc:ochre_froglight", builtin::OCHRE_FROGLIGHT),
+    block_item("zc:verdant_froglight", builtin::VERDANT_FROGLIGHT),
+    block_item("zc:pearlescent_froglight", builtin::PEARLESCENT_FROGLIGHT),
 ];
 
 /// Item definition by id.

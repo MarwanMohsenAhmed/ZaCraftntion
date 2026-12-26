@@ -242,6 +242,8 @@ pub enum SoundGroup {
     Iron,
     /// Snow sound type.
     Snow,
+    /// Froglight sound type.
+    Froglight,
     /// No sound (air, fluids).
     None,
 }

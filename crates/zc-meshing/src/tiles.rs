@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 454;
+pub const BUILTIN_TILE_COUNT: usize = 462;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -953,6 +953,23 @@ pub const RED_MUSHROOM_BLOCK: u16 = 452;
 /// Tile `mushroom_stem`.
 pub const MUSHROOM_STEM: u16 = 453;
 
+/// Tile `chiseled_tuff_top`.
+pub const CHISELED_TUFF_TOP: u16 = 454;
+/// Tile `chiseled_tuff`.
+pub const CHISELED_TUFF: u16 = 455;
+/// Tile `ochre_froglight_top`.
+pub const OCHRE_FROGLIGHT_TOP: u16 = 456;
+/// Tile `ochre_froglight_side`.
+pub const OCHRE_FROGLIGHT_SIDE: u16 = 457;
+/// Tile `verdant_froglight_top`.
+pub const VERDANT_FROGLIGHT_TOP: u16 = 458;
+/// Tile `verdant_froglight_side`.
+pub const VERDANT_FROGLIGHT_SIDE: u16 = 459;
+/// Tile `pearlescent_froglight_top`.
+pub const PEARLESCENT_FROGLIGHT_TOP: u16 = 460;
+/// Tile `pearlescent_froglight_side`.
+pub const PEARLESCENT_FROGLIGHT_SIDE: u16 = 461;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1680,6 +1697,22 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::BROWN_MUSHROOM_BLOCK => BROWN_MUSHROOM_BLOCK,
         builtin::RED_MUSHROOM_BLOCK => RED_MUSHROOM_BLOCK,
         builtin::MUSHROOM_STEM => MUSHROOM_STEM,
+        builtin::CHISELED_TUFF => match dir {
+            Direction::Up | Direction::Down => CHISELED_TUFF_TOP,
+            _ => CHISELED_TUFF,
+        },
+        builtin::OCHRE_FROGLIGHT => match dir {
+            Direction::Up | Direction::Down => OCHRE_FROGLIGHT_TOP,
+            _ => OCHRE_FROGLIGHT_SIDE,
+        },
+        builtin::VERDANT_FROGLIGHT => match dir {
+            Direction::Up | Direction::Down => VERDANT_FROGLIGHT_TOP,
+            _ => VERDANT_FROGLIGHT_SIDE,
+        },
+        builtin::PEARLESCENT_FROGLIGHT => match dir {
+            Direction::Up | Direction::Down => PEARLESCENT_FROGLIGHT_TOP,
+            _ => PEARLESCENT_FROGLIGHT_SIDE,
+        },
         _ => MISSING,
     }
 }
