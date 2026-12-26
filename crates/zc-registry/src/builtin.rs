@@ -4196,7 +4196,7 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.map_color = 10;
             p.sound = SoundGroup::Gravel;
         }
-        "zc:smooth_stone" => {
+        "zc:smooth_stone" | "zc:chiseled_tuff" => {
             p.blast_resistance = 6.0;
             p.map_color = 11;
             p.sound = SoundGroup::Stone;
@@ -4340,11 +4340,6 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.2;
             p.map_color = 14;
             p.sound = SoundGroup::Wood;
-        }
-        "zc:chiseled_tuff" => {
-            p.blast_resistance = 6.0;
-            p.map_color = 11;
-            p.sound = SoundGroup::Stone;
         }
         "zc:ochre_froglight" => {
             p.blast_resistance = 0.3;
