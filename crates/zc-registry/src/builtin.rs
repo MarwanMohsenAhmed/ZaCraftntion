@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 834;
+pub const BUILTIN_COUNT: usize = 845;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -666,6 +666,29 @@ pub const ANCIENT_DEBRIS: BlockStateId = BlockStateId::new(831);
 pub const NETHERITE_BLOCK: BlockStateId = BlockStateId::new(832);
 /// `lodestone`.
 pub const LODESTONE: BlockStateId = BlockStateId::new(833);
+
+/// `sea_lantern`.
+pub const SEA_LANTERN: BlockStateId = BlockStateId::new(834);
+/// `tube_coral_block`.
+pub const TUBE_CORAL_BLOCK: BlockStateId = BlockStateId::new(835);
+/// `brain_coral_block`.
+pub const BRAIN_CORAL_BLOCK: BlockStateId = BlockStateId::new(836);
+/// `bubble_coral_block`.
+pub const BUBBLE_CORAL_BLOCK: BlockStateId = BlockStateId::new(837);
+/// `fire_coral_block`.
+pub const FIRE_CORAL_BLOCK: BlockStateId = BlockStateId::new(838);
+/// `horn_coral_block`.
+pub const HORN_CORAL_BLOCK: BlockStateId = BlockStateId::new(839);
+/// `dead_tube_coral_block`.
+pub const DEAD_TUBE_CORAL_BLOCK: BlockStateId = BlockStateId::new(840);
+/// `dead_brain_coral_block`.
+pub const DEAD_BRAIN_CORAL_BLOCK: BlockStateId = BlockStateId::new(841);
+/// `dead_bubble_coral_block`.
+pub const DEAD_BUBBLE_CORAL_BLOCK: BlockStateId = BlockStateId::new(842);
+/// `dead_fire_coral_block`.
+pub const DEAD_FIRE_CORAL_BLOCK: BlockStateId = BlockStateId::new(843);
+/// `dead_horn_coral_block`.
+pub const DEAD_HORN_CORAL_BLOCK: BlockStateId = BlockStateId::new(844);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1809,7 +1832,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 833] = [
+static BUILTIN_DEFS: [BlockDef; 844] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -2803,6 +2826,17 @@ static BUILTIN_DEFS: [BlockDef; 833] = [
     opaque_cube("zc:ancient_debris", 30.0, ToolTag::Pickaxe),
     opaque_cube("zc:netherite_block", 50.0, ToolTag::Pickaxe),
     opaque_cube("zc:lodestone", 3.5, ToolTag::Pickaxe),
+    emissive_cube("zc:sea_lantern", 0.3, 15),
+    opaque_cube("zc:tube_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:brain_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:bubble_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:fire_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:horn_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:dead_tube_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:dead_brain_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:dead_bubble_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:dead_fire_coral_block", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:dead_horn_coral_block", 1.5, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -3750,6 +3784,59 @@ fn apply_minecraft_props(def: &mut BlockDef) {
         "zc:lodestone" => {
             p.blast_resistance = 3.5;
             p.map_color = 11;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:sea_lantern" => {
+            p.blast_resistance = 0.3;
+            p.map_color = 8;
+            p.sound = SoundGroup::Glass;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:tube_coral_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 25;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:brain_coral_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 20;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:bubble_coral_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 24;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:fire_coral_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 28;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:horn_coral_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 18;
+            p.sound = SoundGroup::Stone;
+            p.tool_tier = crate::ToolTier::Wood;
+            p.requires_correct_tool = true;
+        }
+        "zc:dead_tube_coral_block"
+        | "zc:dead_brain_coral_block"
+        | "zc:dead_bubble_coral_block"
+        | "zc:dead_fire_coral_block"
+        | "zc:dead_horn_coral_block" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 21;
             p.sound = SoundGroup::Stone;
             p.tool_tier = crate::ToolTier::Wood;
             p.requires_correct_tool = true;

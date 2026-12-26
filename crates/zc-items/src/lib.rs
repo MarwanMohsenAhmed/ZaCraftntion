@@ -636,6 +636,20 @@ pub static ITEMS: &[ItemDef] = &[
     block_item("zc:ancient_debris", builtin::ANCIENT_DEBRIS),
     block_item("zc:netherite_block", builtin::NETHERITE_BLOCK),
     block_item("zc:lodestone", builtin::LODESTONE),
+    block_item("zc:sea_lantern", builtin::SEA_LANTERN),
+    block_item("zc:tube_coral_block", builtin::TUBE_CORAL_BLOCK),
+    block_item("zc:brain_coral_block", builtin::BRAIN_CORAL_BLOCK),
+    block_item("zc:bubble_coral_block", builtin::BUBBLE_CORAL_BLOCK),
+    block_item("zc:fire_coral_block", builtin::FIRE_CORAL_BLOCK),
+    block_item("zc:horn_coral_block", builtin::HORN_CORAL_BLOCK),
+    block_item("zc:dead_tube_coral_block", builtin::DEAD_TUBE_CORAL_BLOCK),
+    block_item("zc:dead_brain_coral_block", builtin::DEAD_BRAIN_CORAL_BLOCK),
+    block_item(
+        "zc:dead_bubble_coral_block",
+        builtin::DEAD_BUBBLE_CORAL_BLOCK,
+    ),
+    block_item("zc:dead_fire_coral_block", builtin::DEAD_FIRE_CORAL_BLOCK),
+    block_item("zc:dead_horn_coral_block", builtin::DEAD_HORN_CORAL_BLOCK),
 ];
 
 /// Item definition by id.

@@ -669,6 +669,28 @@ lodestone_top = "tiles/lodestone_top.png"
 
 lodestone_side = "tiles/lodestone_side.png"
 
+sea_lantern = "tiles/sea_lantern.png"
+
+tube_coral_block = "tiles/tube_coral_block.png"
+
+brain_coral_block = "tiles/brain_coral_block.png"
+
+bubble_coral_block = "tiles/bubble_coral_block.png"
+
+fire_coral_block = "tiles/fire_coral_block.png"
+
+horn_coral_block = "tiles/horn_coral_block.png"
+
+dead_tube_coral_block = "tiles/dead_tube_coral_block.png"
+
+dead_brain_coral_block = "tiles/dead_brain_coral_block.png"
+
+dead_bubble_coral_block = "tiles/dead_bubble_coral_block.png"
+
+dead_fire_coral_block = "tiles/dead_fire_coral_block.png"
+
+dead_horn_coral_block = "tiles/dead_horn_coral_block.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

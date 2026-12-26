@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 362;
+pub const BUILTIN_TILE_COUNT: usize = 373;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -753,6 +753,29 @@ pub const LODESTONE_TOP: u16 = 360;
 /// Tile `lodestone_side`.
 pub const LODESTONE_SIDE: u16 = 361;
 
+/// Tile `sea_lantern`.
+pub const SEA_LANTERN: u16 = 362;
+/// Tile `tube_coral_block`.
+pub const TUBE_CORAL_BLOCK: u16 = 363;
+/// Tile `brain_coral_block`.
+pub const BRAIN_CORAL_BLOCK: u16 = 364;
+/// Tile `bubble_coral_block`.
+pub const BUBBLE_CORAL_BLOCK: u16 = 365;
+/// Tile `fire_coral_block`.
+pub const FIRE_CORAL_BLOCK: u16 = 366;
+/// Tile `horn_coral_block`.
+pub const HORN_CORAL_BLOCK: u16 = 367;
+/// Tile `dead_tube_coral_block`.
+pub const DEAD_TUBE_CORAL_BLOCK: u16 = 368;
+/// Tile `dead_brain_coral_block`.
+pub const DEAD_BRAIN_CORAL_BLOCK: u16 = 369;
+/// Tile `dead_bubble_coral_block`.
+pub const DEAD_BUBBLE_CORAL_BLOCK: u16 = 370;
+/// Tile `dead_fire_coral_block`.
+pub const DEAD_FIRE_CORAL_BLOCK: u16 = 371;
+/// Tile `dead_horn_coral_block`.
+pub const DEAD_HORN_CORAL_BLOCK: u16 = 372;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1325,6 +1348,17 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
             Direction::Up | Direction::Down => LODESTONE_TOP,
             _ => LODESTONE_SIDE,
         },
+        builtin::SEA_LANTERN => SEA_LANTERN,
+        builtin::TUBE_CORAL_BLOCK => TUBE_CORAL_BLOCK,
+        builtin::BRAIN_CORAL_BLOCK => BRAIN_CORAL_BLOCK,
+        builtin::BUBBLE_CORAL_BLOCK => BUBBLE_CORAL_BLOCK,
+        builtin::FIRE_CORAL_BLOCK => FIRE_CORAL_BLOCK,
+        builtin::HORN_CORAL_BLOCK => HORN_CORAL_BLOCK,
+        builtin::DEAD_TUBE_CORAL_BLOCK => DEAD_TUBE_CORAL_BLOCK,
+        builtin::DEAD_BRAIN_CORAL_BLOCK => DEAD_BRAIN_CORAL_BLOCK,
+        builtin::DEAD_BUBBLE_CORAL_BLOCK => DEAD_BUBBLE_CORAL_BLOCK,
+        builtin::DEAD_FIRE_CORAL_BLOCK => DEAD_FIRE_CORAL_BLOCK,
+        builtin::DEAD_HORN_CORAL_BLOCK => DEAD_HORN_CORAL_BLOCK,
         _ => MISSING,
     }
 }
