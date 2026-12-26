@@ -813,6 +813,18 @@ polished_basalt_side = "tiles/polished_basalt_side.png"
 
 quartz_bricks = "tiles/quartz_bricks.png"
 
+chiseled_deepslate = "tiles/chiseled_deepslate.png"
+
+cracked_deepslate_bricks = "tiles/cracked_deepslate_bricks.png"
+
+cracked_deepslate_tiles = "tiles/cracked_deepslate_tiles.png"
+
+reinforced_deepslate_top = "tiles/reinforced_deepslate_top.png"
+
+reinforced_deepslate_side = "tiles/reinforced_deepslate_side.png"
+
+reinforced_deepslate_bottom = "tiles/reinforced_deepslate_bottom.png"
+
 [tint]
 # grass_top stays tinted (their tile is greyscale, biome-tinted in game).
 # Everything below is pre-coloured.

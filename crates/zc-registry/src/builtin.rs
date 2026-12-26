@@ -8,7 +8,7 @@ use crate::{
 /// Total number of block states in [`Registry::builtin`] (air + 123 blocks,
 /// including fluid levels, redstone wire powers, piston orientations, and
 /// command blocks).
-pub const BUILTIN_COUNT: usize = 896;
+pub const BUILTIN_COUNT: usize = 900;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -802,6 +802,15 @@ pub const INFESTED_CRACKED_STONE_BRICKS: BlockStateId = BlockStateId::new(893);
 pub const INFESTED_CHISELED_STONE_BRICKS: BlockStateId = BlockStateId::new(894);
 /// `infested_deepslate`.
 pub const INFESTED_DEEPSLATE: BlockStateId = BlockStateId::new(895);
+
+/// `chiseled_deepslate`.
+pub const CHISELED_DEEPSLATE: BlockStateId = BlockStateId::new(896);
+/// `cracked_deepslate_bricks`.
+pub const CRACKED_DEEPSLATE_BRICKS: BlockStateId = BlockStateId::new(897);
+/// `cracked_deepslate_tiles`.
+pub const CRACKED_DEEPSLATE_TILES: BlockStateId = BlockStateId::new(898);
+/// `reinforced_deepslate`.
+pub const REINFORCED_DEEPSLATE: BlockStateId = BlockStateId::new(899);
 
 /// One wood species in the log-family descriptor table.
 /// `states[form][axis]`: form 0 log, 1 stripped log, 2 wood,
@@ -1945,7 +1954,7 @@ const fn leaves_def(key: &'static str) -> BlockDef {
     }
 }
 
-static BUILTIN_DEFS: [BlockDef; 895] = [
+static BUILTIN_DEFS: [BlockDef; 899] = [
     opaque_cube("zc:stone", 1.5, ToolTag::Pickaxe),
     opaque_cube("zc:dirt", 0.5, ToolTag::Shovel),
     opaque_cube("zc:grass_block", 0.6, ToolTag::Shovel),
@@ -3001,6 +3010,10 @@ static BUILTIN_DEFS: [BlockDef; 895] = [
     opaque_cube("zc:infested_cracked_stone_bricks", 0.75, ToolTag::Pickaxe),
     opaque_cube("zc:infested_chiseled_stone_bricks", 0.75, ToolTag::Pickaxe),
     opaque_cube("zc:infested_deepslate", 1.5, ToolTag::Pickaxe),
+    opaque_cube("zc:chiseled_deepslate", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:cracked_deepslate_bricks", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:cracked_deepslate_tiles", 3.5, ToolTag::Pickaxe),
+    opaque_cube("zc:reinforced_deepslate", 55.0, ToolTag::Pickaxe),
 ];
 
 /// Flowing-water definition: identical properties to source water; only the
@@ -4138,6 +4151,16 @@ fn apply_minecraft_props(def: &mut BlockDef) {
             p.blast_resistance = 0.75;
             p.map_color = 11;
             p.sound = SoundGroup::Stone;
+        }
+        "zc:reinforced_deepslate" => {
+            p.blast_resistance = 1200.0;
+            p.map_color = 29;
+            p.sound = SoundGroup::Deepslate;
+        }
+        "zc:chiseled_deepslate" | "zc:cracked_deepslate_bricks" | "zc:cracked_deepslate_tiles" => {
+            p.blast_resistance = 6.0;
+            p.map_color = 29;
+            p.sound = SoundGroup::Deepslate;
         }
         _ if key.starts_with("zc:oak_log")
             || key.starts_with("zc:stripped_oak_log")

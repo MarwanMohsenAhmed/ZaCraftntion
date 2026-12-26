@@ -516,12 +516,18 @@ pub const TILE_NAMES: [&str; BUILTIN_TILE_COUNT] = [
     "polished_basalt_top",
     "polished_basalt_side",
     "quartz_bricks",
+    "chiseled_deepslate",
+    "cracked_deepslate_bricks",
+    "cracked_deepslate_tiles",
+    "reinforced_deepslate_top",
+    "reinforced_deepslate_side",
+    "reinforced_deepslate_bottom",
 ];
 
 // Compile-time drift guard: every `zc_meshing::tiles::*` constant must stay
 // locked to its exact index in `TILE_NAMES` and fit inside a 64-bit tint mask.
 const _: () = {
-    assert!(BUILTIN_TILE_COUNT == 434);
+    assert!(BUILTIN_TILE_COUNT == 440);
     assert!(BUILTIN_TILE_COUNT <= 1024);
     assert!(tiles::MISSING == 0);
     assert!(tiles::STONE == 1);

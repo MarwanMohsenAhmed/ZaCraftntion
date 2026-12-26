@@ -6,7 +6,7 @@ use zc_world::Direction;
 use crate::vertex::TintChannel;
 
 /// Total number of builtin tile IDs (`0..=39`; tint mask is 64-bit, atlas 8x8).
-pub const BUILTIN_TILE_COUNT: usize = 434;
+pub const BUILTIN_TILE_COUNT: usize = 440;
 
 /// Fallback / missing texture tile (`0`).
 pub const MISSING: u16 = 0;
@@ -908,6 +908,19 @@ pub const POLISHED_BASALT_SIDE: u16 = 432;
 /// Tile `quartz_bricks`.
 pub const QUARTZ_BRICKS: u16 = 433;
 
+/// Tile `chiseled_deepslate`.
+pub const CHISELED_DEEPSLATE: u16 = 434;
+/// Tile `cracked_deepslate_bricks`.
+pub const CRACKED_DEEPSLATE_BRICKS: u16 = 435;
+/// Tile `cracked_deepslate_tiles`.
+pub const CRACKED_DEEPSLATE_TILES: u16 = 436;
+/// Tile `reinforced_deepslate_top`.
+pub const REINFORCED_DEEPSLATE_TOP: u16 = 437;
+/// Tile `reinforced_deepslate_side`.
+pub const REINFORCED_DEEPSLATE_SIDE: u16 = 438;
+/// Tile `reinforced_deepslate_bottom`.
+pub const REINFORCED_DEEPSLATE_BOTTOM: u16 = 439;
+
 /// Leaves tile per species (index matches `LEAVES_SPECIES`).
 const LEAVES_TILES: [u16; 11] = [
     OAK_LEAVES,
@@ -1599,6 +1612,14 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         builtin::INFESTED_STONE => STONE,
         builtin::INFESTED_COBBLESTONE => COBBLESTONE,
         builtin::INFESTED_DEEPSLATE => DEEPSLATE,
+        builtin::CHISELED_DEEPSLATE => CHISELED_DEEPSLATE,
+        builtin::CRACKED_DEEPSLATE_BRICKS => CRACKED_DEEPSLATE_BRICKS,
+        builtin::CRACKED_DEEPSLATE_TILES => CRACKED_DEEPSLATE_TILES,
+        builtin::REINFORCED_DEEPSLATE => match dir {
+            Direction::Up => REINFORCED_DEEPSLATE_TOP,
+            Direction::Down => REINFORCED_DEEPSLATE_BOTTOM,
+            _ => REINFORCED_DEEPSLATE_SIDE,
+        },
         _ => MISSING,
     }
 }

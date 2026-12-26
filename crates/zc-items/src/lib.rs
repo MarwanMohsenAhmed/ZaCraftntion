@@ -719,6 +719,16 @@ pub static ITEMS: &[ItemDef] = &[
         builtin::INFESTED_CHISELED_STONE_BRICKS,
     ),
     block_item("zc:infested_deepslate", builtin::INFESTED_DEEPSLATE),
+    block_item("zc:chiseled_deepslate", builtin::CHISELED_DEEPSLATE),
+    block_item(
+        "zc:cracked_deepslate_bricks",
+        builtin::CRACKED_DEEPSLATE_BRICKS,
+    ),
+    block_item(
+        "zc:cracked_deepslate_tiles",
+        builtin::CRACKED_DEEPSLATE_TILES,
+    ),
+    block_item("zc:reinforced_deepslate", builtin::REINFORCED_DEEPSLATE),
 ];
 
 /// Item definition by id.
