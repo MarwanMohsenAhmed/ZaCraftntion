@@ -129,6 +129,14 @@ fn compute_desired_level(
             _ => continue,
         };
         let n_state = world.get_block(n_pos);
+        if matches!(kind, FluidKind::Water) && builtin::is_waterlogged(n_state) {
+            horizontal_sources += 1;
+            let fed = next_horizontal_level(kind, builtin::FLUID_SOURCE_LEVEL);
+            if fed > max_horizontal_feed {
+                max_horizontal_feed = fed;
+            }
+            continue;
+        }
         if let Some(n_kind) = builtin::fluid_kind(n_state) {
             if same_fluid_kind(n_kind, kind) {
                 if let Some(n_level) = builtin::fluid_level(n_state) {
@@ -157,6 +165,13 @@ fn compute_desired_level(
     if let Some(above) = pos.checked_offset(Direction::Up) {
         if is_loaded_in_bounds(world, above) {
             let above_state = world.get_block(above);
+            if matches!(kind, FluidKind::Water) && builtin::is_waterlogged(above_state) {
+                return if current_level > fall_lvl {
+                    current_level
+                } else {
+                    fall_lvl
+                };
+            }
             if let Some(above_kind) = builtin::fluid_kind(above_state) {
                 if same_fluid_kind(above_kind, kind) {
                     return if current_level > fall_lvl {

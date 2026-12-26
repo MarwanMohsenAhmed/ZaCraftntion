@@ -2896,7 +2896,7 @@ pub const fn is_pane_or_bars(id: BlockStateId) -> bool {
 #[must_use]
 pub const fn is_potted_or_pot(id: BlockStateId) -> bool {
     let r = id.get();
-    (r >= 1446 && r <= 1477)
+    (r >= 1446 && r <= 1475)
         || r == 1588
         || (r >= 1629 && r <= 1632)
         || r == 1706

@@ -140,6 +140,18 @@ pub enum HeldUseItem {
     Shears,
     /// Honeycomb consumable (waxes un-waxed copper blocks).
     Honeycomb,
+    /// Flint and steel (ignites fire/soul fire, campfires, candles, and primes TNT).
+    FlintAndSteel,
+    /// Water bucket (fills cauldrons, waterlogs blocks, or places water).
+    WaterBucket,
+    /// Lava bucket (fills cauldrons or places lava).
+    LavaBucket,
+    /// Powder snow bucket (fills cauldrons or places powder snow).
+    PowderSnowBucket,
+    /// Empty bucket (empties full cauldrons or drains waterlogged/source blocks).
+    Bucket,
+    /// Archaeology brush (brushes suspicious sand and gravel).
+    Brush,
 }
 
 /// Kind of use-on-block action that succeeded during a simulation tick.
@@ -199,6 +211,20 @@ pub enum UseAction {
     ToggleJukebox,
     /// Interacted with a lectern.
     UseLectern,
+    /// Ignited fire, campfire, candle, or primed TNT with flint and steel.
+    Ignite,
+    /// Extinguished a campfire with a shovel.
+    Extinguish,
+    /// Waterlogged a block or placed water with a water bucket.
+    Waterlog,
+    /// Drained a waterlogged block or scooped a fluid with an empty bucket.
+    DrainWaterlog,
+    /// Filled or emptied a cauldron with a bucket.
+    CauldronUse,
+    /// Brushed suspicious sand or gravel with an archaeology brush.
+    BrushArchaeology,
+    /// Harvested sweet berries or glow berries by hand.
+    HarvestBerries,
 }
 
 /// Survival inventory cost incurred by a [`UseAction`].

@@ -542,6 +542,22 @@ fn try_use_item(
             ))
         }
         HeldUseItem::Shovel => {
+            if let Some((base_id, true)) = builtin::campfire_props(hit.block_state) {
+                if let Some(unlit) = builtin::campfire_state(base_id, false) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, unlit, registry) {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: unlit,
+                            })),
+                            Vec::new(),
+                            UseAction::Extinguish,
+                            UseCost::Durability,
+                        ));
+                    }
+                }
+            }
             if matches!(hit.face, Direction::Down) || !is_air_above(world, hit.block_pos) {
                 return None;
             }
@@ -719,6 +735,148 @@ fn try_use_item(
                     UseCost::ConsumeOne,
                 ));
             }
+            // 4. Wave 5 crops (carrots, potatoes, beetroots, cocoa, sweet berry bush, torchflower, pitcher, stems).
+            if let Some((base_id, age, max_age)) = builtin::crop_props(hit.block_state) {
+                // Nether wart cannot be bone-mealed.
+                if base_id != 1430 {
+                    let target_state = if age < max_age {
+                        let step = if max_age <= 3 {
+                            1
+                        } else {
+                            2 + (rng.next_bounded(3) as u8)
+                        };
+                        builtin::crop_state(base_id, (age + step).min(max_age))
+                    } else if base_id == 1537 {
+                        Some(builtin::TORCHFLOWER)
+                    } else if base_id == 1538 {
+                        Some(builtin::PITCHER_PLANT)
+                    } else {
+                        None
+                    };
+                    if let Some(new_state) = target_state {
+                        if let Ok(old_state) = world.set_block(hit.block_pos, new_state, registry) {
+                            return Some(PlaceAttempt::from_use(
+                                Some(ActionOutcome::Succeeded(BlockEdit {
+                                    pos: hit.block_pos,
+                                    old_state,
+                                    new_state,
+                                })),
+                                Vec::new(),
+                                UseAction::BoneMeal,
+                                UseCost::ConsumeOne,
+                            ));
+                        }
+                    }
+                }
+            }
+            // 5. Moss block / Pale moss block 5x5 spread.
+            if matches!(
+                hit.block_state,
+                builtin::MOSS_BLOCK | builtin::PALE_MOSS_BLOCK
+            ) && is_air_above(world, hit.block_pos)
+            {
+                let pale = hit.block_state == builtin::PALE_MOSS_BLOCK;
+                let mut next = |bound: u64| u64::from(rng.next_bounded(bound as u32));
+                let beh = zc_behavior::plants::bonemeal_moss_patch(
+                    world,
+                    registry,
+                    hit.block_pos,
+                    pale,
+                    &mut next,
+                );
+                let mut edits: Vec<BlockEdit> = beh
+                    .edits
+                    .into_iter()
+                    .map(|e| BlockEdit {
+                        pos: e.pos,
+                        old_state: e.old_state,
+                        new_state: e.new_state,
+                    })
+                    .collect();
+                let first = if edits.is_empty() {
+                    None
+                } else {
+                    Some(ActionOutcome::Succeeded(edits.remove(0)))
+                };
+                return Some(PlaceAttempt::from_use(
+                    first,
+                    edits,
+                    UseAction::BoneMeal,
+                    UseCost::ConsumeOne,
+                ));
+            }
+            // 6. Rooted dirt -> hanging roots below.
+            if hit.block_state == builtin::ROOTED_DIRT {
+                let beh = zc_behavior::plants::bonemeal_rooted_dirt(world, registry, hit.block_pos);
+                let mut edits: Vec<BlockEdit> = beh
+                    .edits
+                    .into_iter()
+                    .map(|e| BlockEdit {
+                        pos: e.pos,
+                        old_state: e.old_state,
+                        new_state: e.new_state,
+                    })
+                    .collect();
+                if !edits.is_empty() {
+                    let first = edits.remove(0);
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(first)),
+                        edits,
+                        UseAction::BoneMeal,
+                        UseCost::ConsumeOne,
+                    ));
+                }
+            }
+            // 7. Azalea / Flowering azalea -> azalea tree.
+            if matches!(hit.block_state, builtin::AZALEA | builtin::FLOWERING_AZALEA) {
+                let mut next = |bound: u64| u64::from(rng.next_bounded(bound as u32));
+                let beh = zc_behavior::plants::bonemeal_azalea_tree(
+                    world,
+                    registry,
+                    hit.block_pos,
+                    &mut next,
+                );
+                let mut edits: Vec<BlockEdit> = beh
+                    .edits
+                    .into_iter()
+                    .map(|e| BlockEdit {
+                        pos: e.pos,
+                        old_state: e.old_state,
+                        new_state: e.new_state,
+                    })
+                    .collect();
+                if !edits.is_empty() {
+                    let first = edits.remove(0);
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(first)),
+                        edits,
+                        UseAction::BoneMeal,
+                        UseCost::ConsumeOne,
+                    ));
+                }
+            }
+            // 8. Cave vines -> glow berries.
+            if hit.block_state == builtin::CAVE_VINES
+                || hit.block_state == builtin::CAVE_VINES_PLANT
+            {
+                let lit = if hit.block_state == builtin::CAVE_VINES {
+                    builtin::CAVE_VINES_LIT
+                } else {
+                    builtin::CAVE_VINES_PLANT_LIT
+                };
+                if let Ok(old_state) = world.set_block(hit.block_pos, lit, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: lit,
+                        })),
+                        Vec::new(),
+                        UseAction::BoneMeal,
+                        UseCost::ConsumeOne,
+                    ));
+                }
+            }
             None
         }
         HeldUseItem::Shears => {
@@ -799,6 +957,295 @@ fn try_use_item(
                 UseAction::WaxCopper,
                 UseCost::ConsumeOne,
             ))
+        }
+        HeldUseItem::FlintAndSteel => {
+            if hit.block_state == builtin::TNT {
+                if let Ok(old_state) = world.set_block(hit.block_pos, builtin::TNT_PRIMED, registry)
+                {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: builtin::TNT_PRIMED,
+                        })),
+                        Vec::new(),
+                        UseAction::Ignite,
+                        UseCost::Durability,
+                    ));
+                }
+            }
+            if let Some((base_id, false)) = builtin::campfire_props(hit.block_state) {
+                if let Some(lit) = builtin::campfire_state(base_id, true) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, lit, registry) {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: lit,
+                            })),
+                            Vec::new(),
+                            UseAction::Ignite,
+                            UseCost::Durability,
+                        ));
+                    }
+                }
+            }
+            if let Some((base_id, count, false)) = builtin::candle_props(hit.block_state) {
+                if let Some(lit) = builtin::candle_state(base_id, count, true) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, lit, registry) {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: lit,
+                            })),
+                            Vec::new(),
+                            UseAction::Ignite,
+                            UseCost::Durability,
+                        ));
+                    }
+                }
+            }
+            if let Some((base_id, false)) = builtin::candle_cake_props(hit.block_state) {
+                if let Some(lit) = builtin::candle_cake_state(base_id, true) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, lit, registry) {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: lit,
+                            })),
+                            Vec::new(),
+                            UseAction::Ignite,
+                            UseCost::Durability,
+                        ));
+                    }
+                }
+            }
+            let target = hit.block_pos.checked_offset(hit.face)?;
+            let beh = zc_behavior::fire::ignite_at(world, registry, target);
+            let mut edits: Vec<BlockEdit> = beh
+                .edits
+                .into_iter()
+                .map(|e| BlockEdit {
+                    pos: e.pos,
+                    old_state: e.old_state,
+                    new_state: e.new_state,
+                })
+                .collect();
+            if edits.is_empty() {
+                return None;
+            }
+            let first = edits.remove(0);
+            Some(PlaceAttempt::from_use(
+                Some(ActionOutcome::Succeeded(first)),
+                edits,
+                UseAction::Ignite,
+                UseCost::Durability,
+            ))
+        }
+        HeldUseItem::WaterBucket => {
+            if builtin::cauldron_props(hit.block_state).is_some() {
+                let full = builtin::cauldron_state(1, 3);
+                if let Ok(old_state) = world.set_block(hit.block_pos, full, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: full,
+                        })),
+                        Vec::new(),
+                        UseAction::CauldronUse,
+                        UseCost::None,
+                    ));
+                }
+            }
+            if !builtin::is_waterlogged(hit.block_state) {
+                if let Some(wet) = builtin::waterlog_state(hit.block_state, true) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, wet, registry) {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: wet,
+                            })),
+                            Vec::new(),
+                            UseAction::Waterlog,
+                            UseCost::None,
+                        ));
+                    }
+                }
+            }
+            let target = hit.block_pos.checked_offset(hit.face)?;
+            if target.is_in_bounds()
+                && world.contains_chunk(target.chunk_pos())
+                && world.get_block(target).is_air()
+            {
+                if let Ok(old_state) = world.set_block(target, builtin::WATER, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: target,
+                            old_state,
+                            new_state: builtin::WATER,
+                        })),
+                        Vec::new(),
+                        UseAction::Waterlog,
+                        UseCost::None,
+                    ));
+                }
+            }
+            None
+        }
+        HeldUseItem::LavaBucket => {
+            if builtin::cauldron_props(hit.block_state).is_some() {
+                let full = builtin::cauldron_state(2, 3);
+                if let Ok(old_state) = world.set_block(hit.block_pos, full, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: full,
+                        })),
+                        Vec::new(),
+                        UseAction::CauldronUse,
+                        UseCost::None,
+                    ));
+                }
+            }
+            let target = hit.block_pos.checked_offset(hit.face)?;
+            if target.is_in_bounds()
+                && world.contains_chunk(target.chunk_pos())
+                && world.get_block(target).is_air()
+            {
+                if let Ok(old_state) = world.set_block(target, builtin::LAVA, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: target,
+                            old_state,
+                            new_state: builtin::LAVA,
+                        })),
+                        Vec::new(),
+                        UseAction::Waterlog,
+                        UseCost::None,
+                    ));
+                }
+            }
+            None
+        }
+        HeldUseItem::PowderSnowBucket => {
+            if builtin::cauldron_props(hit.block_state).is_some() {
+                let full = builtin::cauldron_state(3, 3);
+                if let Ok(old_state) = world.set_block(hit.block_pos, full, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: full,
+                        })),
+                        Vec::new(),
+                        UseAction::CauldronUse,
+                        UseCost::None,
+                    ));
+                }
+            }
+            let target = hit.block_pos.checked_offset(hit.face)?;
+            if target.is_in_bounds()
+                && world.contains_chunk(target.chunk_pos())
+                && world.get_block(target).is_air()
+            {
+                if let Ok(old_state) = world.set_block(target, builtin::POWDER_SNOW, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: target,
+                            old_state,
+                            new_state: builtin::POWDER_SNOW,
+                        })),
+                        Vec::new(),
+                        UseAction::Waterlog,
+                        UseCost::None,
+                    ));
+                }
+            }
+            None
+        }
+        HeldUseItem::Bucket => {
+            if let Some((kind, level)) = builtin::cauldron_props(hit.block_state) {
+                if kind != 0 && level >= 3 {
+                    if let Ok(old_state) =
+                        world.set_block(hit.block_pos, builtin::CAULDRON, registry)
+                    {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: builtin::CAULDRON,
+                            })),
+                            Vec::new(),
+                            UseAction::CauldronUse,
+                            UseCost::None,
+                        ));
+                    }
+                }
+            }
+            if builtin::is_waterlogged(hit.block_state) {
+                if let Some(dry) = builtin::waterlog_state(hit.block_state, false) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, dry, registry) {
+                        return Some(PlaceAttempt::from_use(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: dry,
+                            })),
+                            Vec::new(),
+                            UseAction::DrainWaterlog,
+                            UseCost::None,
+                        ));
+                    }
+                }
+            }
+            if matches!(
+                hit.block_state,
+                builtin::WATER | builtin::LAVA | builtin::POWDER_SNOW
+            ) {
+                if let Ok(old_state) = world.set_block(hit.block_pos, builtin::AIR, registry) {
+                    return Some(PlaceAttempt::from_use(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state: builtin::AIR,
+                        })),
+                        Vec::new(),
+                        UseAction::DrainWaterlog,
+                        UseCost::None,
+                    ));
+                }
+            }
+            None
+        }
+        HeldUseItem::Brush => {
+            if builtin::suspicious_props(hit.block_state).is_some() {
+                let old_state = hit.block_state;
+                if let Some((new_state, loot)) =
+                    zc_behavior::world_growth::brush_suspicious(world, registry, hit.block_pos)
+                {
+                    let mut att = PlaceAttempt::from_use_pos(
+                        Some(ActionOutcome::Succeeded(BlockEdit {
+                            pos: hit.block_pos,
+                            old_state,
+                            new_state,
+                        })),
+                        Vec::new(),
+                        UseAction::BrushArchaeology,
+                        UseCost::Durability,
+                        hit.block_pos,
+                    );
+                    if let Some(key) = loot {
+                        att.dropped_items.push(BeItemStack::new(key, 1));
+                    }
+                    return Some(att);
+                }
+            }
+            None
         }
     }
 }
@@ -1245,6 +1692,55 @@ fn try_place(
                 UseCost::None,
                 hit.block_pos,
             );
+        }
+        if let Some((1601, age, _)) = builtin::crop_props(hit.block_state) {
+            if age >= 2 {
+                if let Some(reset) = builtin::crop_state(1601, 1) {
+                    if let Ok(old_state) = world.set_block(hit.block_pos, reset, registry) {
+                        let mut att = PlaceAttempt::from_use_pos(
+                            Some(ActionOutcome::Succeeded(BlockEdit {
+                                pos: hit.block_pos,
+                                old_state,
+                                new_state: reset,
+                            })),
+                            Vec::new(),
+                            UseAction::HarvestBerries,
+                            UseCost::None,
+                            hit.block_pos,
+                        );
+                        att.dropped_items.push(BeItemStack::new(
+                            "zc:sweet_berries",
+                            if age == 3 { 3 } else { 2 },
+                        ));
+                        return att;
+                    }
+                }
+            }
+        }
+        if hit.block_state == builtin::CAVE_VINES_LIT
+            || hit.block_state == builtin::CAVE_VINES_PLANT_LIT
+        {
+            let unlit = if hit.block_state == builtin::CAVE_VINES_LIT {
+                builtin::CAVE_VINES
+            } else {
+                builtin::CAVE_VINES_PLANT
+            };
+            if let Ok(old_state) = world.set_block(hit.block_pos, unlit, registry) {
+                let mut att = PlaceAttempt::from_use_pos(
+                    Some(ActionOutcome::Succeeded(BlockEdit {
+                        pos: hit.block_pos,
+                        old_state,
+                        new_state: unlit,
+                    })),
+                    Vec::new(),
+                    UseAction::HarvestBerries,
+                    UseCost::None,
+                    hit.block_pos,
+                );
+                att.dropped_items
+                    .push(BeItemStack::new("zc:glow_berries", 1));
+                return att;
+            }
         }
     }
 

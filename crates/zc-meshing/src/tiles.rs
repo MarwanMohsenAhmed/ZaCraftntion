@@ -1122,7 +1122,7 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         Some(base) => base,
         None => match builtin::wave3_base_state(id) {
             Some(base) => base,
-            None => builtin::wave4_base_state(id),
+            None => builtin::wave4_base_state(builtin::wave5_base_state(id)),
         },
     };
     match id {
@@ -2512,6 +2512,8 @@ pub const fn tile_for_face(id: BlockStateId, dir: Direction) -> u16 {
         | builtin::CAVE_VINES_PLANT => OAK_LEAVES,
         builtin::GLOW_LICHEN
         | builtin::SPORE_BLOSSOM
+        | builtin::AZALEA
+        | builtin::FLOWERING_AZALEA
         | builtin::MOSS_CARPET
         | builtin::BIG_DRIPLEAF
         | builtin::SMALL_DRIPLEAF

@@ -226,6 +226,7 @@ fn chorus_connects(neighbor: BlockStateId) -> bool {
 /// Returns `true` if `id` uses the Wave 4 multi-box / connection-geometry system.
 #[must_use]
 pub const fn has_wave4_model(id: BlockStateId) -> bool {
+    let id = builtin::wave5_base_state(id);
     builtin::is_stairs(id)
         || builtin::is_wall(id)
         || builtin::is_fence(id)
@@ -275,6 +276,7 @@ pub fn wave4_model_boxes(
     neighbors: CardinalNeighbors,
     registry: &Registry,
 ) -> Option<Vec<ModelBox>> {
+    let id = builtin::wave5_base_state(id);
     // 1. Stairs (facing + half + neighbor-resolved corner shape)
     if let Some((_, facing, is_top)) = builtin::stairs_props(id) {
         let shape = resolve_stair_shape(facing, is_top, neighbors);

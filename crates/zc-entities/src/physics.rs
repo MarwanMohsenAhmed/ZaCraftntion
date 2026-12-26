@@ -280,7 +280,7 @@ pub(crate) fn step_entity_physics(
             if !was_on_ground && entity.fall_distance > 0.0 {
                 landed_fall_blocks = Some(entity.fall_distance);
                 let mut dmg = compute_fall_damage(entity.fall_distance, -post_vy);
-                if post_contact.on_honey {
+                if post_contact.on_honey || post_contact.on_hay {
                     dmg *= 0.2;
                 }
                 fall_damage = dmg;

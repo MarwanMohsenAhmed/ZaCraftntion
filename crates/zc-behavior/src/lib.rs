@@ -40,16 +40,19 @@ mod command_block;
 mod copper;
 mod doors;
 mod falling;
+pub mod fire;
 mod fluid;
 mod grass;
 mod leaves;
 mod piston;
+pub mod plants;
 mod rails;
 mod redstone;
 mod sapling;
 mod sponge;
 mod tnt;
 pub mod workstations;
+pub mod world_growth;
 
 use std::collections::{HashSet, VecDeque};
 
@@ -537,6 +540,7 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
         || builtin::is_trapdoor(state)
         || builtin::is_fence_gate(state)
         || builtin::is_rail(state)
+        || builtin::copper_bulb_props(state).is_some()
     {
         return Some(PRIORITY_REDSTONE);
     }
@@ -545,6 +549,9 @@ pub const fn update_priority(state: BlockStateId) -> Option<i8> {
     }
     if builtin::is_command_block(state) {
         return Some(PRIORITY_COMMAND_BLOCK);
+    }
+    if builtin::is_waterlogged(state) {
+        return Some(PRIORITY_FLUID);
     }
     match builtin::fluid_kind(state) {
         Some(FluidKind::Water | FluidKind::Lava) => Some(PRIORITY_FLUID),
@@ -627,6 +634,7 @@ impl BehaviorEngine {
         if builtin::is_redstone_wire(state)
             || state == builtin::REDSTONE_LAMP
             || builtin::is_note_block(state)
+            || builtin::copper_bulb_props(state).is_some()
         {
             return Some(0);
         }
@@ -666,6 +674,9 @@ impl BehaviorEngine {
         }
         if builtin::is_command_block(state) {
             return Some(COMMAND_BLOCK_TICK_DELAY);
+        }
+        if builtin::is_waterlogged(state) {
+            return Some(self.config.water_tick_delay);
         }
         match builtin::fluid_kind(state) {
             Some(FluidKind::Water) => Some(self.config.water_tick_delay),
@@ -760,6 +771,26 @@ impl BehaviorEngine {
         if builtin::copper_oxidation_stage(state).is_some() {
             copper::random_tick_copper(world, registry, pos, next_bounded, &mut outcome);
         }
+        if builtin::fire_age(state).is_some() {
+            fire::tick_fire(world, registry, pos, next_bounded, &mut outcome);
+        }
+        plants::random_tick_plant(
+            world,
+            registry,
+            pos,
+            state,
+            sky_darkening,
+            next_bounded,
+            &mut outcome,
+        );
+        world_growth::random_tick_world_growth(
+            world,
+            registry,
+            pos,
+            state,
+            next_bounded,
+            &mut outcome,
+        );
         outcome
     }
 
@@ -839,6 +870,21 @@ impl BehaviorEngine {
         }
         if builtin::is_command_block(state) {
             return command_block::step_command_block(self, world, registry, pos, state);
+        }
+        if builtin::copper_bulb_props(state).is_some() {
+            let mut outcome = BehaviorOutcome::default();
+            world_growth::step_copper_bulb(world, registry, pos, state, &mut outcome);
+            return outcome;
+        }
+        if builtin::is_waterlogged(state) {
+            return fluid::step_fluid(
+                self,
+                world,
+                registry,
+                pos,
+                FluidKind::Water,
+                builtin::FLUID_SOURCE_LEVEL,
+            );
         }
         if let Some(kind) = builtin::fluid_kind(state) {
             if let Some(level) = builtin::fluid_level(state) {
@@ -1046,6 +1092,10 @@ impl BehaviorEngine {
                 }
             } else if builtin::is_note_block(state) {
                 step_note_block(world, registry, pos, state, &mut outcome);
+            } else if builtin::copper_bulb_props(state).is_some() {
+                world_growth::step_copper_bulb(world, registry, pos, state, &mut outcome);
+            } else if state == builtin::SOUL_FIRE || builtin::fire_age(state).is_some() {
+                let _ = fire::check_fire_immediate(world, registry, pos, state, &mut outcome);
             } else if builtin::is_door(state) {
                 doors::step_door_immediate(world, registry, pos, state, &mut outcome);
             } else if builtin::is_trapdoor(state) {
@@ -1150,6 +1200,9 @@ impl BehaviorEngine {
                 if covered {
                     let _ = commit_edit(world, registry, pos, builtin::DIRT, &mut outcome);
                 }
+            } else {
+                let _ =
+                    plants::check_wave5_plant_support(world, registry, pos, state, &mut outcome);
             }
 
             if outcome.edits.len() > before_edits {

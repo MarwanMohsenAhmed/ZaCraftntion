@@ -190,6 +190,10 @@ pub struct BlockContact {
     pub on_honey: bool,
     /// `true` if the entity is horizontally touching a honey block (for wall-sliding).
     pub beside_honey: bool,
+    /// `true` if the supporting block is a hay block (80% fall-damage reduction).
+    pub on_hay: bool,
+    /// Per-hit environmental contact damage (cactus, magma, campfire, fire, sweet berry bush, wither rose).
+    pub contact_damage: f32,
 }
 
 impl Default for BlockContact {
@@ -204,6 +208,8 @@ impl Default for BlockContact {
             on_slime: false,
             on_honey: false,
             beside_honey: false,
+            on_hay: false,
+            contact_damage: 0.0,
         }
     }
 }
@@ -246,6 +252,12 @@ pub fn query_block_contact(
             out.on_honey = true;
         } else if gid == builtin::SLIME_BLOCK {
             out.on_slime = true;
+        } else if gid == builtin::HAY_BLOCK {
+            out.on_hay = true;
+        } else if gid == builtin::MAGMA_BLOCK || gid == builtin::CAMPFIRE {
+            out.contact_damage = out.contact_damage.max(1.0);
+        } else if gid == builtin::SOUL_CAMPFIRE {
+            out.contact_damage = out.contact_damage.max(2.0);
         }
     }
 
@@ -269,6 +281,15 @@ pub fn query_block_contact(
                     out.in_cobweb = true;
                 } else if id == builtin::POWDER_SNOW {
                     out.in_powder_snow = true;
+                } else if id == builtin::CACTUS || id == builtin::WITHER_ROSE {
+                    out.contact_damage = out.contact_damage.max(1.0);
+                } else if builtin::crop_props(id).is_some_and(|(b, _, _)| b == 1601) {
+                    out.speed_factor = out.speed_factor.min(0.8);
+                    out.contact_damage = out.contact_damage.max(1.0);
+                } else if builtin::fire_age(id).is_some() {
+                    out.contact_damage = out.contact_damage.max(1.0);
+                } else if id == builtin::SOUL_FIRE {
+                    out.contact_damage = out.contact_damage.max(2.0);
                 }
             }
         }

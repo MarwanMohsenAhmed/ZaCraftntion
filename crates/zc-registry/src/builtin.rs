@@ -11,11 +11,13 @@ use crate::{
 pub const BUILTIN_COUNT: usize = 1784
     + crate::wave2_states::WAVE2_STATE_COUNT
     + crate::wave3_states::WAVE3_STATE_COUNT
-    + crate::wave4_states::WAVE4_STATE_COUNT;
+    + crate::wave4_states::WAVE4_STATE_COUNT
+    + crate::wave5_states::WAVE5_STATE_COUNT;
 
 pub use crate::wave2_states::*;
 pub use crate::wave3_states::*;
 pub use crate::wave4_states::*;
+pub use crate::wave5_states::*;
 
 /// Air (`"zc:air"`).
 pub const AIR: BlockStateId = BlockStateId::AIR;
@@ -2725,6 +2727,9 @@ pub const fn drained_state(id: BlockStateId) -> Option<BlockStateId> {
     }
     if let Some((species, dist, persistent, true)) = leaves_props(id) {
         return leaves_state(species, dist, persistent, false);
+    }
+    if crate::wave5_states::is_waterlogged(id) {
+        return crate::wave5_states::waterlog_state(id, false);
     }
     None
 }
@@ -6156,6 +6161,7 @@ const _: () = assert!(
         + crate::wave2_states::WAVE2_DEFS.len()
         + crate::wave3_states::WAVE3_DEFS.len()
         + crate::wave4_states::WAVE4_DEFS.len()
+        + crate::wave5_states::WAVE5_DEFS.len()
         == BUILTIN_COUNT
 );
 
@@ -6168,6 +6174,7 @@ pub(crate) fn build_builtin_registry() -> Registry {
         apply_wave2_static_props(id, &mut def);
         apply_wave3_static_props(id, &mut def);
         apply_wave4_static_props(id, &mut def);
+        apply_wave5_static_props(id, &mut def);
         b.register(def)
             .expect("built-in block definitions are statically valid");
         next_raw += 1;
@@ -6198,11 +6205,89 @@ pub(crate) fn build_builtin_registry() -> Registry {
         apply_wave2_static_props(id, &mut def);
         apply_wave3_static_props(id, &mut def);
         apply_wave4_static_props(id, &mut def);
+        apply_wave5_static_props(id, &mut def);
         b.register(def)
             .expect("wave4 block definitions are statically valid");
         next_raw += 1;
     }
+    for mut def in crate::wave5_states::WAVE5_DEFS {
+        let id = BlockStateId::new(next_raw);
+        apply_minecraft_props(&mut def);
+        apply_wave2_static_props(id, &mut def);
+        apply_wave3_static_props(id, &mut def);
+        apply_wave4_static_props(id, &mut def);
+        apply_wave5_static_props(id, &mut def);
+        b.register(def)
+            .expect("wave5 block definitions are statically valid");
+        next_raw += 1;
+    }
     b.build()
+}
+
+fn apply_wave5_static_props(id: BlockStateId, def: &mut BlockDef) {
+    // Ensure opaque Wave 5 blocks (suspicious sand/gravel, copper bulbs) have non-zero blast_resistance
+    // for the opaque_cubes_have_props_arm invariant.
+    if suspicious_props(id).is_some() {
+        def.props.blast_resistance = 0.25;
+        def.props.gravity = true;
+    } else if copper_bulb_props(id).is_some() {
+        def.props.blast_resistance = 6.0;
+        def.tool = ToolTag::Pickaxe;
+    } else if id == FIRE || fire_age(id).is_some() {
+        def.emission = 15;
+        def.has_collision = false;
+        def.props.replaceable = true;
+        def.props.random_tick = true;
+    } else if id == SOUL_FIRE {
+        def.emission = 10;
+        def.has_collision = false;
+        def.props.replaceable = true;
+    } else if id == CAMPFIRE {
+        def.emission = 15;
+        def.shape = BlockShape::NonFull;
+        def.face_occlusion = face_mask::NONE;
+    } else if id == SOUL_CAMPFIRE {
+        def.emission = 10;
+        def.shape = BlockShape::NonFull;
+        def.face_occlusion = face_mask::NONE;
+    } else if id == LAVA_CAULDRON {
+        def.emission = 15;
+    } else if id == BUDDING_AMETHYST
+        || id == SUGAR_CANE
+        || id == CACTUS
+        || id == BAMBOO
+        || id == KELP
+        || id == POINTED_DRIPSTONE
+        || id == ICE
+        || id == FROSTED_ICE
+        || frosted_ice_age(id).is_some()
+        || crop_props(id).is_some()
+        || turtle_egg_props(id).is_some()
+        || sniffer_egg_hatch(id).is_some()
+        || id == WEEPING_VINES
+        || id == TWISTING_VINES
+        || id == CAVE_VINES
+        || id == CAVE_VINES_LIT
+        || id == BAMBOO_SAPLING
+        || id == FROGSPAWN
+        || id == MYCELIUM
+        || id == CRIMSON_NYLIUM
+        || id == WARPED_NYLIUM
+        || id == BROWN_MUSHROOM
+        || id == RED_MUSHROOM
+    {
+        def.props.random_tick = true;
+    }
+    // Waterlogged slabs keep their SlabBottom / SlabTop shape.
+    if is_waterlogged(id) {
+        let base = wave5_base_state(id);
+        if let Some((_, st)) = slab_family(base) {
+            def.shape = match st {
+                SlabType::Top => BlockShape::SlabTop,
+                _ => BlockShape::SlabBottom,
+            };
+        }
+    }
 }
 
 fn apply_wave4_static_props(id: BlockStateId, def: &mut BlockDef) {
